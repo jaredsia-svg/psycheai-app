@@ -5711,6 +5711,8 @@ print(json.dumps({'plan': plan, 'slotSaved': {k: v for k, v in slotSaved.items()
       (c => c && c.o[c.a] === 'Mile 20 and still smiling somehow' && c.q === 'Which of these did Jared actually post?')(Q.slotOpened.questions.find(x => x.k === 'caption')) &&
       require('../lib/quizguide.js').spec.length < 10000 && require('../lib/quizguide.js').spec.includes('Never read bin/psyche.py') && require('../lib/quizguide.js').spec.includes('## The slots'),
     qerr || JSON.stringify(Q && { plan: Q.plan && { built: Q.plan.built, slots: Q.plan.slots.map(x => [x.slot, x.term || (x.choices || []).length]) }, slotSaved: Q.slotSaved, slotKinds: Q.slotKinds }).slice(0, 1800));
+  check('every app page\'s footer links PsycheAI to psycheai.io, beside Privacy',
+    /<p class="foot"><a href="https:\/\/psycheai\.io">PsycheAI<\/a> · <a href="https:\/\/psycheai\.io\/muse-privacy">Privacy<\/a><\/p>/.test(require('../lib/theme.js').page('T', '<p>x</p>')));
   check('the quiz page fits a phone (release 232): the score and streak share one row with the progress bar, and Next stays in view at the bottom of the screen',
     /<div class="q-hud"><span id="q-pts">⭐ 0<\/span><div id="q-steps" class="q-steps"><\/div><span id="q-streak">🔥 0<\/span><\/div>/.test(require('../lib/quizpage.js').page ? fsq.readFileSync(pathq.join(process.cwd(), 'lib', 'quizpage.js'), 'utf8') : '') &&
       /\.q-next\{position:sticky;bottom:12px/.test(require('../lib/quizpage.js').CSS) && /\.q-said:empty\{display:none\}/.test(require('../lib/quizpage.js').CSS));
