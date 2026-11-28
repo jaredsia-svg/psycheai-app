@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 245
+RELEASE = 246
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -7725,8 +7725,8 @@ def quiz_revelations(raw):
         return {'saved': False, 'problems': ['Couldn\'t read the revelations: %s' % err]}
     xs = got.get('revelations') if isinstance(got, dict) and isinstance(got.get('revelations'), list) else []
     probs, keep = [], []
-    if not 5 <= len(xs) <= 15:
-        probs.append('revelations has 5 to 15 findings, each proved by their own posts, counts or saves')
+    if not 5 <= len(xs) <= 7:      # release 246: 5 to 7, as guide.json's quiz says (9 slowed a quiz and crowded its words)
+        probs.append('revelations has 5 to 7 findings, each proved by their own posts, counts or saves: keep the strongest')
     kept = read_first([REPORT, REPORT_KEPT]) or {}
     parts_ = {str(k).lower() for k in ((kept.get('report') or {}) if isinstance(kept.get('report'), dict) else {})}
     posts, facts, saves = _quiz_posts(), quiz_facts(), bool(_digest_section('## Interests'))
@@ -7886,6 +7886,7 @@ def quiz_plan(name):
     clean = lambda t: not QUIZ_PLACEHOLDER.search(t) and not QUIZ_IDENT.search(t) and '"' not in t
     built_ = quiz_built(name)
     # Release 244 (README "A plan that fits together"): the built questions' words are taken, so no slot asks about them.
+    # Release 246: called builtWords, since Muse read "taken" as the last quiz's words.
     taken = sorted({w_ for b in built_ if b['kind'] in ('numbers', 'favourite') for o_ in b['o'] for w_ in re.findall(r"[a-z]{3,}", o_.lower())} - {'to', 'am', 'pm'})
     st5 = lambda t: {_quiz_fold(w_)[:5] for w_ in re.findall(r"[a-z]{3,}", t.lower())}
     tk5 = set().union(*[st5(t) for t in taken]) if taken else set()
@@ -7907,7 +7908,16 @@ def quiz_plan(name):
     if places and len(slots) < room:
         slots.append({'slot': 'place', 'choices': _spread(places, 10)})
     slots.append({'slot': 'findings', 'count': '4 to 6', 'kinds': ['niche', 'fake', 'never', 'free']})
-    return {'built': built, 'taken': taken, 'slots': slots}
+    # The last quiz's right answers (release 246, README "A fresh quiz, varied on purpose"), so a fresh one asks about
+    # something else without reading old files.
+    last = [str(x.get('o')[x.get('a', 0)])[:70] for x in ((read_first([QUIZ_KEPT, QUIZ_KEPT_SPARE]) or {}).get('questions') or [])
+            if isinstance(x, dict) and x.get('kind') not in ('finale', None) and isinstance(x.get('o'), list) and x.get('o')
+            and isinstance(x.get('a', 0), int) and 0 <= x.get('a', 0) < len(x['o'])]
+    out = {'built': built, 'builtWords': taken, 'slots': slots,
+           'notes': 'builtWords: words the questions PsycheAI builds itself use; keep them out of yours. lastQuiz: the right answers of the quiz they made last; ask about other things this time.'}
+    if last:
+        out['lastQuiz'] = last
+    return out
 
 
 def _quiz_years(y, now):
@@ -8270,6 +8280,18 @@ def quiz_save(raw):
         short = ['%d %s' % (k_, w_) for w_, k_ in need.items() if k_ and kinds.count(w_) < k_]
         if short:
             probs.append('questions has at least %s, as guide.json\'s quiz asks' % ', '.join(short))
+        # Release 246 (README "Facts that don't give away a built question"): a fact never names what a built question
+        # reveals: the motivations of what-drives-them (all four, its scores included) or the right answer of the others.
+        given_ = []
+        for b_ in items:
+            if b_.get('built') and b_['kind'] != 'finale':
+                given_ += b_['o'] if b_['kind'] == 'drive' else [b_['o'][b_['a']]]
+        for i, x in enumerate(items):
+            if x.get('built') or x['kind'] == 'finale':
+                continue
+            hit_ = [g_ for g_ in given_ if len(g_) >= 4 and re.search(r'\b%s\b' % re.escape(g_.lower()), (x.get('f') or '').lower())]
+            if hit_:
+                probs.append('questions %d of %d ("%s"): its fact names "%s", which a question PsycheAI builds itself already reveals. Give a fact of this question\'s own.' % (i + 1, total, x['q'], hit_[0]))
         if kinds[-1] != 'finale':
             probs.append('questions %d of %d is the finale: which character PsycheAI says they are (kind "finale")' % (total, total))
         # No two questions on the same thing (release 228, README "Nothing asked twice"): much the same words in two questions,

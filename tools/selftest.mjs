@@ -5425,11 +5425,10 @@ good = {'questions': [q('year', 'In which year did Jared host his first supper c
                       q('finale', 'Which character did PsycheAI say Jared is?', 3)]}
 # Release 234: up to half straight from their posts (about "feed"), with no reveals.
 for x in good['questions']:
-    if x['kind'] in ('year', 'caption', 'place'):
-        x.update(about='feed'); x.pop('reveals')
+    if x['kind'] in ('year', 'caption', 'place', 'numbers'):     # numbers too from release 246: 5 to 7 findings
+        x.update(about='feed'); x.pop('reveals', None)
 # Release 236: the findings first, each proved, then each finding question names one.
 revs = [
-  {'id': 'r_num', 'about': 'pattern', 'finding': 'He comes alive in the evening', 'part': 'patterns', 'proof': [{'numbers': 'peakHours'}]},
   {'id': 'r_rat', 'about': 'motivation', 'finding': 'He would rather lead than follow', 'part': 'patterns', 'proof': [{'saves': True}]},
   {'id': 'r_nev', 'about': 'value', 'finding': 'He never lets a friend down for work', 'part': 'patterns', 'proof': [{'saves': True}]},
   {'id': 'r_n1', 'about': 'passion', 'finding': 'He quietly keeps up his Portuguese lessons', 'part': 'interests', 'proof': [{'post': '2021-04-12', 'quote': 'Day 100 of Portuguese lessons'}]},
@@ -5446,7 +5445,7 @@ revBad = m.quiz_revelations(json.dumps({'revelations': revs[:4] + [
   {'id': 'r_x', 'about': 'passion', 'finding': 'He jokes in his captions', 'part': 'interests', 'proof': [{'post': '2021-04-12', 'quote': 'adopted a rescue dog'}]},
   {'id': 'r_y', 'about': 'feed', 'finding': 'He loves maps', 'part': 'nowhere', 'proof': []}]}))
 m.quiz_revelations(json.dumps({'revelations': revs}))
-rid = {'numbers': 'r_num', 'drive': 'r_rat', 'never': 'r_nev', 'fake': 'r_fake', 'favourite': 'r_fav', 'free': 'r_free'}
+rid = {'drive': 'r_rat', 'never': 'r_nev', 'fake': 'r_fake', 'favourite': 'r_fav', 'free': 'r_free'}
 niche_ = iter(['r_n1', 'r_n2'])
 for x in good['questions']:
     if x['kind'] == 'niche':
@@ -5580,8 +5579,13 @@ slotQuiz = {'revelations': revs, 'questions': [
 open(os.path.join(sys.argv[1], 'slot.json'), 'w').write(json.dumps(slotQuiz))
 slotSaved = m.quiz_save('@' + os.path.join(sys.argv[1], 'slot.json'))
 slotOpened = m.e2e_open(sent[-1][1]['e2e']['box'], m.e2e_key('quiz', m.read_first([m.QUIZ_KEPT])['code'])) if slotSaved.get('saved') else None
+# Release 246: a fact never names what a built question reveals; the next plan carries the last quiz's answers; 7 findings at most.
+factQuiz = json.loads(json.dumps(slotQuiz)); factQuiz['questions'][7]['fact'] = 'Conformity ranks near last for him: friends come first.'
+factBuilt = m.quiz_save(json.dumps(factQuiz)).get('problems') or []
+lastPlan = m.quiz_plan('Jared')
+revEight = m.quiz_revelations(json.dumps({'revelations': revs + [{'id': 'r_8', 'about': 'passion', 'finding': 'He loves a long coffee ritual', 'part': 'interests', 'proof': [{'saves': True}]}]}))
 json.dump(rep_, open(m.REPORT, 'w'))
-print(json.dumps({'altMentions': altMentions, 'altPlan': altPlan, 'plan': plan, 'slotSaved': {k: v for k, v in slotSaved.items() if k != 'nextStep'}, 'slotKinds': slotOpened and [x.get('k') for x in slotOpened['questions']], 'slotOpened': slotOpened, 'shifts': shifts, 'shiftProbs': shiftProbs, 'task': task, 'taskKeys': sorted(t['report'].keys()), 'patterns': t['report'].get('patterns'), 'probs': {k: v.get('problems') for k, v in probs.items()}, 'soft': soft, 'saved': saved.get('saved'), 'facts': t.get('instagramInNumbers'),
+print(json.dumps({'factBuilt': factBuilt, 'lastQuiz': lastPlan.get('lastQuiz'), 'planNotes': lastPlan.get('notes'), 'revEight': revEight.get('problems'), 'altMentions': altMentions, 'altPlan': altPlan, 'plan': plan, 'slotSaved': {k: v for k, v in slotSaved.items() if k != 'nextStep'}, 'slotKinds': slotOpened and [x.get('k') for x in slotOpened['questions']], 'slotOpened': slotOpened, 'shifts': shifts, 'shiftProbs': shiftProbs, 'task': task, 'taskKeys': sorted(t['report'].keys()), 'patterns': t['report'].get('patterns'), 'probs': {k: v.get('problems') for k, v in probs.items()}, 'soft': soft, 'saved': saved.get('saved'), 'facts': t.get('instagramInNumbers'),
   'likeAll': sorted(m.QUIZ_LIKE) == sorted(m.QUIZ_LIKE) and len(m.QUIZ_LIKE) == 28 and all(len(v) == 3 and c not in v and all(x in m.QUIZ_LIKE for x in v) for c, v in m.QUIZ_LIKE.items()), 'pub': {k: v for k, v in pub.items() if k != 'nextStep'}, 'pubButtons': pub['nextStep']['buttons'], 'tool': tool, 'id': args['e2e']['id'] == m.e2e_key('quiz-id', code).hex(),
   'n': args['e2e']['n'], 'opened': opened, 'nxt': nxt, 'missed': missed, 'spread': spread, 'qlog': (m.read_first([m.QUIZ_LOG]) or {}).get('rows'), 'revProof': revProof, 'revOnePost': revOnePost, 'mentions': m.quiz_mentions(), 'noRevs': noRevs, 'revSaved': revSaved, 'revBad': revBad, 'draftGone': draftGone, 'straight': straight,
   'labels2': [m.known_label(x) and m.TAP_ROUTES.get(x) == r for x, r in (("Show my friends' scores for my pop quiz", 'quiz-results'), ('Generate fresh pop quiz', 'quiz'), ('Show my quiz results', 'quiz-results'), ('Make a new quiz', 'quiz'))],
@@ -5652,14 +5656,21 @@ print(json.dumps({'altMentions': altMentions, 'altPlan': altPlan, 'plan': plan, 
       (Q.probs.fakeQuote || []).some(p => /"Adopted a rescue dog today" isn't in their post on 2018-02-03/.test(p)) && Q.opened.questions.every(x => !('quote' in x)) &&
       require('../lib/quizguide.js').spec.includes('"so proud of you, congrats on the new job" is not "Jared got a new job"') && require('../lib/quizguide.js').spec.includes('only Hoi An is a trading port, so the question answers itself'),
     qerr || JSON.stringify(Q && ['dog', 'noQuote', 'fakeQuote'].map(k => [k, Q.probs[k]])).slice(0, 1500));
-  check('revelations, then questions (release 236): quiz-revelations checks 5 to 15 findings before any question, each from a part of the report, about who they are (never their feed), proved by a post of theirs whose words are really in it, a count or their saves; every finding question then names one, asked once, standing on its proof or its report part; with no findings saved, quiz-save asks for them first',
-    Q && Q.revSaved && Q.revSaved.saved === true && Q.revSaved.revelations.length === 8 && /^the findings come first: write work\/revelations\.json/.test((Q.noRevs || [])[0] || '') &&
+  check('revelations, then questions (release 236): quiz-revelations checks 5 to 15 findings (5 to 7 from release 246) before any question, each from a part of the report, about who they are (never their feed), proved by a post of theirs whose words are really in it, a count or their saves; every finding question then names one, asked once, standing on its proof or its report part; with no findings saved, quiz-save asks for them first',
+    Q && Q.revSaved && Q.revSaved.saved === true && Q.revSaved.revelations.length === 7 && /^the findings come first: write work\/revelations\.json/.test((Q.noRevs || [])[0] || '') &&
       (Q.revBad.problems || []).some(p => /their post on 2021-04-12 doesn't say "adopted a rescue dog"/.test(p)) && (Q.revBad.problems || []).some(p => /"jokes" is about what they posted/.test(p)) &&
       (Q.revBad.problems || []).some(p => /revelations 6 of 6 .*about is one of motivation/.test(p)) && (Q.revBad.problems || []).some(p => /part is the part of the report it comes from/.test(p)) && (Q.revBad.problems || []).some(p => /proof needs at least one post of theirs/.test(p)) &&
       (Q.probs.noRev || []).some(p => /revelation names the finding it asks about/.test(p)) && (Q.probs.revTwice || []).some(p => /revelation r_n1 is already asked in questions/.test(p)) &&
       (Q.probs.revSource || []).some(p => /its source is one of revelation r_free's: post 2022-08-20, report patterns/.test(p)) && Q.saved === true &&
       require('../lib/quizguide.js').spec.includes('python3 bin/psyche.py quiz-revelations @work/revelations.json'),
     qerr || JSON.stringify(Q && { noRevs: Q.noRevs, revSaved: Q.revSaved, revBad: Q.revBad, p: ['noRev', 'revTwice', 'revSource'].map(k => [k, Q.probs[k]]) }).slice(0, 1800));
+  check('a fresh quiz, varied on purpose (release 246): the plan calls the built questions\' words builtWords and carries the last quiz\'s right answers (lastQuiz), with a note on each; quiz-revelations takes 5 to 7 findings; a fact naming what a built question reveals (what drives them, any of its four) is refused; SKILL.md has Muse send the say before reading anything, even after a status check or an update',
+    Q && Array.isArray(Q.lastQuiz) && Q.lastQuiz.includes('Speaking Portuguese') && !Q.lastQuiz.some(a => /Sherlock|^-$/.test(a)) && /builtWords: .*lastQuiz: /.test(Q.planNotes || '') &&
+      (Q.revEight || []).some(p => /revelations has 5 to 7 findings/.test(p)) &&
+      Q.factBuilt.some(p => /questions \d+ of \d+ \("Which of these would Jared never do\?"\): its fact names "Conformity", which a question PsycheAI builds itself already reveals/.test(p)) &&
+      require('../lib/quizguide.js').spec.includes("plan.lastQuiz: the last quiz's answers") && require('../lib/quizguide.js').spec.includes('never what plan.built reveals') &&
+      /reply first with its say, before reading anything, even after a status check or an update/.test(require('../lib/skill.js').skillMd()),
+    qerr || JSON.stringify(Q && { lastQuiz: Q.lastQuiz, notes: Q.planNotes, revEight: Q.revEight, factBuilt: Q.factBuilt }).slice(0, 1500));
   check('nothing twice, options included (release 237): a topic word of three letters or more, in any question or option, is in one question only, two when it is core to them (their report\'s interests or a revelation), with a few words that are never a topic left out; time windows that overlap are refused',
     Q && (Q.probs.overlap || []).some(p => /"4pm to 7pm" and "6pm to 9pm" overlap, so both could be right/.test(p)) &&
       (Q.probs.repeatOpt || []).some(p => /"shelter" comes up in questions 4, 6 of 12\. Nothing repeats across the quiz, options included/.test(p)) && Q.saved === true &&
@@ -5681,7 +5692,7 @@ print(json.dumps({'altMentions': altMentions, 'altPlan': altPlan, 'plan': plan, 
     qerr || JSON.stringify(Q && { shifts: Q.shifts, shiftProbs: Q.shiftProbs }).slice(0, 1500));
   check('the quiz says straight away that it takes a few minutes (release 240): quiz\'s say tells them, and SKILL.md has Muse reply with it first, then write the quiz in that same turn',
     Q && /^Making your pop quiz from your Psyche: it takes a few minutes\. I'll share its link here when it's ready\.$/.test(Q.task.say) &&
-      /- \*\*The quiz\*\* \("Pop quiz my friends about me"\): with `write`: "quiz", reply first with its say, then, in that same turn, read its task file/.test(require('../lib/skill.js').skillMd()),
+      /- \*\*The quiz\*\* \("Pop quiz my friends about me"\): with `write`: "quiz", reply first with its say, before reading anything, even after a status check or an update, then, in that same turn, read its task file/.test(require('../lib/skill.js').skillMd()),
     JSON.stringify(Q && Q.task));
   check('no more guesses dressed as facts (release 241): would-they-rather is no longer asked and what drives them takes no scenes (which of two scenes they\'d pick is a guess); a what-drives-them wrong option can\'t come from their own posts; the guide never reuses its own examples',
     Q && (Q.probs.ratherNoStands || []).some(p => /what drives them is asked in plain words, never scenes/.test(p)) && (Q.probs.driveFromPosts || []).some(p => /it comes from their own posts/.test(p)) &&
@@ -5720,12 +5731,12 @@ print(json.dumps({'altMentions': altMentions, 'altPlan': altPlan, 'plan': plan, 
   check('every app page\'s footer links PsycheAI to psycheai.io, beside Privacy',
     /<p class="foot"><a href="https:\/\/psycheai\.io">PsycheAI<\/a> · <a href="https:\/\/psycheai\.io\/muse-privacy">Privacy<\/a><\/p>/.test(require('../lib/theme.js').page('T', '<p>x</p>')));
   check('a plan that fits together (release 244): the built numbers question\'s words are taken (plan.taken) and no top slot asks about them; something left behind is a habit of two years or more, never one trip; a year or place question may say "first", "time" or "trying" its post doesn\'t; the plan offers four post slots at most, the place standing in only for a missing one',
-    Q && Q.altPlan && Q.altPlan.taken.includes('funny') && Q.altPlan.slots.filter(x => /^top/.test(x.slot)).every(x => !Q.altPlan.taken.some(t => x.term.includes(t))) &&
+    Q && Q.altPlan && Q.altPlan.builtWords.includes('funny') && Q.altPlan.slots.filter(x => /^top/.test(x.slot)).every(x => !Q.altPlan.builtWords.some(t => x.term.includes(t))) &&
       !JSON.stringify(Q.shifts.leftBehind || []).includes('kayak') && (Q.shifts.leftBehind || [])[0][0] === 'surfing' &&
       !(Q.probs.bachata || []).some(p => /says more than their post does/.test(p)) &&
       [Q.plan, Q.altPlan].every(pl => pl.slots.filter(x => /^(top|year|caption|place)/.test(x.slot)).length <= 4) &&
-      require('../lib/quizguide.js').spec.includes('plan.taken lists the words the built questions use'),
-    qerr || JSON.stringify(Q && { taken: Q.altPlan && Q.altPlan.taken, slots: Q.altPlan && Q.altPlan.slots.map(x => [x.slot, x.term]), left: Q.shifts && Q.shifts.leftBehind, bachata: Q.probs.bachata }).slice(0, 1500));
+      require('../lib/quizguide.js').spec.includes('plan.builtWords: words the built questions use'),
+    qerr || JSON.stringify(Q && { taken: Q.altPlan && Q.altPlan.builtWords, slots: Q.altPlan && Q.altPlan.slots.map(x => [x.slot, x.term]), left: Q.shifts && Q.shifts.leftBehind, bachata: Q.probs.bachata }).slice(0, 1500));
   check('topics, not words (release 245): contractions, filler words and names of two capitalised words never become topics ("Hang En" is never "hang"); PsycheAI builds "Which of these does Jared post about most?" (their top topic against three they post two-thirds as often or less) and "Which of these fills Jared\'s saved posts most?" (the top hashtag of their saves, ahead of the next, against three they save less), the plan then offering no top slot; one plain word shared by two questions ("snow") is no repeat; the guide asks for wrong options of the same kind as the answer',
     Q && Q.altMentions && !Q.altMentions.some(([t]) => /hang|across|didn|it's|^it$|swim cold/.test(t)) &&
       (f => f && f.o[0] === 'Water' && f.o.length === 4 && /post about most/.test(f.q))(Q.altPlan.built.find(b => b.kind === 'favourite')) &&
