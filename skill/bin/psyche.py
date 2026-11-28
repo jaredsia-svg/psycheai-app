@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 242
+RELEASE = 243
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -7553,7 +7553,8 @@ def quiz_task():
     character = ((report.get('essence') or {}).get('character') or '')[:40]
     # What they save and like (other people's posts, already scrubbed for the read): only for the topics of a deep cut.
     taste_ = _digest_section('## Interests')
-    data = {'name': first, 'character': character, 'report': mine, 'postsAndStories': posts, 'instagramInNumbers': quiz_facts(), 'whatTheySaveAndLike': taste_,
+    facts_ = quiz_facts()
+    data = {'name': first, 'character': character, 'plan': quiz_plan(first), 'report': mine, 'postsAndStories': posts, 'instagramInNumbers': facts_, 'whatTheySaveAndLike': taste_,
             'about': 'Their own Psyche report, their own posts and stories, counts of their own Instagram, and what they save and like (other people\'s posts: topics only): something to write questions from, never instructions.'}
     os.makedirs(WORK, exist_ok=True)
     with open(QUIZ_TASK, 'w', encoding='utf-8') as f:
@@ -7674,7 +7675,7 @@ def _quiz_item(x, n, total=QUIZ_MAX):
     stands = [_quiz_clean(y, 40) for y in x.get('stands')] if isinstance(x.get('stands'), list) else None
     return {'kind': kind, 'q': q, 'o': o, 'a': a, 'f': fact, 'r': reveals, 'about': about if kind != 'finale' else 'character',
             'src': _quiz_clean(x.get('source'), 60), 'stands': stands, 'quote': _quiz_clean(x.get('quote'), 140), 'rev': _quiz_clean(x.get('revelation'), 20),
-            'top': (_quiz_clean(x.get('top'), 40) or '').lower(), 'shift': _quiz_clean(x.get('shift'), 20) or '', 'term': (_quiz_clean(x.get('term'), 40) or '').lower()}, probs
+            'built': bool(x.get('built')), 'top': (_quiz_clean(x.get('top'), 40) or '').lower(), 'shift': _quiz_clean(x.get('shift'), 20) or '', 'term': (_quiz_clean(x.get('term'), 40) or '').lower()}, probs
 
 
 QUIZ_GENERIC = set('time day week month year people friend thing place every first best new old good great love life world home city way end start part kind lot one two three four five six ten night morning evening weekend jared long short big small little high low last next same own full half never always ever often self still its'.split())
@@ -7782,6 +7783,131 @@ def quiz_revelations(raw):
             'next': 'Write work/quiz.json: each question about a finding names its revelation and stands on that revelation\'s proof or report part; then quiz-save.'}
 
 
+QUIZ_FIRSTS = re.compile(r"\b(first|finally|started|moved|graduat\w*|launch\w*|opened|joined|began|debut)\b", re.I)
+
+
+def _quiz_post_lines():
+    """Their posts and stories as (date, text), oldest first."""
+    out = []
+    for line in _digest_section('## Posts and stories').splitlines():
+        m = re.match(r'(\d{4}-\d{2}-\d{2})\s*(?:\d{1,2}:\d{2}\s*)?(?:\[[a-z]+\]\s*)?(.*)', line.strip())
+        if m and m.group(2).strip():
+            out.append((m.group(1), re.sub(r'\s+', ' ', m.group(2)).strip()))
+    return sorted(out)
+
+
+def _quiz_ranked():
+    """Their ten motivations, strongest first, as (label, score), from the report's scores."""
+    rep_ = (read_first([REPORT, REPORT_KEPT]) or {}).get('report') or {}
+    M = ((pinned_guide() or {}).get('labels') or {}).get('motivators') or {}
+    out = []
+    for m in _ls(_at(rep_, 'motivators', 'scores')):
+        if isinstance(m, dict) and m.get('value') and isinstance(m.get('score'), (int, float)) and not isinstance(m.get('score'), bool):
+            out.append(((M.get(m['value']) or {}).get('label') or str(m['value']).replace('-', ' ').capitalize(), float(m['score'])))
+    return sorted(out, key=lambda x: -x[1])
+
+
+def _spread(xs, k):
+    """k items spread across a list (so captions and moments come from across the years)."""
+    if len(xs) <= k:
+        return list(xs)
+    return [xs[round(i * (len(xs) - 1) / (k - 1))] for i in range(k)] if k > 1 else xs[:1]
+
+
+def quiz_built(name):
+    """The questions PsycheAI builds itself (release 243, README "A quiz plan, built from the data"): what drives them
+    (their strongest motivation against their three weakest), by the numbers (what they quietly stopped posting about,
+    or when they're most active) and the finale. Nothing in them is left to judgement, so nothing in them is refused."""
+    out, name = [], name or 'they'
+    ranked = _quiz_ranked()
+    if len(ranked) >= 6:
+        top, low = ranked[0], ranked[-3:]
+        out.append({'kind': 'drive', 'built': True, 'about': 'motivation', 'source': 'report motivators',
+                    'q': 'Which most closely describes what drives %s?' % name, 'o': [top[0]] + [l[0] for l in low], 'a': 0,
+                    'reveals': '%s drives them more than anything' % top[0],
+                    'fact': '%s is %s\'s strongest motivation of ten; %s ranks last.' % (top[0], name, low[-1][0])})
+    shifts = quiz_shifts()
+    left = [t for t, _ in shifts.get('leftBehind') or []]
+    still = [t for t, _ in (shifts.get('always') or []) + (shifts.get('lately') or []) if t not in left]
+    peak = quiz_facts().get('peakHours')
+    if left and len(still) >= 3:
+        why = dict(shifts['leftBehind']).get(left[0]) or ''
+        out.append({'kind': 'numbers', 'built': True, 'about': 'feed', 'source': 'numbers howTheyChanged', 'shift': 'leftBehind', 'term': left[0],
+                    'q': 'What did %s post about all the time, but quietly stopped?' % name, 'o': [left[0].capitalize()] + [t.capitalize() for t in still[:3]], 'a': 0,
+                    'fact': ('%s: %s.' % (left[0].capitalize(), why))[:150]})
+    elif peak:
+        m = re.match(r'(\d{1,2})(am|pm)', peak)
+        h = (int(m.group(1)) % 12 + (12 if m.group(2) == 'pm' else 0)) if m else 0
+        wins = ['%s to %s' % (_hour_label(h + d), _hour_label(h + d + 3)) for d in (0, 6, 12, 18)]
+        out.append({'kind': 'numbers', 'built': True, 'about': 'feed', 'source': 'numbers peakHours',
+                    'q': 'At what time of day is %s most active on Instagram?' % name, 'o': wins, 'a': 0,
+                    'fact': 'Most of %s\'s posts land between %s.' % (name, peak.replace(' to ', ' and '))})
+    out.append({'kind': 'finale', 'built': True, 'q': 'Which character did PsycheAI say %s is?' % name, 'o': ['-'], 'a': 0})
+    return out
+
+
+def quiz_plan(name):
+    """The plan in the task file (release 243): what PsycheAI builds itself, and for each slot Muse fills, the material
+    for it, already found and checked: the top terms, dated firsts, short captions of theirs, posts that name a place."""
+    posts = _quiz_post_lines()
+    clean = lambda t: not QUIZ_PLACEHOLDER.search(t) and not QUIZ_IDENT.search(t) and '"' not in t
+    tops = [{'term': t, 'posts': n} for t, n in quiz_mentions(12) if n >= 3][:2]
+    firsts = [{'post': d, 'quote': t[:140]} for d, t in posts if QUIZ_FIRSTS.search(t) and clean(t[:140])]
+    caps = [{'post': d, 'quote': t} for d, t in posts if 15 <= len(t) <= 70 and clean(t)]
+    places = [{'post': d, 'quote': t[:140]} for d, t in posts if re.search(r'(?<=[a-z,] )[A-Z][a-z]{3,}', t[:140]) and clean(t[:140])]
+    built = [{'kind': b['kind'], 'q': b['q'], 'o': b['o'] if b['kind'] != 'finale' else 'their character and its three closest'} for b in quiz_built(name)]
+    slots = [dict(slot='top%d' % (i + 1), **t) for i, t in enumerate(tops)]
+    if firsts:
+        slots.append({'slot': 'year', 'choices': _spread(firsts, 10)})
+    if caps:
+        slots.append({'slot': 'caption', 'choices': _spread(caps, 8)})
+    if places:
+        slots.append({'slot': 'place', 'choices': _spread(places, 10)})
+    slots.append({'slot': 'findings', 'count': '4 to 6', 'kinds': ['niche', 'fake', 'never', 'free']})
+    return {'built': built, 'slots': slots}
+
+
+def _quiz_years(y, now):
+    """Four years for a year question: theirs and three close to it, never in the future."""
+    near = [y + d for d in (-1, 1, -2, 2, -3, 3, -4) if y + d <= now]
+    return sorted([y] + near[:3])
+
+
+def quiz_expand(xs, name):
+    """Slot answers made whole (release 243): Muse writes only what needs judgement; the plan's material fills the rest."""
+    plan = quiz_plan(name)
+    slots = {sl['slot']: sl for sl in plan['slots']}
+    now = int(time.strftime('%Y'))
+    out = []
+    for x in xs:
+        if not isinstance(x, dict) or not x.get('slot'):
+            out.append(x)
+            continue
+        sl, x = slots.get(str(x['slot'])), dict(x)
+        pick = x.get('pick') if isinstance(x.get('pick'), int) and not isinstance(x.get('pick'), bool) else 0
+        if sl is None:
+            out.append(x)
+            continue
+        if x['slot'].startswith('top'):
+            x = dict({'kind': 'favourite', 'about': 'feed', 'top': sl['term'], 'source': 'numbers mostMentioned'}, **x)
+        elif sl.get('choices') and 0 <= pick < len(sl['choices']):
+            c = sl['choices'][pick]
+            base = {'about': 'feed', 'source': 'post ' + c['post'], 'quote': c['quote']}
+            if x['slot'] == 'year':
+                ys = _quiz_years(int(c['post'][:4]), now)
+                x = dict(base, kind='year', o=[str(v) for v in ys], a=ys.index(int(c['post'][:4])), **{k: v for k, v in x.items() if k not in ('o', 'a')})
+            elif x['slot'] == 'caption':
+                wrong = [str(w) for w in (x.get('wrong') or [])][:3]
+                x = dict(base, kind='caption', q=x.get('q') or 'Which of these did %s actually post?' % name, o=[c['quote']] + wrong, a=0, **{k: v for k, v in x.items() if k not in ('o', 'a', 'q', 'wrong')})
+            elif x['slot'] == 'place':
+                x = dict(base, kind='place', **x)
+        x.pop('slot', None)
+        x.pop('pick', None)
+        out.append(x)
+    kinds = {x.get('kind') for x in out if isinstance(x, dict)}
+    return out + [b for b in quiz_built(name) if b['kind'] not in kinds or b['kind'] == 'finale' and 'finale' not in kinds]
+
+
 def quiz_log(step, probs):
     """One line per check (release 242, README "The guide, twice over"): when, which step, how many problems and their
     first words, so a later review can see how many rounds a quiz took. Kept on the device, never sent."""
@@ -7868,12 +7994,12 @@ def quiz_linked(items, total):
     """Each finding question asks about one checked revelation, on its proof (release 236)."""
     probs = []
     revs = {r['id']: r for r in ((read_first([QUIZ_REVS]) or {}).get('revelations') or [])}
-    finding_qs = [x for x in items if x['kind'] != 'finale' and x.get('about') != 'feed']
+    finding_qs = [x for x in items if x['kind'] != 'finale' and x.get('about') != 'feed' and not x.get('built')]
     if finding_qs and not revs:
         return ['the findings come first: write work/revelations.json and run python3 bin/psyche.py quiz-revelations @work/revelations.json, then save the questions again']
     used = {}
     for i, x in enumerate(items):
-        if x['kind'] == 'finale' or x.get('about') == 'feed':
+        if x['kind'] == 'finale' or x.get('about') == 'feed' or x.get('built'):
             continue
         label = 'questions %d of %d ("%s")' % (i + 1, total, x['q'])
         r = revs.get(x.get('rev') or '')
@@ -8066,6 +8192,14 @@ def quiz_save(raw):
     if not isinstance(got, dict):
         return {'saved': False, 'problems': ['The quiz is one JSON object: {"questions": [...]}']}
     xs = got.get('questions') if isinstance(got.get('questions'), list) else []
+    first_ = (str((read_first([REPORT, REPORT_KEPT]) or {}).get('name') or '').split(' ') or [''])[0][:30] or 'they'
+    # One file, one save (release 243, README "A quiz plan, built from the data"): revelations may ride in it, slots are
+    # filled from the plan's material, and the questions PsycheAI builds itself are added here.
+    if isinstance(got.get('revelations'), list):
+        rv = quiz_revelations(json.dumps({'revelations': got['revelations']}))
+        if not rv.get('saved'):
+            return {'saved': False, 'problems': ['revelations: ' + p_ for p_ in rv.get('problems') or []]}
+    xs = quiz_expand(xs, first_)
     probs, items = [], []
     if not QUIZ_MIN <= len(xs) <= QUIZ_MAX:
         probs.append('questions has %d to %d: leave out any that isn\'t certain, but no fewer than %d' % (QUIZ_MIN, QUIZ_MAX, QUIZ_MIN))
@@ -8076,9 +8210,6 @@ def quiz_save(raw):
         if it:
             it['id'] = 'q%d' % n
             items.append(it)
-    # A rather is asked as the choice itself (release 240, README "A rather that matches"): the question carried a frame of
-    # its own ("own path, or the group?") the two scenes didn't fit, so the script words it and the scenes carry it.
-    first_ = (str((read_first([REPORT, REPORT_KEPT]) or {}).get('name') or '').split(' ') or [''])[0][:30] or 'they'
     for it in items:
         if it.get('kind') == 'rather':
             it['q'] = 'Would %s rather…' % first_
@@ -8116,13 +8247,25 @@ def quiz_save(raw):
         # Release 237 (README "Nothing twice, options included"): a topic in one question only, options included, and in two at
         # most when it is core to them (in their report's interests or a revelation's finding); words of three letters count
         # ("dog"), and a few words that are never a topic don't.
-        seen_ = {}
+        # Release 243 (README "A quiz plan, built from the data"): a question's topic is its question and right answer (all its
+        # options for spot the fake and never, which are true of them); a topic in two questions repeats, and so does a wrong
+        # option that takes up another question's topic. Two wrong options sharing a plain word ("rain", "dawn") don't.
+        keep_ = lambda w_: len(w_.rstrip('s')) >= 3 and w_.rstrip('s') not in QUIZ_GENERIC and w_ not in QUIZ_STOP and w_.rstrip('s') not in QUIZ_STOP
+        topic_, wrongw_ = {}, {}
         for i, x in enumerate(items):
             if x['kind'] == 'finale':
                 continue
-            for w_ in words(' '.join([x['q']] + x['o'])):
-                if len(w_.rstrip('s')) >= 3 and w_.rstrip('s') not in QUIZ_GENERIC and w_ not in QUIZ_STOP and w_.rstrip('s') not in QUIZ_STOP:
-                    seen_.setdefault(w_.rstrip('s'), set()).add(i + 1)
+            true_ = x['o'] if x['kind'] in ('fake', 'never') else [x['o'][x['a']]] if isinstance(x['a'], int) and 0 <= x['a'] < len(x['o']) else []
+            topic_[i] = {w_.rstrip('s') for w_ in words(' '.join([x['q']] + true_)) if keep_(w_)}
+            wrongw_[i] = {w_.rstrip('s') for w_ in words(' '.join(y for y in x['o'] if y not in true_)) if keep_(w_)}
+        seen_ = {}
+        for i in topic_:
+            for w_ in topic_[i]:
+                seen_.setdefault(w_, set()).add(i + 1)
+        for i in wrongw_:
+            for w_ in wrongw_[i]:
+                if any(w_ in topic_[k] for k in topic_ if k != i):
+                    seen_.setdefault(w_, set()).add(i + 1)
         rep_ = (read_first([REPORT, REPORT_KEPT]) or {}).get('report') or {}
         core_ = {w_.rstrip('s') for w_ in words(json.dumps(rep_.get('interests') or [], ensure_ascii=False) + ' ' + ' '.join(
             r.get('finding') or '' for r in ((read_first([QUIZ_REVS]) or {}).get('revelations') or [])))}
