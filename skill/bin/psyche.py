@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 243
+RELEASE = 244
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -7439,7 +7439,8 @@ saturday sunday back still even ever every always never other another each both 
 going went gone getting got thanks thank love loved loving like liked feel feeling felt know knew want wanted need needed time times
 year years week weeks day days moment moments life world people friend friends thing things little good great best better nice happy
 amazing finally first last next today though although local full whole right left well quite pretty around yeah okay haha
-handle handles name names link links number email photo video post posts story stories caption reel reels self also'''.split())
+handle handles name names link links number email photo video post posts story stories caption reel reels self also
+try tried trying went go goes going ate eat eating visit visited visiting saw see seen get got gets work works working took take'''.split())
 
 
 QUIZ_PLACEHOLDER = re.compile(r'\[[A-Za-z ]{2,20}\]')
@@ -7487,7 +7488,7 @@ def quiz_shifts(top=5):
         since = sum(n for y, n in ys.items() if y in recent)
         if len(ys) >= max(3, -(-3 * len(years) // 4)):
             always.append((t, len(ys), 'in %d of their %d years' % (len(ys), len(years))))
-        if before >= 3 and not since:
+        if before >= 3 and not since and len([y for y in ys if y not in recent]) >= 2:      # a habit, not one trip (release 244)
             left.append((t, before, '%d posts %s to %s, none since' % (before, min(ys), max(ys))))
         if since >= 3 and not before:
             lately.append((t, since, '%d posts since %s, none before' % (since, min(ys))))
@@ -7851,20 +7852,27 @@ def quiz_plan(name):
     for it, already found and checked: the top terms, dated firsts, short captions of theirs, posts that name a place."""
     posts = _quiz_post_lines()
     clean = lambda t: not QUIZ_PLACEHOLDER.search(t) and not QUIZ_IDENT.search(t) and '"' not in t
-    tops = [{'term': t, 'posts': n} for t, n in quiz_mentions(12) if n >= 3][:2]
+    built_ = quiz_built(name)
+    # Release 244 (README "A plan that fits together"): the built questions' words are taken, so no slot asks about them.
+    taken = sorted({w_ for b in built_ if b['kind'] == 'numbers' for o_ in b['o'] for w_ in re.findall(r"[a-z]{3,}", o_.lower())} - {'to', 'am', 'pm'})
+    st5 = lambda t: {_quiz_fold(w_)[:5] for w_ in re.findall(r"[a-z]{3,}", t.lower())}
+    tk5 = set().union(*[st5(t) for t in taken]) if taken else set()
+    tops = [{'term': t, 'posts': n} for t, n in quiz_mentions(20) if n >= 3 and not (st5(t) & tk5)][:2]
     firsts = [{'post': d, 'quote': t[:140]} for d, t in posts if QUIZ_FIRSTS.search(t) and clean(t[:140])]
     caps = [{'post': d, 'quote': t} for d, t in posts if 15 <= len(t) <= 70 and clean(t)]
     places = [{'post': d, 'quote': t[:140]} for d, t in posts if re.search(r'(?<=[a-z,] )[A-Z][a-z]{3,}', t[:140]) and clean(t[:140])]
-    built = [{'kind': b['kind'], 'q': b['q'], 'o': b['o'] if b['kind'] != 'finale' else 'their character and its three closest'} for b in quiz_built(name)]
+    built = [{'kind': b['kind'], 'q': b['q'], 'o': b['o'] if b['kind'] != 'finale' else 'their character and its three closest'} for b in built_]
     slots = [dict(slot='top%d' % (i + 1), **t) for i, t in enumerate(tops)]
     if firsts:
         slots.append({'slot': 'year', 'choices': _spread(firsts, 10)})
     if caps:
         slots.append({'slot': 'caption', 'choices': _spread(caps, 8)})
-    if places:
+    # Four post slots at most, so with the built numbers question the quiz stays at five straight from their posts: the
+    # place stands in only for one that has no material.
+    if places and len(slots) < 4:
         slots.append({'slot': 'place', 'choices': _spread(places, 10)})
     slots.append({'slot': 'findings', 'count': '4 to 6', 'kinds': ['niche', 'fake', 'never', 'free']})
-    return {'built': built, 'slots': slots}
+    return {'built': built, 'taken': taken, 'slots': slots}
 
 
 def _quiz_years(y, now):
@@ -8061,7 +8069,7 @@ def quiz_grounded(items, total, facts, words):
                 probs.append('%s: "%s" isn\'t in their post on %s. quote is words from that post, as written.' % (label, quote, day))
             elif x['kind'] in ('year', 'place'):
                 stem5 = lambda t: {w_[:5] for w_ in cw(t)}
-                topic = stem5(x['q']) - stem5(' '.join(QUIZ_QWORDS)) - stem5('year city place visit visited where which when name') - stem5(str(kept.get('name') or ''))
+                topic = stem5(x['q']) - stem5(' '.join(QUIZ_QWORDS)) - stem5('year city place visit visited where which when name first time times finally trying tried start started') - stem5(str(kept.get('name') or ''))
                 said_ = stem5(quote + ' ' + (right if x['kind'] == 'place' else ''))
                 if topic and len(topic & said_) < 0.5 * len(topic):
                     probs.append('%s: the question says more than their post does ("%s"). Ask only what the post says they did, in its terms: a comment on someone else\'s news, pet or trip is never theirs.' % (label, quote))

@@ -5390,7 +5390,7 @@ print(json.dumps({'chars': sum(len(x) + 1 for x in out), 'n': len(out), 'years':
   fsq.writeFileSync(pathq.join(dir, 'digest', 'digest.md'), ['# Psyche digest', '## Posts and stories',
     ...Array.from({ length: 24 }, (_, i) => `${2019 + (i % 3 === 0 ? 2 : i % 2)}-0${1 + (i % 9)}-1${i % 9} ${i % 4 ? '21' : '08'}:15 Moment ${i}`),
     '2018-02-03 [post] First supper club night at mine', '2023-05-07 [post] Mile 20 and still smiling somehow', '2022-08-09 [story] Sunrise summit on Mount Batur in Bali',
-    '2023-03-01 [post] Long black, no sugar, after the run', '2021-04-12 [post] Day 100 of Portuguese lessons', '2022-08-20 [post] Birthday dinner, August again', '2022-04-03 [post] Another adopted sweetie at the shelter', '2023-06-02 [story] Long black before work, [name] came too', '2023-07-07 [post] Caves at dawn with [handle]', '2023-08-08 [post] Caves again, [handle] [handle]', '2024-01-09 [post] Long black on the pier',
+    '2023-03-01 [post] Long black, no sugar, after the run', '2021-04-12 [post] Day 100 of Portuguese lessons', '2022-08-20 [post] Birthday dinner, August again', '2022-04-03 [post] Another adopted sweetie at the shelter', '2024-11-24 [post] Finally trying out bachata!', '2023-06-02 [story] Long black before work, [name] came too', '2023-07-07 [post] Caves at dawn with [handle]', '2023-08-08 [post] Caves again, [handle] [handle]', '2024-01-09 [post] Long black on the pier',
     '## Comments', '2022-03-05 21:40 nice', '## Messages', ...Array.from({ length: 40 }, (_, i) => `2022-03-05 03:${10 + i} late message ${i}`),
     '## Interests', "### What they save (other people's posts: the latest 40 of 40)", 'hashtags: #trailrunning 9 · #coffee 4'].join('\n'));
   fsq.writeFileSync(pathq.join(dir, 'report.json'), JSON.stringify({ name: 'Jared Sia', report: { essence: { character: 'Sherlock', why: 'Notices.' }, summary: 'Plans.', interests: ['Running'], beliefs: [{ label: 'religious' }], wellness: { overall: 'x' }, patterns: [{ title: 'The planner', detail: 'Plans ahead', evidence: ['May 2025 message'] }] } }));
@@ -5512,6 +5512,7 @@ probs = {
   'finaleOne': bad(lambda b: b['questions'][11].update(o=['Sherlock'])),
   'exampleCopy': bad(lambda b: b['questions'][4]['o'].__setitem__(2, 'A silent disco on the roof')),
   'driveOwn': bad(lambda b: b['questions'][2]['o'].__setitem__(1, 'A careful planner, always')),
+  'bachata': bad(lambda b: b['questions'][0].update(q='In which year did Jared try bachata for the first time?', o=['2021', '2022', '2023', '2024'], a=3, source='post 2024-11-24', quote='Finally trying out bachata!')),
   'tooFeed': bad(lambda b: [x.update(about='feed') for x in b['questions'] if x['kind'] != 'finale']),
   'feedReveal': bad(lambda b: b['questions'][4].update(reveals='He jokes about the market when it falls')),
   'noAbout': bad(lambda b: b['questions'][4].pop('about')),
@@ -5549,9 +5550,10 @@ missed = m.quiz_missed()
 alt = os.path.join(sys.argv[1], 'digest', 'alt.md')
 open(alt, 'w').write(chr(10).join(['## Posts and stories'] + ['%d-03-0%d [post] Sunday swim, cold water' % (y, k) for y in range(2018, 2025) for k in (1, 2)]
   + ['2019-05-05 [post] Surfing at dawn', '2020-02-02 [post] Surfing again', '2020-07-07 [story] Surfing lesson, wiped out',
-     '2023-04-04 [post] Pottery wheel, first bowl', '2024-01-01 [post] Pottery class again', '2024-06-06 [story] Pottery glaze day', '## Comments']))
+     '2019-02-02 [post] Kayak at dawn', '2019-02-03 [post] Kayak again', '2019-02-04 [story] Kayak day three', '2023-04-04 [post] Pottery wheel, first bowl', '2024-01-01 [post] Pottery class again', '2024-06-06 [story] Pottery glaze day', '## Comments']))
 old_ = m.DIGEST; m.DIGEST = alt
 shifts = m.quiz_shifts()
+altPlan = m.quiz_plan('Jared')
 sq = lambda **kw: dict({'kind': 'numbers', 'q': 'What did Jared post about all the time, but quietly stopped?', 'o': ['Surfing at dawn', 'Rock climbing indoors', 'Jazz piano lessons', 'Chess in the park'], 'a': 0,
                         'shift': 'leftBehind', 'term': 'surfing', 'src': 'numbers howTheyChanged'}, **kw)
 shiftProbs = {'ok': m.quiz_shifted([sq()], 12), 'wrong': m.quiz_shifted([sq(term='pottery')], 12), 'notAnswer': m.quiz_shifted([sq(a=1)], 12),
@@ -5575,7 +5577,7 @@ open(os.path.join(sys.argv[1], 'slot.json'), 'w').write(json.dumps(slotQuiz))
 slotSaved = m.quiz_save('@' + os.path.join(sys.argv[1], 'slot.json'))
 slotOpened = m.e2e_open(sent[-1][1]['e2e']['box'], m.e2e_key('quiz', m.read_first([m.QUIZ_KEPT])['code'])) if slotSaved.get('saved') else None
 json.dump(rep_, open(m.REPORT, 'w'))
-print(json.dumps({'plan': plan, 'slotSaved': {k: v for k, v in slotSaved.items() if k != 'nextStep'}, 'slotKinds': slotOpened and [x.get('k') for x in slotOpened['questions']], 'slotOpened': slotOpened, 'shifts': shifts, 'shiftProbs': shiftProbs, 'task': task, 'taskKeys': sorted(t['report'].keys()), 'patterns': t['report'].get('patterns'), 'probs': {k: v.get('problems') for k, v in probs.items()}, 'soft': soft, 'saved': saved.get('saved'), 'facts': t.get('instagramInNumbers'),
+print(json.dumps({'altPlan': altPlan, 'plan': plan, 'slotSaved': {k: v for k, v in slotSaved.items() if k != 'nextStep'}, 'slotKinds': slotOpened and [x.get('k') for x in slotOpened['questions']], 'slotOpened': slotOpened, 'shifts': shifts, 'shiftProbs': shiftProbs, 'task': task, 'taskKeys': sorted(t['report'].keys()), 'patterns': t['report'].get('patterns'), 'probs': {k: v.get('problems') for k, v in probs.items()}, 'soft': soft, 'saved': saved.get('saved'), 'facts': t.get('instagramInNumbers'),
   'likeAll': sorted(m.QUIZ_LIKE) == sorted(m.QUIZ_LIKE) and len(m.QUIZ_LIKE) == 28 and all(len(v) == 3 and c not in v and all(x in m.QUIZ_LIKE for x in v) for c, v in m.QUIZ_LIKE.items()), 'pub': {k: v for k, v in pub.items() if k != 'nextStep'}, 'pubButtons': pub['nextStep']['buttons'], 'tool': tool, 'id': args['e2e']['id'] == m.e2e_key('quiz-id', code).hex(),
   'n': args['e2e']['n'], 'opened': opened, 'nxt': nxt, 'missed': missed, 'spread': spread, 'qlog': (m.read_first([m.QUIZ_LOG]) or {}).get('rows'), 'revProof': revProof, 'revOnePost': revOnePost, 'mentions': m.quiz_mentions(), 'noRevs': noRevs, 'revSaved': revSaved, 'revBad': revBad, 'draftGone': draftGone, 'straight': straight,
   'labels2': [m.known_label(x) and m.TAP_ROUTES.get(x) == r for x, r in (("Show my friends' scores for my pop quiz", 'quiz-results'), ('Generate fresh pop quiz', 'quiz'), ('Show my quiz results', 'quiz-results'), ('Make a new quiz', 'quiz'))],
@@ -5713,6 +5715,13 @@ print(json.dumps({'plan': plan, 'slotSaved': {k: v for k, v in slotSaved.items()
     qerr || JSON.stringify(Q && { plan: Q.plan && { built: Q.plan.built, slots: Q.plan.slots.map(x => [x.slot, x.term || (x.choices || []).length]) }, slotSaved: Q.slotSaved, slotKinds: Q.slotKinds }).slice(0, 1800));
   check('every app page\'s footer links PsycheAI to psycheai.io, beside Privacy',
     /<p class="foot"><a href="https:\/\/psycheai\.io">PsycheAI<\/a> · <a href="https:\/\/psycheai\.io\/muse-privacy">Privacy<\/a><\/p>/.test(require('../lib/theme.js').page('T', '<p>x</p>')));
+  check('a plan that fits together (release 244): the built numbers question\'s words are taken (plan.taken) and no top slot asks about them; something left behind is a habit of two years or more, never one trip; a year or place question may say "first", "time" or "trying" its post doesn\'t; the plan offers four post slots at most, the place standing in only for a missing one',
+    Q && Q.altPlan && Q.altPlan.taken.includes('surfing') && Q.altPlan.slots.filter(x => /^top/.test(x.slot)).every(x => !Q.altPlan.taken.some(t => x.term.includes(t))) &&
+      !JSON.stringify(Q.shifts.leftBehind || []).includes('kayak') && (Q.shifts.leftBehind || [])[0][0] === 'surfing' &&
+      !(Q.probs.bachata || []).some(p => /says more than their post does/.test(p)) &&
+      [Q.plan, Q.altPlan].every(pl => pl.slots.filter(x => /^(top|year|caption|place)/.test(x.slot)).length <= 4) &&
+      require('../lib/quizguide.js').spec.includes('plan.taken lists the words the built questions use'),
+    qerr || JSON.stringify(Q && { taken: Q.altPlan && Q.altPlan.taken, slots: Q.altPlan && Q.altPlan.slots.map(x => [x.slot, x.term]), left: Q.shifts && Q.shifts.leftBehind, bachata: Q.probs.bachata }).slice(0, 1500));
   check('the quiz page fits a phone (release 232): the score and streak share one row with the progress bar, and Next stays in view at the bottom of the screen',
     /<div class="q-hud"><span id="q-pts">⭐ 0<\/span><div id="q-steps" class="q-steps"><\/div><span id="q-streak">🔥 0<\/span><\/div>/.test(require('../lib/quizpage.js').page ? fsq.readFileSync(pathq.join(process.cwd(), 'lib', 'quizpage.js'), 'utf8') : '') &&
       /\.q-next\{position:sticky;bottom:12px/.test(require('../lib/quizpage.js').CSS) && /\.q-said:empty\{display:none\}/.test(require('../lib/quizpage.js').CSS));
