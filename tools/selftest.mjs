@@ -5728,6 +5728,8 @@ print(json.dumps({'factBuilt': factBuilt, 'lastQuiz': lastPlan.get('lastQuiz'), 
       (c => c && c.o[c.a] === 'Mile 20 and still smiling somehow' && c.q === 'Which of these did Jared actually post?')(Q.slotOpened.questions.find(x => x.k === 'caption')) &&
       require('../lib/quizguide.js').spec.length < 10000 && require('../lib/quizguide.js').spec.includes('Never read bin/psyche.py') && require('../lib/quizguide.js').spec.includes('## The slots'),
     qerr || JSON.stringify(Q && { plan: Q.plan && { built: Q.plan.built, slots: Q.plan.slots.map(x => [x.slot, x.term || (x.choices || []).length]) }, slotSaved: Q.slotSaved, slotKinds: Q.slotKinds }).slice(0, 1800));
+  check('the quiz page\'s "Your turn" box says where to get Muse, under its Copy button: psycheai.io/skill#get-muse',
+    /<button type="button" id="q-copy" class="q-cta">📋 Copy<\/button>\s*<p class="q-nomuse">No Muse yet\? <a href="https:\/\/psycheai\.io\/skill#get-muse" target="_blank" rel="noopener">How to get Muse<\/a><\/p>/.test(require('../lib/quizpage.js').page()));
   check('every app page\'s footer links PsycheAI to psycheai.io, beside Privacy',
     /<p class="foot"><a href="https:\/\/psycheai\.io">PsycheAI<\/a> · <a href="https:\/\/psycheai\.io\/muse-privacy">Privacy<\/a><\/p>/.test(require('../lib/theme.js').page('T', '<p>x</p>')));
   check('a plan that fits together (release 244): the built numbers question\'s words are taken (plan.taken) and no top slot asks about them; something left behind is a habit of two years or more, never one trip; a year or place question may say "first", "time" or "trying" its post doesn\'t; the plan offers four post slots at most, the place standing in only for a missing one',
