@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 244
+RELEASE = 245
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -7440,7 +7440,13 @@ going went gone getting got thanks thank love loved loving like liked feel feeli
 year years week weeks day days moment moments life world people friend friends thing things little good great best better nice happy
 amazing finally first last next today though although local full whole right left well quite pretty around yeah okay haha
 handle handles name names link links number email photo video post posts story stories caption reel reels self also
-try tried trying went go goes going ate eat eating visit visited visiting saw see seen get got gets work works working took take'''.split())
+try tried trying went go goes going ate eat eating visit visited visiting saw see seen get got gets work works working took take
+across since without against apparently known found look looks looking live lives land past through during until among within
+toward towards upon onto above below under again almost already maybe perhaps whilst whose whom else enough either neither
+fave faves version managed worth thank anyway literally actually basically definitely probably totally truly seriously
+someone something anything everything nothing everyone anyone nobody somewhere anywhere everywhere along beside besides
+around inside outside beyond behind ahead later soon early late hour hours minute minutes moment moments second seconds
+year years month months week weeks today tonight best better worst more less many much most least plenty'''.split())
 
 
 QUIZ_PLACEHOLDER = re.compile(r'\[[A-Za-z ]{2,20}\]')
@@ -7460,10 +7466,17 @@ def _post_terms():
         if not m:
             continue
         text_ = QUIZ_PLACEHOLDER.sub(' ', m.group(2))       # release 241: "[name]", "[handle]" are the digest's, never a topic
-        toks = [w for w in re.findall(r"[a-z][a-z'-]+", text_.lower()) if not QUIZ_IDENT.search(w)]
+        # Release 245 (README "Topics, not words"): a name of two capitalised words or more ("Hang En") is a name, never
+        # split into a topic ("hang"); contractions and filler words are never topics.
+        text_ = re.sub(r"\b[A-Z][\w'-]*(?:\s+[A-Z][\w'-]*)+", ' ', text_)
+        toks = [w for w in re.findall(r"[a-z][a-z'-]+", text_.lower()) if not QUIZ_IDENT.search(w) and "'" not in w and '\u2019' not in w]
         keep = [w if len(w) >= 4 and w not in QUIZ_STOP and w not in QUIZ_COMMON and w not in name_ else None for w in toks]
         terms = {w[:-1] if len(w) > 4 and w.endswith('s') and not w.endswith('ss') else w for w in keep if w}
-        terms |= {'%s %s' % (a, b) for a, b in zip(keep, keep[1:]) if a and b}
+        # Pairs only within a phrase (release 245: "swim, cold" was a topic).
+        for part_ in re.split(r'[,.;:!?()\u2014\u2013-]+', text_.lower()):
+            pk = [w if len(w) >= 4 and w not in QUIZ_STOP and w not in QUIZ_COMMON and w not in name_ else None
+                  for w in re.findall(r"[a-z][a-z']+", part_) if not QUIZ_IDENT.search(w) and "'" not in w]
+            terms |= {'%s %s' % (a, b) for a, b in zip(pk, pk[1:]) if a and b}
         out.append((m.group(1), terms))
     return out
 
@@ -7827,22 +7840,41 @@ def quiz_built(name):
                     'q': 'Which most closely describes what drives %s?' % name, 'o': [top[0]] + [l[0] for l in low], 'a': 0,
                     'reveals': '%s drives them more than anything' % top[0],
                     'fact': '%s is %s\'s strongest motivation of ten; %s ranks last.' % (top[0], name, low[-1][0])})
-    shifts = quiz_shifts()
-    left = [t for t, _ in shifts.get('leftBehind') or []]
-    still = [t for t, _ in (shifts.get('always') or []) + (shifts.get('lately') or []) if t not in left]
-    peak = quiz_facts().get('peakHours')
-    if left and len(still) >= 3:
-        why = dict(shifts['leftBehind']).get(left[0]) or ''
-        out.append({'kind': 'numbers', 'built': True, 'about': 'feed', 'source': 'numbers howTheyChanged', 'shift': 'leftBehind', 'term': left[0],
-                    'q': 'What did %s post about all the time, but quietly stopped?' % name, 'o': [left[0].capitalize()] + [t.capitalize() for t in still[:3]], 'a': 0,
-                    'fact': ('%s: %s.' % (left[0].capitalize(), why))[:150]})
+    # What they post about most (release 245, README "Topics, not words"): their top topic against three they also post
+    # about, each two-thirds as often or less, so all four are theirs and only a friend knows which is biggest.
+    st5 = lambda t: {_quiz_fold(w_)[:5] for w_ in re.findall(r"[a-z]{3,}", t.lower())}
+    most = quiz_mentions(40)
+    if most and most[0][1] >= 3:
+        t0, n0 = most[0]
+        rest, used = [], st5(t0)
+        for t, n in most[1:]:
+            if n <= n0 * 2 / 3 and n >= 2 and not (st5(t) & used):
+                rest.append(t)
+                used |= st5(t)
+            if len(rest) == 3:
+                break
+        if len(rest) == 3:
+            out.append({'kind': 'favourite', 'built': True, 'about': 'feed', 'source': 'numbers mostMentioned', 'top': t0,
+                        'q': 'Which of these does %s post about most?' % name, 'o': [t0.capitalize()] + [t.capitalize() for t in rest], 'a': 0,
+                        'fact': '%s comes up in %d of %s\'s posts, more than anything else.' % (t0.capitalize(), n0, name)})
+    # What they save most (release 245): what they keep from others says what they're drawn to but don't post; the top
+    # hashtag of their saves, ahead of the next, against three they save less. Else the hours they're most active.
+    facts_ = quiz_facts()
+    saves = [(t, int(n)) for t, n in re.findall(r'#([^\s(]+) \((\d+)\)', ' '.join((facts_.get('hashtagsOfWhatTheySaveAndLike') or {}).get('saves') or []))]
+    saves = [(t, n) for t, n in saves if re.fullmatch(r'[a-z][a-z0-9]{2,30}', t.lower())]
+    peak = facts_.get('peakHours')
+    if len(saves) >= 4 and saves[0][1] > saves[1][1]:
+        out.append({'kind': 'numbers', 'built': True, 'about': 'feed', 'source': 'numbers hashtagsOfWhatTheySaveAndLike',
+                    'q': 'Which of these fills %s\'s saved posts most?' % name, 'o': [t.capitalize() for t, _ in saves[:4]], 'a': 0,
+                    'fact': ('%s tops what %s saves from others, %d posts: what draws them in, even when they don\'t post it.' % (saves[0][0].capitalize(), name, saves[0][1]))[:150]})
     elif peak:
         m = re.match(r'(\d{1,2})(am|pm)', peak)
         h = (int(m.group(1)) % 12 + (12 if m.group(2) == 'pm' else 0)) if m else 0
         wins = ['%s to %s' % (_hour_label(h + d), _hour_label(h + d + 3)) for d in (0, 6, 12, 18)]
+        part = 'a morning person' if 5 <= h < 11 else 'an afternoon poster' if 11 <= h < 17 else 'an evening person' if 17 <= h < 22 else 'a night owl'
         out.append({'kind': 'numbers', 'built': True, 'about': 'feed', 'source': 'numbers peakHours',
                     'q': 'At what time of day is %s most active on Instagram?' % name, 'o': wins, 'a': 0,
-                    'fact': 'Most of %s\'s posts land between %s.' % (name, peak.replace(' to ', ' and '))})
+                    'fact': 'Most of %s\'s posts land between %s: %s, on Instagram at least.' % (name, peak.replace(' to ', ' and '), part)})
     out.append({'kind': 'finale', 'built': True, 'q': 'Which character did PsycheAI say %s is?' % name, 'o': ['-'], 'a': 0})
     return out
 
@@ -7854,7 +7886,7 @@ def quiz_plan(name):
     clean = lambda t: not QUIZ_PLACEHOLDER.search(t) and not QUIZ_IDENT.search(t) and '"' not in t
     built_ = quiz_built(name)
     # Release 244 (README "A plan that fits together"): the built questions' words are taken, so no slot asks about them.
-    taken = sorted({w_ for b in built_ if b['kind'] == 'numbers' for o_ in b['o'] for w_ in re.findall(r"[a-z]{3,}", o_.lower())} - {'to', 'am', 'pm'})
+    taken = sorted({w_ for b in built_ if b['kind'] in ('numbers', 'favourite') for o_ in b['o'] for w_ in re.findall(r"[a-z]{3,}", o_.lower())} - {'to', 'am', 'pm'})
     st5 = lambda t: {_quiz_fold(w_)[:5] for w_ in re.findall(r"[a-z]{3,}", t.lower())}
     tk5 = set().union(*[st5(t) for t in taken]) if taken else set()
     tops = [{'term': t, 'posts': n} for t, n in quiz_mentions(20) if n >= 3 and not (st5(t) & tk5)][:2]
@@ -7862,14 +7894,17 @@ def quiz_plan(name):
     caps = [{'post': d, 'quote': t} for d, t in posts if 15 <= len(t) <= 70 and clean(t)]
     places = [{'post': d, 'quote': t[:140]} for d, t in posts if re.search(r'(?<=[a-z,] )[A-Z][a-z]{3,}', t[:140]) and clean(t[:140])]
     built = [{'kind': b['kind'], 'q': b['q'], 'o': b['o'] if b['kind'] != 'finale' else 'their character and its three closest'} for b in built_]
-    slots = [dict(slot='top%d' % (i + 1), **t) for i, t in enumerate(tops)]
+    # Release 245: the top question is built when their posts allow it; a top slot is offered only when it isn't.
+    built_top = any(b['kind'] == 'favourite' for b in built_)
+    room = 5 - sum(1 for b in built_ if b.get('about') == 'feed')       # five straight from their posts, built ones counted
+    slots = [] if built_top else [dict(slot='top%d' % (i + 1), **t) for i, t in enumerate(tops[:1])]
     if firsts:
         slots.append({'slot': 'year', 'choices': _spread(firsts, 10)})
     if caps:
         slots.append({'slot': 'caption', 'choices': _spread(caps, 8)})
     # Four post slots at most, so with the built numbers question the quiz stays at five straight from their posts: the
     # place stands in only for one that has no material.
-    if places and len(slots) < 4:
+    if places and len(slots) < room:
         slots.append({'slot': 'place', 'choices': _spread(places, 10)})
     slots.append({'slot': 'findings', 'count': '4 to 6', 'kinds': ['niche', 'fake', 'never', 'free']})
     return {'built': built, 'taken': taken, 'slots': slots}
@@ -7967,7 +8002,7 @@ def quiz_tops(items, total):
             probs.append('%s: the answer ("%s") doesn\'t name its top ("%s"). The right option is the top thing itself.' % (label, right, t))
         if (x.get('src') or '').lower() != 'numbers mostmentioned':
             probs.append('%s: a top-of-something question stands on the count: source "numbers mostMentioned"' % label)
-    if tops < min(2, len(big)):
+    if tops < min(1, len(big)):
         probs.append('the quiz has %d question about the top of something; it needs %d: ask about the very top of their interests (what they post about most of a kind), with top naming its term in mostMentioned' % (tops, min(2, len(big))))
     return probs
 
@@ -8105,7 +8140,7 @@ def quiz_grounded(items, total, facts, words):
         elif how == 'saves' and not saves:
             probs.append('%s: there is nothing they save or like in the file to stand on.' % label)
         # Wrong options invented, never from their own posts (if they posted it, it may be true of them too).
-        if x['kind'] in QUIZ_FALSE:
+        if x['kind'] in QUIZ_FALSE and not x.get('built'):      # a built question's options are theirs on purpose
             for k, y in enumerate(x['o']):
                 if k == x['a'] or QUIZ_ALL.match(y):
                     continue
@@ -8255,25 +8290,39 @@ def quiz_save(raw):
         # Release 237 (README "Nothing twice, options included"): a topic in one question only, options included, and in two at
         # most when it is core to them (in their report's interests or a revelation's finding); words of three letters count
         # ("dog"), and a few words that are never a topic don't.
-        # Release 243 (README "A quiz plan, built from the data"): a question's topic is its question and right answer (all its
-        # options for spot the fake and never, which are true of them); a topic in two questions repeats, and so does a wrong
-        # option that takes up another question's topic. Two wrong options sharing a plain word ("rain", "dawn") don't.
+        # Release 245 (README "Topics, not words"): a question's topic is its question and right answer (all its options for
+        # spot the fake and never, which are true of them). Two questions repeat when their topics share a name, one of their
+        # counted topics, or two words ("dog shelter" and "dogs at a rescue shelter"); a wrong option repeats when it shares
+        # them with another question's topic. One plain shared word ("snow" in a summit and in snow monkeys) is no repeat.
         keep_ = lambda w_: len(w_.rstrip('s')) >= 3 and w_.rstrip('s') not in QUIZ_GENERIC and w_ not in QUIZ_STOP and w_.rstrip('s') not in QUIZ_STOP
-        topic_, wrongw_ = {}, {}
+        mm_ = {w_.rstrip('s') for t_, n_ in quiz_mentions(60) for w_ in t_.split(' ')}
+        names_ = lambda t: {w_.lower().rstrip('s') for w_ in re.findall(r"(?<![.!?]\s)(?<!^)\b[A-Z][a-z]{2,}", t)} - {n_.rstrip('s') for n_ in name_}
+        topic_, wrongw_, tnames_, wnames_ = {}, {}, {}, {}
         for i, x in enumerate(items):
             if x['kind'] == 'finale':
                 continue
             true_ = x['o'] if x['kind'] in ('fake', 'never') else [x['o'][x['a']]] if isinstance(x['a'], int) and 0 <= x['a'] < len(x['o']) else []
+            wrong_l = [y for y in x['o'] if y not in true_]
             topic_[i] = {w_.rstrip('s') for w_ in words(' '.join([x['q']] + true_)) if keep_(w_)}
-            wrongw_[i] = {w_.rstrip('s') for w_ in words(' '.join(y for y in x['o'] if y not in true_)) if keep_(w_)}
+            wrongw_[i] = {w_.rstrip('s') for w_ in words(' '.join(wrong_l)) if keep_(w_)}
+            tnames_[i] = set().union(*[names_(t) for t in [x['q']] + true_]) if true_ or x['q'] else set()
+            wnames_[i] = set().union(*[names_(t) for t in wrong_l]) if wrong_l else set()
         seen_ = {}
-        for i in topic_:
-            for w_ in topic_[i]:
-                seen_.setdefault(w_, set()).add(i + 1)
-        for i in wrongw_:
-            for w_ in wrongw_[i]:
-                if any(w_ in topic_[k] for k in topic_ if k != i):
-                    seen_.setdefault(w_, set()).add(i + 1)
+
+        def clash(a_, b_, an, bn):
+            shared = a_ & b_
+            if len(shared) >= 2:
+                return shared
+            return (shared & mm_) | (an & bn)
+        ks_ = sorted(topic_)
+        for p_, i in enumerate(ks_):
+            for k in ks_[p_ + 1:]:
+                for w_ in clash(topic_[i], topic_[k], tnames_[i], tnames_[k]):
+                    seen_.setdefault(w_, set()).update({i + 1, k + 1})
+            for k in ks_:
+                if k != i:
+                    for w_ in clash(wrongw_[i], topic_[k], wnames_[i], tnames_[k]):
+                        seen_.setdefault(w_, set()).update({i + 1, k + 1})
         rep_ = (read_first([REPORT, REPORT_KEPT]) or {}).get('report') or {}
         core_ = {w_.rstrip('s') for w_ in words(json.dumps(rep_.get('interests') or [], ensure_ascii=False) + ' ' + ' '.join(
             r.get('finding') or '' for r in ((read_first([QUIZ_REVS]) or {}).get('revelations') or [])))}
