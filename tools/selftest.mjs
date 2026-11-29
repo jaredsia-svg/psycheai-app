@@ -5590,6 +5590,8 @@ probs = {
   'fakeTwist': bad(lambda b: (b['questions'][5]['o'].__setitem__(b['questions'][5]['a'], 'Day 10 of Swedish lessons'), b['questions'][5].update(contradicts={'post': '2021-04-12', 'quote': 'Day 100 of Portuguese lessons'}))),
   'fakeTwistBad': bad(lambda b: (b['questions'][5]['o'].__setitem__(b['questions'][5]['a'], 'Day 10 of Swedish lessons'), b['questions'][5].update(contradicts={'post': '2021-04-12', 'quote': 'Day 10 of Swedish lessons'}))),
   'neverLoaded': bad(lambda b: b['questions'][3]['o'].__setitem__(b['questions'][3]['a'], 'Back a cause with no evidence it works')),
+  'fakeYear': bad(lambda b: b['questions'][5]['o'].__setitem__((b['questions'][5]['a'] + 1) % 4, 'He watched his first grand slam match in 2023')),
+  'neverMonth': bad(lambda b: b['questions'][3]['o'].__setitem__((b['questions'][3]['a'] + 1) % 4, 'Join a poker night in June with old friends')),
   'fakeNear': bad(lambda b: b['questions'][5]['o'].__setitem__(b['questions'][5]['a'], 'He ran a full marathon in Seoul')),
   'giveaway': bad(lambda b: b['questions'][8].update(q="What's Jared's favourite coffee find in Melbourne?", o=['The best flat white in Melbourne', 'The best iced latte in Seoul', 'The best espresso in Rome', 'The best cold brew in Austin'], a=0)),
 }
@@ -5784,6 +5786,10 @@ print(json.dumps({'likedQ': likedQ, 'likedFacts': {k: likedFacts.get(k) for k in
       (c => c && c.q === "Which of these is a caption from Jared's posts?" && c.o.every(y => /^\u201c.*\u201d$/.test(y)) && c.o[c.a] === '\u201cMile 20 and still smiling somehow\u201d')(Q.slotOpened && Q.slotOpened.questions.find(x => x.k === 'caption')) &&
       require('../lib/quizguide.js').spec.includes('The other three: never the two topics just below it; a lower one'),
     qerr || JSON.stringify(Q && { altTags: Q.altTags, alt2Tags: Q.alt2Tags, alt2Slots: Q.alt2Plan && Q.alt2Plan.slots.map(x => x.slot), counted: Q.counted, altTop: Q.altTop, bad: Q.altTopBad, low: Q.altTopLow, cap: Q.slotOpened && Q.slotOpened.questions.find(x => x.k === 'caption'), slotSaved: Q.slotSaved }).slice(0, 2000));
+  check('never a dates question (release 264): an option of spot the fake or never with a year or a month is refused, naming it, and the guide says a fake changes what, where or how, never when',
+    Q && (Q.probs.fakeYear || []).some(p => /"2023" makes it a question about dates/.test(p)) && (Q.probs.neverMonth || []).some(p => /"June" makes it a question about dates/.test(p)) &&
+      !(Q.probs.fakeYear || []).some(p => /"may"/.test(p)) && require('../lib/quizguide.js').spec.includes('(another place, thing or way; never a date)') && require('../lib/quizguide.js').spec.includes('No dates in any option.'),
+    qerr || JSON.stringify(Q && { fakeYear: Q.probs.fakeYear, neverMonth: Q.probs.neverMonth }).slice(0, 1200));
   check('a fake that can\'t be true (release 248): spot the fake\'s invented option sharing a key word with their posts or the true options (a full marathon beside a half) is refused, since they may have done it without posting; the guide says its fact never claims it didn\'t happen',
     Q && (Q.probs.fakeNear || []).some(p => /the fake \("He ran a full marathon in Seoul"\) is close to something true of them \("marathon", in "He ran a half marathon in the rain"\)/.test(p)) &&
       Q.saved === true && require('../lib/quizguide.js').spec.includes("Its fact says what their posts show, never that it didn't happen."),

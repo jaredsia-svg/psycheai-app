@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 263
+RELEASE = 264
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -7318,7 +7318,7 @@ def digest_lines_for(evidence, limit=3):
         lines = [l.rstrip('\n') for l in f if DATED.match(l)]
     out = []
     for item in evidence:
-        m = re.search(r'(january|february|march|april|may|june|july|august|september|october|november|december)\s+(\d{4})', str(item).lower())
+        m = re.search(r'(january|february|march|april|june|july|august|september|october|november|december)\s+(\d{4})', str(item).lower())
         stems = lambda t: {w[:4] for w in re.findall(r'[a-z]{4,}', t.lower())} - {'your', 'with', 'from', 'that', 'this', 'they', 'thei', 'abou', 'mess', 'post', 'stor', 'comm'}
         words = stems(str(item))
         best = None
@@ -8134,6 +8134,7 @@ QUIZ_GENERIC = set('time day week month year people friend thing place every fir
 QUIZ_HOURS = re.compile(r'(\d{1,2})\s*(am|pm)\s*(?:to|-|–|until)\s*(\d{1,2})\s*(am|pm)', re.I)
 QUIZ_LIKELY = re.compile(r"\b(most likely|more likely|likely to|probably|would most)\b", re.I)
 QUIZ_SOURCE = re.compile(r'^(post|report|numbers|saves)\b[\s:]*(.*)$', re.I)
+QUIZ_WHEN = re.compile(r"\b(19|20)\d\d\b|\b(january|february|march|april|june|july|august|september|october|november|december|jan|feb|apr|jun|jul|aug|sept|oct|nov|dec)\b|\blast (year|summer|winter|month)\b", re.I)
 QUIZ_LOADED = re.compile(r"\b(no|not|without|never|blindly|blind|careless(?:ly)?|lazy|lazily|ignor(?:e|es|ed|ing)|evidence|pointless|selfish(?:ly)?|rude(?:ly)?|reckless(?:ly)?|thoughtless(?:ly)?|cheat|lie|mindless(?:ly)?)\b", re.I)
 QUIZ_FALSE = ('favourite', 'niche', 'place', 'caption', 'free', 'drive')     # kinds whose wrong options must be false of them
 
@@ -8812,6 +8813,13 @@ def quiz_grounded(items, total, facts, words):
             if near:
                 near = (next((w_ for w_ in re.findall(r"[a-z]{4,}", x['o'][x['a']].lower()) if _quiz_fold(w_)[:5] == near[0]), near[0]), near[1])
                 probs.append('%s: the fake ("%s") is close to something true of them ("%s", in "%s"), so they may have done it without posting. The fake is far from anything they do, from another world.' % (label, x['o'][x['a']], near[0], near[1][:60]))
+        # Release 264 (README "Never a dates question"): spot the fake and never are about who they are, never when: an option
+        # with a year or a month turns them into guessing dates, and a fake twisted by its year has nothing to say about them.
+        if x['kind'] in ('fake', 'never'):
+            for k, y in enumerate(x['o']):
+                dt = QUIZ_WHEN.search(y)
+                if dt:
+                    probs.append('%s, option %d ("%s"): "%s" makes it a question about dates. Say what they did, where or how, never when; a fake changes the what, where or how of a post, never its date.' % (label, k + 1, y, dt.group(0)))
         # A never's answer is ordinary, never loaded (release 250): "with no evidence" or "blindly" gives it away.
         if x['kind'] == 'never' and isinstance(x['a'], int) and 0 <= x['a'] < len(x['o']) and QUIZ_LOADED.search(x['o'][x['a']]):
             probs.append('%s: the answer ("%s") says "%s", which gives it away. It is an ordinary thing most people would happily do, worded as plainly as the other three; only their values rule it out.' % (label, x['o'][x['a']], QUIZ_LOADED.search(x['o'][x['a']]).group(0)))
