@@ -5564,7 +5564,7 @@ open(alt2, 'w').write(open(alt).read().replace('hashtags: #funny 9 · #comedy 5 
 m.DIGEST = alt2
 alt2Tags, alt2Plan = m.quiz_saved_tags(), m.quiz_plan('Jared')
 altTop = m.quiz_expand([{'slot': 'top', 'o': ['Swimming in cold water', 'Competitive ballroom dance nights', 'Restoring vintage motorbikes', 'Collecting rare stamps'], 'term': 'water', 'a': 0}], 'Jared')[0]
-altTopBad = m.quiz_expand([{'slot': 'top', 'o': ['Water', 'Exploring the cave across the river', 'Kayak trips at dawn', 'Collecting rare stamps'], 'term': 'water', 'a': 0}], 'Jared')[0]
+altTopBad = m.quiz_expand([{'slot': 'top', 'o': ['Water', 'Swim club every Sunday', 'Kayak trips at dawn', 'Collecting rare stamps'], 'term': 'water', 'a': 0}], 'Jared')[0]
 altTopLow = m.quiz_expand([{'slot': 'top', 'o': ['Trips out on the kayak', 'Competitive ballroom dance nights', 'Restoring vintage motorbikes', 'Collecting rare stamps'], 'term': 'kayak', 'a': 0}], 'Jared')[0]
 pool_ = [('funny', 14), ('coffee', 6), ('hiking', 6), ('design', 3), ('pottery', 10)]
 cnt = lambda **kw: m.quiz_counted(dict({'o': ['Comedy skits and funny memes', 'Coffee at new cafes', 'Hiking trails at sunrise', 'Design books and small homes'], 'terms': ['funny', 'coffee', 'hiking', 'design'], 'a': 0}, **kw), pool_, 'slot saves')
@@ -5685,12 +5685,12 @@ print(json.dumps({'altTop': altTop, 'altTopBad': altTopBad.get('_probs'), 'altTo
       Q.counted.ok.length === 0 && Q.counted.bare.some(p => /"Funny" has 1 words\. Each option is a phrase of 3 to 7 words/.test(p)) &&
       Q.counted.close.some(p => /"pottery" \(10\) is too close to the answer "funny" \(14\)/.test(p)) && Q.counted.notIn.some(p => /"surfing" isn't in the plan's list/.test(p)) &&
       Q.counted.unnamed.some(p => /"Flat whites at new spots" doesn't name its term \("coffee"\)/.test(p)) && Q.counted.long.some(p => /much longer than the rest/.test(p)) &&
-      (f => f && f.q === 'Which of these does Jared post about most?' && f.kind === 'favourite' && f.top === 'water' && !f.counted && f.source === 'numbers mostMentioned' && JSON.stringify(f._probs) === '[]' && /^Water comes up in 15 of Jared's posts/.test(f.fact))(Q.altTop) &&
-      (Q.altTopBad || []).some(p => /"Water" has 1 words/.test(p)) && (Q.altTopBad || []).some(p => /the wrong option "Exploring the cave across the river" names "cave", a topic they post about too/.test(p)) &&
-      (Q.altTopBad || []).some(p => /the wrong option "Kayak trips at dawn" names "kayak"/.test(p)) && (Q.altTopLow || []).some(p => /"kayak" \(3\) isn't one of their three most counted topics/.test(p)) &&
+      (f => f && f.q === 'Which of these does Jared post about most?' && f.kind === 'favourite' && f.top === 'water' && f.counted && f.source === 'numbers mostMentioned' && JSON.stringify(f._probs) === '[]' && /^Water comes up in 15 of Jared's posts/.test(f.fact))(Q.altTop) &&
+      (Q.altTopBad || []).some(p => /"Water" has 1 words/.test(p)) && (Q.altTopBad || []).some(p => /the wrong option "Swim club every Sunday" names "swim" \(14\), too close to the answer "water" \(15\)/.test(p)) &&
+      !(Q.altTopBad || []).some(p => /Kayak/.test(p)) && (Q.altTopLow || []).some(p => /"kayak" \(3\) isn't one of their three most counted topics/.test(p)) &&
       !Q.plan.slots.some(x => x.slot === 'top') &&
       (c => c && c.q === "Which of these is a caption from Jared's posts?" && c.o.every(y => /^\u201c.*\u201d$/.test(y)) && c.o[c.a] === '\u201cMile 20 and still smiling somehow\u201d')(Q.slotOpened && Q.slotOpened.questions.find(x => x.k === 'caption')) &&
-      require('../lib/quizguide.js').spec.includes('The other three: vivid, clearly not them, naming none of its topics'),
+      require('../lib/quizguide.js').spec.includes('The other three: never the two topics just below it; a lower one'),
     qerr || JSON.stringify(Q && { altTags: Q.altTags, alt2Tags: Q.alt2Tags, alt2Slots: Q.alt2Plan && Q.alt2Plan.slots.map(x => x.slot), counted: Q.counted, altTop: Q.altTop, bad: Q.altTopBad, low: Q.altTopLow, cap: Q.slotOpened && Q.slotOpened.questions.find(x => x.k === 'caption'), slotSaved: Q.slotSaved }).slice(0, 2000));
   check('a fake that can\'t be true (release 248): spot the fake\'s invented option sharing a key word with their posts or the true options (a full marathon beside a half) is refused, since they may have done it without posting; the guide says its fact never claims it didn\'t happen',
     Q && (Q.probs.fakeNear || []).some(p => /the fake \("He ran a full marathon in Seoul"\) is close to something true of them \("marathon", in "He ran a half marathon in the rain"\)/.test(p)) &&

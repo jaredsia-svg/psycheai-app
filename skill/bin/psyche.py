@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 248
+RELEASE = 249
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -7901,14 +7901,28 @@ def quiz_top_vivid(x, pool, label):
         probs.append('%s: "%s" (%d) isn\'t one of their three most counted topics (%s). The answer is what they post about most: skip plain words, never pick a lesser one.' % (label, t, dict(pool)[t], ', '.join('%s (%d)' % tn for tn in ranked[:3])))
     if not (stem(t) & stem(o[a])) and flat(t)[:5] not in flat(o[a]):
         probs.append('%s: the answer ("%s") doesn\'t name its term ("%s")' % (label, o[a], t))
+    # Release 249 (README "Runners-up left out"): a wrong option never names the answer's two closest runners-up (the next
+    # two topics down the list) or anything counted over two-thirds of the answer; a topic ranked below them may be one.
+    names = [p_ for p_, n in ranked]
+    at = names.index(t)
+    close = set(names[:at] + names[at + 1:at + 3]) | {p_ for p_, n in pool if p_ != t and n > dict(pool)[t] * 2 / 3}
+    texts = [tx for ts in _quiz_posts().values() for tx in ts]
+    key_ = lambda tx: {_quiz_fold(w_)[:5] for w_ in re.findall(r"[a-z]{4,}", tx.lower()) if w_ not in QUIZ_STOP and w_ not in QUIZ_COMMON and w_ not in QUIZ_GENERIC}
     for k, y in enumerate(o):
         n_ = len(re.findall(r"[A-Za-z0-9'’-]+", y))
         if not 3 <= n_ <= 7:
             probs.append('%s: "%s" has %d words. Each option is a phrase of 3 to 7 words, never a bare word.' % (label, y, n_))
-        if k != a:
-            hit = next((p_ for p_, n in pool if stem(p_) & stem(y)), None)
-            if hit:
-                probs.append('%s: the wrong option "%s" names "%s", a topic they post about too. A wrong option is vivid and clearly not them.' % (label, y, hit))
+        if k == a:
+            continue
+        hits = [p_ for p_ in names if stem(p_) & stem(y)]
+        bad = next((p_ for p_ in hits if p_ in close or p_ == t), None)
+        if bad:
+            probs.append('%s: the wrong option "%s" names "%s" (%d), too close to the answer "%s" (%d). Leave out the two topics ranked just below it; one ranked lower, or something vivid and clearly not them, may be a wrong option.' % (label, y, bad, dict(pool)[bad], t, dict(pool)[t]))
+        elif not hits:
+            yk = key_(y)
+            post = next((tx for tx in texts if len(yk) >= 2 and len(yk & key_(tx)) >= 2), None)
+            if post:
+                probs.append('%s: the wrong option "%s" comes from their own posts ("%s"), so it may be true of them too. Use a topic ranked lower in the list, or something clearly not them.' % (label, y, post[:60]))
     others = [len(y) for k, y in enumerate(o) if k != a]
     if others and len(o[a]) > 1.4 * max(others):
         probs.append('%s: the answer ("%s") is much longer than the rest, which gives it away. Keep all four about as long.' % (label, o[a]))
@@ -8003,7 +8017,7 @@ def quiz_plan(name):
     mm = [{'term': t, 'posts': n} for t, n in quiz_mentions(40) if not (st5(t) & tk5)][:12]
     slots = []
     if quiz_top_ok(mm):
-        slots.append({'slot': 'top', 'topics': mm, 'how': 'term: the topic they post about most (one of the first three, never a plain word like night or bridge); the answer names it. The other three: vivid things clearly not them, naming none of these topics. Each option a phrase of 3 to 7 words.'})
+        slots.append({'slot': 'top', 'topics': mm, 'how': 'term: the topic they post about most (one of the first three, never a plain word like night or bridge); the answer names it. The other three: never the two topics ranked just below it; a topic ranked lower, or something vivid and clearly not them. Each option a phrase of 3 to 7 words.'})
     if quiz_saves_ok():
         slots.append({'slot': 'saves', 'tags': [{'tag': t, 'saves': n} for t, n in quiz_saved_tags()[:10]], 'how': 'Pick four real interests from tags, of different kinds, the answer counted most and each other two-thirds as often or less; write each as a phrase of 3 to 7 words naming its tag; terms lists the four tags in option order.'})
     if firsts:
@@ -8055,7 +8069,7 @@ def quiz_expand(xs, name):
             x['_probs'] = quiz_top_vivid(x, pool, 'slot top ("Which of these does %s post about most?")' % name)
             right = str(x.get('term') or '').lower()
             n_ = dict(pool).get(right, 0)
-            x = dict({'kind': 'favourite', 'about': 'feed', 'top': right, 'source': 'numbers mostMentioned',
+            x = dict({'kind': 'favourite', 'about': 'feed', 'top': right, 'source': 'numbers mostMentioned', 'counted': True,      # checked here
                       'q': 'Which of these does %s post about most?' % name}, **x)
             if not x.get('fact') and right:
                 x['fact'] = ('%s comes up in %d of %s\'s posts.' % (right.capitalize(), n_, name))[:150]
