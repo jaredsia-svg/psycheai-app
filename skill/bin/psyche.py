@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 250
+RELEASE = 251
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -7818,8 +7818,18 @@ def _quiz_ranked():
     out = []
     for m in _ls(_at(rep_, 'motivators', 'scores')):
         if isinstance(m, dict) and m.get('value') and isinstance(m.get('score'), (int, float)) and not isinstance(m.get('score'), bool):
-            out.append(((M.get(m['value']) or {}).get('label') or str(m['value']).replace('-', ' ').capitalize(), float(m['score'])))
+            label = (M.get(m['value']) or {}).get('label') or str(m['value']).replace('-', ' ').capitalize()
+            out.append((label, float(m['score']), QUIZ_DRIVE_PLAIN.get(m['value'], label)))
     return sorted(out, key=lambda x: -x[1])
+
+
+# Each motivation in plain words for the what-drives-them question (release 251, README "Motivations in plain words"):
+# "Self-direction" or "Conformity" means little to a friend.
+QUIZ_DRIVE_PLAIN = {'self-direction': 'Freedom to make their own choices', 'stimulation': 'Novelty, challenge and excitement',
+                    'hedonism': 'Pleasure and enjoying life', 'achievement': 'Succeeding and being recognised for it',
+                    'power': 'Status, influence and being in charge', 'security': 'Safety and a stable life',
+                    'conformity': 'Fitting in and following the rules', 'tradition': 'Respecting custom and heritage',
+                    'benevolence': 'Looking after the people close to them', 'universalism': 'Fairness and caring for the wider world'}
 
 
 def _spread(xs, k):
@@ -7978,9 +7988,9 @@ def quiz_built(name):
     if len(ranked) >= 6:
         top, low = ranked[0], ranked[-3:]
         out.append({'kind': 'drive', 'built': True, 'about': 'motivation', 'source': 'report motivators',
-                    'q': 'Which most closely describes what drives %s?' % name, 'o': [top[0]] + [l[0] for l in low], 'a': 0,
+                    'q': 'Which most closely describes what drives %s?' % name, 'o': [top[2]] + [l[2] for l in low], 'a': 0,
                     'reveals': '%s drives them more than anything' % top[0],
-                    'fact': '%s is %s\'s strongest motivation of ten; %s ranks last.' % (top[0], name, low[-1][0])})
+                    'fact': ('%s\'s strongest motivation of ten: %s (%s). Weakest: %s.' % (name, top[2].lower(), top[0].lower(), low[-1][2].lower()))[:150]})
     # Release 247 (README "Phrases, picked from the counts"): what they post about most and what they save most are slots
     # now: the counts are here, Muse picks four real interests from them and writes each as a phrase. Only when there are
     # no saves to ask about does PsycheAI build the hours they're most active.
@@ -8291,7 +8301,7 @@ def quiz_grounded(items, total, facts, words):
                     probs.append('%s: stands names the motivation or value each scene stands for, one per option, all different' % label)
                 elif not (stem(st_[x['a']]) & stem(json.dumps(part_, ensure_ascii=False))):
                     probs.append('%s: the right scene stands for "%s", which isn\'t in the report\'s %s. The right scene is the one for the motivation or value the report puts first.' % (label, st_[x['a']], what.split(' ')[0]))
-            elif not (stem(right) & stem(json.dumps(part_, ensure_ascii=False))):
+            elif not x.get('built') and not (stem(right) & stem(json.dumps(part_, ensure_ascii=False))):      # a built one is the report's top score
                 probs.append('%s: "%s" isn\'t in the report\'s %s. The answer is the motivation or value the report puts first there.' % (label, right, what.split(' ')[0]))
             if x['kind'] == 'rather' and st_ is None:
                 probs.append('%s: stands names the motivation or value each scene stands for, one per option, all different: a rather sets two of theirs against each other' % label)
@@ -8459,7 +8469,7 @@ def quiz_save(raw):
         given_ = []
         for b_ in items:
             if b_.get('built') and b_['kind'] != 'finale':
-                given_ += b_['o'] if b_['kind'] == 'drive' else [b_['o'][b_['a']]]
+                given_ += b_['o'] + [r_[0] for r_ in _quiz_ranked() if r_[2] in b_['o']] if b_['kind'] == 'drive' else [b_['o'][b_['a']]]
         for i, x in enumerate(items):
             if x.get('built') or x['kind'] == 'finale':
                 continue

@@ -5764,7 +5764,7 @@ print(json.dumps({'altTop': altTop, 'altTopBad': altTopBad.get('_probs'), 'altTo
       Q.slotSaved.saved === true && Q.slotSaved.n === 10 && Array.isArray(Q.slotKinds) &&
       ['year', 'caption', 'place', 'niche', 'fake', 'never', 'drive', 'numbers', 'finale'].every(k => Q.slotKinds.includes(k)) &&
       (y => y && JSON.stringify(y.o) === '["2016","2017","2018","2019"]' && y.o[y.a] === '2018')(Q.slotOpened.questions.find(x => x.k === 'year')) &&
-      (d => d && d.o[d.a] === 'Self-direction' && d.o.includes('Tradition') && d.q === 'Which most closely describes what drives Jared?')(Q.slotOpened.questions.find(x => x.k === 'drive')) &&
+      (d => d && d.o[d.a] === 'Freedom to make their own choices' && d.o.includes('Respecting custom and heritage') && d.o.includes('Fitting in and following the rules') && !d.o.includes('Self-direction') && /^Jared's strongest motivation of ten: freedom to make their own choices \(self-direction\)\. Weakest: respecting custom and heritage\.$/.test(d.f) && d.q === 'Which most closely describes what drives Jared?')(Q.slotOpened.questions.find(x => x.k === 'drive')) &&
       (c => c && c.o[c.a] === '\u201cMile 20 and still smiling somehow\u201d' && c.q === "Which of these is a caption from Jared's posts?")(Q.slotOpened.questions.find(x => x.k === 'caption')) &&
       require('../lib/quizguide.js').spec.length < 10000 && require('../lib/quizguide.js').spec.includes('Never read bin/psyche.py') && require('../lib/quizguide.js').spec.includes('## The slots'),
     qerr || JSON.stringify(Q && { plan: Q.plan && { built: Q.plan.built, slots: Q.plan.slots.map(x => [x.slot, (x.topics || x.choices || []).slice(0, 6)]) }, slotSaved: Q.slotSaved, slotKinds: Q.slotKinds }).slice(0, 1800));
