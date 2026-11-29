@@ -17,7 +17,7 @@ elif cmd == 'posts':
     n = 3 if kind.startswith('POST') else 2
     posts = [{'rank': j, 'post_id': '%s%d%d' % (kind[:2], page, j), 'post_created_at': t(page * 10 + j), 'username': 'mei.t', 'post_caption': '%s caption %d-%d about the trail with @kai.ng' % (kind[:4].lower(), page, j),
               'like_count': 10 * (page + 1) + j, 'comment_count': j, 'media_type': 'VIDEO' if j == 1 else 'IMAGE',
-              'post_url': 'https://www.instagram.com/stories/highlights/1787843817874887%d/?story_media_id=%d' % (j % 2, j) if kind.startswith('STORY') else 'https://www.instagram.com/p/X%d/' % j} for j in range(n)]
+              'post_url': 'https://www.instagram.com/stories/highlights/1787843817874887%d/?story_media_id=9000000%d' % (j % 2, j) if kind.startswith('STORY') else 'https://www.instagram.com/p/X%d/' % j} for j in range(n)]
     print(json.dumps({'format': 'social_posts_v1', 'count': n, 'posts': posts, 'next_cursor': str(page + 1), 'has_next_page': page < 2}))
 elif cmd == 'recently-commented-posts':
     print(json.dumps({'format': 'social_posts_v1', 'posts': [{'post_id': 'C1'}, {'post_id': 'C2'}], 'has_next_page': False}))
@@ -33,6 +33,14 @@ elif cmd in ('saved-posts', 'recently-liked-posts'):
                                                        'Adopted! Biscuit went home today after 40 days with us #dogrescue %d' % j),
                                  'author_info': {'username': 'psycheai.io' if s == 'L' and j == 3 else 'someone%d' % j, 'follower_count': 800 if j < 2 else 250000, 'is_verified': j == 4}} for j in range(5)],
                       'has_next_page': page < 1, 'end_cursor': str(page + 1), 'total_count': 86 if s == 'S' else 780}))
+elif cmd == 'own-stories-archive':
+    page = int(opt.get('--max-id', '0'))
+    if not os.environ.get('FAKE_ARCHIVE'):
+        print(json.dumps({'stories': [], 'next_max_id': None})); sys.exit(0)
+    sts = [{'id': '9000000%d' % j if page == 0 and j == 0 else 'A%d%d' % (page, j), 'created_at': 1600000000 + page * 86400 * 200 + j * 3600,
+            'source_record_created_at': {'user_local': '%d-03-0%d 21:1%d:00' % (2019 + page, j + 1, j), 'utc': '%d-03-0%dT13:1%d:00Z' % (2019 + page, j + 1, j)},
+            'unified_media': {'caption': '' if j == 2 else 'archived story %d-%d at the night market' % (page, j), 'media_type': 'VIDEO' if j == 1 else 'IMAGE', 'media_id': 'A%d%d' % (page, j)}} for j in range(3)]
+    print(json.dumps({'stories': sts, 'next_max_id': str(page + 1) if page < 1 else None}))
 elif cmd == 'saved-collections':
     print(json.dumps({'collections': [{'name': 'All posts', 'count': 86}, {'name': 'Saved', 'count': 86}, {'name': 'Lol', 'count': 11}, {'name': 'Dream home', 'media_count': 24}]}))
 elif cmd == 'media-understanding':

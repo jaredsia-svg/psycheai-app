@@ -2360,14 +2360,16 @@ def collecting():
     fakes = ${JSON.stringify(pathx.join(pathx.dirname(new URL(import.meta.url).pathname), 'fakeig'))}
     m.IG_CLI, m.IGM_CLI = os.path.join(fakes, 'instagram-cli'), os.path.join(fakes, 'instagram-messages-cli')
     out = []
-    for how in ('all', 'limited', 'no-messages', 'bad', 'again', 'small'):
+    for how in ('all', 'limited', 'no-messages', 'bad', 'again', 'small', 'archive'):
         d = tempfile.mkdtemp(); os.environ['FAKEIG_LOG'] = d + '/calls.log'; open(d + '/calls.log', 'w').close()
         m.ITEMS, m.META, m.DIGEST = d + '/work/items.jsonl', d + '/work/meta.json', d + '/digest/digest.md'
         if how == 'limited': os.environ['FAKE_429'] = 'thread'
         if how == 'small': os.environ['FAKE_MAX_FIRST'] = '50'
+        if how == 'archive': os.environ['FAKE_ARCHIVE'] = '1'
         r = m.collect('A1' if how == 'bad' else 'ACC1', with_messages=how != 'no-messages')
         os.environ.pop('FAKE_429', None)
         os.environ.pop('FAKE_MAX_FIRST', None)
+        os.environ.pop('FAKE_ARCHIVE', None)
         if how == 'again':
             os.remove(d + '/digest/.built'); r = m.collect('ACC1')
         out.append({'r': {k: r.get(k) for k in ('ok', 'problems', 'read', 'notes', 'stopped', 'rhythm')}, 'calls': open(d + '/calls.log').read().splitlines(),
@@ -2427,7 +2429,9 @@ print(json.dumps({'fine': m.answer_problems(fine),
      m.what_lands([{'kind': 'post', 't': m.datetime(2021 + i % 3, 5, 1 + i), 'text': 'trip %d' % i if i % 4 else '', 'likes': 10 * i, 'comments': i % 3, 'media': 'video' if i % 2 else 'image',
                     'highlight': 'h%d' % (1 + i % 2)} for i in range(8)], {'collections': [('Dream home', 24)], 'photos': {'tried': 20, 'labelled': 6, 'labels': {'beach': {'2021': 4, '2022': 2}}}}),
      [m.photo_target(n) for n in (3000, 9999, 10000, 19999, 20000)], [m.no_words(x) for x in ('🔥🔥 @kai.ng #tbt', '', 'Sunday swim', 'ok')],
-     m.read_photos(lambda *a: {'results': [{'narrative_summary': 'A beach at sunset'}]}, 'ACC1', [('s%d' % i, m.datetime(2020, 1, 1), 'story') for i in range(5)] + [('p%d' % i, m.datetime(2021, 1, 1), 'post') for i in range(5)], 3)]))(),
+     m.read_photos(lambda *a: {'results': [{'narrative_summary': 'A beach at sunset'}]}, 'ACC1', [('s%d' % i, m.datetime(2020, 1, 1), 'story') for i in range(5)] + [('p%d' % i, m.datetime(2021, 1, 1), 'post') for i in range(5)], 3),
+     (lambda calls: (m.read_photos(lambda *a: calls.append(a[-1]) or {}, 'ACC1', [('n1', m.datetime(2021, 1, 1), 'story'), ('n2', m.datetime(2021, 1, 1), 'post')], 6,
+                                   [(50, 'e1', m.datetime(2022, 1, 1)), (90, 'e2', m.datetime(2022, 1, 1)), (10, 'e3', m.datetime(2022, 1, 1))]), sorted(calls[:2]), calls[2:])[1:])([])]))(),
   'checks2': (lambda d: (os.makedirs(d + '/digest'), setattr(m, 'DIGEST', d + '/digest/digest.md'),
     open(d + '/digest/digest.md', 'w').write('# Psyche digest\\ncounts: 239 posts and stories · 15 conversations read (the busiest) · 1,212 own messages read\\n'),
     [m.sample_problems({'values': [{'evidence': '15 conversations across 2018 to 2026'}], 'attachment': {'derivedFrom': ['Fifteen conversations running from 2018']}, 'x': 'about 140 conversations'}),
@@ -2787,7 +2791,7 @@ print(json.dumps({'tiny': tiny, 'mid': mid, 'full': full, 'say': m.THIN_SAY, 'li
       /`python3 bin\/psyche\.py build-digest` picks the sample, keeps what each reply answers, takes out names, handles, links and numbers/.test(skillMd) && /Fetch what doesn't depend on anything else together, at once where Muse allows it/.test(skillMd),
       JSON.stringify(skillState.leaving && skillState.leaving.build && [skillState.leaving.build[0].problems, skillState.leaving.build[1].slice(0, 400), skillState.leaving.build[4]]).slice(0, 700));
     check('collect: a first read in one command, through Muse\'s own Instagram tools: posts, stories, comments, saved, interests and the busiest conversations (15 by score as the site\'s 10 and 5 spares, three at a time and beside the posts, 100 messages a page or 50 if refused, each to an even share first, then the room left to the busiest with more, never a cursor reused), names and handles out, no message kept as it came, every call stopped at a 429 (a failed call, never their data that happens to say 429), no messages call when they said no; SKILL.md runs it before reading by hand; read timings start at the last collect',
-      ((c) => Array.isArray(c) && c.length === 6 && c[0].calls.filter(x => / thread /.test(x)).every(x => / --first 100( |$)/.test(x)) && !c[0].r.notes && /^\d+ pages, 6 messages a page on average, 100 asked$/.test(c[0].r.read['conversation pages'] || '') && / 50 asked$/.test(c[5].r.read['conversation pages'] || '') &&
+      ((c) => Array.isArray(c) && c.length === 7 && c[0].calls.filter(x => / thread /.test(x)).every(x => / --first 100( |$)/.test(x)) && !c[0].r.notes && /^\d+ pages, 6 messages a page on average, 100 asked$/.test(c[0].r.read['conversation pages'] || '') && / 50 asked$/.test(c[5].r.read['conversation pages'] || '') &&
         c[5].r.ok === true && c[5].r.read.threads === 3 && c[5].r.read['own messages'] === c[0].r.read['own messages'] && /^conversations: 100 messages a page refused \(exit 2\), read 50 a page$/.test((c[5].r.notes || []).join('|')) &&
         c[5].calls.filter(x => / --first 100( |$)/.test(x)).length <= 3 && c[5].calls.some(x => / --first 50( |$)/.test(x)) &&
         c[0].r.ok === true && c[0].r.read.threads === 3 && c[0].r.read.posts === 9 && c[0].r.read.stories === 6 && c[0].r.read.comments === 2 &&
@@ -2816,12 +2820,16 @@ print(json.dumps({'tiny': tiny, 'mid': mid, 'full': full, 'say': m.THIN_SAY, 'li
   check('what lands, what they keep, what they set aside (release 254): collect keeps each post\'s likes, comments, media type and highlight (from its link, the ID never kept) and reads the collections they named in one call; the digest header gives the median likes, the most liked and most commented by date, media by year, the highlights by span and size, and named collections; photos are read on a sliding scale by how few words of their own they have (release 255: 30 under 10,000 characters, 15 under 20,000, then none), only posts with no words of their own (emoji and tags count as none), grid posts first, in parallel batches, as fixed labels with nothing about people',
     ((c, ph) => c && /^likes: median \d+ a post \(\d+ with counts\) · most liked: \d{4}-\d\d-\d\d \d+/m.test(c[0].digest) && /^media: photos \d+ \(/m.test(c[0].digest) &&
       /^highlights they keep on their profile: 2, \d+ stories · /m.test(c[0].digest) && /^collections they named, for what they save: Lol \(11\) · Dream home \(24\)$/m.test(c[0].digest) &&
-      !/1787843817874887|All posts|their posts without words/.test(c[0].digest) && c[0].calls.some(l => /^saved-collections /.test(l)) && !c[0].calls.some(l => /^media-understanding/.test(l)) &&
+      !/1787843817874887|9000000|All posts|woman|smiling/.test(c[0].digest) && c[0].calls.some(l => /^saved-collections /.test(l)) && c[0].calls.some(l => /^media-understanding/.test(l)) &&
+      /^their posts without words, as Instagram's image tool describes them \(labels only, \d+ of \d+ photos\): hiking \d+/m.test(c[0].digest) &&
+      // Release 256: the story archive, each line tagged, a story in a highlight counted once, an archived story without words a photo to label.
+      c[6] && c[6].calls.some(l => /^own-stories-archive --account-id ACC1 --max-id 1/.test(l)) && /^2019-03-02 21:11 \[story\] archived story 0-1 at the night market$/m.test(c[6].digest) &&
+      !/archived story 0-0/.test(c[6].digest) && /\[highlight\] stor caption/.test(c[6].digest) && /\[post\] post caption/.test(c[6].digest) && c[6].calls.some(l => /^media-understanding .*--media-ids A02/.test(l)) &&
       ph && JSON.stringify(ph[0]) === '["hiking","mountains","pets and animals"]' && JSON.stringify(ph[1]) === '[]' &&
       ph[2].tried === 25 && ph[2].labelled === 2 && JSON.stringify(Object.keys(ph[2].labels)) === '["beach"]' && JSON.stringify(ph[3]) === '[["Lol",11]]' &&
       ph[4].some(l => /^likes: median 40 a post \(8 with counts\) · most liked: 2022-05-08 70, 2021-05-07 60, 2023-05-06 50, 2022-05-05 40 \(no words\)/.test(l)) &&
       ph[4].some(l => /^highlights they keep on their profile: 2, 8 stories/.test(l)) && ph[4].some(l => /^their posts without words, as Instagram's image tool describes them \(labels only, 6 of 20 photos\): beach 6 \(2021 4, 2022 2\)$/.test(l)) &&
-      JSON.stringify(ph[5]) === '[30,30,15,15,0]' && JSON.stringify(ph[6]) === '[true,true,false,false]' && ph[7].tried === 10 && ph[7].labelled === 10)(skillState.leaving && skillState.leaving.collect, skillState.leaving && skillState.leaving.photos),
+      JSON.stringify(ph[8]) === '[["e1","e2"],["n2","n1"]]' && JSON.stringify(ph[5]) === '[30,30,15,15,0]' && JSON.stringify(ph[6]) === '[true,true,false,false]' && ph[7].tried === 10 && ph[7].labelled === 10)(skillState.leaving && skillState.leaving.collect, skillState.leaving && skillState.leaving.photos),
     JSON.stringify({ head: skillState.leaving && skillState.leaving.collect && skillState.leaving.collect[0].digest.split('## Posts')[0], ph: skillState.leaving && skillState.leaving.photos }).slice(0, 2000));
     check('conversations as psycheai.io takes them: the room shared by how much is in each, none over 15,000, what a short one leaves going to the ones with more',
       JSON.stringify(skillState.leaving && skillState.leaving.quotas) === '[[15000,15000,3000,2000,1000],[15000,15000],[8000,6000,4000]]' &&

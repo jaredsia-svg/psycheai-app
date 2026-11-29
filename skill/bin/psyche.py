@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 255
+RELEASE = 256
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -3085,7 +3085,7 @@ def what_lands(items, meta):
     out = []
     mid = lambda xs: sorted(xs)[len(xs) // 2] if xs else 0
     day = lambda x: x['t'].strftime('%Y-%m-%d')
-    posts = [x for x in items if x['kind'] in ('post', 'story') and isinstance(x.get('likes'), int)]
+    posts = [x for x in items if x['kind'] == 'post' and isinstance(x.get('likes'), int)]      # never stories: theirs are always 0
     if len(posts) >= 5:
         worded = lambda x: re.search(r'\w', str(x.get('text') or '')) is not None
         top = sorted(posts, key=lambda x: (-x['likes'], x['t']))[:5]
@@ -3170,8 +3170,17 @@ def build_digest(given=None, given_meta=None):
         words += 1
         # One kind of line for posts, reels, stories and highlights (README "Posts and stories, one kind"): which
         # request an item came back in isn't what it is, and the guide reads them all by their words and dates.
-        posts.append('%s %s' % (stamp(x), keep_ends(text) if len(text) > 1500 else text))
+        # Release 256 (README "The story archive, and what they kept"): each line says what it is when collect knew: a post,
+        # a story they kept in a highlight, or a story that disappeared. What they chose to keep weighs more.
+        tag = ' [%s]' % x['src'] if x.get('src') in ('post', 'highlight', 'story') else ''
+        posts.append('%s%s %s' % (stamp(x), tag, keep_ends(text) if len(text) > 1500 else text))
     all_posts = len(posts)
+    # Past the ceiling, stories that disappeared are thinned first (evenly across the years); posts and highlights only after.
+    gone = [l for l in posts if ' [story] ' in l[:30]]
+    kept_len = sum(len(l) + 1 for l in posts if l not in gone)
+    if gone and sum(len(l) + 1 for l in posts) > POSTS_MAX and kept_len < POSTS_MAX:
+        keep_gone = set(thin(gone, POSTS_MAX - kept_len))
+        posts = [l for l in posts if l not in gone or l in keep_gone]
     posts = thin(posts, POSTS_MAX)
     comments = thin(['%s %s' % (stamp(x), scrub(str(x.get('text') or ''))) for x in sorted((x for x in items if x['kind'] == 'comment'), key=lambda x: x['t'])
                      if re.search(r'\w', str(x.get('text') or ''))], COMMENTS_MAX)
@@ -3482,6 +3491,24 @@ def post_highlight(p):
     return None
 
 
+def highlight_story_id(p):
+    """The story's own ID in a highlight's link (?story_media_id=…), so the archive doesn't count it twice."""
+    for v in p.values():
+        m = re.search(r'story_media_id=(\d{5,30})', v) if isinstance(v, str) else None
+        if m:
+            return m.group(1)
+    return None
+
+
+def archive_stories(page):
+    """The stories in one page of their story archive, wherever the answer lists them."""
+    out = []
+    for v in (page.values() if isinstance(page, dict) else []):
+        if isinstance(v, list) and v and all(isinstance(x, dict) for x in v) and any('unified_media' in x or 'created_at' in x for x in v):
+            out += v
+    return out
+
+
 def find_all(v, key):
     """Every value under key, anywhere in a tool's answer."""
     out = []
@@ -3519,7 +3546,7 @@ def collections_of(got):
 # Release 255 (README "Photos on a sliding scale"): photos fill in where their own words are few. Their own words are the
 # characters of their posts, stories and comments; under 10,000, up to 30 photos are labelled; up to 20,000, 15; past
 # that, none. Only posts and stories with no words of their own (a caption of only emoji or @tags counts as none),
-# grid posts and reels first, then stories.
+# grid posts and reels first, then stories. Release 256: a third are their most liked and commented posts instead.
 PHOTO_SCALE = ((10000, 30), (20000, 15))
 
 
@@ -3559,11 +3586,14 @@ def photo_labels(text):
     return [lab for lab, rx in PHOTO_LABELS if re.search(rx, t)][:3]
 
 
-def read_photos(igc, account, photos, target=PHOTO_TARGET):
-    """Labels for their own posts without words, read in parallel batches until there are enough (release 254): grid
+def read_photos(igc, account, photos, target=PHOTO_TARGET, engaged=()):
+    """Labels for their own posts, read in parallel batches until there are enough (release 254). A third of them are
+    their most liked and commented grid posts, words or not (release 256); the rest have no words of their own: grid
     posts and reels first, then stories (release 255), and within each a few from every year first, so older years count."""
     out = {'tried': 0, 'labelled': 0, 'labels': {}}
-    order = []
+    top = [(pid, t) for _, pid, t in sorted(engaged, key=lambda e: -e[0])[:target // 3]]
+    order = list(top)
+    photos = [ph for ph in photos if ph[0] not in {pid for pid, _ in top}]
     for kind in ('post', 'story'):
         by_year = {}
         for ph in photos:
@@ -3601,7 +3631,7 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
         return {'ok': False, 'problems': ['--account-id must be their own user_fbid from instagram-cli accounts.']}
     m_account = str(messages_account or account).strip()
     items, notes, stopped = [], [], None
-    hl_ids, no_caption = {}, []
+    hl_ids, no_caption, engaged = {}, [], []
     meta = {'me': me or '', 'messages': bool(with_messages), 'counts': {}, 'interests': [], 'complete': [], 'sources': 'instagram'}
     read = {'posts': 0, 'stories': 0, 'comments': 0, 'threads': 0, 'own messages': 0}
 
@@ -3657,10 +3687,16 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                                         continue
                                     seen.add(pid)
                                     it_ = {'kind': kind, 'date': t.strftime('%Y-%m-%d %H:%M'), 'text': caption_of(p)}
+                                    # Release 256 (README "The story archive, and what they kept"): which of the three it is.
+                                    it_['src'] = 'post' if kind == 'post' else 'highlight' if post_highlight(p) else 'story'
+                                    if highlight_story_id(p):
+                                        seen.add(highlight_story_id(p))
                                     lk, cm, md, hl = post_count(p, 'like_count', 'likes_count', 'likes', 'num_likes'), post_count(p, 'comment_count', 'comments_count', 'comments', 'num_comments'), post_media(p), post_highlight(p)
-                                    if lk is not None:
+                                    # Release 256: likes and comments only on posts and reels; a story's always come back 0 (Instagram
+                                    # doesn't give them), and a reply to a story is a message, never a count.
+                                    if lk is not None and kind == 'post':
                                         it_['likes'] = lk
-                                    if cm is not None:
+                                    if cm is not None and kind == 'post':
                                         it_['comments'] = cm
                                     if md:
                                         it_['media'] = md
@@ -3669,6 +3705,8 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                                         it_['highlight'] = hl_ids[hl]
                                     if pid and no_words(caption_of(p)):
                                         no_caption.append((pid, t, kind))
+                                    if pid and kind == 'post' and lk is not None:
+                                        engaged.append((lk + (cm or 0), pid, t))
                                     items.append(it_)
                                     read[label] += 1
                                 if page.get('provider_error'):
@@ -3677,6 +3715,34 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                             note(label, err)
                         if not read[label]:
                             note(label, 'none on the account' if not got['returned'] else '%(returned)d returned, none with a time' % got)
+                # Their story archive (release 256, README "The story archive, and what they kept"): every story they posted,
+                # 20 a page, each kept once (a story already read in a highlight keeps its highlight). Stories that weren't
+                # kept in a highlight disappear from the live list after a day, so without this most of them were never read.
+                try:
+                    for page in pages(lambda after: igc(IG_CLI, 'own-stories-archive', '--account-id', account, *(('--max-id', after) if after else ())),
+                                      lambda p: p.get('next_max_id') or None, limit=80):
+                        for st in archive_stories(page):
+                            um = st.get('unified_media') if isinstance(st.get('unified_media'), dict) else {}
+                            sid = str(st.get('id') or um.get('media_id') or '')
+                            if sid and (sid in seen or str(um.get('media_id') or '') in seen):
+                                continue
+                            t = local_time(st.get('source_record_created_at') if isinstance(st.get('source_record_created_at'), dict) else None,
+                                           st.get('created_at') or um.get('created_at'))
+                            if not t:
+                                continue
+                            if sid:
+                                seen.add(sid)
+                            words = caption_of(um) or caption_of(st)
+                            it_ = {'kind': 'story', 'date': t.strftime('%Y-%m-%d %H:%M'), 'text': words, 'src': 'story'}
+                            md = post_media(um) or post_media((st.get('media') or [{}])[0] if isinstance(st.get('media'), list) and st.get('media') else {})
+                            if md:
+                                it_['media'] = md
+                            if sid and no_words(words):
+                                no_caption.append((sid, t, 'story'))
+                            items.append(it_)
+                            read['stories'] += 1
+                except RuntimeError as err:
+                    note('story archive', err)
                 # Their own comments: the posts they commented on, then their comments on those.
                 try:
                     commented = []
@@ -3741,9 +3807,9 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                     note('collections', err)
                 # Photos on a sliding scale (release 255): more where their own words are fewer.
                 want = photo_target(sum(len(str(x.get('text') or '')) for x in items if x['kind'] in ('post', 'story', 'comment') and not no_words(x.get('text'))))
-                if no_caption and want:
+                if (no_caption or engaged) and want:
                     try:
-                        meta['photos'] = read_photos(igc, account, no_caption, want)
+                        meta['photos'] = read_photos(igc, account, no_caption, want, engaged)
                     except RuntimeError as err:
                         note('photos', err)
         except RateLimited:
@@ -7600,6 +7666,23 @@ def _digest_header(prefix):
     return ''
 
 
+def _quiz_kept():
+    """Their posts and highlights as (date, text): what they chose to keep (release 256), not stories that disappeared."""
+    out = set()
+    for line in _digest_section('## Posts and stories').splitlines():
+        m = re.match(r'(\d{4}-\d{2}-\d{2})\s*(?:\d{1,2}:\d{2}\s*)?\[(post|highlight)\]\s*(.*)', line.strip())
+        if m and m.group(3).strip():
+            out.add((m.group(1), re.sub(r'\s+', ' ', m.group(3)).strip()))
+    return out
+
+
+def _kept_first(xs, k):
+    """k choices spread across the years, from their posts and highlights when they have enough, else from all (release 256)."""
+    kept = _quiz_kept()
+    mine = [x for x in xs if (x['post'], x['quote']) in kept or any(x['post'] == d and t.startswith(x['quote'][:40]) for d, t in kept)]
+    return _spread(mine if len(mine) >= k else xs, k)
+
+
 def _most_liked():
     """Their most liked posts from the digest header, as (date, likes, has words), most first (release 255)."""
     line = _digest_header('likes: ')
@@ -8310,13 +8393,13 @@ def quiz_plan(name):
     if quiz_saves_ok():
         slots.append({'slot': 'saves', 'tags': [{'tag': t, 'saves': n} for t, n in quiz_saved_tags()[:10]], 'how': 'Pick four real interests from tags, of different kinds, the answer counted most and each other two-thirds as often or less; write each as a phrase of 3 to 7 words naming its tag; terms lists the four tags in option order.'})
     if firsts:
-        slots.append({'slot': 'year', 'choices': _spread(firsts, 10)})
+        slots.append({'slot': 'year', 'choices': _kept_first(firsts, 10)})
     if caps:
-        slots.append({'slot': 'caption', 'choices': _spread(caps, 8)})
+        slots.append({'slot': 'caption', 'choices': _kept_first(caps, 8)})
     # Four post slots at most, so with the built numbers question the quiz stays at five straight from their posts: the
     # place stands in only for one that has no material.
     if places and len(slots) < room:
-        slots.append({'slot': 'place', 'choices': _spread(places, 10)})
+        slots.append({'slot': 'place', 'choices': _kept_first(places, 10)})
     slots.append({'slot': 'findings', 'count': '4 to 6', 'kinds': ['niche', 'fake', 'never', 'free']})
     # The last quiz's right answers (release 246, README "A fresh quiz, varied on purpose"), so a fresh one asks about
     # something else without reading old files.
