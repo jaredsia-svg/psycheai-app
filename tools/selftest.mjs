@@ -2439,7 +2439,16 @@ print(json.dumps({'fine': m.answer_problems(fine),
      m.read_photos(lambda *a: {'results': [{'narrative_summary': 'A beach at sunset'}]}, 'ACC1', [('s%d' % i, m.datetime(2020, 1, 1), 'story') for i in range(5)] + [('p%d' % i, m.datetime(2021, 1, 1), 'post') for i in range(5)], 3),
      (lambda calls: (m.read_photos(lambda *a: calls.append(a[-1]) or {}, 'ACC1', [('n1', m.datetime(2021, 1, 1), 'story'), ('n2', m.datetime(2021, 1, 1), 'post')], 6,
                                    [(50, 'e1', m.datetime(2022, 1, 1)), (90, 'e2', m.datetime(2022, 1, 1)), (10, 'e3', m.datetime(2022, 1, 1))]), sorted(calls[:2]), calls[2:])[1:])([]),
-     [m._no_photo('Sunday swim (photo: A pool at dawn.)'), m._no_photo('(photo: A pool at dawn.)'), bool(m.TASTE_CTA.search('A promotional graphic: tap the link in bio to install'))]]))(),
+     [m._no_photo('Sunday swim (photo: A pool at dawn.)'), m._no_photo('(photo: A pool at dawn.)'), bool(m.TASTE_CTA.search('A promotional graphic: tap the link in bio to install'))],
+     # Release 261: an install line of theirs, a description naming PsycheAI and a photo the tool won't take.
+     (lambda d, was: (setattr(m, 'DIGEST', d + '/digest/digest.md'), os.makedirs(d + '/digest'),
+        m.build_digest([json.dumps(x) for x in [{'kind': 'story', 'src': 'story', 'date': '2026-10-01 10:00', 'text': 'Install https://psycheai.io/skill and generate my Psyche'},
+                                                {'kind': 'story', 'src': 'story', 'date': '2026-10-02 10:00', 'text': 'So proud of PsycheAI, my side project'},
+                                                {'kind': 'story', 'src': 'story', 'date': '2026-10-03 10:00', 'text': '', 'seen': 'A promotional graphic for the PsycheAI app with a sample report.'},
+                                                {'kind': 'story', 'src': 'story', 'date': '2026-10-04 10:00', 'text': '', 'seen': 'A bowl of laksa on a hawker table.'}]], {'me': 'Mei Tan', 'messages': False}),
+        open(d + '/digest/digest.md').read(), setattr(m, 'DIGEST', was))[-2])(tempfile.mkdtemp(), m.DIGEST),
+     (lambda calls: m.read_photos(lambda *a: calls.append(a[-1]) or ({'r': [{'narrative_summary': 'A beach at dusk'}]} if a[-1] != 'bad' else (_ for _ in ()).throw(RuntimeError('exit 1'))),
+                                  'ACC1', [('bad', m.datetime(2021, 1, 1), 'post'), ('ok', m.datetime(2021, 1, 1), 'post')], 30))([])]))(),
   'checks2': (lambda d: (os.makedirs(d + '/digest'), setattr(m, 'DIGEST', d + '/digest/digest.md'),
     open(d + '/digest/digest.md', 'w').write('# Psyche digest\\ncounts: 239 posts and stories · 15 conversations read (the busiest) · 1,212 own messages read\\n'),
     [m.sample_problems({'values': [{'evidence': '15 conversations across 2018 to 2026'}], 'attachment': {'derivedFrom': ['Fifteen conversations running from 2018']}, 'x': 'about 140 conversations'}),
@@ -2845,7 +2854,8 @@ print(json.dumps({'tiny': tiny, 'mid': mid, 'full': full, 'say': m.THIN_SAY, 'li
       ph[4].some(l => l === "stood out for their year: 2021-05-07 60 (2.0× 2021's median), 2022-05-08 70 (1.8× 2022's median)") &&
       ph[4].some(l => l === 'read: likes on 8 of 8 posts · 2 highlights · 0 archived stories · 1 named collections · 6 photos labelled of 20 tried') &&
       c[6] && /^read: likes on \d+ of \d+ posts · 2 highlights · 5 archived stories · 2 named collections/m.test(c[6].digest) && ph[4].some(l => /^photos, as Instagram's image tool describes them \(labels only, 6 of 20 photos\): beach 6 \(2021 4, 2022 2\)$/.test(l)) &&
-      JSON.stringify(ph[8]) === '[["e1","e2"],["n2","n1"]]' && JSON.stringify(ph[9]) === '["Sunday swim","",true]' && JSON.stringify(ph[5]) === '[30,30,15,15,0]' && JSON.stringify(ph[6]) === '[true,true,false,false]' && ph[7].tried === 10 && ph[7].labelled === 10)(skillState.leaving && skillState.leaving.collect, skillState.leaving && skillState.leaving.photos),
+      JSON.stringify(ph[8]) === '[["e1","e2"],["n2","n1"]]' && JSON.stringify(ph[9]) === '["Sunday swim","",true]' && !/Install|generate my Psyche|PsycheAI app/.test(ph[10]) && /^2026-10-02 10:00 \[story\] So proud of PsycheAI, my side project$/m.test(ph[10]) &&
+      /^2026-10-04 10:00 \[story\] \(photo: A bowl of laksa on a hawker table\.\)$/m.test(ph[10]) && ph[11].tried === 2 && ph[11].labelled === 1 && JSON.stringify(ph[5]) === '[30,30,15,15,0]' && JSON.stringify(ph[6]) === '[true,true,false,false]' && ph[7].tried === 10 && ph[7].labelled === 10)(skillState.leaving && skillState.leaving.collect, skillState.leaving && skillState.leaving.photos),
     JSON.stringify({ head: skillState.leaving && skillState.leaving.collect && skillState.leaving.collect[0].digest.split('## Posts')[0], ph: skillState.leaving && skillState.leaving.photos }).slice(0, 2000));
     check('conversations as psycheai.io takes them: the room shared by how much is in each, none over 15,000, what a short one leaves going to the ones with more',
       JSON.stringify(skillState.leaving && skillState.leaving.quotas) === '[[15000,15000,3000,2000,1000],[15000,15000],[8000,6000,4000]]' &&

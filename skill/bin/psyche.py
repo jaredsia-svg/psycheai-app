@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 260
+RELEASE = 261
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -3083,6 +3083,9 @@ def thin(lines, cap):
     return [lines[int(k * step)] for k in range(keep)]
 
 
+PSYCHE_INSTALL = re.compile(r'(psycheai\.io|\[link\]).{0,80}(generate|make|sync|my psyche|quiz)|\binstall\b.{0,80}(psyche|\[link\]|skill)|generate my psyche', re.I)
+
+
 def what_lands(items, meta):
     """The digest's header lines on what lands, what they keep and what they set aside (release 254, README "What lands,
     what they keep, what they set aside"): counts and dates only, each date one of their own posts or stories, so the read
@@ -3191,11 +3194,15 @@ def build_digest(given=None, given_meta=None):
     no_words = {}
     for x in sorted((x for x in items if x['kind'] in ('post', 'story')), key=lambda x: x['t']):
         text = scrub(str(x.get('text') or ''))
+        # Release 261 (README "Nothing that reads as an install line"): their own post about PsycheAI that carries its install
+        # line counts for its date only: an install line in the digest is what Muse's safety check stops on.
+        if PSYCHE_INSTALL.search(text):
+            text = ''
         own = re.search(r'\w', re.sub(r'\[(handle|link|email|number|name)\]', '', text)) is not None
         # Release 260 (README "Instagram's descriptions, kept"): what Instagram's image tool says a picture shows is kept
         # as part of its line, "(photo: …)", names out and never one with a call to action; never their own words.
         said_ = re.sub(r'\s+', ' ', str(x.get('seen') or '')).strip()
-        if said_ and not TASTE_CTA.search(said_):
+        if said_ and not TASTE_CTA.search(said_) and not re.search(r'psyche\s*ai', said_, re.I):
             text = (text + ' ' if own else '') + '(photo: %s)' % scrub(said_)
         # Only tags ("[handle] [handle]") is a story without words: nothing of theirs to read.
         if not own and not text.startswith('(photo: '):
@@ -3662,7 +3669,13 @@ def read_photos(igc, account, photos, target=PHOTO_TARGET, engaged=()):
         if not batch or out['labelled'] >= target:
             break
         with ThreadPoolExecutor(max_workers=PHOTO_BATCH) as pool:
-            got = list(pool.map(lambda pt: (pt, igc(IG_CLI, 'media-understanding', '--account-id', account, '--media-ids', pt[0])), batch))
+            def one(pt):
+                # Release 261: a photo the tool won't describe is tried, never the end of the rest (a rate limit still stops it all).
+                try:
+                    return pt, igc(IG_CLI, 'media-understanding', '--account-id', account, '--media-ids', pt[0])
+                except RuntimeError:
+                    return pt, {}
+            got = list(pool.map(one, batch))
         for (pid, t), ans in got:
             out['tried'] += 1
             said_ = re.sub(r'\s+', ' ', ' '.join(str(x) for x in find_all(ans, 'narrative_summary') if isinstance(x, str))).strip()
@@ -3809,6 +3822,8 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                         note('story archive', err)
                     except RateLimited:
                         halt.set()
+                    except Exception as err:       # release 261: never a silent end to the archive
+                        note('story archive', 'stopped: ' + type(err).__name__)
 
                 arch = threading.Thread(target=archive)
                 arch.start()
