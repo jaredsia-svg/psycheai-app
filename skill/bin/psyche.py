@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 256
+RELEASE = 257
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -3102,11 +3102,11 @@ def what_lands(items, meta):
             out.append('most comments: ' + ', '.join('%s %d%s' % (day(x), x['comments'], '' if worded(x) else ' (no words)') for x in sorted(cm, key=lambda x: (-x['comments'], x['t']))[:5]))
     media = {}
     for x in items:
-        if x['kind'] in ('post', 'story') and x.get('media') in ('image', 'video', 'carousel'):
+        if x['kind'] == 'post' and x.get('media') in ('image', 'video', 'carousel'):      # release 257: posts and reels only, never stories
             media.setdefault(x['media'], {}).setdefault(x['t'].year, 0)
             media[x['media']][x['t'].year] += 1
     if media:
-        out.append('media: ' + ' · '.join('%s %d (%s)' % ({'image': 'photos', 'video': 'videos', 'carousel': 'carousels'}[k], sum(v.values()),
+        out.append('media of their posts: ' + ' · '.join('%s %d (%s)' % ({'image': 'photos', 'video': 'videos', 'carousel': 'carousels'}[k], sum(v.values()),
                                                          ', '.join('%d %d' % (y, n) for y, n in sorted(v.items()))) for k, v in sorted(media.items(), key=lambda kv: -sum(kv[1].values()))))
     hls = {}
     for x in items:
@@ -3123,8 +3123,8 @@ def what_lands(items, meta):
     ph = meta.get('photos') if isinstance(meta.get('photos'), dict) else None
     if ph and ph.get('labels'):
         labs = sorted(ph['labels'].items(), key=lambda kv: -sum(kv[1].values()))
-        out.append('their posts without words, as Instagram\'s image tool describes them (labels only, %d of %d photos): %s' % (
-            ph.get('labelled', 0), ph.get('tried', 0), ' · '.join('%s %d (%s)' % (k, sum(v.values()), ', '.join('%s %d' % (y, n) for y, n in sorted(v.items()))) for k, v in labs)))
+        out.append('photos, as Instagram\'s image tool describes them (labels only, %d of %d photos%s): %s' % (
+            ph.get('labelled', 0), ph.get('tried', 0), ', and %d stories Instagram had described' % ph['described'] if ph.get('described') else '', ' · '.join('%s %d (%s)' % (k, sum(v.values()), ', '.join('%s %d' % (y, n) for y, n in sorted(v.items()))) for k, v in labs)))
     return out
 
 
@@ -3631,7 +3631,7 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
         return {'ok': False, 'problems': ['--account-id must be their own user_fbid from instagram-cli accounts.']}
     m_account = str(messages_account or account).strip()
     items, notes, stopped = [], [], None
-    hl_ids, no_caption, engaged = {}, [], []
+    hl_ids, no_caption, engaged, described = {}, [], [], []
     meta = {'me': me or '', 'messages': bool(with_messages), 'counts': {}, 'interests': [], 'complete': [], 'sources': 'instagram'}
     read = {'posts': 0, 'stories': 0, 'comments': 0, 'threads': 0, 'own messages': 0}
 
@@ -3718,31 +3718,44 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                 # Their story archive (release 256, README "The story archive, and what they kept"): every story they posted,
                 # 20 a page, each kept once (a story already read in a highlight keeps its highlight). Stories that weren't
                 # kept in a highlight disappear from the live list after a day, so without this most of them were never read.
-                try:
-                    for page in pages(lambda after: igc(IG_CLI, 'own-stories-archive', '--account-id', account, *(('--max-id', after) if after else ())),
-                                      lambda p: p.get('next_max_id') or None, limit=80):
-                        for st in archive_stories(page):
-                            um = st.get('unified_media') if isinstance(st.get('unified_media'), dict) else {}
-                            sid = str(st.get('id') or um.get('media_id') or '')
-                            if sid and (sid in seen or str(um.get('media_id') or '') in seen):
-                                continue
-                            t = local_time(st.get('source_record_created_at') if isinstance(st.get('source_record_created_at'), dict) else None,
-                                           st.get('created_at') or um.get('created_at'))
-                            if not t:
-                                continue
-                            if sid:
-                                seen.add(sid)
-                            words = caption_of(um) or caption_of(st)
-                            it_ = {'kind': 'story', 'date': t.strftime('%Y-%m-%d %H:%M'), 'text': words, 'src': 'story'}
-                            md = post_media(um) or post_media((st.get('media') or [{}])[0] if isinstance(st.get('media'), list) and st.get('media') else {})
-                            if md:
-                                it_['media'] = md
-                            if sid and no_words(words):
-                                no_caption.append((sid, t, 'story'))
-                            items.append(it_)
-                            read['stories'] += 1
-                except RuntimeError as err:
-                    note('story archive', err)
+                # Release 257 (README "Free labels, and the archive beside the rest"): read in a thread of its own, beside the
+                # comments, saves and collections, since its pages can only come one after another; and a story without words
+                # that Instagram already describes (understanding.core_insight) is labelled from that, with no call.
+                def archive():
+                    try:
+                        for page in pages(lambda after: igc(IG_CLI, 'own-stories-archive', '--account-id', account, *(('--max-id', after) if after else ())),
+                                          lambda p: p.get('next_max_id') or None, limit=80):
+                            for st in archive_stories(page):
+                                um = st.get('unified_media') if isinstance(st.get('unified_media'), dict) else {}
+                                sid = str(st.get('id') or um.get('media_id') or '')
+                                if sid and (sid in seen or str(um.get('media_id') or '') in seen):
+                                    continue
+                                t = local_time(st.get('source_record_created_at') if isinstance(st.get('source_record_created_at'), dict) else None,
+                                               st.get('created_at') or um.get('created_at'))
+                                if not t:
+                                    continue
+                                if sid:
+                                    seen.add(sid)
+                                words = caption_of(um) or caption_of(st)
+                                it_ = {'kind': 'story', 'date': t.strftime('%Y-%m-%d %H:%M'), 'text': words, 'src': 'story'}
+                                md = post_media(um) or post_media((st.get('media') or [{}])[0] if isinstance(st.get('media'), list) and st.get('media') else {})
+                                if md:
+                                    it_['media'] = md
+                                if no_words(words):
+                                    seen_by_ig = ' '.join(str(x) for x in find_all(um.get('understanding'), 'core_insight') if isinstance(x, str))
+                                    if seen_by_ig.strip():
+                                        described.append((t, seen_by_ig))
+                                    elif sid:
+                                        no_caption.append((sid, t, 'story'))
+                                items.append(it_)
+                                read['stories'] += 1
+                    except RuntimeError as err:
+                        note('story archive', err)
+                    except RateLimited:
+                        halt.set()
+
+                arch = threading.Thread(target=archive)
+                arch.start()
                 # Their own comments: the posts they commented on, then their comments on those.
                 try:
                     commented = []
@@ -3805,13 +3818,24 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                     meta['collections'] = collections_of(igc(IG_CLI, 'saved-collections', '--account-id', account))
                 except RuntimeError as err:
                     note('collections', err)
+                arch.join()
                 # Photos on a sliding scale (release 255): more where their own words are fewer.
                 want = photo_target(sum(len(str(x.get('text') or '')) for x in items if x['kind'] in ('post', 'story', 'comment') and not no_words(x.get('text'))))
-                if (no_caption or engaged) and want:
+                if (no_caption or engaged or described) and want:
                     try:
                         meta['photos'] = read_photos(igc, account, no_caption, want, engaged)
                     except RuntimeError as err:
                         note('photos', err)
+                    # Free labels (release 257): stories Instagram already described, on top of the photos read above.
+                    ph_ = meta.setdefault('photos', {'tried': 0, 'labelled': 0, 'labels': {}})
+                    ph_['described'] = 0
+                    for t_, words_ in described:
+                        labs = photo_labels(words_)
+                        if labs:
+                            ph_['described'] += 1
+                            for lab in labs:
+                                ph_['labels'].setdefault(lab, {})
+                                ph_['labels'][lab][str(t_.year)] = ph_['labels'][lab].get(str(t_.year), 0) + 1
         except RateLimited:
             halt.set()
 
@@ -7754,7 +7778,7 @@ def quiz_facts():
     if liked:
         facts['mostLiked'] = ['%s (%d likes)' % (d, n) for d, n in liked]
     for key, prefix in (('highlights', 'highlights they keep on their profile: '), ('collectionsTheyNamed', 'collections they named, for what they save: '),
-                        ('photosWithoutWords', 'their posts without words, as Instagram\'s image tool describes them ')):
+                        ('photoLabels', 'photos, as Instagram\'s image tool describes them ')):
         v = _digest_header(prefix)
         if v:
             facts[key] = v[:400]

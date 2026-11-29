@@ -39,7 +39,8 @@ elif cmd == 'own-stories-archive':
         print(json.dumps({'stories': [], 'next_max_id': None})); sys.exit(0)
     sts = [{'id': '9000000%d' % j if page == 0 and j == 0 else 'A%d%d' % (page, j), 'created_at': 1600000000 + page * 86400 * 200 + j * 3600,
             'source_record_created_at': {'user_local': '%d-03-0%d 21:1%d:00' % (2019 + page, j + 1, j), 'utc': '%d-03-0%dT13:1%d:00Z' % (2019 + page, j + 1, j)},
-            'unified_media': {'caption': '' if j == 2 else 'archived story %d-%d at the night market' % (page, j), 'media_type': 'VIDEO' if j == 1 else 'IMAGE', 'media_id': 'A%d%d' % (page, j)}} for j in range(3)]
+            'unified_media': {'caption': '' if j == 2 else 'archived story %d-%d at the night market' % (page, j), 'media_type': 'VIDEO' if j == 1 else 'IMAGE', 'media_id': 'A%d%d' % (page, j),
+                              'understanding': {'core_insight': 'A close-up of a cocktail on a bar counter, a woman smiling behind it.' if j == 2 and page == 0 else '', 'narrative': ''}}} for j in range(3)]
     print(json.dumps({'stories': sts, 'next_max_id': str(page + 1) if page < 1 else None}))
 elif cmd == 'saved-collections':
     print(json.dumps({'collections': [{'name': 'All posts', 'count': 86}, {'name': 'Saved', 'count': 86}, {'name': 'Lol', 'count': 11}, {'name': 'Dream home', 'media_count': 24}]}))
