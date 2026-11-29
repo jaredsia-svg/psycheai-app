@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 257
+RELEASE = 258
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -1745,7 +1745,9 @@ def saved(out):
 # plan's shares, kept instead of the raw pulls. Muse writes it; this checks it.
 
 DIGEST_LIMITS = {
-    'normal': {'total': 275000, 'Messages': 115000, 'Context': 60000, 'Interests': 16000, 'Comments': 16000},
+    # Release 258: the Instagram read stops at 110,000 (DIGEST_TOTAL); chats and Facebook they add go in the same file, so
+    # the check leaves room for them.
+    'normal': {'total': 200000, 'Messages': 115000, 'Context': 60000, 'Interests': 16000, 'Comments': 16000},
     'deep': {'total': 1050000, 'Messages': 450000, 'Context': 220000, 'Interests': 31000, 'Comments': 41000},
 }
 SECTIONS = ['Posts and stories', 'Comments', 'Messages', 'Interests']
@@ -1766,11 +1768,10 @@ SHORT = 0.7                 # under this share of a target is a problem, not roo
 
 
 def targets(reads, messages_in):
-    k = max(0, reads - 1)
-    posts = min(85000, 35000 + 15000 * k)
-    top, rest = min(16000, 9000 + 2500 * k), min(6500, 2300 + 1500 * k)
-    if not messages_in:
-        posts = min(195000, 80000 + 40000 * k)
+    # Release 258 (README "One budget, 110,000 characters"): one budget for every read, first or later: posts and stories
+    # 40,000; the 4 busiest conversations 8,000 each and the next 6 2,000 each (44,000 of their own words).
+    posts = 40000
+    top, rest = 8000, 2000
     # Conversations as psycheai.io's digest takes them (README "Conversations as the site reads them"):
     # the 10 busiest, up to 5 more when those run short, the room shared by how much is in each,
     # none over `cap`, and room a short one leaves going to the ones with more.
@@ -3008,7 +3009,11 @@ def pinned_guide():
 # writes digest/digest.md and checks it, so Muse never writes the digest by hand.
 ITEMS = os.path.join(WORK, 'items.jsonl')
 META = os.path.join(WORK, 'meta.json')
-POSTS_MAX, COMMENTS_MAX, MESSAGES_MAX, THREADS_MAX = 85000, 15000, 115000, 30
+# Release 258 (README "One budget, 110,000 characters"): the same on every read. The whole digest at most 110,000
+# characters: posts and stories at least 40,000, comments 10,000, their own messages 44,000 and what those answer 11,000;
+# room messages and comments leave goes to posts and stories (never the other way), within the 110,000.
+DIGEST_TOTAL, POSTS_FLOOR, COMMENTS_MAX, MESSAGES_MAX, CONTEXT_MAX, THREADS_MAX = 110000, 40000, 10000, 44000, 11000, 30
+POSTS_MAX = DIGEST_TOTAL       # never reached: what the rest leaves, within the whole
 
 
 def when(value):
@@ -3175,13 +3180,6 @@ def build_digest(given=None, given_meta=None):
         tag = ' [%s]' % x['src'] if x.get('src') in ('post', 'highlight', 'story') else ''
         posts.append('%s%s %s' % (stamp(x), tag, keep_ends(text) if len(text) > 1500 else text))
     all_posts = len(posts)
-    # Past the ceiling, stories that disappeared are thinned first (evenly across the years); posts and highlights only after.
-    gone = [l for l in posts if ' [story] ' in l[:30]]
-    kept_len = sum(len(l) + 1 for l in posts if l not in gone)
-    if gone and sum(len(l) + 1 for l in posts) > POSTS_MAX and kept_len < POSTS_MAX:
-        keep_gone = set(thin(gone, POSTS_MAX - kept_len))
-        posts = [l for l in posts if l not in gone or l in keep_gone]
-    posts = thin(posts, POSTS_MAX)
     comments = thin(['%s %s' % (stamp(x), scrub(str(x.get('text') or ''))) for x in sorted((x for x in items if x['kind'] == 'comment'), key=lambda x: x['t'])
                      if re.search(r'\w', str(x.get('text') or ''))], COMMENTS_MAX)
     # Conversations: busiest first by how much of their own is in each, the room shared as the site
@@ -3193,7 +3191,7 @@ def build_digest(given=None, given_meta=None):
     mine_size = lambda msgs: sum(len(str(m.get('text') or '')) for m in msgs if m.get('mine'))
     ranked = sorted(threads.items(), key=lambda kv: -mine_size(kv[1]))
     complete = set(str(c) for c in meta.get('complete') or [])
-    convo_blocks, own_total = [], 0
+    convo_blocks, own_total, ctx_total = [], 0, 0
     # The 10 busiest, and up to 5 more while those hold less than the room (as the site's spare threads).
     sizes = [mine_size(m) for _, m in ranked]
     keep = CONVO_TOP
@@ -3239,7 +3237,11 @@ def build_digest(given=None, given_meta=None):
                 said_once.add(key)
                 for y in u['ctx']:
                     said = scrub(y['text'], sorted(names + own_names, key=lambda n: -len(n[0])))
-                    lines.append('> %s: %s' % (label.get(y['sender'], 'Friend'), said if len(said) <= CTX_CHARS else said[:CTX_CHARS].rstrip() + ' …'))
+                    ctx_line = '> %s: %s' % (label.get(y['sender'], 'Friend'), said if len(said) <= CTX_CHARS else said[:CTX_CHARS].rstrip() + ' …')
+                    if ctx_total + len(ctx_line) + 1 > CONTEXT_MAX:       # release 258: what they answer, 11,000 in all
+                        continue
+                    ctx_total += len(ctx_line) + 1
+                    lines.append(ctx_line)
                 lines.append('%s %s' % (u['t'].strftime('%Y-%m-%d %H:%M'), keep_ends(scrub(u['text'], names))))
             own_total += sum(len(l) + 1 for l in lines if not l.startswith('>'))
             first_t, last_t = (mine[0]['t'], mine[-1]['t']) if mine else (chosen[0]['t'], chosen[-1]['t'])
@@ -3270,8 +3272,7 @@ def build_digest(given=None, given_meta=None):
     if meta.get('bio'):
         out.append('bio: ' + scrub(str(meta['bio']))[:300])
     out += what_lands(items, meta)
-    out.append('## Posts and stories' + (' (all read)' if len(posts) == all_posts else ''))
-    out += posts
+    out.append('## POSTS')      # placeholder: filled once the room the rest leaves is known (release 258)
     if comments:
         out += ['## Comments'] + comments
     if convo_blocks:
@@ -3294,6 +3295,19 @@ def build_digest(given=None, given_meta=None):
         interests.extend(block)
     if interests:
         out += ['## Interests'] + interests
+    # Posts and stories get what the rest leaves of the 110,000, never under 40,000 (release 258). Past it, stories that
+    # disappeared are thinned first, evenly across the years; posts and highlights only after.
+    rest_len = sum(len(l) + 1 for l in out) + 40      # everything but the posts, sections and headings included
+    room = max(POSTS_FLOOR, DIGEST_TOTAL - rest_len)
+    gone = [l for l in posts if ' [story] ' in l[:30]]
+    gone_set = set(gone)
+    kept_len = sum(len(l) + 1 for l in posts if l not in gone_set)
+    if gone and sum(len(l) + 1 for l in posts) > room and kept_len < room:
+        keep_gone = set(thin(gone, room - kept_len))
+        posts = [l for l in posts if l not in gone_set or l in keep_gone]
+    posts = thin(posts, room)
+    at = out.index('## POSTS')
+    out[at:at + 1] = ['## Posts and stories' + (' (all read)' if len(posts) == all_posts else '')] + posts
     os.makedirs(os.path.dirname(DIGEST), exist_ok=True)
     # Built in this read, so building again (after reading more) may replace it; publishing ends that.
     open(os.path.join(os.path.dirname(DIGEST), '.built'), 'w').close()
