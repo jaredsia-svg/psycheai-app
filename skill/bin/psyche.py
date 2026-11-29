@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 253
+RELEASE = 254
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -3000,6 +3000,8 @@ def pinned_guide():
 # As Muse reads, it saves each item as one JSON line in work/items.jsonl:
 #   {"kind": "post"|"story"|"comment"|"message", "date": "2024-05-01 21:14", "text": "...",
 #    "thread": "t1", "mine": true, "with": ["Kai Ng"]}      (thread, mine, with: messages only)
+#   and, on posts and stories when Instagram gives them (release 254): "likes", "comments" (counts), "media"
+#   ("image", "video", "carousel") and "highlight" ("h1": a label for which highlight, never its ID)
 # and work/meta.json: {"me": their name, "bio", "messages": true|false, "sources", "counts": {"conversations",
 # "followers", "following", "saved"}, "interests": [...], "complete": ["t1", ...]} (threads read
 # back to their first message). build-digest picks and de-identifies as psycheai.io's digest does,
@@ -3074,6 +3076,56 @@ def thin(lines, cap):
     keep = max(1, int(len(lines) * cap / total))
     step = len(lines) / keep
     return [lines[int(k * step)] for k in range(keep)]
+
+
+def what_lands(items, meta):
+    """The digest's header lines on what lands, what they keep and what they set aside (release 254, README "What lands,
+    what they keep, what they set aside"): counts and dates only, each date one of their own posts or stories, so the read
+    can cite the moment itself. Never who liked, commented or is in a photo."""
+    out = []
+    mid = lambda xs: sorted(xs)[len(xs) // 2] if xs else 0
+    day = lambda x: x['t'].strftime('%Y-%m-%d')
+    posts = [x for x in items if x['kind'] in ('post', 'story') and isinstance(x.get('likes'), int)]
+    if len(posts) >= 5:
+        worded = lambda x: re.search(r'\w', str(x.get('text') or '')) is not None
+        top = sorted(posts, key=lambda x: (-x['likes'], x['t']))[:5]
+        years = {}
+        for x in posts:
+            years.setdefault(x['t'].year, []).append(x['likes'])
+        line = 'likes: median %d a post (%d with counts) · most liked: %s' % (mid([x['likes'] for x in posts]), len(posts),
+                                                                             ', '.join('%s %d%s' % (day(x), x['likes'], '' if worded(x) else ' (no words)') for x in top))
+        if len(years) >= 2:
+            line += ' · median by year: ' + ' · '.join('%d %d' % (y, mid(v)) for y, v in sorted(years.items()))
+        out.append(line)
+        cm = [x for x in posts if isinstance(x.get('comments'), int) and x['comments'] > 0]
+        if len(cm) >= 3:
+            out.append('most comments: ' + ', '.join('%s %d%s' % (day(x), x['comments'], '' if worded(x) else ' (no words)') for x in sorted(cm, key=lambda x: (-x['comments'], x['t']))[:5]))
+    media = {}
+    for x in items:
+        if x['kind'] in ('post', 'story') and x.get('media') in ('image', 'video', 'carousel'):
+            media.setdefault(x['media'], {}).setdefault(x['t'].year, 0)
+            media[x['media']][x['t'].year] += 1
+    if media:
+        out.append('media: ' + ' · '.join('%s %d (%s)' % ({'image': 'photos', 'video': 'videos', 'carousel': 'carousels'}[k], sum(v.values()),
+                                                         ', '.join('%d %d' % (y, n) for y, n in sorted(v.items()))) for k, v in sorted(media.items(), key=lambda kv: -sum(kv[1].values()))))
+    hls = {}
+    for x in items:
+        if x['kind'] in ('post', 'story') and re.fullmatch(r'h\d{1,3}', str(x.get('highlight') or '')):
+            hls.setdefault(x['highlight'], []).append(x['t'])
+    if hls:
+        spans = sorted(hls.values(), key=min)
+        out.append('highlights they keep on their profile: %d, %d stories · %s' % (len(spans), sum(len(v) for v in spans), ' · '.join(
+            '%s%s (%d)' % (min(v).strftime('%Y-%m'), '' if min(v).strftime('%Y-%m') == max(v).strftime('%Y-%m') else ' to ' + max(v).strftime('%Y-%m'), len(v)) for v in spans)))
+    cols = [(scrub(str(n)), c) for n, c in (meta.get('collections') or []) if str(n).strip()]
+    cols = [(n, c) for n, c in cols if re.search(r'\w', re.sub(r'\[(handle|link|email|number|name)\]', '', n))]
+    if cols:
+        out.append('collections they named, for what they save: ' + ' · '.join('%s%s' % (n, ' (%d)' % c if isinstance(c, int) else '') for n, c in cols))
+    ph = meta.get('photos') if isinstance(meta.get('photos'), dict) else None
+    if ph and ph.get('labels'):
+        labs = sorted(ph['labels'].items(), key=lambda kv: -sum(kv[1].values()))
+        out.append('their posts without words, as Instagram\'s image tool describes them (labels only, %d of %d photos): %s' % (
+            ph.get('labelled', 0), ph.get('tried', 0), ' · '.join('%s %d (%s)' % (k, sum(v.values()), ', '.join('%s %d' % (y, n) for y, n in sorted(v.items()))) for k, v in labs)))
+    return out
 
 
 def build_digest(given=None, given_meta=None):
@@ -3208,6 +3260,7 @@ def build_digest(given=None, given_meta=None):
            'counts: ' + ' · '.join(head_counts)]
     if meta.get('bio'):
         out.append('bio: ' + scrub(str(meta['bio']))[:300])
+    out += what_lands(items, meta)
     out.append('## Posts and stories' + (' (all read)' if len(posts) == all_posts else ''))
     out += posts
     if comments:
@@ -3400,6 +3453,125 @@ def pages(fetch, cursor_of, limit=COLLECT_PAGES):
         after = nxt
 
 
+# What a post says beyond its words (release 254, README "What lands, what they keep, what they set aside"): its likes and
+# comments, its media type and, for a story kept in a highlight, which highlight (from its link). Read from the post
+# list collect already fetches, so none costs a call. Field names vary, so each is looked for under its usual names.
+HIGHLIGHT_LINK = re.compile(r'/stories/highlights/(\d{5,30})')
+
+
+def post_count(p, *names):
+    for n in names:
+        v = p.get(n)
+        if isinstance(v, dict):
+            v = v.get('count')
+        if isinstance(v, int) and not isinstance(v, bool) and v >= 0:
+            return v
+    return None
+
+
+def post_media(p):
+    v = ' '.join(str(p.get(k) or '') for k in ('media_type', 'post_type', 'media_product_type', 'type')).lower()
+    return 'video' if re.search(r'video|reel|clip', v) else 'carousel' if re.search(r'carousel|album|sidecar', v) else 'image' if re.search(r'image|photo', v) else None
+
+
+def post_highlight(p):
+    for v in p.values():
+        m = HIGHLIGHT_LINK.search(v) if isinstance(v, str) else None
+        if m:
+            return m.group(1)
+    return None
+
+
+def find_all(v, key):
+    """Every value under key, anywhere in a tool's answer."""
+    out = []
+    if isinstance(v, dict):
+        for k, x in v.items():
+            if k == key:
+                out.append(x)
+            out += find_all(x, key)
+    elif isinstance(v, list):
+        for x in v:
+            out += find_all(x, key)
+    return out
+
+
+# Collections they named themselves (release 254): what they set aside for later. Instagram's own collections aren't theirs.
+DEFAULT_COLLECTIONS = {'all posts', 'saved', 'all', 'all saved', 'saved posts'}
+
+
+def collections_of(got):
+    out = []
+    for c in find_all(got, 'collections') + ([got] if isinstance(got, list) else []):
+        for x in c if isinstance(c, list) else []:
+            if not isinstance(x, dict):
+                continue
+            nm = next((str(x.get(k)) for k in ('name', 'title', 'collection_name') if isinstance(x.get(k), str) and x.get(k).strip()), '')
+            nm = re.sub(r'\s+', ' ', nm).strip()[:40]
+            if not nm or nm.lower() in DEFAULT_COLLECTIONS or TASTE_CTA.search(nm) or nm in [o[0] for o in out]:
+                continue
+            out.append((nm, post_count(x, 'count', 'media_count', 'post_count', 'total_count', 'item_count')))
+    return out[:20]
+
+
+# Photo labels (release 254, README "Photos, only for a thin read"): only when their posts and stories have too few words
+# to read from. Instagram's own image tool (media-understanding) describes each photo; only words from this fixed list
+# are kept, never anything about people, faces, bodies or looks, and the description itself is never saved.
+PHOTO_THIN_POSTS, PHOTO_THIN_CHARS = 40, 3000      # fewer posts with words than this, or fewer characters of their own
+PHOTO_TARGET, PHOTO_BATCH, PHOTO_BATCHES = 30, 10, 6
+PHOTO_LABELS = (
+    ('hiking', r'\bhik\w*|\btrail\w*|\btrek\w*'), ('mountains', r'\bmountain\w*|\bsummit\w*|\bpeak\b|\bvolcano\w*'),
+    ('beach', r'\bbeach\w*|\bshore\w*|\bcoast\w*'), ('sea and water sports', r'\bsurf\w*|\bkayak\w*|\bsnorkel\w*|\bdiving\b|\bscuba\b|\bsail\w*|\bswim\w*'),
+    ('snow', r'\bsnow\w*|\bski\w*'), ('nature', r'\bforest\w*|\bwaterfall\w*|\bjungle\b|\bcave\w*|\blake\b|\bnature\b|\bfield\w*|\bgarden\w*'),
+    ('city', r'\bskyline\w*|\bcityscape\w*|\bskyscraper\w*|\bstreet\w*|\burban\b'), ('landmarks', r'\blandmark\w*|\btemple\w*|\bcastle\w*|\bcathedral\w*|\bmonument\w*|\bshrine\w*'),
+    ('food', r'\bfood\b|\bdish\w*|\bmeal\w*|\bplate of\b|\bnoodle\w*|\bpizza\w*|\bsushi\b|\bdessert\w*|\bcake\b|\bbarbecue\b|\bskewer\w*'),
+    ('cooking', r'\bcooking\b|\bkitchen\w*|\bbaking\b'), ('cafes', r'\bcoffee\b|\bcafe\w*|\bcaf\u00e9\w*|\blatte\w*'),
+    ('drinks and nightlife', r'\bcocktail\w*|\bbar\b|\bbeer\w*|\bwine\b|\bnightclub\w*|\bclub\b'),
+    ('concerts and shows', r'\bconcert\w*|\bstage\b|\bfestival\w*|\btheat(?:re|er)\w*|\bmusical\b|\bperformance\w*'),
+    ('dance', r'\bdanc\w*|\bsalsa\b|\bbachata\b'), ('sport', r'\btennis\b|\bfootball\b|\bsoccer\b|\bbasketball\b|\bbadminton\b|\bstadium\w*|\bcourt\b|\bracket\w*|\bmarathon\w*|\brunning\b|\bcycling\b'),
+    ('gym and fitness', r'\bgym\b|\bworkout\w*|\bweights?\b|\byoga\b'), ('pets and animals', r'\bdogs?\b|\bpupp\w*|\bcats?\b|\bkitten\w*|\bmonkeys?\b|\banimals?\b|\bshelter\w*'),
+    ('art', r'\bpainting\w*|\bmuseum\w*|\bgallery\b|\bsculpture\w*|\bmural\w*|\bpottery\b|\bceramic\w*'),
+    ('cars and tech', r'\bcars?\b|\bvehicle\w*|\brobot\w*|\bgadget\w*|\bcomputer\w*|\bscreen\w*'),
+    ('celebrations', r'\bbirthday\w*|\bwedding\w*|\bparty\b|\bcelebrat\w*|\bfireworks?\b|\bchristmas\b'),
+    ('travel', r'\bairport\w*|\bairplane\w*|\bplane\b|\btrain\b|\bstation\b|\bhotel\w*|\bsuitcase\w*'),
+    ('work', r'\boffice\w*|\bconference\w*|\blaptop\w*|\bpresentation\w*|\bdesk\b'),
+)
+
+
+def photo_labels(text):
+    """The fixed labels a photo's description names; nothing else of it is kept."""
+    t = str(text or '').lower()
+    return [lab for lab, rx in PHOTO_LABELS if re.search(rx, t)][:3]
+
+
+def read_photos(igc, account, photos):
+    """Labels for their own posts without words, read in parallel batches until there are enough (release 254)."""
+    out = {'tried': 0, 'labelled': 0, 'labels': {}}
+    by_year = {}
+    for pid, t in photos:
+        by_year.setdefault(t.year, []).append((pid, t))
+    order = []      # a few from every year first, so older years count too
+    while any(by_year.values()):
+        for y in sorted(by_year):
+            if by_year[y]:
+                order.append(by_year[y].pop(0))
+    for b in range(PHOTO_BATCHES):
+        batch = order[b * PHOTO_BATCH:(b + 1) * PHOTO_BATCH]
+        if not batch or out['labelled'] >= PHOTO_TARGET:
+            break
+        with ThreadPoolExecutor(max_workers=PHOTO_BATCH) as pool:
+            got = list(pool.map(lambda pt: (pt, igc(IG_CLI, 'media-understanding', '--account-id', account, '--media-ids', pt[0])), batch))
+        for (pid, t), ans in got:
+            out['tried'] += 1
+            labs = photo_labels(' '.join(str(x) for x in find_all(ans, 'narrative_summary')))
+            if labs:
+                out['labelled'] += 1
+                for lab in labs:
+                    out['labels'].setdefault(lab, {})
+                    out['labels'][lab][str(t.year)] = out['labels'][lab].get(str(t.year), 0) + 1
+    return out
+
+
 def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, with_messages=True):
     # A Fresh Psyche starts over (README "A fresh read is a fresh read"): the last read's digest goes and this
     # one is built from what Instagram holds now. Added chats and Facebook (sources/) stay.
@@ -3410,6 +3582,7 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
         return {'ok': False, 'problems': ['--account-id must be their own user_fbid from instagram-cli accounts.']}
     m_account = str(messages_account or account).strip()
     items, notes, stopped = [], [], None
+    hl_ids, no_caption = {}, []
     meta = {'me': me or '', 'messages': bool(with_messages), 'counts': {}, 'interests': [], 'complete': [], 'sources': 'instagram'}
     read = {'posts': 0, 'stories': 0, 'comments': 0, 'threads': 0, 'own messages': 0}
 
@@ -3464,7 +3637,20 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                                     if pid and pid in seen:
                                         continue
                                     seen.add(pid)
-                                    items.append({'kind': kind, 'date': t.strftime('%Y-%m-%d %H:%M'), 'text': caption_of(p)})
+                                    it_ = {'kind': kind, 'date': t.strftime('%Y-%m-%d %H:%M'), 'text': caption_of(p)}
+                                    lk, cm, md, hl = post_count(p, 'like_count', 'likes_count', 'likes', 'num_likes'), post_count(p, 'comment_count', 'comments_count', 'comments', 'num_comments'), post_media(p), post_highlight(p)
+                                    if lk is not None:
+                                        it_['likes'] = lk
+                                    if cm is not None:
+                                        it_['comments'] = cm
+                                    if md:
+                                        it_['media'] = md
+                                    if hl:      # the highlight's own ID stays here: a short label goes to the digest
+                                        hl_ids.setdefault(hl, 'h%d' % (len(hl_ids) + 1))
+                                        it_['highlight'] = hl_ids[hl]
+                                    if pid and not caption_of(p).strip():
+                                        no_caption.append((pid, t))
+                                    items.append(it_)
                                     read[label] += 1
                                 if page.get('provider_error'):
                                     note(label, 'a page came back partial')
@@ -3529,6 +3715,18 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                         meta['counts'][key] = meta[key]['total']
                     except RuntimeError as err:
                         note(key, err)
+                # The collections they named (release 254): one call, names and sizes only, never the posts in them.
+                try:
+                    meta['collections'] = collections_of(igc(IG_CLI, 'saved-collections', '--account-id', account))
+                except RuntimeError as err:
+                    note('collections', err)
+                # Photos, only for a thin read (release 254): too few words of their own in posts and stories.
+                own = [x for x in items if x['kind'] in ('post', 'story') and str(x.get('text') or '').strip()]
+                if no_caption and (len(own) < PHOTO_THIN_POSTS or sum(len(str(x['text'])) for x in own) < PHOTO_THIN_CHARS):
+                    try:
+                        meta['photos'] = read_photos(igc, account, no_caption)
+                    except RuntimeError as err:
+                        note('photos', err)
         except RateLimited:
             halt.set()
 

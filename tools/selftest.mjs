@@ -2419,6 +2419,14 @@ print(json.dumps({'fine': m.answer_problems(fine),
     json.dump({'me': 'Mei Tan', 'bio': 'hi', 'messages': True, 'counts': {'conversations': 3}, 'interests': ['Tennis'], 'complete': ['t0', 't1', 't2']}, open(d + '/work/meta.json', 'w')),
     (lambda r: (r, open(d + '/digest/digest.md').read(), m.build_digest()['ok'], os.remove(d + '/digest/.built'), m.build_digest()))(m.build_digest()))[-1])(tempfile.mkdtemp()),
   'collect': collecting(),
+  'photos': (lambda: (
+    [m.photo_labels('A woman smiling on a mountain trail at sunrise, a dog beside her'), m.photo_labels('Two people hugging, smiling, wearing red'),
+     m.read_photos(lambda *a: {'results': [{'narrative_summary': 'Friends at a beach at sunset' if a[-1] in ('p1', 'p3') else ''}]}, 'ACC1',
+                   [('p%d' % i, m.datetime(2019 + i % 4, 1, 1)) for i in range(25)]),
+     m.collections_of({'collections': [{'name': 'All posts', 'count': 86}, {'name': 'Lol', 'count': 11}, {'name': 'Follow @x for more', 'count': 2}]}),
+     m.what_lands([{'kind': 'post', 't': m.datetime(2021 + i % 3, 5, 1 + i), 'text': 'trip %d' % i if i % 4 else '', 'likes': 10 * i, 'comments': i % 3, 'media': 'video' if i % 2 else 'image',
+                    'highlight': 'h%d' % (1 + i % 2)} for i in range(8)], {'collections': [('Dream home', 24)], 'photos': {'tried': 20, 'labelled': 6, 'labels': {'beach': {'2021': 4, '2022': 2}}}}),
+     m.PHOTO_THIN_POSTS, m.PHOTO_TARGET]))(),
   'checks2': (lambda d: (os.makedirs(d + '/digest'), setattr(m, 'DIGEST', d + '/digest/digest.md'),
     open(d + '/digest/digest.md', 'w').write('# Psyche digest\\ncounts: 239 posts and stories · 15 conversations read (the busiest) · 1,212 own messages read\\n'),
     [m.sample_problems({'values': [{'evidence': '15 conversations across 2018 to 2026'}], 'attachment': {'derivedFrom': ['Fifteen conversations running from 2018']}, 'x': 'about 140 conversations'}),
@@ -2804,6 +2812,16 @@ print(json.dumps({'tiny': tiny, 'mid': mid, 'full': full, 'say': m.THIN_SAY, 'li
       /While it runs \(2 to 4 minutes\), don't wait idle: start it in the background where Muse allows it, then call get_report_guide and read its spec, rubric and outline/.test(skillMd) && /On a first read there's nothing to search memory for and no conversation list to open first/.test(skillMd) &&
       /Use its `rhythm` as given/.test(skillMd) && /It keeps no message as it came: what reaches disk is the digest/.test(skillMd) && /bin\/psyche\.py collect --account-id ID \[--messages-account-id ID\]/.test(skillMd),
       JSON.stringify(skillState.leaving && skillState.leaving.collect && skillState.leaving.collect.map(x => ({ r: x.r, calls: x.calls.length, digest: x.digest.slice(0, 300) }))).slice(0, 900));
+  check('what lands, what they keep, what they set aside (release 254): collect keeps each post\'s likes, comments, media type and highlight (from its link, the ID never kept) and reads the collections they named in one call; the digest header gives the median likes, the most liked and most commented by date, media by year, the highlights by span and size, and named collections; photos are read only for a thin read, in parallel batches, as fixed labels with nothing about people',
+    ((c, ph) => c && /^likes: median \d+ a post \(\d+ with counts\) · most liked: \d{4}-\d\d-\d\d \d+/m.test(c[0].digest) && /^media: photos \d+ \(/m.test(c[0].digest) &&
+      /^highlights they keep on their profile: 2, \d+ stories · /m.test(c[0].digest) && /^collections they named, for what they save: Lol \(11\) · Dream home \(24\)$/m.test(c[0].digest) &&
+      !/1787843817874887|All posts|their posts without words/.test(c[0].digest) && c[0].calls.some(l => /^saved-collections /.test(l)) && !c[0].calls.some(l => /^media-understanding/.test(l)) &&
+      ph && JSON.stringify(ph[0]) === '["hiking","mountains","pets and animals"]' && JSON.stringify(ph[1]) === '[]' &&
+      ph[2].tried === 25 && ph[2].labelled === 2 && JSON.stringify(Object.keys(ph[2].labels)) === '["beach"]' && JSON.stringify(ph[3]) === '[["Lol",11]]' &&
+      ph[4].some(l => /^likes: median 40 a post \(8 with counts\) · most liked: 2022-05-08 70, 2021-05-07 60, 2023-05-06 50, 2022-05-05 40 \(no words\)/.test(l)) &&
+      ph[4].some(l => /^highlights they keep on their profile: 2, 8 stories/.test(l)) && ph[4].some(l => /^their posts without words, as Instagram's image tool describes them \(labels only, 6 of 20 photos\): beach 6 \(2021 4, 2022 2\)$/.test(l)) &&
+      ph[5] === 40 && ph[6] === 30)(skillState.leaving && skillState.leaving.collect, skillState.leaving && skillState.leaving.photos),
+    JSON.stringify({ head: skillState.leaving && skillState.leaving.collect && skillState.leaving.collect[0].digest.split('## Posts')[0], ph: skillState.leaving && skillState.leaving.photos }).slice(0, 2000));
     check('conversations as psycheai.io takes them: the room shared by how much is in each, none over 15,000, what a short one leaves going to the ones with more',
       JSON.stringify(skillState.leaving && skillState.leaving.quotas) === '[[15000,15000,3000,2000,1000],[15000,15000],[8000,6000,4000]]' &&
       /the 10 busiest and up to 5 more when those run short, the room shared by how much is in each, none over 15,000 characters/.test(skillMd),

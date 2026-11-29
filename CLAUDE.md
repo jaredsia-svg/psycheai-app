@@ -17,6 +17,7 @@ npm start      # production: Upstash, Resend and OAuth from the environment (ren
 - **The schema is the single source.** `lib/instructions.js` and `draftJsonSchema()` are generated from `FIELDS` / `BASICS` in `lib/schema.js`. Add a field there, then add its comparison in `DIMENSION_RULES` (`lib/score.js`) if it should be scored.
 - **Never infer sensitive traits.** Orientation, gender, age, ethnicity, religion, health, kids and marriage plans are asked, never inferred. This is pinned in the instructions and the selftest.
 - **Attraction is behavioural only** (`lib/attraction.js`). Never add model-based judging of photos or looks.
+- **Photo labels only for a thin read.** `collect` may ask Instagram's own image tool (`media-understanding`) about their posts without words, only when their posts have too few words (`PHOTO_THIN_POSTS`, `PHOTO_THIN_CHARS`), and keeps only labels from the fixed `PHOTO_LABELS` list: never a description, never anything about people, faces, bodies or looks.
 - **Cards** (`lib/card.js`) never carry the bucket, must-haves, raw cells or email. The selftest scans a drop for leaks.
 - **Chat text is sealed** (`lib/chat.js`). Never store or log it in the clear, and never open a thread except for the two people in it or a reported thread under review.
 - **Custom questions are asked openly and never attributed.** Don't add anything that hides a question in small talk or tells either side who asked or what was answered.
