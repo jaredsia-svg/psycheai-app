@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 259
+RELEASE = 260
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -3191,15 +3191,21 @@ def build_digest(given=None, given_meta=None):
     no_words = {}
     for x in sorted((x for x in items if x['kind'] in ('post', 'story')), key=lambda x: x['t']):
         text = scrub(str(x.get('text') or ''))
+        own = re.search(r'\w', re.sub(r'\[(handle|link|email|number|name)\]', '', text)) is not None
+        # Release 260 (README "Instagram's descriptions, kept"): what Instagram's image tool says a picture shows is kept
+        # as part of its line, "(photo: …)", names out and never one with a call to action; never their own words.
+        said_ = re.sub(r'\s+', ' ', str(x.get('seen') or '')).strip()
+        if said_ and not TASTE_CTA.search(said_):
+            text = (text + ' ' if own else '') + '(photo: %s)' % scrub(said_)
         # Only tags ("[handle] [handle]") is a story without words: nothing of theirs to read.
-        if not re.search(r'\w', re.sub(r'\[(handle|link|email|number|name)\]', '', text)):
+        if not own and not text.startswith('(photo: '):
             no_words[x['t'].year] = no_words.get(x['t'].year, 0) + 1
             continue
         key = norm_text(text) + stamp(x)[:10]
         if key in seen:
             continue
         seen.add(key)
-        words += 1
+        words += own
         # One kind of line for posts, reels, stories and highlights (README "Posts and stories, one kind"): which
         # request an item came back in isn't what it is, and the guide reads them all by their words and dates.
         # Release 256 (README "The story archive, and what they kept"): each line says what it is when collect knew: a post,
@@ -3637,7 +3643,7 @@ def read_photos(igc, account, photos, target=PHOTO_TARGET, engaged=()):
     """Labels for their own posts, read in parallel batches until there are enough (release 254). A third of them are
     their most liked and commented grid posts, words or not (release 256); the rest have no words of their own: grid
     posts and reels first, then stories (release 255), and within each a few from every year first, so older years count."""
-    out = {'tried': 0, 'labelled': 0, 'labels': {}}
+    out = {'tried': 0, 'labelled': 0, 'labels': {}, 'said': {}}
     top = [(pid, t) for _, pid, t in sorted(engaged, key=lambda e: -e[0])[:target // 3]]
     order = list(top)
     photos = [ph for ph in photos if ph[0] not in {pid for pid, _ in top}]
@@ -3659,12 +3665,14 @@ def read_photos(igc, account, photos, target=PHOTO_TARGET, engaged=()):
             got = list(pool.map(lambda pt: (pt, igc(IG_CLI, 'media-understanding', '--account-id', account, '--media-ids', pt[0])), batch))
         for (pid, t), ans in got:
             out['tried'] += 1
-            labs = photo_labels(' '.join(str(x) for x in find_all(ans, 'narrative_summary')))
-            if labs:
-                out['labelled'] += 1
-                for lab in labs:
-                    out['labels'].setdefault(lab, {})
-                    out['labels'][lab][str(t.year)] = out['labels'][lab].get(str(t.year), 0) + 1
+            said_ = re.sub(r'\s+', ' ', ' '.join(str(x) for x in find_all(ans, 'narrative_summary') if isinstance(x, str))).strip()
+            if not said_:
+                continue
+            out['labelled'] += 1
+            out['said'][pid] = said_      # release 260: kept as a line of the digest (README "Instagram's descriptions, kept")
+            for lab in photo_labels(said_):
+                out['labels'].setdefault(lab, {})
+                out['labels'][lab][str(t.year)] = out['labels'][lab].get(str(t.year), 0) + 1
     return out
 
 
@@ -3733,7 +3741,7 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                                     if pid and pid in seen:
                                         continue
                                     seen.add(pid)
-                                    it_ = {'kind': kind, 'date': t.strftime('%Y-%m-%d %H:%M'), 'text': caption_of(p)}
+                                    it_ = {'kind': kind, 'date': t.strftime('%Y-%m-%d %H:%M'), 'text': caption_of(p), 'pid': pid}
                                     # Release 256 (README "The story archive, and what they kept"): which of the three it is.
                                     it_['src'] = 'post' if kind == 'post' else 'highlight' if post_highlight(p) else 'story'
                                     if highlight_story_id(p):
@@ -3784,14 +3792,15 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                                 if sid:
                                     seen.add(sid)
                                 words = caption_of(um) or caption_of(st)
-                                it_ = {'kind': 'story', 'date': t.strftime('%Y-%m-%d %H:%M'), 'text': words, 'src': 'story', 'archive': True}
+                                it_ = {'kind': 'story', 'date': t.strftime('%Y-%m-%d %H:%M'), 'text': words, 'src': 'story', 'archive': True, 'pid': sid}
                                 md = post_media(um) or post_media((st.get('media') or [{}])[0] if isinstance(st.get('media'), list) and st.get('media') else {})
                                 if md:
                                     it_['media'] = md
                                 if no_words(words):
-                                    seen_by_ig = ' '.join(str(x) for x in find_all(um.get('understanding'), 'core_insight') if isinstance(x, str))
-                                    if seen_by_ig.strip():
+                                    seen_by_ig = re.sub(r'\s+', ' ', ' '.join(str(x) for x in find_all(um.get('understanding'), 'core_insight') if isinstance(x, str))).strip()
+                                    if seen_by_ig:
                                         described.append((t, seen_by_ig))
+                                        it_['seen'] = seen_by_ig      # release 260: Instagram's own description, kept as the line
                                     elif sid:
                                         no_caption.append((sid, t, 'story'))
                                 items.append(it_)
@@ -3873,6 +3882,11 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                         meta['photos'] = read_photos(igc, account, no_caption, want, engaged)
                     except RuntimeError as err:
                         note('photos', err)
+                    # Release 260: each description read is kept with its post or story, as its line.
+                    said_by = (meta.get('photos') or {}).pop('said', None) or {}
+                    for x in items:
+                        if x.get('pid') in said_by:
+                            x['seen'] = said_by[x['pid']]
                     # Free labels (release 257): stories Instagram already described, on top of the photos read above.
                     ph_ = meta.setdefault('photos', {'tried': 0, 'labelled': 0, 'labels': {}})
                     ph_['described'] = 0
@@ -7737,13 +7751,19 @@ def _digest_header(prefix):
     return ''
 
 
+def _no_photo(text):
+    """A digest line's words without Instagram's description of its picture (release 260): never their words, so never
+    a caption, a quote or a topic in the quiz."""
+    return re.sub(r'\s*\(photo: .*\)\s*$', '', str(text or '')).strip()
+
+
 def _quiz_kept():
     """Their posts and highlights as (date, text): what they chose to keep (release 256), not stories that disappeared."""
     out = set()
     for line in _digest_section('## Posts and stories').splitlines():
         m = re.match(r'(\d{4}-\d{2}-\d{2})\s*(?:\d{1,2}:\d{2}\s*)?\[(post|highlight)\]\s*(.*)', line.strip())
-        if m and m.group(3).strip():
-            out.add((m.group(1), re.sub(r'\s+', ' ', m.group(3)).strip()))
+        if m and _no_photo(m.group(3)):
+            out.add((m.group(1), re.sub(r'\s+', ' ', _no_photo(m.group(3))).strip()))
     return out
 
 
@@ -7872,7 +7892,7 @@ def _post_terms():
         m = re.match(r'(\d{4})-\d{2}-\d{2}\s*(?:\d{1,2}:\d{2}\s*)?(?:\[[a-z]+\]\s*)?(.*)', line.strip())
         if not m:
             continue
-        text_ = QUIZ_PLACEHOLDER.sub(' ', m.group(2))       # release 241: "[name]", "[handle]" are the digest's, never a topic
+        text_ = QUIZ_PLACEHOLDER.sub(' ', _no_photo(m.group(2)))       # release 241: "[name]", "[handle]" are the digest's, never a topic
         # Release 245 (README "Topics, not words"): a name of two capitalised words or more ("Hang En") is a name, never
         # split into a topic ("hang"); contractions and filler words are never topics.
         text_ = re.sub(r"\b[A-Z][\w'-]*(?:\s+[A-Z][\w'-]*)+", ' ', text_)
@@ -8112,8 +8132,8 @@ def _quiz_posts():
     out = {}
     for line in _digest_section('## Posts and stories').splitlines():
         m = re.match(r'(\d{4}-\d{2}-\d{2})\s*(?:\d{1,2}:\d{2}\s*)?(?:\[[a-z]+\]\s*)?(.*)', line.strip())
-        if m:
-            out.setdefault(m.group(1), []).append(m.group(2))
+        if m and _no_photo(m.group(2)):      # release 260: a picture's description is never their words to quote
+            out.setdefault(m.group(1), []).append(_no_photo(m.group(2)))
     return out
 
 
@@ -8213,8 +8233,8 @@ def _quiz_post_lines():
     out = []
     for line in _digest_section('## Posts and stories').splitlines():
         m = re.match(r'(\d{4}-\d{2}-\d{2})\s*(?:\d{1,2}:\d{2}\s*)?(?:\[[a-z]+\]\s*)?(.*)', line.strip())
-        if m and m.group(2).strip():
-            out.append((m.group(1), re.sub(r'\s+', ' ', m.group(2)).strip()))
+        if m and _no_photo(m.group(2)):
+            out.append((m.group(1), re.sub(r'\s+', ' ', _no_photo(m.group(2))).strip()))
     return sorted(out)
 
 
