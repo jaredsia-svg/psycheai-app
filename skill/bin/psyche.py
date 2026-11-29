@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 252
+RELEASE = 253
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -8651,7 +8651,12 @@ def quiz_publish(raw):
     out = post_tool('quiz_put', {'e2e': {'id': e2e_key('quiz-id', code).hex(), 'box': e2e_seal(quiz, e2e_key('quiz', code)), 'n': len(chosen)}})
     if not isinstance(out, dict) or out.get('error'):
         return out if isinstance(out, dict) else {'error': 'PsycheAI could not save the quiz. Try again.'}
-    write_private([QUIZ_KEPT, QUIZ_KEPT_SPARE], {'code': code, 'at': int(time.time()), 'name': quiz['name'],
+    # Release 253 (README "Old quizzes stay open"): the last two quizzes' codes stay too, so their scores can still be
+    # opened here; the server keeps the same three.
+    prev = read_first([QUIZ_KEPT, QUIZ_KEPT_SPARE]) or {}
+    earlier = ([{'code': prev['code'], 'at': prev.get('at'), 'n': len(prev.get('questions') or [])}] if prev.get('code') and prev.get('code') != code else []) + \
+              [e for e in (prev.get('earlier') or []) if isinstance(e, dict) and e.get('code') and e.get('code') != code]
+    write_private([QUIZ_KEPT, QUIZ_KEPT_SPARE], {'code': code, 'at': int(time.time()), 'name': quiz['name'], 'earlier': earlier[:2],
                                                  'questions': [{'q': x['q'], 'o': x['o'], 'a': x['a'], 'kind': x.get('kind')} for x in chosen]})
     try:
         os.remove(QUIZ_DRAFT)
@@ -8791,6 +8796,30 @@ def quiz_results():
         lines += ['• "%s" %s thought "%s". You said "%s".' % (g['question'], g['missed'], g['theyThink'], g['you']) for g in res['getWrong']]
     elif res.get('getWrongAt') and res['friends']:
         lines.append('\n' + res['getWrongAt'])
+    # Earlier quizzes (release 253): their links still work, so their friends' scores show too, newest first.
+    codes = {e2e_key('quiz-id', e['code']).hex(): e for e in (kept.get('earlier') or []) if isinstance(e, dict) and e.get('code')}
+    past = []
+    for q_ in out.get('earlier') or []:
+        e = codes.get(q_.get('id')) if isinstance(q_, dict) else None
+        if not e:
+            continue
+        k_ = e2e_key('quiz-answer', e['code'])
+        fr = []
+        for a in q_.get('answers') or []:
+            got = e2e_open(a.get('box'), k_)
+            if isinstance(got, dict):
+                fr.append({'name': re.sub(r'\s+', ' ', _letters(str(got.get('name') or ''))).strip()[:30] or 'Anonymous',
+                           'score': '%d/%d' % (int(a.get('s') or 0), int(q_.get('n') or e.get('n') or 0)), 's': int(a.get('s') or 0)})
+        fr.sort(key=lambda f: -f['s'])
+        lt_ = time.localtime(int(e.get('at') or (q_.get('at') or 0) / 1000 or 0))
+        when = '%d %s' % (lt_.tm_mday, time.strftime('%b', lt_)) if (e.get('at') or q_.get('at')) else 'earlier'
+        past.append({'made': when, 'link': quiz_link(e['code'], kept.get('name')), 'friends': [{'name': f['name'], 'score': f['score']} for f in fr]})
+        res['new'] = res.get('new', 0) + max(0, len(fr) - int(q_.get('seen') or 0))
+    if past:
+        res['earlier'] = past
+        lines.append('\nEarlier quizzes (their links still work):')
+        for p_ in past:
+            lines.append('• Made %s: %s' % (p_['made'], ', '.join('%s %s' % (f['name'], f['score']) for f in p_['friends']) or 'no one yet'))
     res['say'] = '\n'.join(lines)
     res.update(buttons=[NEW_QUIZ, 'Back to the menu'], asButtons=True)
     return res

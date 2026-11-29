@@ -5342,23 +5342,30 @@ print(json.dumps({'chars': sum(len(x) + 1 for x in out), 'n': len(out), 'years':
   const news1 = quiz.news(ownerU);
   const got = quiz.get(ownerU);
   const news2 = quiz.news(ownerU);
-  const queued = notifyq.pending(owner.id).filter(n => n.kind === 'quiz');
+  const queued = JSON.parse(JSON.stringify(notifyq.pending(owner.id).filter(n => n.kind === 'quiz')));
   const put2 = quiz.put(ownerU, { e2e: { id: id2, box: box(), n: 8 } });
-  const oldGone = quiz.data(id1).error && !quiz.data(id2).error && quiz.get(ownerU).answers.length === 0;
+  // Release 253: the old quiz stays open with its answers; the newest is the one shown first; a fourth pushes out the first.
+  const got2 = quiz.get(ownerU);
+  const oldGone = !quiz.data(id1).error && !quiz.data(id2).error && got2.id === id2 && got2.answers.length === 0 && got2.earlier.length === 1 && got2.earlier[0].id === id1 && got2.earlier[0].answers.length === 2;
+  const a3 = quiz.answer(id1, { s: 4, box: box('EEEE'), name: null }, 3000);
+  const news3 = quiz.news(ownerU);
+  const id3 = 'c'.repeat(64), id4 = 'd'.repeat(64);
+  quiz.put(ownerU, { e2e: { id: id3, box: box(), n: 8 } }); quiz.put(ownerU, { e2e: { id: id4, box: box(), n: 8 } });
+  const keptThree = quiz.data(id1).error && !quiz.data(id2).error && !quiz.data(id3).error && !quiz.data(id4).error && quiz.get(ownerU).earlier.map(e => e.id).join() === [id3, id2].join() && a3.s === 4 && news3.answers === 3 && news3.new === 1;
   const stranger = storeq.createUser({ email: null, platform: 'muse' }).user; storeq.updateUser(stranger.id, { via: 'skill' });
   const taken = quiz.put(storeq.getUser(stranger.id), { e2e: { id: id2, box: box(), n: 6 } });
   quiz.forget(owner.id);
-  const forgotten = quiz.data(id2).error && quiz.news(ownerU) === null;
+  const forgotten = quiz.data(id2).error && quiz.data(id3).error && quiz.data(id4).error && quiz.news(ownerU) === null;
   const page = require('../lib/quizpage.js'), html = page.page();
   const mcpSrc = fsq.readFileSync(pathq.join(process.cwd(), 'lib', 'mcp.js'), 'utf8'), srvSrc = fsq.readFileSync(pathq.join(process.cwd(), 'server.js'), 'utf8');
-  check('the quiz server keeps only boxes it can\'t open: made in the skill only, 5 to 10 questions, a new quiz replaces the old with its answers, an id is one owner\'s, the page gets the locked quiz and a board of scores with names only for those who chose to show them, each answer is a score and locked boxes, the owner\'s news counts new answers until they look, the digest folds them into one line, and deleting their data ends it',
+  check('the quiz server keeps only boxes it can\'t open: made in the skill only, 5 to 10 questions, a new quiz keeps the last three open with their answers (release 253; it replaced the old before), the earlier ones\' answers given with the newest, news counted across them, an id is one owner\'s, the page gets the locked quiz and a board of scores with names only for those who chose to show them, each answer is a score and locked boxes, the owner\'s news counts new answers until they look, the digest folds them into one line, and deleting their data ends it',
     notSkill.error && bad.every(b => b.error) && put1.ok && a1.s === 5 && a1.better === null && a1.top === true && a1.rank === 1 && a2.rank === 2 && a2.better === 0 && a2.top === false &&
       badAns.every(b => b.error) && data.n === 6 && data.count === 2 && JSON.stringify(data.board.map(x => [x.s, Boolean(x.name)])) === '[[5,true],[2,false]]' && !('owner' in data) &&
       news1.answers === 2 && news1.new === 2 && got.answers.length === 2 && got.answers.every(a => a.box && !('name' in a)) && news2.new === 0 &&
       queued.length === 1 && queued[0].count === 2 && notifyq.line(queued[0]) === '2 friends took your quiz. Ask Muse to "show my quiz results".' &&
-      put2.ok && oldGone && taken.error && forgotten &&
+      put2.ok && oldGone && keptThree && taken.error && forgotten && quiz.KEEP_QUIZZES === 3 &&
       /quiz\.forget\(user\.id\);/.test(mcpSrc) && /'quiz_put', 'quiz_get', 'quiz_end'\]\);/.test(mcpSrc) && /quiz: quiz\.news\(user\)/.test(mcpSrc) && /require\('\.\/lib\/quiz'\)\.sweep\(\);/.test(srvSrc),
-    JSON.stringify({ bad, a1, a2, data, news1, news2, queued, oldGone, taken, forgotten }).slice(0, 700));
+    JSON.stringify({ oldGone, keptThree, news3, forgotten, put2, taken, bad, a1, a2, data, news1, news2, queued, oldGone, taken, forgotten }).slice(0, 700));
   check('the quiz page opens everything in the friend\'s browser from the code after the #, which is never sent: it is noindex, shows right or wrong after each answer and, on a miss, the right one with its fact (release 240), sends only a score and locked boxes, and gives the line to make their own quiz with the score (only after it): "Install psycheai.io/skill and make my quiz", with no link and no picks (release 239)',
     /<meta name="robots" content="noindex">/.test(html) && /X-Robots-Tag': 'noindex'/.test(srvSrc) && (() => { try { new Function(page.JS); return true; } catch { return false; } })() &&
       /location\.hash/.test(page.JS) && !/fetch\([^)]*code/.test(page.JS.replace(/keyFor\([^)]*\)/g, '')) && /'✗ Not quite'/.test(page.JS) && /b\.className=ok\?'right':'wrong'/.test(page.JS) &&
@@ -5605,9 +5612,18 @@ slotOpened = m.e2e_open(sent[-1][1]['e2e']['box'], m.e2e_key('quiz', m.read_firs
 factQuiz = json.loads(json.dumps(slotQuiz)); factQuiz['questions'][6]['fact'] = 'Conformity ranks near last for him: friends come first.'
 factBuilt = m.quiz_save(json.dumps(factQuiz)).get('problems') or []
 lastPlan = m.quiz_plan('Jared')
+# Release 253: earlier quizzes stay open, their scores shown under the newest.
+kq = m.read_first([m.QUIZ_KEPT])
+eq = (kq.get('earlier') or [{}])[0]
+post_old = m.post_tool
+m.post_tool = lambda t, a: {'id': m.e2e_key('quiz-id', kq['code']).hex(), 'n': 10, 'answers': [], 'seen': 0,
+                            'earlier': [{'id': m.e2e_key('quiz-id', eq.get('code', 'x' * 22)).hex(), 'n': 12, 'at': 1700000000000, 'seen': 0,
+                                         'answers': [{'s': 9, 'box': m.e2e_seal({'name': 'Mei', 'p': []}, m.e2e_key('quiz-answer', eq.get('code', 'x' * 22)))}]}]} if t == 'quiz_get' else {}
+pastRes = m.quiz_results()
+m.post_tool = post_old
 revEight = m.quiz_revelations(json.dumps({'revelations': revs + [{'id': 'r_8', 'about': 'passion', 'finding': 'He loves a long coffee ritual', 'part': 'interests', 'proof': [{'saves': True}]}]}))
 json.dump(rep_, open(m.REPORT, 'w'))
-print(json.dumps({'namedLink': bool(m.QUIZ_E2E.search('https://app.psycheai.io/quiz/Jared#' + 'a' * 22)) and bool(m.QUIZ_E2E.search('https://app.psycheai.io/quiz#' + 'a' * 22)), 'altTop': altTop, 'altTopBad': altTopBad.get('_probs'), 'altTopLow': altTopLow.get('_probs'), 'altTags': altTags, 'alt2Tags': alt2Tags, 'alt2Plan': alt2Plan, 'counted': counted, 'factBuilt': factBuilt, 'lastQuiz': lastPlan.get('lastQuiz'), 'planNotes': lastPlan.get('notes'), 'revEight': revEight.get('problems'), 'altMentions': altMentions, 'altPlan': altPlan, 'plan': plan, 'slotSaved': {k: v for k, v in slotSaved.items() if k != 'nextStep'}, 'slotKinds': slotOpened and [x.get('k') for x in slotOpened['questions']], 'slotOpened': slotOpened, 'shifts': shifts, 'shiftProbs': shiftProbs, 'task': task, 'taskKeys': sorted(t['report'].keys()), 'patterns': t['report'].get('patterns'), 'probs': {k: v.get('problems') for k, v in probs.items()}, 'soft': soft, 'saved': saved.get('saved'), 'facts': t.get('instagramInNumbers'),
+print(json.dumps({'pastRes': {k: pastRes.get(k) for k in ('say', 'earlier', 'new')}, 'keptEarlier': len(kq.get('earlier') or []), 'namedLink': bool(m.QUIZ_E2E.search('https://app.psycheai.io/quiz/Jared#' + 'a' * 22)) and bool(m.QUIZ_E2E.search('https://app.psycheai.io/quiz#' + 'a' * 22)), 'altTop': altTop, 'altTopBad': altTopBad.get('_probs'), 'altTopLow': altTopLow.get('_probs'), 'altTags': altTags, 'alt2Tags': alt2Tags, 'alt2Plan': alt2Plan, 'counted': counted, 'factBuilt': factBuilt, 'lastQuiz': lastPlan.get('lastQuiz'), 'planNotes': lastPlan.get('notes'), 'revEight': revEight.get('problems'), 'altMentions': altMentions, 'altPlan': altPlan, 'plan': plan, 'slotSaved': {k: v for k, v in slotSaved.items() if k != 'nextStep'}, 'slotKinds': slotOpened and [x.get('k') for x in slotOpened['questions']], 'slotOpened': slotOpened, 'shifts': shifts, 'shiftProbs': shiftProbs, 'task': task, 'taskKeys': sorted(t['report'].keys()), 'patterns': t['report'].get('patterns'), 'probs': {k: v.get('problems') for k, v in probs.items()}, 'soft': soft, 'saved': saved.get('saved'), 'facts': t.get('instagramInNumbers'),
   'likeAll': sorted(m.QUIZ_LIKE) == sorted(m.QUIZ_LIKE) and len(m.QUIZ_LIKE) == 28 and all(len(v) == 3 and c not in v and all(x in m.QUIZ_LIKE for x in v) for c, v in m.QUIZ_LIKE.items()), 'pub': {k: v for k, v in pub.items() if k != 'nextStep'}, 'pubButtons': pub['nextStep']['buttons'], 'tool': tool, 'id': args['e2e']['id'] == m.e2e_key('quiz-id', code).hex(),
   'n': args['e2e']['n'], 'opened': opened, 'nxt': nxt, 'missed': missed, 'spread': spread, 'qlog': (m.read_first([m.QUIZ_LOG]) or {}).get('rows'), 'revProof': revProof, 'revOnePost': revOnePost, 'mentions': m.quiz_mentions(), 'noRevs': noRevs, 'revSaved': revSaved, 'revBad': revBad, 'draftGone': draftGone, 'straight': straight,
   'labels2': [m.known_label(x) and m.TAP_ROUTES.get(x) == r for x, r in (("Show my friends' scores for my pop quiz", 'quiz-results'), ('Generate fresh pop quiz', 'quiz'), ('Show my quiz results', 'quiz-results'), ('Make a new quiz', 'quiz'))],
@@ -5709,6 +5725,9 @@ print(json.dumps({'namedLink': bool(m.QUIZ_E2E.search('https://app.psycheai.io/q
       (Q.probs.neverLoaded || []).some(p => /the answer \("Back a cause with no evidence it works"\) says "no", which gives it away/.test(p)) &&
       require('../lib/quizguide.js').spec.includes('best a twist of a post that the post rules out') && require('../lib/quizguide.js').spec.includes('one ordinary thing most people would happily do'),
     qerr || JSON.stringify(Q && { fakeTwist: Q.probs.fakeTwist, fakeTwistBad: Q.probs.fakeTwistBad, neverLoaded: Q.probs.neverLoaded }).slice(0, 1500));
+  check('old quizzes stay open (release 253): a new quiz keeps the last two codes on the device, and the scores show the earlier quizzes\' friends and scores under the newest, opened here with their own codes, their links still working',
+    Q && Q.keptEarlier >= 1 && Q.pastRes && /\nEarlier quizzes \(their links still work\):\n• Made \d+ \w+: Mei 9\/12/.test(Q.pastRes.say || '') && Q.pastRes.earlier && Q.pastRes.earlier[0].friends[0].name === 'Mei' && /\/quiz\/Jared#/.test(Q.pastRes.earlier[0].link) && Q.pastRes.new === 1,
+    qerr || JSON.stringify(Q && { keptEarlier: Q.keptEarlier, pastRes: Q.pastRes }).slice(0, 1200));
   check('a fresh quiz, varied on purpose (release 246): the plan calls the built questions\' words builtWords and carries the last quiz\'s right answers (lastQuiz), with a note on each; quiz-revelations takes 5 to 7 findings; a fact naming what a built question reveals (what drives them, any of its four) is refused; SKILL.md has Muse send the say before reading anything, even after a status check or an update',
     Q && Array.isArray(Q.lastQuiz) && Q.lastQuiz.includes('Speaking Portuguese') && !Q.lastQuiz.some(a => /Sherlock|^-$/.test(a)) && /builtWords: .*lastQuiz: /.test(Q.planNotes || '') &&
       (Q.revEight || []).some(p => /revelations has 5 to 7 findings/.test(p)) &&
