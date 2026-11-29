@@ -5518,6 +5518,7 @@ probs = {
   'noAbout': bad(lambda b: b['questions'][4].pop('about')),
   'coverage': bad(lambda b: [x.update(about='passion', reveals=x.get('reveals') or 'R: ' + x['q'].replace('post', '').replace('photo', 'view')) for x in b['questions'] if x['kind'] != 'finale']),
   'landmark': bad(lambda b: b['questions'][9].update(q='Where was Jared when he crossed the An Hoi bridge?', o=['Hue, in Vietnam', 'Hoi An, in Vietnam', 'Nha Trang, in Vietnam', 'Da Nang, in Vietnam'], a=1)),
+  'fakeNear': bad(lambda b: b['questions'][5]['o'].__setitem__(b['questions'][5]['a'], 'He ran a full marathon in Seoul')),
   'giveaway': bad(lambda b: b['questions'][8].update(q="What's Jared's favourite coffee find in Melbourne?", o=['The best flat white in Melbourne', 'The best iced latte in Seoul', 'The best espresso in Rome', 'The best cold brew in Austin'], a=0)),
 }
 # Release 232: options shuffled, the answers spread across A to D; years in order and "All of the above" last.
@@ -5562,8 +5563,9 @@ alt2 = os.path.join(sys.argv[1], 'digest', 'alt2.md')
 open(alt2, 'w').write(open(alt).read().replace('hashtags: #funny 9 · #comedy 5 · #explore 4 · #travel 3', 'hashtags: #funny 9 · #explore 30 · #singapore 20 · #coffee 6 · #comedy 5 · #hiking 4 · #design 3 · #nature 2'))
 m.DIGEST = alt2
 alt2Tags, alt2Plan = m.quiz_saved_tags(), m.quiz_plan('Jared')
-altTop = m.quiz_expand([{'slot': 'top', 'o': ['Swimming in cold water', 'Exploring the cave across the river', 'Kayak trips at dawn', 'Pottery at the wheel'], 'terms': ['water', 'cave', 'kayak', 'pottery'], 'a': 0}], 'Jared')[0]
-altTopBad = m.quiz_expand([{'slot': 'top', 'o': ['Water', 'Cave', 'Kayak', 'Pottery'], 'terms': ['water', 'cave', 'kayak', 'pottery'], 'a': 0}], 'Jared')[0]
+altTop = m.quiz_expand([{'slot': 'top', 'o': ['Swimming in cold water', 'Competitive ballroom dance nights', 'Restoring vintage motorbikes', 'Collecting rare stamps'], 'term': 'water', 'a': 0}], 'Jared')[0]
+altTopBad = m.quiz_expand([{'slot': 'top', 'o': ['Water', 'Exploring the cave across the river', 'Kayak trips at dawn', 'Collecting rare stamps'], 'term': 'water', 'a': 0}], 'Jared')[0]
+altTopLow = m.quiz_expand([{'slot': 'top', 'o': ['Trips out on the kayak', 'Competitive ballroom dance nights', 'Restoring vintage motorbikes', 'Collecting rare stamps'], 'term': 'kayak', 'a': 0}], 'Jared')[0]
 pool_ = [('funny', 14), ('coffee', 6), ('hiking', 6), ('design', 3), ('pottery', 10)]
 cnt = lambda **kw: m.quiz_counted(dict({'o': ['Comedy skits and funny memes', 'Coffee at new cafes', 'Hiking trails at sunrise', 'Design books and small homes'], 'terms': ['funny', 'coffee', 'hiking', 'design'], 'a': 0}, **kw), pool_, 'slot saves')
 counted = {'ok': cnt(), 'bare': cnt(o=['Funny', 'Coffee', 'Hiking', 'Design']), 'close': cnt(terms=['funny', 'pottery', 'hiking', 'design'], o=['Comedy skits and funny memes', 'Pottery wheel on weekends', 'Hiking trails at sunrise', 'Design books and small homes']),
@@ -5597,7 +5599,7 @@ factBuilt = m.quiz_save(json.dumps(factQuiz)).get('problems') or []
 lastPlan = m.quiz_plan('Jared')
 revEight = m.quiz_revelations(json.dumps({'revelations': revs + [{'id': 'r_8', 'about': 'passion', 'finding': 'He loves a long coffee ritual', 'part': 'interests', 'proof': [{'saves': True}]}]}))
 json.dump(rep_, open(m.REPORT, 'w'))
-print(json.dumps({'altTop': altTop, 'altTopBad': altTopBad.get('_probs'), 'altTags': altTags, 'alt2Tags': alt2Tags, 'alt2Plan': alt2Plan, 'counted': counted, 'factBuilt': factBuilt, 'lastQuiz': lastPlan.get('lastQuiz'), 'planNotes': lastPlan.get('notes'), 'revEight': revEight.get('problems'), 'altMentions': altMentions, 'altPlan': altPlan, 'plan': plan, 'slotSaved': {k: v for k, v in slotSaved.items() if k != 'nextStep'}, 'slotKinds': slotOpened and [x.get('k') for x in slotOpened['questions']], 'slotOpened': slotOpened, 'shifts': shifts, 'shiftProbs': shiftProbs, 'task': task, 'taskKeys': sorted(t['report'].keys()), 'patterns': t['report'].get('patterns'), 'probs': {k: v.get('problems') for k, v in probs.items()}, 'soft': soft, 'saved': saved.get('saved'), 'facts': t.get('instagramInNumbers'),
+print(json.dumps({'altTop': altTop, 'altTopBad': altTopBad.get('_probs'), 'altTopLow': altTopLow.get('_probs'), 'altTags': altTags, 'alt2Tags': alt2Tags, 'alt2Plan': alt2Plan, 'counted': counted, 'factBuilt': factBuilt, 'lastQuiz': lastPlan.get('lastQuiz'), 'planNotes': lastPlan.get('notes'), 'revEight': revEight.get('problems'), 'altMentions': altMentions, 'altPlan': altPlan, 'plan': plan, 'slotSaved': {k: v for k, v in slotSaved.items() if k != 'nextStep'}, 'slotKinds': slotOpened and [x.get('k') for x in slotOpened['questions']], 'slotOpened': slotOpened, 'shifts': shifts, 'shiftProbs': shiftProbs, 'task': task, 'taskKeys': sorted(t['report'].keys()), 'patterns': t['report'].get('patterns'), 'probs': {k: v.get('problems') for k, v in probs.items()}, 'soft': soft, 'saved': saved.get('saved'), 'facts': t.get('instagramInNumbers'),
   'likeAll': sorted(m.QUIZ_LIKE) == sorted(m.QUIZ_LIKE) and len(m.QUIZ_LIKE) == 28 and all(len(v) == 3 and c not in v and all(x in m.QUIZ_LIKE for x in v) for c, v in m.QUIZ_LIKE.items()), 'pub': {k: v for k, v in pub.items() if k != 'nextStep'}, 'pubButtons': pub['nextStep']['buttons'], 'tool': tool, 'id': args['e2e']['id'] == m.e2e_key('quiz-id', code).hex(),
   'n': args['e2e']['n'], 'opened': opened, 'nxt': nxt, 'missed': missed, 'spread': spread, 'qlog': (m.read_first([m.QUIZ_LOG]) or {}).get('rows'), 'revProof': revProof, 'revOnePost': revOnePost, 'mentions': m.quiz_mentions(), 'noRevs': noRevs, 'revSaved': revSaved, 'revBad': revBad, 'draftGone': draftGone, 'straight': straight,
   'labels2': [m.known_label(x) and m.TAP_ROUTES.get(x) == r for x, r in (("Show my friends' scores for my pop quiz", 'quiz-results'), ('Generate fresh pop quiz', 'quiz'), ('Show my quiz results', 'quiz-results'), ('Make a new quiz', 'quiz'))],
@@ -5655,7 +5657,7 @@ print(json.dumps({'altTop': altTop, 'altTopBad': altTopBad.get('_probs'), 'altTa
   check('a structure that holds (release 234): what drives them asks a finding straight out, its answer named in the report part its source gives and about a motivation or value, up to two; five findings across three parts replace the fixed motivation and value counts; six kinds always, the rest Muse\'s choice; the page labels it',
     Q && Q.probs.driveOk == null && (Q.probs.driveWrong || []).some(p => /"Being admired by a big crowd" isn't in the report's patterns/.test(p)) && (Q.probs.driveWrong || []).some(p => /a what-drives-them question is about a motivation or a value/.test(p)) &&
       (Q.probs.twoFindings || []).some(p => /needs at least 5 questions about a finding \(this has 4\)/.test(p)) &&
-      require('../lib/quizguide.js').spec.includes('It builds plan.built: what they post about most') && require('../lib/quizguide.js').spec.includes('aim for about five straight from their posts, six about findings') &&
+      require('../lib/quizguide.js').spec.includes('It builds plan.built: the hours they\'re most active when there\'s no saves slot') && require('../lib/quizguide.js').spec.includes('aim for about five straight from their posts, six about findings') &&
       require('../lib/quizguide.js').schema.properties.questions.items.properties.kind.enum.includes('drive') && /'drive':\['🧭 What drives them',''\]/.test(require('../lib/quizpage.js').JS),
     qerr || JSON.stringify(Q && { driveOk: Q.probs.driveOk, driveWrong: Q.probs.driveWrong, twoFindings: Q.probs.twoFindings }).slice(0, 1500));
   check('most closely, never most likely (release 235; scenes retired in 241): a what-drives-them question is asked in plain words, never scenes; a question with "most likely" is refused; stands never reaches the published quiz; would they rather stays at two',
@@ -5683,10 +5685,17 @@ print(json.dumps({'altTop': altTop, 'altTopBad': altTopBad.get('_probs'), 'altTa
       Q.counted.ok.length === 0 && Q.counted.bare.some(p => /"Funny" has 1 words\. Each option is a phrase of 3 to 7 words/.test(p)) &&
       Q.counted.close.some(p => /"pottery" \(10\) is too close to the answer "funny" \(14\)/.test(p)) && Q.counted.notIn.some(p => /"surfing" isn't in the plan's list/.test(p)) &&
       Q.counted.unnamed.some(p => /"Flat whites at new spots" doesn't name its term \("coffee"\)/.test(p)) && Q.counted.long.some(p => /much longer than the rest/.test(p)) &&
-      (f => f && f.q === 'Which of these does Jared post about most?' && f.kind === 'favourite' && f.top === 'water' && f.counted && f.source === 'numbers mostMentioned' && JSON.stringify(f._probs) === '[]' && /^Water comes up in 15 of Jared's posts/.test(f.fact))(Q.altTop) &&
-      (Q.altTopBad || []).length === 4 && !Q.plan.slots.some(x => x.slot === 'top') &&
-      require('../lib/quizguide.js').spec.includes('each a 3 to 7 word phrase naming its term'),
-    qerr || JSON.stringify(Q && { altTags: Q.altTags, alt2Tags: Q.alt2Tags, alt2Slots: Q.alt2Plan && Q.alt2Plan.slots.map(x => x.slot), counted: Q.counted, altTop: Q.altTop, slotSaved: Q.slotSaved }).slice(0, 2000));
+      (f => f && f.q === 'Which of these does Jared post about most?' && f.kind === 'favourite' && f.top === 'water' && !f.counted && f.source === 'numbers mostMentioned' && JSON.stringify(f._probs) === '[]' && /^Water comes up in 15 of Jared's posts/.test(f.fact))(Q.altTop) &&
+      (Q.altTopBad || []).some(p => /"Water" has 1 words/.test(p)) && (Q.altTopBad || []).some(p => /the wrong option "Exploring the cave across the river" names "cave", a topic they post about too/.test(p)) &&
+      (Q.altTopBad || []).some(p => /the wrong option "Kayak trips at dawn" names "kayak"/.test(p)) && (Q.altTopLow || []).some(p => /"kayak" \(3\) isn't one of their three most counted topics/.test(p)) &&
+      !Q.plan.slots.some(x => x.slot === 'top') &&
+      (c => c && c.q === "Which of these is a caption from Jared's posts?" && c.o.every(y => /^\u201c.*\u201d$/.test(y)) && c.o[c.a] === '\u201cMile 20 and still smiling somehow\u201d')(Q.slotOpened && Q.slotOpened.questions.find(x => x.k === 'caption')) &&
+      require('../lib/quizguide.js').spec.includes('The other three: vivid, clearly not them, naming none of its topics'),
+    qerr || JSON.stringify(Q && { altTags: Q.altTags, alt2Tags: Q.alt2Tags, alt2Slots: Q.alt2Plan && Q.alt2Plan.slots.map(x => x.slot), counted: Q.counted, altTop: Q.altTop, bad: Q.altTopBad, low: Q.altTopLow, cap: Q.slotOpened && Q.slotOpened.questions.find(x => x.k === 'caption'), slotSaved: Q.slotSaved }).slice(0, 2000));
+  check('a fake that can\'t be true (release 248): spot the fake\'s invented option sharing a key word with their posts or the true options (a full marathon beside a half) is refused, since they may have done it without posting; the guide says its fact never claims it didn\'t happen',
+    Q && (Q.probs.fakeNear || []).some(p => /the fake \("He ran a full marathon in Seoul"\) is close to something true of them \("marathon", in "He ran a half marathon in the rain"\)/.test(p)) &&
+      Q.saved === true && require('../lib/quizguide.js').spec.includes("Its fact says what their posts show, never that it didn't happen."),
+    qerr || JSON.stringify(Q && { fakeNear: Q.probs.fakeNear }).slice(0, 1200));
   check('a fresh quiz, varied on purpose (release 246): the plan calls the built questions\' words builtWords and carries the last quiz\'s right answers (lastQuiz), with a note on each; quiz-revelations takes 5 to 7 findings; a fact naming what a built question reveals (what drives them, any of its four) is refused; SKILL.md has Muse send the say before reading anything, even after a status check or an update',
     Q && Array.isArray(Q.lastQuiz) && Q.lastQuiz.includes('Speaking Portuguese') && !Q.lastQuiz.some(a => /Sherlock|^-$/.test(a)) && /builtWords: .*lastQuiz: /.test(Q.planNotes || '') &&
       (Q.revEight || []).some(p => /revelations has 5 to 7 findings/.test(p)) &&
@@ -5697,7 +5706,7 @@ print(json.dumps({'altTop': altTop, 'altTopBad': altTopBad.get('_probs'), 'altTa
   check('nothing twice, options included (release 237): a topic word of three letters or more, in any question or option, is in one question only, two when it is core to them (their report\'s interests or a revelation), with a few words that are never a topic left out; time windows that overlap are refused',
     Q && (Q.probs.overlap || []).some(p => /"4pm to 7pm" and "6pm to 9pm" overlap, so both could be right/.test(p)) &&
       (Q.probs.repeatOpt || []).some(p => /"shelter" comes up in questions 4, 6 of 12\. Nothing repeats across the quiz, options included/.test(p)) && Q.saved === true &&
-      require('../lib/quizguide.js').spec.includes('Nothing repeats across the quiz, options included') && require('../lib/quizguide.js').spec.includes('never overlapping it or each other'),
+      require('../lib/quizguide.js').spec.includes('Nothing repeats across the quiz, options included') && require('../lib/quizguide.js').spec.includes('(never overlapping; never a busiest year or day)'),
     qerr || JSON.stringify(Q && ['overlap', 'repeatOpt'].map(k => [k, Q.probs[k]])).slice(0, 1500));
   check('the top of something (release 237): mostMentioned counts what their own posts and stories name, by number of posts, never comments or messages, a word inside the same pair folded into the pair; a favourite names its top term, posted three times or more, its answer names it and its source is the count, and a quiz with a term that big asks at least one such question; the guide is rewritten once over, a third shorter, each rule said once',
     Q && JSON.stringify(Q.mentions.slice(0, 1)) === '[["long black",3]]' && !Q.mentions.some(([t]) => /late message|nice|moment/.test(t)) && Q.facts.mostMentioned && Q.facts.mostMentioned[0] === 'long black (3 posts)' &&
@@ -5739,7 +5748,7 @@ print(json.dumps({'altTop': altTop, 'altTopBad': altTopBad.get('_probs'), 'altTa
     Q && (Q.probs.exampleCopy || []).some(p => /option 3 \("A silent disco on the roof"\): it borrows from an example in the guide/.test(p)) &&
       (Q.probs.driveOwn || []).some(p => /option 2 \("A careful planner, always"\): it is theirs too/.test(p)) &&
       Array.isArray(Q.qlog) && Q.qlog.some(r => r.step === 'quiz' && r.problems === 0) && Q.qlog.some(r => r.step === 'quiz' && r.problems > 0 && Array.isArray(r.what)) && Q.qlog.length <= 40 &&
-      ['3. **It is hard for a stranger.**', 'each a 3 to 7 word phrase naming its term', 'never in their report as theirs', '## A fact for every answer'].every(w => require('../lib/quizguide.js').spec.includes(w)) &&
+      ['3. **It is hard for a stranger.**', 'each a 3 to 7 word phrase naming its tag', 'never in their report as theirs', '## A fact for every answer'].every(w => require('../lib/quizguide.js').spec.includes(w)) &&
       !/silent disco|chess match|karaoke|night market|busiestYear/.test(require('../lib/quizguide.js').spec),
     qerr || JSON.stringify(Q && { exampleCopy: Q.probs.exampleCopy, driveOwn: Q.probs.driveOwn, qlog: (Q.qlog || []).slice(-3) }).slice(0, 1500));
   check('a quiz plan, built from the data (release 243): the task file carries a plan (the questions PsycheAI builds itself, and each slot\'s material: top terms, dated firsts, short captions, posts naming a place); Muse writes 7 to 9 questions as slots and findings, with its revelations in the same file, and one save makes the quiz, PsycheAI filling the year\'s four years, the caption\'s question, each slot\'s kind, source and quote, and adding what drives them (strongest against the three weakest), the numbers question and the finale',
@@ -5748,7 +5757,7 @@ print(json.dumps({'altTop': altTop, 'altTopBad': altTopBad.get('_probs'), 'altTa
       ['year', 'caption', 'place', 'niche', 'fake', 'never', 'drive', 'numbers', 'finale'].every(k => Q.slotKinds.includes(k)) &&
       (y => y && JSON.stringify(y.o) === '["2016","2017","2018","2019"]' && y.o[y.a] === '2018')(Q.slotOpened.questions.find(x => x.k === 'year')) &&
       (d => d && d.o[d.a] === 'Self-direction' && d.o.includes('Tradition') && d.q === 'Which most closely describes what drives Jared?')(Q.slotOpened.questions.find(x => x.k === 'drive')) &&
-      (c => c && c.o[c.a] === 'Mile 20 and still smiling somehow' && c.q === 'Which of these did Jared actually post?')(Q.slotOpened.questions.find(x => x.k === 'caption')) &&
+      (c => c && c.o[c.a] === '\u201cMile 20 and still smiling somehow\u201d' && c.q === "Which of these is a caption from Jared's posts?")(Q.slotOpened.questions.find(x => x.k === 'caption')) &&
       require('../lib/quizguide.js').spec.length < 10000 && require('../lib/quizguide.js').spec.includes('Never read bin/psyche.py') && require('../lib/quizguide.js').spec.includes('## The slots'),
     qerr || JSON.stringify(Q && { plan: Q.plan && { built: Q.plan.built, slots: Q.plan.slots.map(x => [x.slot, (x.topics || x.choices || []).slice(0, 6)]) }, slotSaved: Q.slotSaved, slotKinds: Q.slotKinds }).slice(0, 1800));
   check('the quiz page\'s "Your turn" box says where to get Muse, under its Copy button: psycheai.io/skill#get-muse',

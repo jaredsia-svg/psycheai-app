@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 247
+RELEASE = 248
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -7881,6 +7881,40 @@ def quiz_saves_ok():
     return len(tags) >= 4 and tags[0][1] > tags[1][1]
 
 
+def quiz_top_vivid(x, pool, label):
+    """The post-about-most question (release 248): term is one of their three most counted topics and the answer names
+    it; the other three are vivid and plainly not them, naming none of their counted topics; all are 3 to 7 word phrases,
+    the answer no longer than the rest by much."""
+    probs = []
+    stem = lambda t: {_quiz_fold(w_)[:5] for w_ in re.findall(r"[a-z]{3,}", t.lower())}
+    flat = lambda t: re.sub(r'[^a-z]', '', t.lower())
+    o = [str(y) for y in x.get('o')] if isinstance(x.get('o'), list) else []
+    a = x.get('a') if isinstance(x.get('a'), int) and not isinstance(x.get('a'), bool) else -1
+    t = str(x.get('term') or '').lower()
+    ranked = sorted(pool, key=lambda tn: -tn[1])
+    top3 = [k for k, n in ranked[:3]]
+    if len(o) != 4 or not 0 <= a < 4 or not t:
+        return ['%s: four options (o), a, the answer\'s place, and term, the topic it names from the plan\'s list' % label]
+    if t not in dict(pool):
+        return ['%s: "%s" isn\'t in the plan\'s list (%s)' % (label, t, ', '.join('%s (%d)' % tn for tn in ranked[:10]))]
+    if t not in top3:
+        probs.append('%s: "%s" (%d) isn\'t one of their three most counted topics (%s). The answer is what they post about most: skip plain words, never pick a lesser one.' % (label, t, dict(pool)[t], ', '.join('%s (%d)' % tn for tn in ranked[:3])))
+    if not (stem(t) & stem(o[a])) and flat(t)[:5] not in flat(o[a]):
+        probs.append('%s: the answer ("%s") doesn\'t name its term ("%s")' % (label, o[a], t))
+    for k, y in enumerate(o):
+        n_ = len(re.findall(r"[A-Za-z0-9'’-]+", y))
+        if not 3 <= n_ <= 7:
+            probs.append('%s: "%s" has %d words. Each option is a phrase of 3 to 7 words, never a bare word.' % (label, y, n_))
+        if k != a:
+            hit = next((p_ for p_, n in pool if stem(p_) & stem(y)), None)
+            if hit:
+                probs.append('%s: the wrong option "%s" names "%s", a topic they post about too. A wrong option is vivid and clearly not them.' % (label, y, hit))
+    others = [len(y) for k, y in enumerate(o) if k != a]
+    if others and len(o[a]) > 1.4 * max(others):
+        probs.append('%s: the answer ("%s") is much longer than the rest, which gives it away. Keep all four about as long.' % (label, o[a]))
+    return probs
+
+
 def quiz_counted(x, pool, label):
     """A question picked from the counts (release 247): four options, each a phrase of 3 to 7 words naming its own term from
     the plan's list, four different interests, the answer's term counted most and each other two-thirds as often or
@@ -7969,9 +8003,9 @@ def quiz_plan(name):
     mm = [{'term': t, 'posts': n} for t, n in quiz_mentions(40) if not (st5(t) & tk5)][:12]
     slots = []
     if quiz_top_ok(mm):
-        slots.append({'slot': 'top', 'topics': mm, 'how': 'Pick four real interests of theirs from topics (never a plain word like night or bridge), the answer counted most and each other two-thirds as often or less; write each as a phrase of 3 to 7 words naming its term; terms lists the four terms in option order.'})
+        slots.append({'slot': 'top', 'topics': mm, 'how': 'term: the topic they post about most (one of the first three, never a plain word like night or bridge); the answer names it. The other three: vivid things clearly not them, naming none of these topics. Each option a phrase of 3 to 7 words.'})
     if quiz_saves_ok():
-        slots.append({'slot': 'saves', 'tags': [{'tag': t, 'saves': n} for t, n in quiz_saved_tags()[:10]], 'how': 'As top, from what they save: four different interests, each a phrase of 3 to 7 words naming its tag.'})
+        slots.append({'slot': 'saves', 'tags': [{'tag': t, 'saves': n} for t, n in quiz_saved_tags()[:10]], 'how': 'Pick four real interests from tags, of different kinds, the answer counted most and each other two-thirds as often or less; write each as a phrase of 3 to 7 words naming its tag; terms lists the four tags in option order.'})
     if firsts:
         slots.append({'slot': 'year', 'choices': _spread(firsts, 10)})
     if caps:
@@ -8014,7 +8048,19 @@ def quiz_expand(xs, name):
         if sl is None:
             out.append(x)
             continue
-        if x['slot'] in ('top', 'saves'):
+        if x['slot'] == 'top':
+            # Release 248 (README "The answer from the counts, the rest clearly not"): the answer is one of their top three
+            # topics, written as a phrase; the wrong options are vivid things that are clearly not them, naming none of their topics.
+            pool = [(t['term'], t['posts']) for t in sl['topics']]
+            x['_probs'] = quiz_top_vivid(x, pool, 'slot top ("Which of these does %s post about most?")' % name)
+            right = str(x.get('term') or '').lower()
+            n_ = dict(pool).get(right, 0)
+            x = dict({'kind': 'favourite', 'about': 'feed', 'top': right, 'source': 'numbers mostMentioned',
+                      'q': 'Which of these does %s post about most?' % name}, **x)
+            if not x.get('fact') and right:
+                x['fact'] = ('%s comes up in %d of %s\'s posts.' % (right.capitalize(), n_, name))[:150]
+            x.pop('term', None)
+        elif x['slot'] == 'saves':
             # Release 247: picked from the counts, written as phrases, checked here (README "Phrases, picked from the counts").
             top_ = x['slot'] == 'top'
             pool = [(t['term'], t['posts']) for t in sl['topics']] if top_ else [(t['tag'], t['saves']) for t in sl['tags']]
@@ -8042,7 +8088,7 @@ def quiz_expand(xs, name):
                 x = dict(base, kind='year', o=[str(v) for v in ys], a=ys.index(int(c['post'][:4])), **{k: v for k, v in x.items() if k not in ('o', 'a')})
             elif x['slot'] == 'caption':
                 wrong = [str(w) for w in (x.get('wrong') or [])][:3]
-                x = dict(base, kind='caption', q=x.get('q') or 'Which of these did %s actually post?' % name, o=[c['quote']] + wrong, a=0, **{k: v for k, v in x.items() if k not in ('o', 'a', 'q', 'wrong')})
+                x = dict(base, kind='caption', q='Which of these is a caption from %s\'s posts?' % name, o=[c['quote']] + wrong, a=0, **{k: v for k, v in x.items() if k not in ('o', 'a', 'q', 'wrong')})
             elif x['slot'] == 'place':
                 x = dict(base, kind='place', **x)
         x.pop('slot', None)
@@ -8250,6 +8296,16 @@ def quiz_grounded(items, total, facts, words):
                 placed = x['kind'] == 'place' and next((w_ for w_ in caps(y) if any(w_ in caps(t) for t in texts)), None)
                 if hit or placed:
                     probs.append('%s, option %d ("%s"): it comes from their own posts, so it may be true of them too. A wrong option is invented: something clearly not them, from another world.' % (label, k + 1, y))
+        # Release 248 (README "A fake that can't be true"): the fake in spot-the-fake is far from anything they do. A bigger or
+        # other version of something they post (a full marathon beside a half) may be true without a post, so a fake sharing a
+        # key word with their posts or with the three true options is refused.
+        if x['kind'] == 'fake' and isinstance(x['a'], int) and 0 <= x['a'] < len(x['o']):
+            key_ = lambda t: {_quiz_fold(w_)[:5] for w_ in re.findall(r"[a-z]{4,}", t.lower()) if w_ not in QUIZ_STOP and w_ not in QUIZ_COMMON and w_ not in QUIZ_GENERIC and w_ not in QUIZ_QWORDS}
+            fk = key_(x['o'][x['a']])
+            near = next(((w_, t) for t in texts + [y for k, y in enumerate(x['o']) if k != x['a']] for w_ in sorted(fk & key_(t))), None)
+            if near:
+                near = (next((w_ for w_ in re.findall(r"[a-z]{4,}", x['o'][x['a']].lower()) if _quiz_fold(w_)[:5] == near[0]), near[0]), near[1])
+                probs.append('%s: the fake ("%s") is close to something true of them ("%s", in "%s"), so they may have done it without posting. The fake is far from anything they do, from another world.' % (label, x['o'][x['a']], near[0], near[1][:60]))
         # Never the guide's own examples (release 242): a wrong option sharing two key words with one is a copy.
         ex_ = [(e, {_quiz_fold(w_)[:5] for w_ in re.findall(r"[a-z]{4,}", e.lower()) if w_ not in QUIZ_STOP and w_ not in QUIZ_QWORDS}) for e in quiz_examples()]
         for k, y in enumerate(x['o']):
@@ -8543,6 +8599,8 @@ def quiz_publish(raw):
     code = secrets.token_urlsafe(16)
     while len(code) != 22:
         code = secrets.token_urlsafe(16)
+    # Release 248 (README "The answer from the counts, the rest clearly not"): a caption question shows its options as quotes.
+    chosen = [dict(x, o=['\u201c%s\u201d' % y.strip('"\u201c\u201d') for y in x['o']]) if x.get('kind') == 'caption' else x for x in chosen]
     quiz = {'v': 1, 'name': draft.get('name') or '', 'character': draft.get('character') or '', 'card': _quiz_card_data(),
             'questions': [dict({'q': x['q'], 'o': x['o'], 'a': x['a']}, **({'k': x['kind']} if x.get('kind') in QUIZ_KINDS else {}), **({'f': x['f']} if x.get('f') else {})) for x in chosen]}
     out = post_tool('quiz_put', {'e2e': {'id': e2e_key('quiz-id', code).hex(), 'box': e2e_seal(quiz, e2e_key('quiz', code)), 'n': len(chosen)}})
