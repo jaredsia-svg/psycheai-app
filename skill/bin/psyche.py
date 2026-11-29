@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 249
+RELEASE = 250
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -7688,7 +7688,7 @@ def _quiz_item(x, n, total=QUIZ_MAX):
         probs.append('%s, the question ("%s"): "%s" lets more than one answer stand. Ask what is true of them ("Which most closely describes Jared?", "Which of these has Jared actually done?").' % (label, q, QUIZ_LIKELY.search(q).group(0)))
     stands = [_quiz_clean(y, 40) for y in x.get('stands')] if isinstance(x.get('stands'), list) else None
     return {'kind': kind, 'q': q, 'o': o, 'a': a, 'f': fact, 'r': reveals, 'about': about if kind != 'finale' else 'character',
-            'src': _quiz_clean(x.get('source'), 60), 'stands': stands, 'quote': _quiz_clean(x.get('quote'), 140), 'rev': _quiz_clean(x.get('revelation'), 20),
+            'src': _quiz_clean(x.get('source'), 60), 'stands': stands, 'quote': _quiz_clean(x.get('quote'), 140), 'contra': {'post': str((x.get('contradicts') or {}).get('post') or '')[:10], 'quote': _quiz_clean((x.get('contradicts') or {}).get('quote'), 140) or ''} if isinstance(x.get('contradicts'), dict) else None, 'rev': _quiz_clean(x.get('revelation'), 20),
             'built': bool(x.get('built')), 'counted': bool(x.get('counted')), 'top': (_quiz_clean(x.get('top'), 40) or '').lower(), 'shift': _quiz_clean(x.get('shift'), 20) or '', 'term': (_quiz_clean(x.get('term'), 40) or '').lower()}, probs
 
 
@@ -7696,6 +7696,7 @@ QUIZ_GENERIC = set('time day week month year people friend thing place every fir
 QUIZ_HOURS = re.compile(r'(\d{1,2})\s*(am|pm)\s*(?:to|-|–|until)\s*(\d{1,2})\s*(am|pm)', re.I)
 QUIZ_LIKELY = re.compile(r"\b(most likely|more likely|likely to|probably|would most)\b", re.I)
 QUIZ_SOURCE = re.compile(r'^(post|report|numbers|saves)\b[\s:]*(.*)$', re.I)
+QUIZ_LOADED = re.compile(r"\b(no|not|without|never|blindly|blind|careless(?:ly)?|lazy|lazily|ignor(?:e|es|ed|ing)|evidence|pointless|selfish(?:ly)?|rude(?:ly)?|reckless(?:ly)?|thoughtless(?:ly)?|cheat|lie|mindless(?:ly)?)\b", re.I)
 QUIZ_FALSE = ('favourite', 'niche', 'place', 'caption', 'free', 'drive')     # kinds whose wrong options must be false of them
 
 
@@ -8316,10 +8317,22 @@ def quiz_grounded(items, total, facts, words):
         if x['kind'] == 'fake' and isinstance(x['a'], int) and 0 <= x['a'] < len(x['o']):
             key_ = lambda t: {_quiz_fold(w_)[:5] for w_ in re.findall(r"[a-z]{4,}", t.lower()) if w_ not in QUIZ_STOP and w_ not in QUIZ_COMMON and w_ not in QUIZ_GENERIC and w_ not in QUIZ_QWORDS}
             fk = key_(x['o'][x['a']])
-            near = next(((w_, t) for t in texts + [y for k, y in enumerate(x['o']) if k != x['a']] for w_ in sorted(fk & key_(t))), None)
+            # Release 250 (README "Believable fakes, ordinary nevers"): a fake may twist one of their posts when it names the post
+            # that rules it out (contradicts: a wrong year, place or way); it still never echoes the three true options.
+            ct = x.get('contra')
+            if ct:
+                if not _quiz_proof(ct['post'], ct['quote'], posts):
+                    probs.append('%s: contradicts names their post on %s, which doesn\'t say "%s". It is the post that rules the fake out, with words from it as written.' % (label, ct['post'] or '?', ct['quote']))
+                elif not fk & key_(ct['quote']):
+                    probs.append('%s: the fake ("%s") isn\'t a twist of the post it names ("%s"). A fake that contradicts a post is that post with one thing changed.' % (label, x['o'][x['a']], ct['quote']))
+            pool_ = [y for k, y in enumerate(x['o']) if k != x['a']] + ([] if ct else texts)
+            near = next(((w_, t) for t in pool_ for w_ in sorted(fk & key_(t))), None)
             if near:
                 near = (next((w_ for w_ in re.findall(r"[a-z]{4,}", x['o'][x['a']].lower()) if _quiz_fold(w_)[:5] == near[0]), near[0]), near[1])
                 probs.append('%s: the fake ("%s") is close to something true of them ("%s", in "%s"), so they may have done it without posting. The fake is far from anything they do, from another world.' % (label, x['o'][x['a']], near[0], near[1][:60]))
+        # A never's answer is ordinary, never loaded (release 250): "with no evidence" or "blindly" gives it away.
+        if x['kind'] == 'never' and isinstance(x['a'], int) and 0 <= x['a'] < len(x['o']) and QUIZ_LOADED.search(x['o'][x['a']]):
+            probs.append('%s: the answer ("%s") says "%s", which gives it away. It is an ordinary thing most people would happily do, worded as plainly as the other three; only their values rule it out.' % (label, x['o'][x['a']], QUIZ_LOADED.search(x['o'][x['a']]).group(0)))
         # Never the guide's own examples (release 242): a wrong option sharing two key words with one is a copy.
         ex_ = [(e, {_quiz_fold(w_)[:5] for w_ in re.findall(r"[a-z]{4,}", e.lower()) if w_ not in QUIZ_STOP and w_ not in QUIZ_QWORDS}) for e in quiz_examples()]
         for k, y in enumerate(x['o']):

@@ -5518,6 +5518,9 @@ probs = {
   'noAbout': bad(lambda b: b['questions'][4].pop('about')),
   'coverage': bad(lambda b: [x.update(about='passion', reveals=x.get('reveals') or 'R: ' + x['q'].replace('post', '').replace('photo', 'view')) for x in b['questions'] if x['kind'] != 'finale']),
   'landmark': bad(lambda b: b['questions'][9].update(q='Where was Jared when he crossed the An Hoi bridge?', o=['Hue, in Vietnam', 'Hoi An, in Vietnam', 'Nha Trang, in Vietnam', 'Da Nang, in Vietnam'], a=1)),
+  'fakeTwist': bad(lambda b: (b['questions'][5]['o'].__setitem__(b['questions'][5]['a'], 'Day 10 of Swedish lessons'), b['questions'][5].update(contradicts={'post': '2021-04-12', 'quote': 'Day 100 of Portuguese lessons'}))),
+  'fakeTwistBad': bad(lambda b: (b['questions'][5]['o'].__setitem__(b['questions'][5]['a'], 'Day 10 of Swedish lessons'), b['questions'][5].update(contradicts={'post': '2021-04-12', 'quote': 'Day 10 of Swedish lessons'}))),
+  'neverLoaded': bad(lambda b: b['questions'][3]['o'].__setitem__(b['questions'][3]['a'], 'Back a cause with no evidence it works')),
   'fakeNear': bad(lambda b: b['questions'][5]['o'].__setitem__(b['questions'][5]['a'], 'He ran a full marathon in Seoul')),
   'giveaway': bad(lambda b: b['questions'][8].update(q="What's Jared's favourite coffee find in Melbourne?", o=['The best flat white in Melbourne', 'The best iced latte in Seoul', 'The best espresso in Rome', 'The best cold brew in Austin'], a=0)),
 }
@@ -5626,7 +5629,7 @@ print(json.dumps({'altTop': altTop, 'altTopBad': altTopBad.get('_probs'), 'altTo
     qerr || JSON.stringify(Q && { straight: Q.straight, n: Q.n, kinds: Q.opened && Q.opened.questions.map(x => x.k) }).slice(0, 900));
   check('no giveaways, and answers anywhere (release 232): a word of the question that only the right option shares is refused, naming it; the script shuffles every question\'s options, keeping the answer, years in order and "All of the above" last, so no letter holds more than four of the eleven answers',
     Q && (Q.probs.giveaway || []).some(p => /questions 9 of 12 .*"melbourne" is in the question and only in the right answer .*gives it away/.test(p)) &&
-      Q.spread.kept && Q.spread.yearsAndAll && Q.spread.worst <= 4 && Q.spread.moved && /## No giveaways/.test(require('../lib/quizguide.js').spec) && /PsycheAI shuffles them/.test(require('../lib/quizguide.js').spec),
+      Q.spread.kept && Q.spread.yearsAndAll && Q.spread.worst <= 4 && Q.spread.moved && /## No giveaways/.test(require('../lib/quizguide.js').spec) && /shuffles the options, so write the answer anywhere/.test(require('../lib/quizguide.js').spec),
     qerr || JSON.stringify(Q && { giveaway: Q.probs.giveaway, spread: Q.spread }).slice(0, 900));
   check('revelations, not trivia (release 232): every question but the finale needs a reveals line, never published and never alike, and the fact may run to 150 characters; the guide puts the surprising things first, the so-what test and surprising-never-embarrassing; no "What you now know" on the results (release 233); a place question never names a landmark of the answer, however short its name',
     Q && (Q.probs.noReveals || []).some(p => /questions 5 of 12: reveals is one line .*never shown to friends/.test(p)) && (Q.probs.sameReveals || []).some(p => /questions 5 and 7 of 12 reveal the same thing/.test(p)) &&
@@ -5696,6 +5699,11 @@ print(json.dumps({'altTop': altTop, 'altTopBad': altTopBad.get('_probs'), 'altTo
     Q && (Q.probs.fakeNear || []).some(p => /the fake \("He ran a full marathon in Seoul"\) is close to something true of them \("marathon", in "He ran a half marathon in the rain"\)/.test(p)) &&
       Q.saved === true && require('../lib/quizguide.js').spec.includes("Its fact says what their posts show, never that it didn't happen."),
     qerr || JSON.stringify(Q && { fakeNear: Q.probs.fakeNear }).slice(0, 1200));
+  check('believable fakes, ordinary nevers (release 250): a fake may twist one of their posts when contradicts names that post with its words (checked), and then their posts don\'t count against it; a fake naming a post that doesn\'t say it, or not a twist of it, is refused; a never\'s answer with a loaded word ("no evidence") is refused',
+    Q && Q.probs.fakeTwist == null && (Q.probs.fakeTwistBad || []).some(p => /contradicts names their post on 2021-04-12, which doesn't say "Day 10 of Swedish lessons"/.test(p)) &&
+      (Q.probs.neverLoaded || []).some(p => /the answer \("Back a cause with no evidence it works"\) says "no", which gives it away/.test(p)) &&
+      require('../lib/quizguide.js').spec.includes('best a twist of a post that the post rules out') && require('../lib/quizguide.js').spec.includes('one ordinary thing most people would happily do'),
+    qerr || JSON.stringify(Q && { fakeTwist: Q.probs.fakeTwist, fakeTwistBad: Q.probs.fakeTwistBad, neverLoaded: Q.probs.neverLoaded }).slice(0, 1500));
   check('a fresh quiz, varied on purpose (release 246): the plan calls the built questions\' words builtWords and carries the last quiz\'s right answers (lastQuiz), with a note on each; quiz-revelations takes 5 to 7 findings; a fact naming what a built question reveals (what drives them, any of its four) is refused; SKILL.md has Muse send the say before reading anything, even after a status check or an update',
     Q && Array.isArray(Q.lastQuiz) && Q.lastQuiz.includes('Speaking Portuguese') && !Q.lastQuiz.some(a => /Sherlock|^-$/.test(a)) && /builtWords: .*lastQuiz: /.test(Q.planNotes || '') &&
       (Q.revEight || []).some(p => /revelations has 5 to 7 findings/.test(p)) &&

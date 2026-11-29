@@ -1,11 +1,11 @@
 {
-  "version": "9919a32414e0",
-  "release": 249,
+  "version": "4b013468d542",
+  "release": 250,
   "hashes": {
-    "SKILL.md": "a8e451722342f95ee391e40a717a19b0511b9edee4a1dd8b14615c814f7f155d",
-    "bin/psyche.py": "00e13f67b25aa92c44984206a506e5bb91aba5bd2e2780b0ba726c5624daebba",
-    "guide.json": "9455d275aee4b6c5b14cd3cdfb076b3ca156773d5aea9e4ee81b1ed78145de33"
+    "SKILL.md": "c961d2a1a122f2595f33008b817621e3dfc31f262fac937b76f1157c9b3562bf",
+    "bin/psyche.py": "8f970c6edd4c6abfd10859560214bd68a35b4cc81168001f9f7b3d2186e12403",
+    "guide.json": "df466c0eec44ac8fa933bc7c45cb29b7b8fbf7ed666a3e338a7d76c93054d810"
   },
-  "signature": "NNJbezVHy_UmN_RuLCWcPwrLA_lujS0MHPwdEnqNbfaZoWHl-NoItAzx562fJ9Ngv1BgyOSPULfTffP7iJN3Ag",
-  "signature2": "t4qEuTMkck-QHdR6Qn9Rnhw5jAXZjZVwpn6R0BPk6_dpHNliKiAm_EHHROJGMH67FjEMGtbNju8tITsOlgpPDA"
+  "signature": "RCMNx8QbzNR5WFSuEL9wwlTZSFVbpWF4OHtZlpTZ7HLEVFsgFj9RbOYvrF4SVYmHGJRw20JRwS4ICi9fK_53CQ",
+  "signature2": "-8DwG_JLNJdnC8_qRVeNP4zb0TfYe6Ysc_ybAExHCVEQblSUpkF5kxrkgQUaAksV0anRG0f6rwiKfR5S2nF7Bg"
 }
