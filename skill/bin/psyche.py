@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 262
+RELEASE = 263
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -3220,7 +3220,7 @@ def build_digest(given=None, given_meta=None):
         if x['kind'] == 'message':
             threads.setdefault(str(x.get('thread') or 'thread'), []).append(x)
     mine_size = lambda msgs: sum(len(str(m.get('text') or '')) for m in msgs if m.get('mine'))
-    ranked = sorted(threads.items(), key=lambda kv: -mine_size(kv[1]))
+    ranked = sorted(threads.items(), key=lambda kv: (-mine_size(kv[1]), kv[0]))      # release 263: a tie keeps one order
     complete = set(str(c) for c in meta.get('complete') or [])
     convo_blocks, own_total, ctx_total = [], 0, 0
     # The 10 busiest, and up to 5 more while those hold less than the room (as the site's spare threads).
@@ -8287,7 +8287,7 @@ QUIZ_TAG_PLACES = set(('singapore sg malaysia kualalumpur kl japan tokyo osaka k
                        'italy rome spain barcelona germany berlin europe asia dubai').split())
 # One interest, many tags (release 247): "funny" and "comedy" are one thing, counted together under the first.
 QUIZ_TAG_SAME = [set(g.split()) for g in (
-    'funny comedy memes meme humor humour lol jokes joke funnyvideos funnymemes comedyvideos standupcomedy',
+    'funny comedy memes meme humor humour lol jokes joke funnyvideos funnymemes comedyvideos standupcomedy dankmemes dankmeme memesdaily memer memepage relatable sarcasm',
     'food foodie foodporn foodstagram eats yummy delicious instafood foodlover',
     'travel travelgram wanderlust trip travelling traveling traveller travelphotography',
     'fitness gym workout fit fitnessmotivation training',
@@ -8407,6 +8407,15 @@ def quiz_counted(x, pool, label):
         for u in terms[k + 1:]:
             if t == u or stem(t) & stem(u):
                 probs.append('%s: "%s" and "%s" are the same interest. Four different kinds of thing.' % (label, t, u))
+    # Release 263 (README "Four kinds, in their words too"): two options that share a key word ("Funny jokes and comedy
+    # clips", "Dank memes and jokes") read as one interest, whatever their tags.
+    key_ = lambda y: {_quiz_fold(w_)[:5] for w_ in re.findall(r"[a-z]{4,}", y.lower()) if w_ not in QUIZ_STOP and w_ not in QUIZ_COMMON and w_ not in QUIZ_GENERIC and w_ not in ('posts', 'videos', 'clips', 'photos', 'reels')}
+    for k, y in enumerate(o):
+        for z in o[k + 1:]:
+            both = key_(y) & key_(z)
+            if both:
+                probs.append('%s: "%s" and "%s" share "%s", so they read as one interest. Four different kinds of thing, in their words too.' % (
+                    label, y, z, next(w_ for w_ in re.findall(r"[a-z]{4,}", y.lower()) if _quiz_fold(w_)[:5] in both)))
     top = counts[terms[a]]
     for k, t in enumerate(terms):
         if k != a and counts[t] > top * 2 / 3:

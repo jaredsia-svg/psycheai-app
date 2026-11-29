@@ -2856,7 +2856,11 @@ print(json.dumps({'tiny': tiny, 'mid': mid, 'full': full, 'say': m.THIN_SAY, 'li
       c[6] && /^read: likes on \d+ of \d+ posts · 2 highlights · 5 archived stories · 2 named collections/m.test(c[6].digest) && /^read: .* · posts and stories [\d,]+ of [\d,]+ room, (\d+) of \1 lines$/m.test(c[6].digest) && ph[4].some(l => /^photos, as Instagram's image tool describes them \(labels only, 6 of 20 photos\): beach 6 \(2021 4, 2022 2\)$/.test(l)) &&
       JSON.stringify(ph[8]) === '[["e1","e2"],["n2","n1"]]' && JSON.stringify(ph[9]) === '["Sunday swim","",true]' && !/Install|generate my Psyche|PsycheAI app/.test(ph[10]) && /^2026-10-02 10:00 \[story\] So proud of PsycheAI, my side project$/m.test(ph[10]) &&
       /^2026-10-04 10:00 \[story\] \(photo: A bowl of laksa on a hawker table\.\)$/m.test(ph[10]) && ph[11].tried === 2 && ph[11].labelled === 1 && JSON.stringify(ph[5]) === '[30,30,15,15,0]' && JSON.stringify(ph[6]) === '[true,true,false,false]' && ph[7].tried === 10 && ph[7].labelled === 10)(skillState.leaving && skillState.leaving.collect, skillState.leaving && skillState.leaving.photos),
-    JSON.stringify({ head: skillState.leaving && skillState.leaving.collect && skillState.leaving.collect[0].digest.split('## Posts')[0], ph: skillState.leaving && skillState.leaving.photos }).slice(0, 2000));
+    JSON.stringify(((c) => c && { c0: [/^likes: median/m, /^media of their posts/m, /^highlights they keep/m, /^collections they named, for what they save: Lol \(11\) · Dream home \(24\)$/m, /\(photo: A woman smiling/m, /^photos, as Instagram/m].map(r => r.test(c[0].digest)),
+      c0calls: [c[0].calls.some(l => /^saved-collections /.test(l)), c[0].calls.some(l => /^media-understanding/.test(l))],
+      c6: c[6] && [/^2019-03-02 21:11 \[story\] archived story 0-1 at the night market$/m, /archived story 0-0/m, /\[highlight\] stor caption/, /\[post\] post caption/, /^2019-03-03 21:12 \[story\] \(photo: A close-up/m, /^read: /m].map(r => r.test(c[6].digest)),
+      c6calls: c[6] && [c[6].calls.some(l => /^own-stories-archive --account-id ACC1 --max-id 1/.test(l)), c[6].calls.some(l => /^media-understanding .*--media-ids A12/.test(l)), c[6].calls.some(l => /^media-understanding .*--media-ids A02/.test(l))],
+      c6read: c[6] && (c[6].digest.match(/^read: .*$/m) || [''])[0], c6photos: c[6] && (c[6].digest.match(/^photos, .*$/m) || [''])[0], c0photos: (c[0].digest.match(/^photos, .*$/m) || [''])[0] })(skillState.leaving && skillState.leaving.collect)).slice(0, 2500));
     check('conversations as psycheai.io takes them: the room shared by how much is in each, none over 15,000, what a short one leaves going to the ones with more',
       JSON.stringify(skillState.leaving && skillState.leaving.quotas) === '[[15000,15000,3000,2000,1000],[15000,15000],[8000,6000,4000]]' &&
       /the 10 busiest and up to 5 more when those run short, the room shared by how much is in each, none over 15,000 characters/.test(skillMd),
@@ -5646,7 +5650,10 @@ pool_ = [('funny', 14), ('coffee', 6), ('hiking', 6), ('design', 3), ('pottery',
 cnt = lambda **kw: m.quiz_counted(dict({'o': ['Comedy skits and funny memes', 'Coffee at new cafes', 'Hiking trails at sunrise', 'Design books and small homes'], 'terms': ['funny', 'coffee', 'hiking', 'design'], 'a': 0}, **kw), pool_, 'slot saves')
 counted = {'ok': cnt(), 'bare': cnt(o=['Funny', 'Coffee', 'Hiking', 'Design']), 'close': cnt(terms=['funny', 'pottery', 'hiking', 'design'], o=['Comedy skits and funny memes', 'Pottery wheel on weekends', 'Hiking trails at sunrise', 'Design books and small homes']),
            'notIn': cnt(terms=['funny', 'coffee', 'hiking', 'surfing']), 'unnamed': cnt(o=['Comedy skits and funny memes', 'Flat whites at new spots', 'Hiking trails at sunrise', 'Design books and small homes']),
-           'long': cnt(o=['Comedy skits, stand-up sets and funny memes all day', 'Coffee at cafes', 'Hiking at sunrise', 'Design for homes'])}
+           'long': cnt(o=['Comedy skits, stand-up sets and funny memes all day', 'Coffee at cafes', 'Hiking at sunrise', 'Design for homes']),
+           'sameWords': m.quiz_counted({'o': ['Funny jokes and comedy clips', 'Dating advice posts', 'Straits Times news stories', 'Dank memes and jokes'], 'terms': ['funny', 'dating', 'straitstimes', 'dankmemes'], 'a': 0},
+                                       [('funny', 30), ('dating', 8), ('straitstimes', 11), ('dankmemes', 9)], 'slot saves'),
+           'groupedTags': m.QUIZ_TAG_SAME[0] >= {'funny', 'dankmemes'}}
 m.DIGEST = alt
 sq = lambda **kw: dict({'kind': 'numbers', 'q': 'What did Jared post about all the time, but quietly stopped?', 'o': ['Surfing at dawn', 'Rock climbing indoors', 'Jazz piano lessons', 'Chess in the park'], 'a': 0,
                         'shift': 'leftBehind', 'term': 'surfing', 'src': 'numbers howTheyChanged'}, **kw)
@@ -5769,7 +5776,7 @@ print(json.dumps({'likedQ': likedQ, 'likedFacts': {k: likedFacts.get(k) for k in
       !Q.altPlan.slots.some(x => x.slot === 'saves') && Q.altPlan.slots.some(x => x.slot === 'top' && x.topics.length >= 4) &&
       Q.counted.ok.length === 0 && Q.counted.bare.some(p => /"Funny" has 1 words\. Each option is a phrase of 3 to 7 words/.test(p)) &&
       Q.counted.close.some(p => /"pottery" \(10\) is too close to the answer "funny" \(14\)/.test(p)) && Q.counted.notIn.some(p => /"surfing" isn't in the plan's list/.test(p)) &&
-      Q.counted.unnamed.some(p => /"Flat whites at new spots" doesn't name its term \("coffee"\)/.test(p)) && Q.counted.long.some(p => /much longer than the rest/.test(p)) &&
+      Q.counted.unnamed.some(p => /"Flat whites at new spots" doesn't name its term \("coffee"\)/.test(p)) && Q.counted.long.some(p => /much longer than the rest/.test(p)) && Q.counted.sameWords.some(p => /"Funny jokes and comedy clips" and "Dank memes and jokes" share "jokes"/.test(p)) && Q.counted.groupedTags === true &&
       (f => f && f.q === 'Which of these does Jared post about most?' && f.kind === 'favourite' && f.top === 'water' && f.counted && f.source === 'numbers mostMentioned' && JSON.stringify(f._probs) === '[]' && /^Water comes up in 15 of Jared's posts/.test(f.fact))(Q.altTop) &&
       (Q.altTopBad || []).some(p => /"Water" has 1 words/.test(p)) && (Q.altTopBad || []).some(p => /the wrong option "Swim club every Sunday" names "swim" \(14\), too close to the answer "water" \(15\)/.test(p)) &&
       !(Q.altTopBad || []).some(p => /Kayak/.test(p)) && (Q.altTopLow || []).some(p => /"kayak" \(3\) isn't one of their three most counted topics/.test(p)) &&
