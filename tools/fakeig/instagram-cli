@@ -42,6 +42,15 @@ elif cmd == 'own-stories-archive':
             'unified_media': {'caption': '' if j == 2 else 'archived story %d-%d at the night market' % (page, j), 'media_type': 'VIDEO' if j == 1 else 'IMAGE', 'media_id': 'A%d%d' % (page, j),
                               'understanding': {'core_insight': 'A close-up of a cocktail on a bar counter, a woman smiling behind it.' if j == 2 and page == 0 else '', 'narrative': ''}}} for j in range(3)]
     print(json.dumps({'stories': sts, 'next_max_id': str(page + 1) if page < 1 else None}))
+elif cmd == 'tagged-posts':
+    def tp(i, who, cap, ins=''):
+        return {'media_id': 'T%d' % i, 'post_creation_time': '2024-%02d-1%d 06:54:06' % (i + 1, i), 'like_count': 50 + i, 'post_caption_text': cap, 'engagement_types': ['TAGGED_IN'],
+                'author_info': {'username': 'poster%d' % i, 'name': 'Kai Ng', 'bio': 'a bio of theirs'}, 'tagged_users': ['user%d' % k for k in range(who)] if who is not None else None,
+                'unified_media': {'understanding': {'core_insight': ins, 'narrative': 'a long description'}}}
+    print(json.dumps({'posts': [tp(1, 1, 'Birthday dinner for this one, finally 30 with @mei.t', 'Two friends sharing a cake at a hawker centre.'),
+                                tp(2, 2, 'Comment YES and follow for part 2', 'A hiking trail at dawn with two people.'),
+                                tp(3, 17, 'Merry Christmas from all of us!', 'A family photo carousel.'), tp(4, None, 'No tags listed here')],
+                      'end_cursor': None, 'has_next_page': False, 'error': None}))
 elif cmd == 'saved-collections':
     print(json.dumps({'collections': [{'name': 'All posts', 'count': 86}, {'name': 'Saved', 'count': 86}, {'name': 'Lol', 'count': 11}, {'name': 'Dream home', 'media_count': 24}]}))
 elif cmd == 'media-understanding':

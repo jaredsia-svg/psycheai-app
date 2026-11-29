@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 266
+RELEASE = 267
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -1750,7 +1750,7 @@ DIGEST_LIMITS = {
     'normal': {'total': 200000, 'Messages': 115000, 'Context': 60000, 'Interests': 16000, 'Comments': 16000},
     'deep': {'total': 1050000, 'Messages': 450000, 'Context': 220000, 'Interests': 31000, 'Comments': 41000},
 }
-SECTIONS = ['Posts and stories', 'Comments', 'Messages', 'Interests']
+SECTIONS = ['Posts and stories', 'Comments', 'Messages', 'Interests', 'Tagged by others']      # release 267: the last
 LEAKS = [
     ('a handle', re.compile(r'(?<![\w@])@[A-Za-z0-9._]{2,30}')),
     ('a link', re.compile(r'https?://|www\.', re.I)),
@@ -3183,6 +3183,9 @@ def build_digest(given=None, given_meta=None):
     # Posts and stories, and their comments: every one with words, thinned evenly past the ceiling.
     seen, posts, words = set(), [], 0
     no_words = {}
+    # Release 267 (README "The five most liked, marked"): their five most liked posts say so on their own lines, and stay.
+    rank = {id(x): k + 1 for k, (_, x, _t) in enumerate(top_liked([(x['likes'], x, x['t']) for x in items if x['kind'] == 'post' and isinstance(x.get('likes'), int)]))}
+    top_lines = set()
     for x in sorted((x for x in items if x['kind'] in ('post', 'story')), key=lambda x: x['t']):
         text = scrub(str(x.get('text') or ''))
         # Release 261 (README "Nothing that reads as an install line"): their own post about PsycheAI that carries its install
@@ -3209,7 +3212,11 @@ def build_digest(given=None, given_meta=None):
         # Release 256 (README "The story archive, and what they kept"): each line says what it is when collect knew: a post,
         # a story they kept in a highlight, or a story that disappeared. What they chose to keep weighs more.
         tag = ' [%s]' % x['src'] if x.get('src') in ('post', 'highlight', 'story') else ''
+        if id(x) in rank:
+            tag += ' [most liked %d]' % rank[id(x)]
         posts.append('%s%s %s' % (stamp(x), tag, keep_ends(text) if len(text) > 1500 else text))
+        if id(x) in rank:
+            top_lines.add(posts[-1])
     all_posts = len(posts)
     comments = thin(['%s %s' % (stamp(x), scrub(str(x.get('text') or ''))) for x in sorted((x for x in items if x['kind'] == 'comment'), key=lambda x: x['t'])
                      if re.search(r'\w', str(x.get('text') or ''))], COMMENTS_MAX)
@@ -3328,6 +3335,24 @@ def build_digest(given=None, given_meta=None):
         interests.extend(block)
     if interests:
         out += ['## Interests'] + interests
+    # Release 267 (README "Tagged by others"): how others show them, never their words; never a line starting with a date,
+    # so nothing reads it as one of theirs.
+    tg = meta.get('tagged') if isinstance(meta.get('tagged'), dict) else None
+    if tg and tg.get('read'):
+        block, size = [], 0
+        for k in sorted(tg.get('kept') or [], key=lambda k: k.get('t') or '', reverse=True):
+            bits = ['- %s' % k.get('t'), 'only them tagged' if k.get('people') == 1 else 'them and one other tagged']
+            if isinstance(k.get('likes'), int):
+                bits.append('%d likes' % k['likes'])
+            said_ = scrub(str(k.get('text') or ''))
+            line = ' · '.join(bits) + (' · the poster wrote: "%s"' % said_ if re.search(r'\w', re.sub(r'\[(handle|link|email|number|name)\]', '', said_)) else '') + \
+                (' (photo: %s)' % scrub(str(k['seen'])) if k.get('seen') else '')
+            if size + len(line) + 1 > TAGGED_MAX:
+                break
+            block.append(line)
+            size += len(line) + 1
+        out += ['## Tagged by others', 'posts others tagged them in: %d read, %d with only them or them and one other tagged (groups left out); '
+                'how others show them, never their own words' % (tg['read'], len(tg.get('kept') or []))] + block
     # Posts and stories get what the rest leaves of the 110,000, never under 40,000 (release 258). Past it, stories that
     # disappeared are thinned first, evenly across the years; posts and highlights only after.
     rest_len = sum(len(l) + 1 for l in out) + 40      # everything but the posts, sections and headings included
@@ -3344,7 +3369,11 @@ def build_digest(given=None, given_meta=None):
                 break
             cap_ -= 500
         posts = trimmed
-    posts = thin(posts, room)
+    if top_lines and sum(len(l) + 1 for l in posts) > room:      # release 267: the five most liked are never thinned out
+        rest_ = set(thin([l for l in posts if l not in top_lines], room - sum(len(l) + 1 for l in top_lines)))
+        posts = [l for l in posts if l in top_lines or l in rest_]
+    else:
+        posts = thin(posts, room)
     # Release 262: what posts and stories took of their room goes on the read line, so a read short of its room shows why.
     rl = next((k for k, l in enumerate(out) if l.startswith('read: ')), None)
     if rl is not None:
@@ -3602,14 +3631,53 @@ def collections_of(got):
 # Photo labels (release 254, README "Photos, only for a thin read"; release 255: whenever there's room). Instagram's own image tool (media-understanding) describes each photo; only words from this fixed list
 # are kept, never anything about people, faces, bodies or looks, and the description itself is never saved.
 # Release 255 (README "Photos on a sliding scale"): photos fill in where their own words are few. Their own words are the
-# characters of their posts, stories and comments; under 10,000, up to 30 photos are labelled; up to 20,000, 15; past
-# that, none. Only posts and stories with no words of their own (a caption of only emoji or @tags counts as none),
+# characters of their posts, stories and comments; under 20,000, up to 30 photos are labelled; up to 30,000, 15; past
+# that, none (release 267; 10,000 and 20,000 before). Only posts and stories with no words of their own (a caption of only emoji or @tags counts as none),
 # grid posts and reels first, then stories. Release 256: a third are their most liked and commented posts instead.
-PHOTO_SCALE = ((10000, 30), (20000, 15))
+PHOTO_SCALE = ((20000, 30), (30000, 15))     # release 267: 10,000 higher throughout
 
 
 def photo_target(own_chars):
     return next((n for cap, n in PHOTO_SCALE if own_chars < cap), 0)
+
+
+TOP_LIKED = 5      # release 267: their five most liked posts, marked on their lines and never thinned out
+
+
+def top_liked(posts):
+    """Their five most liked posts, most first, from (likes, key, when), or [] with fewer than five counted, as the
+    digest's "most liked" line counts them (release 267)."""
+    return [] if len(posts) < TOP_LIKED else sorted(posts, key=lambda e: (-e[0], e[2]))[:TOP_LIKED]
+
+
+# Posts others tagged them in (release 267, README "Tagged by others"): only those with them and at most one other person
+# tagged, never a group where they could be a bystander. Kept: the date, how many were tagged, the likes, the poster's words
+# (short, scrubbed, never theirs) and Instagram's own description. Never who posted it or who else was tagged.
+TAGGED_MOST, TAGGED_MAX, TAGGED_PAGES = 2, 3000, 3
+
+
+def tagged_of(page):
+    """(read, kept) from one page of tagged-posts: each kept one {'t', 'people', 'likes', 'text', 'seen'}."""
+    posts, read = [], 0
+    for v in (page or {}).values():
+        if isinstance(v, list):
+            posts += [p for p in v if isinstance(p, dict) and ('tagged_users' in p or 'post_creation_time' in p or 'engagement_types' in p)]
+    kept = []
+    for p in posts:
+        read += 1
+        who = p.get('tagged_users')
+        t = local_time(p.get('post_creation_time') or p.get('created_at'), p.get('taken_at') or p.get('timestamp'))
+        if not isinstance(who, list) or not 1 <= len(who) <= TAGGED_MOST or not t:
+            continue
+        text = re.sub(r'\s+', ' ', str(p.get('post_caption_text') or caption_of(p))).strip()
+        if TASTE_CTA.search(text) or PSYCHE_INSTALL.search(text):
+            text = ''
+        seen_ = re.sub(r'\s+', ' ', ' '.join(str(x) for x in find_all(p, 'core_insight') if isinstance(x, str) and x.strip())[:600]).strip()
+        if TASTE_CTA.search(seen_) or re.search(r'psyche\s*ai', seen_, re.I):
+            seen_ = ''
+        kept.append({'t': t.strftime('%Y-%m-%d'), 'people': len(who), 'likes': post_count(p, 'like_count', 'likes_count', 'likes'),
+                     'text': text[:200], 'seen': seen_, 'id': str(p.get('media_id') or p.get('post_id') or '')})
+    return read, kept
 
 
 def no_words(text):
@@ -3644,14 +3712,19 @@ def photo_labels(text):
     return [lab for lab, rx in PHOTO_LABELS if re.search(rx, t)][:3]
 
 
-def read_photos(igc, account, photos, target=PHOTO_TARGET, engaged=()):
+def read_photos(igc, account, photos, target=PHOTO_TARGET, engaged=(), must=()):
     """Labels for their own posts, read in parallel batches until there are enough (release 254). A third of them are
     their most liked and commented grid posts, words or not (release 256); the rest have no words of their own: grid
-    posts and reels first, then stories (release 255), and within each a few from every year first, so older years count."""
+    posts and reels first, then stories (release 255), and within each a few from every year first, so older years count.
+    Release 267: must, their most liked posts with no words of their own, are always read first, whatever the target."""
     out = {'tried': 0, 'labelled': 0, 'labels': {}, 'said': {}}
-    top = [(pid, t) for _, pid, t in sorted(engaged, key=lambda e: -e[0])[:target // 3]]
-    order = list(top)
-    photos = [ph for ph in photos if ph[0] not in {pid for pid, _ in top}]
+    must = [(pid, t) for pid, t in must]
+    first = {pid for pid, _ in must}
+    if not target:      # past the threshold: only the must-reads
+        photos, engaged = [], ()
+    top = [(pid, t) for _, pid, t in sorted(engaged, key=lambda e: -e[0])[:target // 3] if pid not in first]
+    order = must + top
+    photos = [ph for ph in photos if ph[0] not in first | {pid for pid, _ in top}]
     for kind in ('post', 'story'):
         by_year = {}
         for ph in photos:
@@ -3664,7 +3737,7 @@ def read_photos(igc, account, photos, target=PHOTO_TARGET, engaged=()):
                     order.append(by_year[y].pop(0))
     for b in range(PHOTO_BATCHES):
         batch = order[b * PHOTO_BATCH:(b + 1) * PHOTO_BATCH]
-        if not batch or out['labelled'] >= target:
+        if not batch or (out['labelled'] >= target and not any(pt[0] in first for pt in batch)):
             break
         with ThreadPoolExecutor(max_workers=PHOTO_BATCH) as pool:
             def one(pt):
@@ -3697,7 +3770,7 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
         return {'ok': False, 'problems': ['--account-id must be their own user_fbid from instagram-cli accounts.']}
     m_account = str(messages_account or account).strip()
     items, notes, stopped = [], [], None
-    hl_ids, no_caption, engaged, described = {}, [], [], []
+    hl_ids, no_caption, engaged, described, liked_all = {}, [], [], [], []
     meta = {'me': me or '', 'messages': bool(with_messages), 'counts': {}, 'interests': [], 'complete': [], 'sources': 'instagram'}
     read = {'posts': 0, 'stories': 0, 'comments': 0, 'threads': 0, 'own messages': 0}
 
@@ -3773,6 +3846,8 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                                         no_caption.append((pid, t, kind))
                                     if pid and kind == 'post' and lk is not None:
                                         engaged.append((lk + (cm or 0), pid, t))
+                                    if kind == 'post' and lk is not None:      # release 267: for the five most liked
+                                        liked_all.append((lk, pid, t, bool(pid) and no_words(caption_of(p))))
                                     items.append(it_)
                                     read[label] += 1
                                 if page.get('provider_error'):
@@ -3882,6 +3957,23 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                         meta['counts'][key] = meta[key]['total']
                     except RuntimeError as err:
                         note(key, err)
+                # Release 267 (README "Tagged by others"): posts others tagged them in, up to three pages.
+                tg, after_ = {'read': 0, 'kept': []}, None
+                try:
+                    for _ in range(TAGGED_PAGES):
+                        page_ = igc(IG_CLI, 'tagged-posts', '--account-id', account, *(('--after', after_) if after_ else ()))
+                        n_, kept_ = tagged_of(page_)
+                        tg['read'] += n_
+                        tg['kept'] += [k for k in kept_ if not k['id'] or k['id'] not in {x['id'] for x in tg['kept']}]
+                        nxt_ = page_.get('end_cursor') if page_.get('has_next_page') else None
+                        if not nxt_ or nxt_ == after_ or not n_:
+                            break
+                        after_ = nxt_
+                    meta['tagged'] = tg
+                except RuntimeError as err:
+                    note('tagged', err)
+                    if tg['read']:      # a later page refused keeps the pages already read
+                        meta['tagged'] = tg
                 # The collections they named (release 254): one call, names and sizes only, never the posts in them.
                 try:
                     meta['collections'] = collections_of(igc(IG_CLI, 'saved-collections', '--account-id', account))
@@ -3890,9 +3982,12 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                 arch.join()
                 # Photos on a sliding scale (release 255): more where their own words are fewer.
                 want = photo_target(sum(len(str(x.get('text') or '')) for x in items if x['kind'] in ('post', 'story', 'comment') and not no_words(x.get('text'))))
-                if (no_caption or engaged or described) and want:
+                # Release 267 (README "The five most liked, marked"): their most liked posts with no words of their own are
+                # always described, whatever their own words come to, so each one's line says what it shows.
+                must = [(pid, t_) for _, pid, t_, wordless in top_liked(liked_all) if wordless]
+                if (no_caption or engaged or described) and want or must:
                     try:
-                        meta['photos'] = read_photos(igc, account, no_caption, want, engaged)
+                        meta['photos'] = read_photos(igc, account, no_caption if want else [], want, engaged if want else (), must)
                     except RuntimeError as err:
                         note('photos', err)
                     # Release 260: each description read is kept with its post or story, as its line.
@@ -7833,7 +7928,7 @@ def _digest_section(head):
             on = line.startswith(head)
             continue
         if on:
-            out.append(line)
+            out.append(re.sub(r' \[most liked \d+\]', '', line))      # release 267: a marker for the read, never quiz text
     return '\n'.join(out).strip()
 
 
