@@ -469,8 +469,9 @@ async function route(req, res) {
     }
     // How well do you know me? (lib/quiz.js, lib/quizpage.js): the page, the locked quiz by id, and a friend's answers.
     if (/^\/quiz\/?$/.test(url.pathname) && (req.method === 'GET' || req.method === 'HEAD')) return send(res, 200, require('./lib/quizpage').page(), 'text/html', { 'X-Robots-Tag': 'noindex' });
-    if (url.pathname === '/quiz/preview.png' && (req.method === 'GET' || req.method === 'HEAD')) {
-      const img = preview.quizImage();
+    const quizPrev = /^\/quiz\/preview(?:\/([^/]{1,120}))?\.png$/.exec(url.pathname);
+    if (quizPrev && (req.method === 'GET' || req.method === 'HEAD')) {
+      const img = preview.quizImage(require('./lib/quizpage').quizName(quizPrev[1]));
       res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': img.length, 'Cache-Control': 'public, max-age=86400' });
       return res.end(req.method === 'HEAD' ? undefined : img);
     }
@@ -482,6 +483,10 @@ async function route(req, res) {
       res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': png.length, 'Cache-Control': 'public, max-age=86400' });
       return res.end(req.method === 'HEAD' ? undefined : png);
     }
+    // A link with the maker's first name (release 252, README "The quiz link's preview, by name"): the same page, its
+    // preview naming them. The name is never logged or stored; a path that isn't a name gets the plain page.
+    const quizNamed = /^\/quiz\/([^/]{1,120})\/?$/.exec(url.pathname);
+    if (quizNamed && !/^(data|answer|character|preview)$/.test(quizNamed[1]) && (req.method === 'GET' || req.method === 'HEAD')) return send(res, 200, require('./lib/quizpage').page(quizNamed[1]), 'text/html', { 'X-Robots-Tag': 'noindex' });
     const quizData = /^\/quiz\/data\/([0-9a-f]{64})$/.exec(url.pathname);
     if (quizData && req.method === 'GET') { const out = require('./lib/quiz').data(quizData[1]); return send(res, out.error ? 404 : 200, out, 'application/json', { 'X-Robots-Tag': 'noindex' }); }
     const quizAnswer = /^\/quiz\/answer\/([0-9a-f]{64})$/.exec(url.pathname);

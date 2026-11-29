@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 251
+RELEASE = 252
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -7256,7 +7256,15 @@ def main(argv):
 # the friend's browser; PsycheAI keeps only boxes it can't open. A friend's own answers come back locked for this
 # workspace (quiz-results). A friend who comes from a quiz pastes a line with its link (quiz-preview), and once their
 # own quiz is made, sees the answers they missed (quiz-missed).
-QUIZ_E2E = re.compile(r'/quiz/?#([A-Za-z0-9_-]{22})(?:\.([0-3]{1,15}))?(?![A-Za-z0-9_-])')
+QUIZ_E2E = re.compile(r'/quiz(?:/[^/#\s]{1,120})?/?#([A-Za-z0-9_-]{22})(?:\.([0-3]{1,15}))?(?![A-Za-z0-9_-])')
+
+
+def quiz_link(code, name):
+    """A quiz's link (release 252, README "The quiz link's preview, by name"): their first name in the path, so a chat app's
+    preview says whose quiz it is; the code stays after the #, which never reaches the server."""
+    first = re.sub(r"[^\w' .-]", '', str(name or '').split(' ')[0], flags=re.U).strip(" .-'")[:30]
+    first = first if first and not re.search(r'[\d_]', first) else ''
+    return BASE + '/quiz' + ('/' + urllib.parse.quote(first) if first else '') + '#' + code
 QUIZ_TASK = os.path.join(WORK, 'quiz-task.json')
 QUIZ_DRAFT = os.path.join(HERE, '.quiz-draft.json')
 QUIZ_REVS = os.path.join(HERE, '.quiz-revelations.json')
@@ -8649,7 +8657,7 @@ def quiz_publish(raw):
         os.remove(QUIZ_DRAFT)
     except OSError:
         pass
-    link = BASE + '/quiz#' + code
+    link = quiz_link(code, quiz['name'])
     pend = quiz_pending()
     # The line they copy (README "The quiz, shared by them"): no install words and nothing about them beside the link.
     # Release 232 (README "A link to the quiz at the top"): their own quiz, one tap away, before the line they copy.
@@ -8761,7 +8769,7 @@ def quiz_results():
             if i < len(qs) and isinstance(p, int) and p != qs[i].get('a') and 0 <= p < len(qs[i].get('o') or []):
                 wrong[i][p] = wrong[i].get(p, 0) + 1
     friends.sort(key=lambda f: -f['s'])
-    res = {'link': BASE + '/quiz#' + kept['code'], 'friends': [{'name': f['name'], 'score': f['score']} for f in friends], 'new': max(0, len(friends) - int(out.get('seen') or 0))}
+    res = {'link': quiz_link(kept['code'], kept.get('name')), 'friends': [{'name': f['name'], 'score': f['score']} for f in friends], 'new': max(0, len(friends) - int(out.get('seen') or 0))}
     if not friends:
         res['say'] = 'No one has taken your quiz yet. Send the link to a few friends.'
     else:
