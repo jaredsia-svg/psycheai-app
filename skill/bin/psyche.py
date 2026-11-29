@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 264
+RELEASE = 265
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -8013,7 +8013,7 @@ def quiz_task():
         json.dump(data, f, ensure_ascii=False, indent=1)
     pend = quiz_pending()
     out = {'write': 'quiz', 'task': 'work/quiz-task.json', 'say': 'Making your pop quiz from your Psyche: it takes a few minutes. I\'ll share its link here when it\'s ready.',     # release 240: shown first
-           'steps': ['read plan in work/quiz-task.json', 'work/quiz.json (revelations and questions), then quiz-save once']}     # release 243
+           'steps': ['read plan in work/quiz-task.json', 'work/quiz.json (questions; findings from plan.revelations), then quiz-save once']}     # release 265
     try:
         os.remove(QUIZ_REVS)        # a new quiz starts from new findings
     except OSError:
@@ -8479,6 +8479,32 @@ def quiz_liked(name):
             'fact': ('This one, from %s: %d likes, more than anything else %s posted that this read saw.' % (top[0][0][:7], top[0][1], name))[:150]}
 
 
+def quiz_report_revelations():
+    """The findings a quiz asks (release 265, README "Revelations from the report"), built here from their finished report
+    rather than written again by Muse: each of its patterns, its top two values and its two strongest interests, as id,
+    about, finding and part. A finding that touches what a quiz never asks about, their messages or their feed is left out."""
+    rep_ = (read_first([REPORT, REPORT_KEPT]) or {}).get('report') or {}
+    out = []
+    first = lambda t: re.split(r'(?<=[.!?])\s', str(t or '').strip())[0]
+    def add(about, head, line, part):
+        finding = _quiz_clean('%s: %s' % (str(head).strip(), first(line)) if line else str(head).strip(), 120) or ''
+        if not finding or QUIZ_FEED.search(finding) or QUIZ_MESSAGES.search(finding) or any(rx.search(finding) for rx, _ in QUIZ_NEVER):
+            return
+        out.append({'id': 'r%d' % (len(out) + 1), 'about': about, 'finding': finding, 'part': part})
+    for p_ in _ls(rep_.get('patterns'))[:3]:
+        if isinstance(p_, dict) and (p_.get('name') or p_.get('title')):
+            add('pattern', p_.get('name') or p_.get('title'), p_.get('line') or p_.get('detail'), 'patterns')
+    for v in _ls(rep_.get('values'))[:2]:
+        if isinstance(v, dict) and v.get('value'):
+            add('value', v['value'], v.get('detail'), 'values')
+        elif isinstance(v, str) and v.strip():
+            add('value', v, '', 'values')
+    strong = [i for i in _ls(rep_.get('interests')) if (isinstance(i, dict) and i.get('name') and str(i.get('intensity') or 'strong') in ('core', 'strong')) or (isinstance(i, str) and i.strip())]
+    for i in strong[:2]:
+        add('passion', i['name'] if isinstance(i, dict) else i, i.get('detail') if isinstance(i, dict) else '', 'interests')
+    return out
+
+
 def quiz_plan(name):
     """The plan in the task file (release 243): what PsycheAI builds itself, and for each slot Muse fills, the material
     for it, already found and checked: the top terms, dated firsts, short captions of theirs, posts that name a place."""
@@ -8518,7 +8544,7 @@ def quiz_plan(name):
     last = [str(x.get('o')[x.get('a', 0)])[:70] for x in ((read_first([QUIZ_KEPT, QUIZ_KEPT_SPARE]) or {}).get('questions') or [])
             if isinstance(x, dict) and x.get('kind') not in ('finale', None) and isinstance(x.get('o'), list) and x.get('o')
             and isinstance(x.get('a', 0), int) and 0 <= x.get('a', 0) < len(x['o'])]
-    out = {'built': built, 'builtWords': taken, 'slots': slots,
+    out = {'built': built, 'builtWords': taken, 'slots': slots, 'revelations': quiz_report_revelations(),
            'notes': 'builtWords: words the questions PsycheAI builds itself use; keep them out of yours. lastQuiz: the right answers of the quiz they made last; ask about other things this time.'}
     if last:
         out['lastQuiz'] = last
@@ -8916,6 +8942,15 @@ def quiz_save(raw):
         rv = quiz_revelations(json.dumps({'revelations': got['revelations']}))
         if not rv.get('saved'):
             return {'saved': False, 'problems': ['revelations: ' + p_ for p_ in rv.get('problems') or []]}
+    elif not (read_first([QUIZ_REVS]) or {}).get('revelations'):
+        # Release 265 (README "Revelations from the report"): the plan's findings, from their report, unless Muse wrote its own.
+        write_private([QUIZ_REVS], {'revelations': [dict(r, proof=[]) for r in quiz_report_revelations()], 'at': int(time.time())})
+    revs_ = {r['id']: r for r in ((read_first([QUIZ_REVS]) or {}).get('revelations') or []) if isinstance(r, dict) and r.get('id')}
+    for x in xs:
+        r_ = revs_.get(str(x.get('revelation') or '')) if isinstance(x, dict) else None
+        if r_:      # what it reveals and what it is about come with the finding it asks
+            x.setdefault('reveals', r_['finding'])
+            x.setdefault('about', r_['about'])
     xs = quiz_expand(xs, first_)
     probs, items = [p_ for x in xs if isinstance(x, dict) for p_ in (x.pop('_probs', None) or [])], []
     if not QUIZ_MIN <= len(xs) <= QUIZ_MAX:
