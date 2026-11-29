@@ -2849,11 +2849,11 @@ print(json.dumps({'tiny': tiny, 'mid': mid, 'full': full, 'say': m.THIN_SAY, 'li
       ph && JSON.stringify(ph[0]) === '["hiking","mountains","pets and animals"]' && JSON.stringify(ph[1]) === '[]' &&
       ph[2].tried === 25 && ph[2].labelled === 2 && JSON.stringify(Object.keys(ph[2].labels)) === '["beach"]' && JSON.stringify(ph[3]) === '[["Lol",11]]' &&
       ph[4].some(l => /^likes: median 40 a post \(8 with counts\) · most liked: 2022-05-08 70, 2021-05-07 60, 2023-05-06 50, 2022-05-05 40 \(no words\)/.test(l)) &&
-      ph[4].some(l => /^highlights they keep on their profile: 2, 8 stories · 2021-05 to 2023-05 \(4\): [a-z, ]+ · /.test(l)) &&
+      ph[4].some(l => l === 'highlights they keep on their profile: 2, 8 stories · 2021-05 to 2023-05 (4) · 2021-05 to 2023-05 (4)') &&
       // Release 259: what stood out for its year (1.5 times that year's median or more), and what came back, said.
       ph[4].some(l => l === "stood out for their year: 2021-05-07 60 (2.0× 2021's median), 2022-05-08 70 (1.8× 2022's median)") &&
       ph[4].some(l => l === 'read: likes on 8 of 8 posts · 2 highlights · 0 archived stories · 1 named collections · 6 photos labelled of 20 tried') &&
-      c[6] && /^read: likes on \d+ of \d+ posts · 2 highlights · 5 archived stories · 2 named collections/m.test(c[6].digest) && ph[4].some(l => /^photos, as Instagram's image tool describes them \(labels only, 6 of 20 photos\): beach 6 \(2021 4, 2022 2\)$/.test(l)) &&
+      c[6] && /^read: likes on \d+ of \d+ posts · 2 highlights · 5 archived stories · 2 named collections/m.test(c[6].digest) && /^read: .* · posts and stories [\d,]+ of [\d,]+ room, (\d+) of \1 lines$/m.test(c[6].digest) && ph[4].some(l => /^photos, as Instagram's image tool describes them \(labels only, 6 of 20 photos\): beach 6 \(2021 4, 2022 2\)$/.test(l)) &&
       JSON.stringify(ph[8]) === '[["e1","e2"],["n2","n1"]]' && JSON.stringify(ph[9]) === '["Sunday swim","",true]' && !/Install|generate my Psyche|PsycheAI app/.test(ph[10]) && /^2026-10-02 10:00 \[story\] So proud of PsycheAI, my side project$/m.test(ph[10]) &&
       /^2026-10-04 10:00 \[story\] \(photo: A bowl of laksa on a hawker table\.\)$/m.test(ph[10]) && ph[11].tried === 2 && ph[11].labelled === 1 && JSON.stringify(ph[5]) === '[30,30,15,15,0]' && JSON.stringify(ph[6]) === '[true,true,false,false]' && ph[7].tried === 10 && ph[7].labelled === 10)(skillState.leaving && skillState.leaving.collect, skillState.leaving && skillState.leaving.photos),
     JSON.stringify({ head: skillState.leaving && skillState.leaving.collect && skillState.leaving.collect[0].digest.split('## Posts')[0], ph: skillState.leaving && skillState.leaving.photos }).slice(0, 2000));

@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 261
+RELEASE = 262
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -3128,19 +3128,10 @@ def what_lands(items, meta):
         if x['kind'] in ('post', 'story') and re.fullmatch(r'h\d{1,3}', str(x.get('highlight') or '')):
             hls.setdefault(x['highlight'], []).append(x['t'])
     if hls:
-        # Release 259: each highlight with what its stories keep naming (two stories or more), so the read can say what they keep.
-        words_ = {}
-        for x in items:
-            if x['kind'] in ('post', 'story') and x.get('highlight') in hls:
-                for w_ in set(re.findall(r"[a-z][a-z'-]{3,}", re.sub(r'\[[a-z]+\]', ' ', scrub(str(x.get('text') or ''))).lower())):
-                    if w_ not in QUIZ_STOP and w_ not in QUIZ_COMMON and w_ not in QUIZ_GENERIC and "'" not in w_:
-                        words_.setdefault(x['highlight'], {}).setdefault(w_, 0)
-                        words_[x['highlight']][w_] += 1
-        theme = lambda h: ', '.join(w_ for w_, n in sorted((words_.get(h) or {}).items(), key=lambda kv: (-kv[1], kv[0]))[:3] if n >= 2)
         spans = sorted(hls.items(), key=lambda kv: min(kv[1]))
         out.append('highlights they keep on their profile: %d, %d stories · %s' % (len(spans), sum(len(v) for _, v in spans), ' · '.join(
-            '%s%s (%d)%s' % (min(v).strftime('%Y-%m'), '' if min(v).strftime('%Y-%m') == max(v).strftime('%Y-%m') else ' to ' + max(v).strftime('%Y-%m'), len(v),
-                             ': ' + theme(h) if theme(h) else '') for h, v in spans)))
+            '%s%s (%d)' % (min(v).strftime('%Y-%m'), '' if min(v).strftime('%Y-%m') == max(v).strftime('%Y-%m') else ' to ' + max(v).strftime('%Y-%m'), len(v))
+            for h, v in spans)))      # release 262: no themes (their most named words were filler more often than themes)
     cols = [(scrub(str(n)), c) for n, c in (meta.get('collections') or []) if str(n).strip()]
     cols = [(n, c) for n, c in cols if re.search(r'\w', re.sub(r'\[(handle|link|email|number|name)\]', '', n))]
     if cols:
@@ -3352,6 +3343,10 @@ def build_digest(given=None, given_meta=None):
             cap_ -= 500
         posts = trimmed
     posts = thin(posts, room)
+    # Release 262: what posts and stories took of their room goes on the read line, so a read short of its room shows why.
+    rl = next((k for k, l in enumerate(out) if l.startswith('read: ')), None)
+    if rl is not None:
+        out[rl] += ' · posts and stories %s of %s room, %d of %d lines' % ('{:,}'.format(sum(len(l) + 1 for l in posts)), '{:,}'.format(room), len(posts), all_posts)
     at = out.index('## POSTS')
     out[at:at + 1] = ['## Posts and stories' + (' (all read)' if len(posts) == all_posts else '')] + posts
     os.makedirs(os.path.dirname(DIGEST), exist_ok=True)
@@ -3597,7 +3592,8 @@ def collections_of(got):
             nm = re.sub(r'\s+', ' ', nm).strip()[:40]
             if not nm or nm.lower() in DEFAULT_COLLECTIONS or TASTE_CTA.search(nm) or nm in [o[0] for o in out]:
                 continue
-            out.append((nm, post_count(x, 'count', 'media_count', 'post_count', 'total_count', 'item_count')))
+            out.append((nm, post_count(x, 'count', 'media_count', 'post_count', 'total_count', 'item_count', 'saved_count', 'num_posts',
+                                       'num_items', 'collection_media_count', 'size')))
     return out[:20]
 
 
