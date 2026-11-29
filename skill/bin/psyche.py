@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 267
+RELEASE = 268
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -3341,7 +3341,7 @@ def build_digest(given=None, given_meta=None):
     if tg and tg.get('read'):
         block, size = [], 0
         for k in sorted(tg.get('kept') or [], key=lambda k: k.get('t') or '', reverse=True):
-            bits = ['- %s' % k.get('t'), 'only them tagged' if k.get('people') == 1 else 'them and one other tagged']
+            bits = ['- %s' % k.get('t'), 'only them tagged' if k.get('people') == 1 else 'named in the caption' + (', %d tagged' % k['people'] if k.get('people') else '')]
             if isinstance(k.get('likes'), int):
                 bits.append('%d likes' % k['likes'])
             said_ = scrub(str(k.get('text') or ''))
@@ -3351,8 +3351,9 @@ def build_digest(given=None, given_meta=None):
                 break
             block.append(line)
             size += len(line) + 1
-        out += ['## Tagged by others', 'posts others tagged them in: %d read, %d with only them or them and one other tagged (groups left out); '
-                'how others show them, never their own words' % (tg['read'], len(tg.get('kept') or []))] + block
+        out += ['## Tagged by others', 'posts others tagged them in: %d read, %d where only they are tagged or the caption names them (other groups left out); '
+                'how others show them, never their own words' % (tg['read'], len(tg.get('kept') or []))] + \
+            ([tagged_line([tuple(c) for c in tg.get('counts') or []])] if tg.get('counts') else []) + block
     # Posts and stories get what the rest leaves of the 110,000, never under 40,000 (release 258). Past it, stories that
     # disappeared are thinned first, evenly across the years; posts and highlights only after.
     rest_len = sum(len(l) + 1 for l in out) + 40      # everything but the posts, sections and headings included
@@ -3650,15 +3651,30 @@ def top_liked(posts):
     return [] if len(posts) < TOP_LIKED else sorted(posts, key=lambda e: (-e[0], e[2]))[:TOP_LIKED]
 
 
-# Posts others tagged them in (release 267, README "Tagged by others"): only those with them and at most one other person
-# tagged, never a group where they could be a bystander. Kept: the date, how many were tagged, the likes, the poster's words
+# Posts others tagged them in (release 267, README "Tagged by others"). Release 268: only those where they alone are tagged,
+# or whose caption names them (their handle, full or first name), never a group where they could be a bystander. Kept: the date, how many were tagged, the likes, the poster's words
 # (short, scrubbed, never theirs) and Instagram's own description. Never who posted it or who else was tagged.
-TAGGED_MOST, TAGGED_MAX, TAGGED_PAGES = 2, 3000, 3
+TAGGED_MOST, TAGGED_MAX, TAGGED_PAGES = 1, 3000, 5      # release 268: five pages, for fuller counts
 
 
-def tagged_of(page):
-    """(read, kept) from one page of tagged-posts: each kept one {'t', 'people', 'likes', 'text', 'seen'}."""
-    posts, read = [], 0
+def own_name_rx(name, handle):
+    """Their handle, full name or first name (3 letters or more) as a whole word, any case, or None (release 268)."""
+    alts = []
+    if handle and re.fullmatch(r'[\w.]{2,30}', str(handle).lstrip('@')):
+        alts.append(r'(?<![\w.])@?' + re.escape(str(handle).lstrip('@')) + r'(?![\w.])')
+    full = re.sub(r'\s+', ' ', str(name or '')).strip()
+    if len(full) >= 3:
+        alts.append(r'(?<!\w)' + re.escape(full) + r'(?!\w)')
+        first = full.split(' ')[0]
+        if first != full and len(first) >= 3:
+            alts.append(r'(?<!\w)' + re.escape(first) + r'(?!\w)')
+    return re.compile('|'.join(alts), re.I) if alts else None
+
+
+def tagged_of(page, me_rx=None):
+    """(read, kept, counts) from one page of tagged-posts: each kept one {'t', 'people', 'likes', 'text', 'seen'}; counts,
+    for every post read, groups included, (year, how many were tagged or None), nothing else (release 268)."""
+    posts, read, counts = [], 0, []
     for v in (page or {}).values():
         if isinstance(v, list):
             posts += [p for p in v if isinstance(p, dict) and ('tagged_users' in p or 'post_creation_time' in p or 'engagement_types' in p)]
@@ -3667,17 +3683,44 @@ def tagged_of(page):
         read += 1
         who = p.get('tagged_users')
         t = local_time(p.get('post_creation_time') or p.get('created_at'), p.get('taken_at') or p.get('timestamp'))
-        if not isinstance(who, list) or not 1 <= len(who) <= TAGGED_MOST or not t:
-            continue
         text = re.sub(r'\s+', ' ', str(p.get('post_caption_text') or caption_of(p))).strip()
+        named = bool(me_rx and me_rx.search(text))
+        if t:
+            counts.append((t.year, len(who) if isinstance(who, list) and who else None, named))
+        alone = isinstance(who, list) and 1 <= len(who) <= TAGGED_MOST
+        if not (alone or named) or not t:
+            continue
+        if me_rx:
+            text = me_rx.sub('[you]', text)      # their own name and handle, as in their messages
         if TASTE_CTA.search(text) or PSYCHE_INSTALL.search(text):
             text = ''
         seen_ = re.sub(r'\s+', ' ', ' '.join(str(x) for x in find_all(p, 'core_insight') if isinstance(x, str) and x.strip())[:600]).strip()
         if TASTE_CTA.search(seen_) or re.search(r'psyche\s*ai', seen_, re.I):
             seen_ = ''
-        kept.append({'t': t.strftime('%Y-%m-%d'), 'people': len(who), 'likes': post_count(p, 'like_count', 'likes_count', 'likes'),
+        kept.append({'t': t.strftime('%Y-%m-%d'), 'people': len(who) if isinstance(who, list) else None, 'named': named, 'likes': post_count(p, 'like_count', 'likes_count', 'likes'),
                      'text': text[:200], 'seen': seen_, 'id': str(p.get('media_id') or p.get('post_id') or '')})
-    return read, kept
+    return read, kept, counts
+
+
+def tagged_line(counts):
+    """The digest's count of every tagged post read (release 268): by year, and by how many were tagged with them."""
+    if not counts:
+        return ''
+    years, sizes, named = {}, {}, 0
+    for c in counts:
+        y, n = c[0], c[1]
+        named += bool(c[2]) if len(c) > 2 else 0
+        years[y] = years.get(y, 0) + 1
+        if n:
+            b = 'alone' if n == 1 else 'one other' if n == 2 else '3-9 people' if n < 10 else '10 or more'
+            sizes[b] = sizes.get(b, 0) + 1
+    out = 'tagged in: %d posts read · by year: %s' % (len(counts), ' · '.join('%d %d' % (y, n) for y, n in sorted(years.items())))
+    order = ('alone', 'one other', '3-9 people', '10 or more')
+    if sizes:
+        out += ' · how many tagged with them: ' + ' · '.join('%s %d' % (b, sizes[b]) for b in order if b in sizes)
+    if named:
+        out += ' · named in the caption %d' % named
+    return out
 
 
 def no_words(text):
@@ -3771,6 +3814,7 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
     m_account = str(messages_account or account).strip()
     items, notes, stopped = [], [], None
     hl_ids, no_caption, engaged, described, liked_all = {}, [], [], [], []
+    own_handle = ['']
     meta = {'me': me or '', 'messages': bool(with_messages), 'counts': {}, 'interests': [], 'complete': [], 'sources': 'instagram'}
     read = {'posts': 0, 'stories': 0, 'comments': 0, 'threads': 0, 'own messages': 0}
 
@@ -3802,6 +3846,7 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                             meta['counts'][key] = v
                     if not meta['me']:
                         meta['me'] = str(prof.get('full_name') or prof.get('name') or '')
+                    own_handle[0] = str(prof.get('username') or '')      # release 268: never kept, only matched in tagged captions
                 except RuntimeError as err:
                     note('profile', err)
                 # Posts, reels, stories and highlights, every page, each kept once. When a type gives
@@ -3958,12 +4003,13 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                     except RuntimeError as err:
                         note(key, err)
                 # Release 267 (README "Tagged by others"): posts others tagged them in, up to three pages.
-                tg, after_ = {'read': 0, 'kept': []}, None
+                tg, after_ = {'read': 0, 'kept': [], 'counts': []}, None
                 try:
                     for _ in range(TAGGED_PAGES):
                         page_ = igc(IG_CLI, 'tagged-posts', '--account-id', account, *(('--after', after_) if after_ else ()))
-                        n_, kept_ = tagged_of(page_)
+                        n_, kept_, counts_ = tagged_of(page_, own_name_rx(meta.get('me'), own_handle[0]))
                         tg['read'] += n_
+                        tg['counts'] += counts_
                         tg['kept'] += [k for k in kept_ if not k['id'] or k['id'] not in {x['id'] for x in tg['kept']}]
                         nxt_ = page_.get('end_cursor') if page_.get('has_next_page') else None
                         if not nxt_ or nxt_ == after_ or not n_:
