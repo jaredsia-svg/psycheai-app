@@ -2421,6 +2421,12 @@ print(json.dumps({'fine': m.answer_problems(fine),
     json.dump({'me': 'Mei Tan', 'bio': 'hi', 'messages': True, 'counts': {'conversations': 3}, 'interests': ['Tennis'], 'complete': ['t0', 't1', 't2']}, open(d + '/work/meta.json', 'w')),
     (lambda r: (r, open(d + '/digest/digest.md').read(), m.build_digest()['ok'], os.remove(d + '/digest/.built'), m.build_digest()))(m.build_digest()))[-1])(tempfile.mkdtemp()),
   'collect': collecting(),
+  'r266': [
+           (lambda d, was: (setattr(m, 'DIGEST', d + '/digest/digest.md'), os.makedirs(d + '/digest'),
+              m.build_digest([json.dumps({'kind': 'message', 'thread': 't%02d' % th, 'mine': True, 'with': ['Kai Ng'], 'date': '2025-%02d-%02d %02d:%02d' % (1 + j % 12, 1 + j % 28, th % 24, j % 60),
+                                          'text': 'my own words in thread %d, number %d, about plans for the weekend and the week after' % (th, j)}) for th, n in enumerate([900, 800, 60, 50, 40, 30, 20, 15, 10, 8, 6, 5]) for j in range(n)],
+                             {'me': 'Mei Tan', 'messages': True}),
+              open(d + '/digest/digest.md').read().count('### Conversation'), setattr(m, 'DIGEST', was))[-2])(tempfile.mkdtemp(), m.DIGEST)],
   'budget': (lambda d, was: (setattr(m, 'DIGEST', d + '/digest/digest.md'), os.makedirs(d + '/digest'),
     m.build_digest([json.dumps({'kind': 'post' if i % 5 == 0 else 'story', 'src': 'post' if i % 5 == 0 else 'story', 'date': '%d-%02d-%02d 20:00' % (2018 + i % 9, 1 + i % 12, 1 + i % 28),
                                 'text': 'line %d about a long day at the harbour, then dinner with the team and a late walk home along the river' % i}) for i in range(1400)] +
@@ -2834,6 +2840,10 @@ print(json.dumps({'tiny': tiny, 'mid': mid, 'full': full, 'say': m.THIN_SAY, 'li
       /While it runs \(2 to 4 minutes\), don't wait idle: start it in the background where Muse allows it, then call get_report_guide and read its spec, rubric and outline/.test(skillMd) && /On a first read there's nothing to search memory for and no conversation list to open first/.test(skillMd) &&
       /Use its `rhythm` as given/.test(skillMd) && /It keeps no message as it came: what reaches disk is the digest/.test(skillMd) && /bin\/psyche\.py collect --account-id ID \[--messages-account-id ID\]/.test(skillMd),
       JSON.stringify(skillState.leaving && skillState.leaving.collect && skillState.leaving.collect.map(x => ({ r: x.r, calls: x.calls.length, digest: x.digest.slice(0, 300) }))).slice(0, 900));
+  check('the ten busiest conversations always make the digest, however long the first two run; whose message is whose comes from the threads themselves (the sender in every conversation is them), since a message\'s sender IDs aren\'t top-recipients\' IDs: a friend\'s words are only ever "> Friend:" context, never a line of theirs (release 266)',
+    ((r, c) => r && r[0] === 10 && c && /^> Friend: Yes! See you at 7, \[you\]/m.test(c[0].digest) && !/^\d{4}-\d\d-\d\d \d\d:\d\d .*Yes! See you at 7/m.test(c[0].digest) &&
+      / 48 own messages read /.test(c[0].digest))(skillState.leaving && skillState.leaving.r266, skillState.leaving && skillState.leaving.collect),
+    JSON.stringify(skillState.leaving && skillState.leaving.r266));
   check('one budget, 110,000 characters (release 258): the same on every read; a big read stays within 110,000 in all, their own messages within 44,000 and what they answer within 11,000, posts and stories taking what the rest leaves (never under 40,000), stories that disappeared thinned first while every post stays',
     ((b) => b && b.total <= 110000 && b.total > 100000 && b.posts >= 40000 && b.posts_n === 280 && b.stories < 1120 && b.ctx <= 11000 && b.msgs <= 44000 + 11000 + 2000)(skillState.leaving && skillState.leaving.budget),
     JSON.stringify(skillState.leaving && skillState.leaving.budget));

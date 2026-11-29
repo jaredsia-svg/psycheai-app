@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 265
+RELEASE = 266
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -3243,7 +3243,9 @@ def build_digest(given=None, given_meta=None):
             elsewhere.append((n.split(' ')[0], 'a friend'))
     if messages_in:
         for i, (tid, msgs) in enumerate(ranked):
-            if own_total >= MESSAGES_MAX:
+            # Release 266 (README "The ten busiest, always"): the budget stops more conversations, never the ten busiest:
+            # two long ones filled it first on Jared's read, and check-digest sent the helper to read the rest by hand.
+            if own_total >= MESSAGES_MAX and len(convo_blocks) >= CONVO_TOP:
                 break
             others = sorted({str(n) for m in msgs for n in (m.get('with') or []) if n})
             label = {n: ('Friend' if len(others) <= 1 else 'Friend ' + chr(65 + j)) for j, n in enumerate(others[:26])}
@@ -3977,7 +3979,7 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                                 sender = str(msg.get('sender_fbid') or '')
                                 mine = sender in (account, m_account) or (bool(st['others']) and sender not in st['others'])
                                 got.append({'kind': 'message', 'date': when_sent.strftime('%Y-%m-%d %H:%M'), 'text': text,
-                                            'thread': st['tid'], 'mine': mine, 'with': st['names']})
+                                            'thread': st['tid'], 'mine': mine, 'with': st['names'], '_from': sender})
                                 if mine:
                                     st['mine'] += len(text)
                                     own += 1
@@ -4000,7 +4002,33 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                         if halt.is_set():
                             raise RateLimited()
 
+                    # Release 266 (README "Whose message it is"): the sender IDs on messages aren't the IDs top-recipients gives,
+                    # so a friend's message never matched them and every message counted as theirs. They are the one person in
+                    # every one of their conversations: the sender in the most threads is them, wherever the IDs come from.
+                    def relabel():
+                        by_thread = {}
+                        for x in items:
+                            if x['kind'] == 'message' and x.get('_from'):
+                                by_thread.setdefault(x['thread'], set()).add(x['_from'])
+                        seen_in = {}
+                        for senders in by_thread.values():
+                            for s_ in senders:
+                                seen_in[s_] = seen_in.get(s_, 0) + 1
+                        top = max(seen_in.values()) if seen_in else 0
+                        owners = {s_ for s_, n in seen_in.items() if n == top}
+                        if len(by_thread) < 2 or top < 2 or len(owners) != 1:
+                            return False        # one conversation, or no sender stands out: the IDs as they matched
+                        for x in items:
+                            if x['kind'] == 'message' and x.get('_from'):
+                                x['mine'] = x['_from'] in owners
+                        for st in states:
+                            st['mine'] = sum(len(str(x['text'])) for x in items if x['kind'] == 'message' and x['thread'] == st['tid'] and x['mine'])
+                        read['own messages'] = sum(1 for x in items if x['kind'] == 'message' and x['mine'])
+                        return True
+
                     at_once([(st, t['convos'] / CONVO_TOP * 1.3) for st in states], THREAD_PAGES)
+                    if not relabel() and len(states) >= 2:
+                        note('messages', 'whose message is whose was read from the IDs as given')
                     # The room left, given out busiest first before any is read, so the three can run together.
                     left, deeper = t['convos'] * 1.3 - sum(st['mine'] for st in states), []
                     for st in sorted(states, key=lambda x: -x['mine'])[:CONVO_TOP]:
@@ -4026,6 +4054,7 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                         if not deeper:
                             break
                         at_once(deeper, 30)
+                    relabel()
                     for st in states:
                         if st['pages']:
                             read['threads'] += 1
