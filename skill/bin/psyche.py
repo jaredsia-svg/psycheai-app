@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 254
+RELEASE = 255
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -3514,11 +3514,26 @@ def collections_of(got):
     return out[:20]
 
 
-# Photo labels (release 254, README "Photos, only for a thin read"): only when their posts and stories have too few words
-# to read from. Instagram's own image tool (media-understanding) describes each photo; only words from this fixed list
+# Photo labels (release 254, README "Photos, only for a thin read"; release 255: whenever there's room). Instagram's own image tool (media-understanding) describes each photo; only words from this fixed list
 # are kept, never anything about people, faces, bodies or looks, and the description itself is never saved.
-PHOTO_THIN_POSTS, PHOTO_THIN_CHARS = 40, 3000      # fewer posts with words than this, or fewer characters of their own
-PHOTO_TARGET, PHOTO_BATCH, PHOTO_BATCHES = 30, 10, 6
+# Release 255 (README "Photos on a sliding scale"): photos fill in where their own words are few. Their own words are the
+# characters of their posts, stories and comments; under 10,000, up to 30 photos are labelled; up to 20,000, 15; past
+# that, none. Only posts and stories with no words of their own (a caption of only emoji or @tags counts as none),
+# grid posts and reels first, then stories.
+PHOTO_SCALE = ((10000, 30), (20000, 15))
+
+
+def photo_target(own_chars):
+    return next((n for cap, n in PHOTO_SCALE if own_chars < cap), 0)
+
+
+def no_words(text):
+    """A caption with nothing of theirs to read: empty, or only emoji, @tags, hashtags, links and punctuation."""
+    t = re.sub(r'@[\w.]+|#\w+|https?://\S+', '', str(text or ''))
+    return not re.search(r'[^\W\d_]{2,}', t)
+
+
+PHOTO_TARGET, PHOTO_BATCH, PHOTO_BATCHES = 30, 10, 6      # the most labelled, a batch run at once, batches at most
 PHOTO_LABELS = (
     ('hiking', r'\bhik\w*|\btrail\w*|\btrek\w*'), ('mountains', r'\bmountain\w*|\bsummit\w*|\bpeak\b|\bvolcano\w*'),
     ('beach', r'\bbeach\w*|\bshore\w*|\bcoast\w*'), ('sea and water sports', r'\bsurf\w*|\bkayak\w*|\bsnorkel\w*|\bdiving\b|\bscuba\b|\bsail\w*|\bswim\w*'),
@@ -3544,20 +3559,24 @@ def photo_labels(text):
     return [lab for lab, rx in PHOTO_LABELS if re.search(rx, t)][:3]
 
 
-def read_photos(igc, account, photos):
-    """Labels for their own posts without words, read in parallel batches until there are enough (release 254)."""
+def read_photos(igc, account, photos, target=PHOTO_TARGET):
+    """Labels for their own posts without words, read in parallel batches until there are enough (release 254): grid
+    posts and reels first, then stories (release 255), and within each a few from every year first, so older years count."""
     out = {'tried': 0, 'labelled': 0, 'labels': {}}
-    by_year = {}
-    for pid, t in photos:
-        by_year.setdefault(t.year, []).append((pid, t))
-    order = []      # a few from every year first, so older years count too
-    while any(by_year.values()):
-        for y in sorted(by_year):
-            if by_year[y]:
-                order.append(by_year[y].pop(0))
+    order = []
+    for kind in ('post', 'story'):
+        by_year = {}
+        for ph in photos:
+            pid, t = ph[0], ph[1]
+            if (ph[2] if len(ph) > 2 else 'post') == kind:
+                by_year.setdefault(t.year, []).append((pid, t))
+        while any(by_year.values()):
+            for y in sorted(by_year):
+                if by_year[y]:
+                    order.append(by_year[y].pop(0))
     for b in range(PHOTO_BATCHES):
         batch = order[b * PHOTO_BATCH:(b + 1) * PHOTO_BATCH]
-        if not batch or out['labelled'] >= PHOTO_TARGET:
+        if not batch or out['labelled'] >= target:
             break
         with ThreadPoolExecutor(max_workers=PHOTO_BATCH) as pool:
             got = list(pool.map(lambda pt: (pt, igc(IG_CLI, 'media-understanding', '--account-id', account, '--media-ids', pt[0])), batch))
@@ -3648,8 +3667,8 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                                     if hl:      # the highlight's own ID stays here: a short label goes to the digest
                                         hl_ids.setdefault(hl, 'h%d' % (len(hl_ids) + 1))
                                         it_['highlight'] = hl_ids[hl]
-                                    if pid and not caption_of(p).strip():
-                                        no_caption.append((pid, t))
+                                    if pid and no_words(caption_of(p)):
+                                        no_caption.append((pid, t, kind))
                                     items.append(it_)
                                     read[label] += 1
                                 if page.get('provider_error'):
@@ -3720,11 +3739,11 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                     meta['collections'] = collections_of(igc(IG_CLI, 'saved-collections', '--account-id', account))
                 except RuntimeError as err:
                     note('collections', err)
-                # Photos, only for a thin read (release 254): too few words of their own in posts and stories.
-                own = [x for x in items if x['kind'] in ('post', 'story') and str(x.get('text') or '').strip()]
-                if no_caption and (len(own) < PHOTO_THIN_POSTS or sum(len(str(x['text'])) for x in own) < PHOTO_THIN_CHARS):
+                # Photos on a sliding scale (release 255): more where their own words are fewer.
+                want = photo_target(sum(len(str(x.get('text') or '')) for x in items if x['kind'] in ('post', 'story', 'comment') and not no_words(x.get('text'))))
+                if no_caption and want:
                     try:
-                        meta['photos'] = read_photos(igc, account, no_caption)
+                        meta['photos'] = read_photos(igc, account, no_caption, want)
                     except RuntimeError as err:
                         note('photos', err)
         except RateLimited:
@@ -7478,7 +7497,7 @@ QUIZ_MAKE_BTN = 'Make my quiz'
 QUIZ_MIN, QUIZ_MAX = 10, 12      # release 234: up to twelve, at least ten, every one certain: a weak one is left out
 # Release 227 (README "The quiz, sharper"): ten questions of six kinds, no spares and no beliefs group. A year something
 # happened, their Instagram in numbers, would they rather, two deep, one hard, and their character to finish.
-QUIZ_KINDS = ('year', 'numbers', 'rather', 'niche', 'fake', 'caption', 'favourite', 'never', 'place', 'free', 'drive', 'finale')
+QUIZ_KINDS = ('year', 'numbers', 'rather', 'niche', 'fake', 'caption', 'favourite', 'never', 'place', 'free', 'drive', 'liked', 'finale')
 # Release 229 (README "An arc, and a fact for every right answer"): the order is set here, not by Muse: an easy warm-up, then
 # real knowledge, then the deep end, an honest question and the character. One year and one numbers question now, with
 # "Which came first?" and "Which would they never do?" in their place.
@@ -7569,6 +7588,25 @@ def _quiz_strip(v):
     return v
 
 
+def _digest_header(prefix):
+    """A line of their digest's header (before its first section) that starts with prefix, without it, or ''."""
+    try:
+        text = open(DIGEST, encoding='utf-8').read()
+    except OSError:
+        return ''
+    for line in text.split('\n## ', 1)[0].splitlines():
+        if line.startswith(prefix):
+            return line[len(prefix):].strip()
+    return ''
+
+
+def _most_liked():
+    """Their most liked posts from the digest header, as (date, likes, has words), most first (release 255)."""
+    line = _digest_header('likes: ')
+    top = line.split('most liked: ', 1)[1].split(' · ')[0] if 'most liked: ' in line else ''
+    return [(d, int(n), not w) for d, n, w in re.findall(r'(\d{4}-\d\d-\d\d) (\d+)( \(no words\))?', top)]
+
+
 def _digest_section(head):
     """One section of their digest (e.g. "## Posts and stories"), or ''."""
     try:
@@ -7628,6 +7666,15 @@ def quiz_facts():
             taste[which] = ['#%s (%d)' % (t, n) for t, n in tags[:15]]
     if taste:
         facts['hashtagsOfWhatTheySaveAndLike'] = taste
+    # What lands, what they keep, what they set aside (release 255): from the digest's header, for numbers questions.
+    liked = [(d, n) for d, n, w in _most_liked() if w]
+    if liked:
+        facts['mostLiked'] = ['%s (%d likes)' % (d, n) for d, n in liked]
+    for key, prefix in (('highlights', 'highlights they keep on their profile: '), ('collectionsTheyNamed', 'collections they named, for what they save: '),
+                        ('photosWithoutWords', 'their posts without words, as Instagram\'s image tool describes them ')):
+        v = _digest_header(prefix)
+        if v:
+            facts[key] = v[:400]
     most = quiz_mentions()
     if most:
         facts['mostMentioned'] = ['%s (%d posts)' % (t, n) for t, n in most]
@@ -8209,8 +8256,32 @@ def quiz_built(name):
         out.append({'kind': 'numbers', 'built': True, 'about': 'feed', 'source': 'numbers peakHours',
                     'q': 'At what time of day is %s most active on Instagram?' % name, 'o': wins, 'a': 0,
                     'fact': 'Most of %s\'s posts land between %s: %s, on Instagram at least.' % (name, peak.replace(' to ', ' and '), part)})
+    # The post that landed most (release 255, README "The quiz uses what lands"): their most liked post with words against
+    # three of theirs outside their five most liked, when the top one has half as many likes again as the fifth, so it's certain.
+    lk = quiz_liked(name)
+    if lk:
+        out.append(lk)
     out.append({'kind': 'finale', 'built': True, 'q': 'Which character did PsycheAI say %s is?' % name, 'o': ['-'], 'a': 0})
     return out
+
+
+def quiz_liked(name):
+    top = _most_liked()
+    if len(top) < 5 or not top[0][2] or top[0][1] < 1.5 * top[-1][1]:
+        return None
+    lines = _quiz_post_lines()
+    clean = lambda t: 10 <= len(t) <= 70 and not QUIZ_PLACEHOLDER.search(t) and not QUIZ_IDENT.search(t) and '"' not in t
+    right = next((t for d, t in lines if d == top[0][0] and clean(t)), None)
+    if not right:
+        return None
+    best = {d for d, n, w in top}
+    others = [(d, t) for d, t in lines if d not in best and clean(t) and t != right]
+    wrong = [t for d, t in _spread(others, 3)] if len(others) >= 3 else []
+    if len(wrong) < 3:
+        return None
+    return {'kind': 'liked', 'built': True, 'about': 'feed', 'source': 'numbers mostLiked', 'q': 'Which of these got %s the most likes?' % name,
+            'o': [right] + wrong, 'a': 0, 'date': top[0][0],
+            'fact': ('This one, from %s: %d likes, more than anything else %s posted that this read saw.' % (top[0][0][:7], top[0][1], name))[:150]}
 
 
 def quiz_plan(name):
@@ -8225,7 +8296,8 @@ def quiz_plan(name):
     st5 = lambda t: {_quiz_fold(w_)[:5] for w_ in re.findall(r"[a-z]{3,}", t.lower())}
     tk5 = set().union(*[st5(t) for t in taken]) if taken else set()
     firsts = [{'post': d, 'quote': t[:140]} for d, t in posts if QUIZ_FIRSTS.search(t) and clean(t[:140])]
-    caps = [{'post': d, 'quote': t} for d, t in posts if 15 <= len(t) <= 70 and clean(t)]
+    liked_ = {o_ for b in built_ if b['kind'] == 'liked' for o_ in b['o']}      # release 255: never a caption the most-liked question shows
+    caps = [{'post': d, 'quote': t} for d, t in posts if 15 <= len(t) <= 70 and clean(t) and t not in liked_]
     places = [{'post': d, 'quote': t[:140]} for d, t in posts if re.search(r'(?<=[a-z,] )[A-Z][a-z]{3,}', t[:140]) and clean(t[:140])]
     built = [{'kind': b['kind'], 'q': b['q'], 'o': b['o'] if b['kind'] != 'finale' else 'their character and its three closest'} for b in built_]
     # Release 247 (README "Phrases, picked from the counts"): what they post about most and what they save most are picked
@@ -8664,7 +8736,7 @@ def quiz_save(raw):
         # Release 234 (README "A structure that holds"): six kinds always (when there's data for them), the rest Muse's choice.
         need = {'year': 1 if posted else 0, 'numbers': 1 if facts.get('peakHours') or facts.get('howTheyChanged') else 0, 'niche': 1, 'fake': 1,
                 'favourite': 1 if quiz_top_ok() else 0, 'finale': 1}     # release 247: when the plan offers its slot
-        over = ['%s (%d)' % (w_, kinds.count(w_)) for w_, most in (('rather', 1), ('year', 1), ('numbers', 1), ('niche', 2), ('place', 1), ('free', 2), ('drive', 2), ('caption', 1), ('never', 1), ('fake', 1), ('favourite', 2)) if kinds.count(w_) > most]
+        over = ['%s (%d)' % (w_, kinds.count(w_)) for w_, most in (('rather', 1), ('year', 1), ('numbers', 1), ('niche', 2), ('place', 1), ('free', 2), ('drive', 2), ('caption', 1), ('never', 1), ('fake', 1), ('favourite', 2), ('liked', 1)) if kinds.count(w_) > most]
         if over:
             probs.append('questions has at most one rather, year, place, numbers, caption, never and spot-the-fake question, and two each of deep cuts, wildcards, favourites and what-drives-them; this has %s' % ', '.join(over))
         short = ['%d %s' % (k_, w_) for w_, k_ in need.items() if k_ and kinds.count(w_) < k_]
@@ -8843,7 +8915,7 @@ def quiz_publish(raw):
     while len(code) != 22:
         code = secrets.token_urlsafe(16)
     # Release 248 (README "The answer from the counts, the rest clearly not"): a caption question shows its options as quotes.
-    chosen = [dict(x, o=['\u201c%s\u201d' % y.strip('"\u201c\u201d') for y in x['o']]) if x.get('kind') == 'caption' else x for x in chosen]
+    chosen = [dict(x, o=['\u201c%s\u201d' % y.strip('"\u201c\u201d') for y in x['o']]) if x.get('kind') in ('caption', 'liked') else x for x in chosen]
     quiz = {'v': 1, 'name': draft.get('name') or '', 'character': draft.get('character') or '', 'card': _quiz_card_data(),
             'questions': [dict({'q': x['q'], 'o': x['o'], 'a': x['a']}, **({'k': x['kind']} if x.get('kind') in QUIZ_KINDS else {}), **({'f': x['f']} if x.get('f') else {})) for x in chosen]}
     out = post_tool('quiz_put', {'e2e': {'id': e2e_key('quiz-id', code).hex(), 'box': e2e_seal(quiz, e2e_key('quiz', code)), 'n': len(chosen)}})
