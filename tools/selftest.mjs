@@ -2433,7 +2433,7 @@ print(json.dumps({'fine': m.answer_problems(fine),
      m.read_photos(lambda *a: {'results': [{'narrative_summary': 'Friends at a beach at sunset' if a[-1] in ('p1', 'p3') else ''}]}, 'ACC1',
                    [('p%d' % i, m.datetime(2019 + i % 4, 1, 1)) for i in range(25)]),
      m.collections_of({'collections': [{'name': 'All posts', 'count': 86}, {'name': 'Lol', 'count': 11}, {'name': 'Follow @x for more', 'count': 2}]}),
-     m.what_lands([{'kind': 'post', 't': m.datetime(2021 + i % 3, 5, 1 + i), 'text': 'trip %d' % i if i % 4 else '', 'likes': 10 * i, 'comments': i % 3, 'media': 'video' if i % 2 else 'image',
+     m.what_lands([{'kind': 'post', 't': m.datetime(2021 + i % 3, 5, 1 + i), 'text': 'trip %d to the harbour' % i if i % 4 else '', 'likes': 10 * i, 'comments': i % 3, 'media': 'video' if i % 2 else 'image',
                     'highlight': 'h%d' % (1 + i % 2)} for i in range(8)], {'collections': [('Dream home', 24)], 'photos': {'tried': 20, 'labelled': 6, 'labels': {'beach': {'2021': 4, '2022': 2}}}}),
      [m.photo_target(n) for n in (3000, 9999, 10000, 19999, 20000)], [m.no_words(x) for x in ('🔥🔥 @kai.ng #tbt', '', 'Sunday swim', 'ok')],
      m.read_photos(lambda *a: {'results': [{'narrative_summary': 'A beach at sunset'}]}, 'ACC1', [('s%d' % i, m.datetime(2020, 1, 1), 'story') for i in range(5)] + [('p%d' % i, m.datetime(2021, 1, 1), 'post') for i in range(5)], 3),
@@ -2839,7 +2839,11 @@ print(json.dumps({'tiny': tiny, 'mid': mid, 'full': full, 'say': m.THIN_SAY, 'li
       ph && JSON.stringify(ph[0]) === '["hiking","mountains","pets and animals"]' && JSON.stringify(ph[1]) === '[]' &&
       ph[2].tried === 25 && ph[2].labelled === 2 && JSON.stringify(Object.keys(ph[2].labels)) === '["beach"]' && JSON.stringify(ph[3]) === '[["Lol",11]]' &&
       ph[4].some(l => /^likes: median 40 a post \(8 with counts\) · most liked: 2022-05-08 70, 2021-05-07 60, 2023-05-06 50, 2022-05-05 40 \(no words\)/.test(l)) &&
-      ph[4].some(l => /^highlights they keep on their profile: 2, 8 stories/.test(l)) && ph[4].some(l => /^photos, as Instagram's image tool describes them \(labels only, 6 of 20 photos\): beach 6 \(2021 4, 2022 2\)$/.test(l)) &&
+      ph[4].some(l => /^highlights they keep on their profile: 2, 8 stories · 2021-05 to 2023-05 \(4\): [a-z, ]+ · /.test(l)) &&
+      // Release 259: what stood out for its year (1.5 times that year's median or more), and what came back, said.
+      ph[4].some(l => l === "stood out for their year: 2021-05-07 60 (2.0× 2021's median), 2022-05-08 70 (1.8× 2022's median)") &&
+      ph[4].some(l => l === 'read: likes on 8 of 8 posts · 2 highlights · 0 archived stories · 1 named collections · 6 photos labelled of 20 tried') &&
+      c[6] && /^read: likes on \d+ of \d+ posts · 2 highlights · 5 archived stories · 2 named collections/m.test(c[6].digest) && ph[4].some(l => /^photos, as Instagram's image tool describes them \(labels only, 6 of 20 photos\): beach 6 \(2021 4, 2022 2\)$/.test(l)) &&
       JSON.stringify(ph[8]) === '[["e1","e2"],["n2","n1"]]' && JSON.stringify(ph[5]) === '[30,30,15,15,0]' && JSON.stringify(ph[6]) === '[true,true,false,false]' && ph[7].tried === 10 && ph[7].labelled === 10)(skillState.leaving && skillState.leaving.collect, skillState.leaving && skillState.leaving.photos),
     JSON.stringify({ head: skillState.leaving && skillState.leaving.collect && skillState.leaving.collect[0].digest.split('## Posts')[0], ph: skillState.leaving && skillState.leaving.photos }).slice(0, 2000));
     check('conversations as psycheai.io takes them: the room shared by how much is in each, none over 15,000, what a short one leaves going to the ones with more',

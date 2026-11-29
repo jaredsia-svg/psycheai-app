@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 258
+RELEASE = 259
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -3102,6 +3102,13 @@ def what_lands(items, meta):
         if len(years) >= 2:
             line += ' · median by year: ' + ' · '.join('%d %d' % (y, mid(v)) for y, v in sorted(years.items()))
         out.append(line)
+        # Release 259 (README "What stood out for its year"): followers grow, so raw likes favour the latest posts; what
+        # stood out is a post's likes against its own year's median, so every year can show what landed then.
+        if len(years) >= 2:
+            ym = {y: max(1, mid(v)) for y, v in years.items()}
+            rel = [x for x in sorted(posts, key=lambda x: (-x['likes'] / ym[x['t'].year], x['t'])) if x['likes'] >= 1.5 * ym[x['t'].year]][:5]
+            if rel:
+                out.append('stood out for their year: ' + ', '.join('%s %d (%.1f× %d\'s median)%s' % (day(x), x['likes'], x['likes'] / ym[x['t'].year], x['t'].year, '' if worded(x) else ' (no words)') for x in rel))
         cm = [x for x in posts if isinstance(x.get('comments'), int) and x['comments'] > 0]
         if len(cm) >= 3:
             out.append('most comments: ' + ', '.join('%s %d%s' % (day(x), x['comments'], '' if worded(x) else ' (no words)') for x in sorted(cm, key=lambda x: (-x['comments'], x['t']))[:5]))
@@ -3118,13 +3125,33 @@ def what_lands(items, meta):
         if x['kind'] in ('post', 'story') and re.fullmatch(r'h\d{1,3}', str(x.get('highlight') or '')):
             hls.setdefault(x['highlight'], []).append(x['t'])
     if hls:
-        spans = sorted(hls.values(), key=min)
-        out.append('highlights they keep on their profile: %d, %d stories · %s' % (len(spans), sum(len(v) for v in spans), ' · '.join(
-            '%s%s (%d)' % (min(v).strftime('%Y-%m'), '' if min(v).strftime('%Y-%m') == max(v).strftime('%Y-%m') else ' to ' + max(v).strftime('%Y-%m'), len(v)) for v in spans)))
+        # Release 259: each highlight with what its stories keep naming (two stories or more), so the read can say what they keep.
+        words_ = {}
+        for x in items:
+            if x['kind'] in ('post', 'story') and x.get('highlight') in hls:
+                for w_ in set(re.findall(r"[a-z][a-z'-]{3,}", re.sub(r'\[[a-z]+\]', ' ', scrub(str(x.get('text') or ''))).lower())):
+                    if w_ not in QUIZ_STOP and w_ not in QUIZ_COMMON and w_ not in QUIZ_GENERIC and "'" not in w_:
+                        words_.setdefault(x['highlight'], {}).setdefault(w_, 0)
+                        words_[x['highlight']][w_] += 1
+        theme = lambda h: ', '.join(w_ for w_, n in sorted((words_.get(h) or {}).items(), key=lambda kv: (-kv[1], kv[0]))[:3] if n >= 2)
+        spans = sorted(hls.items(), key=lambda kv: min(kv[1]))
+        out.append('highlights they keep on their profile: %d, %d stories · %s' % (len(spans), sum(len(v) for _, v in spans), ' · '.join(
+            '%s%s (%d)%s' % (min(v).strftime('%Y-%m'), '' if min(v).strftime('%Y-%m') == max(v).strftime('%Y-%m') else ' to ' + max(v).strftime('%Y-%m'), len(v),
+                             ': ' + theme(h) if theme(h) else '') for h, v in spans)))
     cols = [(scrub(str(n)), c) for n, c in (meta.get('collections') or []) if str(n).strip()]
     cols = [(n, c) for n, c in cols if re.search(r'\w', re.sub(r'\[(handle|link|email|number|name)\]', '', n))]
     if cols:
         out.append('collections they named, for what they save: ' + ' · '.join('%s%s' % (n, ' (%d)' % c if isinstance(c, int) else '') for n, c in cols))
+    # Release 259 (README "What came back, said"): one line on what the read found of each new kind, so a field Instagram
+    # names differently shows as "likes on 0 of 120 posts" instead of quietly missing.
+    grid = [x for x in items if x['kind'] == 'post']
+    if grid or any(x.get('archive') for x in items):
+        got_ = ['likes on %d of %d posts' % (sum(1 for x in grid if isinstance(x.get('likes'), int)), len(grid)), '%d highlights' % len(hls),
+                '%d archived stories' % sum(1 for x in items if x.get('archive')), '%d named collections' % len(meta.get('collections') or [])]
+        ph0 = meta.get('photos') if isinstance(meta.get('photos'), dict) else {}
+        if ph0:
+            got_.append('%d photos labelled of %d tried%s' % (ph0.get('labelled', 0), ph0.get('tried', 0), ', %d described by Instagram' % ph0['described'] if ph0.get('described') else ''))
+        out.append('read: ' + ' · '.join(got_))
     ph = meta.get('photos') if isinstance(meta.get('photos'), dict) else None
     if ph and ph.get('labels'):
         labs = sorted(ph['labels'].items(), key=lambda kv: -sum(kv[1].values()))
@@ -3303,8 +3330,14 @@ def build_digest(given=None, given_meta=None):
     gone_set = set(gone)
     kept_len = sum(len(l) + 1 for l in posts if l not in gone_set)
     if gone and sum(len(l) + 1 for l in posts) > room and kept_len < room:
-        keep_gone = set(thin(gone, room - kept_len))
-        posts = [l for l in posts if l not in gone_set or l in keep_gone]
+        cap_, trimmed = room - kept_len, posts
+        while cap_ > 0:      # thinning keeps evenly spaced lines, which can run a little over: stories give way, not posts
+            keep_gone = set(thin(gone, cap_))
+            trimmed = [l for l in posts if l not in gone_set or l in keep_gone]
+            if sum(len(l) + 1 for l in trimmed) <= room:
+                break
+            cap_ -= 500
+        posts = trimmed
     posts = thin(posts, room)
     at = out.index('## POSTS')
     out[at:at + 1] = ['## Posts and stories' + (' (all read)' if len(posts) == all_posts else '')] + posts
@@ -3751,7 +3784,7 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                                 if sid:
                                     seen.add(sid)
                                 words = caption_of(um) or caption_of(st)
-                                it_ = {'kind': 'story', 'date': t.strftime('%Y-%m-%d %H:%M'), 'text': words, 'src': 'story'}
+                                it_ = {'kind': 'story', 'date': t.strftime('%Y-%m-%d %H:%M'), 'text': words, 'src': 'story', 'archive': True}
                                 md = post_media(um) or post_media((st.get('media') or [{}])[0] if isinstance(st.get('media'), list) and st.get('media') else {})
                                 if md:
                                     it_['media'] = md
@@ -7791,7 +7824,7 @@ def quiz_facts():
     liked = [(d, n) for d, n, w in _most_liked() if w]
     if liked:
         facts['mostLiked'] = ['%s (%d likes)' % (d, n) for d, n in liked]
-    for key, prefix in (('highlights', 'highlights they keep on their profile: '), ('collectionsTheyNamed', 'collections they named, for what they save: '),
+    for key, prefix in (('highlights', 'highlights they keep on their profile: '), ('stoodOutForTheirYear', 'stood out for their year: '), ('collectionsTheyNamed', 'collections they named, for what they save: '),
                         ('photoLabels', 'photos, as Instagram\'s image tool describes them ')):
         v = _digest_header(prefix)
         if v:
