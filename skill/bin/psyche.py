@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 270
+RELEASE = 271
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -5686,6 +5686,18 @@ def part_path(name):
     return os.path.join(WORK, 'part-%s.json' % name)
 
 
+def part_passed(name):
+    """Release 271 (README "A part merged once it passes"): the part as it is now passed its own part-check, by the
+    fingerprint part-check left; a part still being fixed isn't taken, so two helpers never fix one file."""
+    try:
+        with open(part_path(name), 'rb') as f:
+            now = hashlib.sha256(f.read()).hexdigest()
+        with open(part_path(name) + '.passed', encoding='utf-8') as f:
+            return f.read().strip() == now
+    except OSError:
+        return False
+
+
 def part_fields(name):
     """{top-level field: None (all of it) or the fields of it this part writes}."""
     if name in REPORT_PARTS:
@@ -5758,6 +5770,10 @@ def part_check(name):
     if not problems:
         with open(part_path(name), 'w', encoding='utf-8') as f:
             json.dump(got, f, ensure_ascii=False, indent=1)
+        with open(part_path(name), 'rb') as f:
+            mark = hashlib.sha256(f.read()).hexdigest()
+        with open(part_path(name) + '.passed', 'w', encoding='utf-8') as f:
+            f.write(mark)
     return {'ok': not problems, 'problems': problems, **({'saved': 'part saved'} if not problems else {})}
 
 
@@ -5789,11 +5805,11 @@ def merge_parts():
     """python3 bin/psyche.py merge-parts: waits for the two parts, joins all three into answer.json, fixes what it safely
     can and checks it."""
     end = time.time() + PART_STEP
-    while time.time() < end and not all(_load(part_path(n_)) for n_ in REPORT_PARTS):
+    while time.time() < end and not all(part_passed(n_) for n_ in REPORT_PARTS):
         time.sleep(3)
     started = (_load(READ_STARTED) or {}).get('at') or 0
-    if not all(_load(part_path(n_)) for n_ in REPORT_PARTS) and time.time() - started < PART_WAIT and not os.path.exists(os.path.join(WORK, 'parts-stop.json')):
-        return {'ok': False, 'waiting': [n_ for n_ in REPORT_PARTS if not _load(part_path(n_))]}
+    if not all(part_passed(n_) for n_ in REPORT_PARTS) and time.time() - started < PART_WAIT and not os.path.exists(os.path.join(WORK, 'parts-stop.json')):
+        return {'ok': False, 'waiting': [n_ for n_ in REPORT_PARTS if not part_passed(n_)]}
     missing = [f for n_ in REPORT_PARTS if _load(part_path(n_)) is None for f in REPORT_PARTS[n_]]
     answer = join_parts({n_: _load(part_path(n_)) for n_ in ('core',) + tuple(REPORT_PARTS)})
     fixed = fix_mechanical(answer)
@@ -5861,8 +5877,10 @@ def fix_mechanical(answer):
         elif isinstance(v, list):
             v[:] = [capital(x, at) for x in v]
         elif isinstance(v, str):
+            # Release 271: a dash left where words were taken out ("three weeks in, — and then"), kept as a comma.
+            new = re.sub(r'\s+—\s*([,.;:])', r'\1', re.sub(r',\s+—\s+', ', ', v))
             new = re.sub(r'(\S*)([.!?]\s+)([a-z])(?=[a-z])', lambda m_: m_.group(0) if re.search(r'(?:^|\b)(?:e\.g|i\.e|vs|etc)$', m_.group(1), re.I)
-                         else m_.group(1) + m_.group(2) + m_.group(3).upper(), v)
+                         else m_.group(1) + m_.group(2) + m_.group(3).upper(), new)
             if new != v:
                 fixed.append(at)
                 return new
@@ -6014,7 +6032,8 @@ def phrase_problems(answer):
             key = ' '.join(gram)
             if key not in seen_here:
                 seen_here.add(key)
-                where.setdefault(key, set()).add(at)
+                # Release 271: the items of one list are one place ("You need a partner who…" opens every need by design).
+                where.setdefault(key, set()).add(re.sub(r'\[\d+\].*$', '', at))
     problems, told = [], []
     for key, places in sorted(where.items(), key=lambda kv: -len(kv[1])):
         if len(places) <= PHRASE_TIMES or any(places <= t for t in told):
@@ -7087,7 +7106,7 @@ def first_run_tap(label):
         return None
     choice = kept.get('messagesChoice') or 'include'
     # Release 269: a new read starts clean (no part left from the last one), and parts wait for a digest newer than this.
-    for f_ in [part_path(n_) for n_ in ('core',) + tuple(REPORT_PARTS)] + [os.path.join(WORK, 'parts-stop.json')]:
+    for f_ in [part_path(n_) + end_ for n_ in ('core',) + tuple(REPORT_PARTS) for end_ in ('', '.passed')] + [os.path.join(WORK, 'parts-stop.json')]:
         try:
             os.remove(f_)
         except OSError:
@@ -7980,6 +7999,8 @@ def main(argv):
             print(json.dumps({'saved': False, 'problems': answer_problems(args.get('answer'))}, ensure_ascii=False, indent=1))
             return
         if argv[1] == 'publish_psyche':
+            if isinstance(args, dict) and isinstance(args.get('answer'), dict):
+                fix_mechanical(args['answer'])      # release 271: once more, after the last edits (a late fix left ". you were")
             held = before_publish(args)
             if held:
                 print(json.dumps(held, ensure_ascii=False, indent=1))
@@ -9392,7 +9413,7 @@ def quiz_grounded(items, total, facts, words):
                 if hit or placed:
                     probs.append('%s, option %d ("%s"): it comes from their own posts, so it may be true of them too. A wrong option is invented: something clearly not them, from another world.' % (label, k + 1, y))
                 elif x['kind'] in ('niche', 'free', 'favourite'):
-                    true_ = quiz_true_of_them(y, texts, kept.get('report'))
+                    true_ = quiz_true_of_them(y, texts, kept.get('report'), x.get('q') or '')
                     if true_:
                         probs.append('%s, option %d ("%s"): "%s" is in %s, so it may be true of them too. A wrong option is something a friend can rule out, clearly not them.' % (label, k + 1, y, true_[0], true_[1]))
         # Release 248 (README "A fake that can't be true"): the fake in spot-the-fake is far from anything they do. A bigger or
@@ -9452,6 +9473,23 @@ def quiz_grounded(items, total, facts, words):
                     same_open = re.findall(r"[a-z']+", y.lower())[:3] == re.findall(r"[a-z']+", z.lower())[:3] and len(re.findall(r"[a-z']+", y.lower())) >= 3
                     if same_open or (a_ and b_ and len(a_ & b_) >= 2 and len(a_ & b_) / min(len(a_), len(b_)) >= 0.5):
                         probs.append('%s, options %d and %d ("%s" / "%s") are too alike. Each option is from a different world, in different words.' % (label, k + 1, l_ + 1, y, z))
+        # Release 271 (README "No option given away by the question"): one key word shared by two wrong options ("kittens"
+        # in two of three) makes them one idea, and a key word of the question that only the answer repeats ("dog rescue"
+        # beside "800+ dogs" and three without dogs) answers it for a stranger.
+        if x['kind'] in ('niche', 'free', 'never', 'favourite', 'place') and isinstance(x.get('a'), int) and 0 <= x['a'] < len(x['o']) and not x.get('built') and not x.get('counted'):
+            one_ = lambda w_: _quiz_word(w_) if len(w_) >= 6 else (w_[:-1] if len(w_) >= 4 and w_.endswith('s') and not w_.endswith('ss') else w_)
+            kw = lambda t: {one_(w_) for w_ in re.findall(r"[a-z]{3,}", t.lower()) if w_ not in QUIZ_STOP and w_ not in QUIZ_COMMON and w_ not in QUIZ_QWORDS and w_ not in QUIZ_TRUE_PLAIN and w_ not in QUIZ_GENERIC}
+            wrong_ = [(k, y) for k, y in enumerate(x['o']) if k != x['a']]
+            told_ = set()
+            for i_, (k, y) in enumerate(wrong_):
+                for l_, z in wrong_[i_ + 1:]:
+                    both = sorted(kw(y) & kw(z) - kw(x['q']))
+                    if both and (k, l_) not in told_ and x['kind'] != 'never':
+                        told_.add((k, l_))
+                        probs.append('%s, options %d and %d ("%s" / "%s") are one idea ("%s"): each wrong option is a different thing, so none is a throwaway.' % (label, k + 1, l_ + 1, y, z, both[0]))
+            given = sorted((kw(x['q']) & kw(x['o'][x['a']])) - set().union(*[kw(y) for _, y in wrong_]))
+            if given and x['kind'] != 'never':
+                probs.append('%s: "%s" is in the question and only in the answer, so a stranger can pick it. Leave it out of the answer, or let the wrong options be about it too.' % (label, given[0]))
     return probs
 
 
@@ -9505,7 +9543,9 @@ QUIZ_TRUE_PLAIN = set(('plan plans planned planning take takes took make makes m
                        ' asked host hosts hosted share shares shared group groups friend friends people person family every everyone'
                        ' week weekend weekends month months year years time times first last next home day days night nights things'
                        ' something someone together always never often still really thing better best good great little big small'
-                       ' properly carefully learn learns course decide decides himself herself themselves').split())
+                       ' properly carefully learn learns course decide decides himself herself themselves'
+                       ' show shows spot spots open opens write writes writing written collect collects collecting'
+                       ' help helps hand hands turn turns stay stays move moves change changes finish finishes').split())
 
 
 def _quiz_word(w):
@@ -9517,14 +9557,14 @@ def _quiz_word(w):
     return w
 
 
-def quiz_true_of_them(option, texts, report):
+def quiz_true_of_them(option, texts, report, question=''):
     """Release 270 (README "A wrong option that's them too"): the key word of a wrong option that is true of them: in
     QUIZ_TRUE_POSTS or more of their posts ("golf", two posts of a first round), or in the name of one of their report's
     interests or values ("food", from "Travel and food"). None when it is clearly not them. Whole words only, never an
     everyday one (plans, group, takes)."""
     words = lambda t: {_quiz_word(w_) for w_ in re.findall(r"[a-z]{4,}", t.lower())
                        if w_ not in QUIZ_STOP and w_ not in QUIZ_COMMON and w_ not in QUIZ_QWORDS and w_ not in QUIZ_TRUE_PLAIN}
-    mine = sorted(words(option))
+    mine = sorted(words(option) - words(question))      # release 271: a word the question itself uses is its topic, never a giveaway of truth
     if not mine:
         return None
     rep_ = report if isinstance(report, dict) else {}
@@ -9536,7 +9576,7 @@ def quiz_true_of_them(option, texts, report):
         if w_ in in_report:
             return w_, 'their report'
         n = sum(1 for pw in post_words if w_ in pw)
-        if n >= QUIZ_TRUE_POSTS:
+        if n >= max(QUIZ_TRUE_POSTS, len(texts) // 200):      # release 271: scaled, so a big account's everyday words don't count
             return w_, '%d of their posts' % n
     return None
 
@@ -9544,8 +9584,10 @@ def quiz_true_of_them(option, texts, report):
 # Release 270 (README "A quiz by two helpers at once"): the quiz in two halves written at the same time. The slots stand on
 # the plan's material and the findings on the report's revelations, so neither needs the other; the slots helper joins
 # them and saves, and where a slot and a finding ask about the same thing it changes the slot's pick.
-QUIZ_HALVES = {'slots': ('top', 'saves', 'year', 'caption', 'place'), 'findings': ('niche', 'fake', 'never', 'free')}
-QUIZ_HALF_SIZE = {'slots': (3, 5), 'findings': (4, 6)}
+# Release 271 (README "Two halves, even"): the slots half took twice as long as the findings half on Jared's quiz, so the
+# quick year and place slots go with the findings; the slots half keeps the three with the strictest rules.
+QUIZ_HALVES = {'slots': ('top', 'saves', 'caption'), 'findings': ('niche', 'fake', 'never', 'free', 'year', 'place')}
+QUIZ_HALF_SIZE = {'slots': (1, 3), 'findings': (4, 8)}
 
 
 def quiz_half_path(name):
@@ -9569,8 +9611,8 @@ def quiz_half_check(name):
     if not lo <= len(xs) <= hi:
         probs.append('work/quiz-%s.json has %d to %d questions, not %d' % (name, lo, hi, len(xs)))
     for i, x in enumerate(xs, 1):
-        what = (x.get('slot') if name == 'slots' else x.get('kind')) if isinstance(x, dict) else None
-        if what not in QUIZ_HALVES[name] or (name == 'findings' and x.get('slot')):
+        what = (x.get('slot') or x.get('kind')) if isinstance(x, dict) else None
+        if what not in QUIZ_HALVES[name]:
             probs.append('question %d of work/quiz-%s.json: this half has only %s' % (i, name, ', '.join(QUIZ_HALVES[name])))
     if probs:
         return {'ok': False, 'problems': probs}
@@ -9585,10 +9627,14 @@ def quiz_half_check(name):
             x.setdefault('reveals', r_['finding'])
             x.setdefault('about', r_['about'])
     ex = quiz_expand(xs, first_)
-    probs = [p_ for x in ex if isinstance(x, dict) for p_ in (x.pop('_probs', None) or [])]
+    probs, items = [p_ for x in ex if isinstance(x, dict) for p_ in (x.pop('_probs', None) or [])], []
     for n, x in enumerate(ex, 1):
-        _, p = _quiz_item(x, n, len(ex))
+        it, p = _quiz_item(x, n, len(ex))
         probs += p
+        if it:
+            items.append(it)
+    if not probs:      # release 271: where each answer stands and how its options differ, here too, so the half fixes its own
+        probs += quiz_grounded(items, len(items), quiz_facts(), lambda t: set())
     return {'ok': not probs, 'problems': probs, **({'saved': 'part saved'} if not probs else {})}
 
 
