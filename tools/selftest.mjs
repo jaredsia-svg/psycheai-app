@@ -3092,14 +3092,17 @@ out.append([len(m.phrase_problems(rep_(5))), len(m.phrase_problems(rep_(4))), (m
 hk = {'a': 'Your April 2023 note of thanks to the people who carried you in Hong Kong', 'b': 'and your April 2022 thanks to the people who stayed with you in Hong Kong',
       'c': 'Your May 2021 trip to Hong Kong with family', 'd': 'Your April 2024 run with a friend'}
 out.append([m.date_problems(hk), m.date_problems({'a': hk['a'], 'c': hk['c']}), m.date_problems({'a': 'Your April 2023 run', 'b': 'Your April 2022 run'})])
-m.QUIZ_TASK = m.WORK + '/quiz-task.json'; open(m.QUIZ_TASK, 'w').write('{}')
+m.QUIZ_TASK = m.WORK + '/quiz-task.json'; open(m.QUIZ_TASK, 'w').write('{}'); m.QUIZ_REVS = m.WORK + '/revs.json'; m.QUIZ_LOG = m.WORK + '/log.json'
 json.dump({'questions': [{'slot': 'top'}, {'kind': 'niche'}, {'slot': 'year'}, {'slot': 'saves'}]}, open(m.quiz_half_path('slots'), 'w'))
 json.dump({'questions': [{'kind': 'niche'}] * 3 + [{'slot': 'top'}]}, open(m.quiz_half_path('findings'), 'w'))
 hs = [m.quiz_half_check('slots')['problems'], m.quiz_half_check('findings')['problems'], m.quiz_half_check('other')['ok']]
+hc_was, sv_was = m.quiz_half_check, m.quiz_save; m.quiz_half_check = lambda n: {'ok': True}; m.quiz_save = lambda raw, dry=False: {'ok': True}
 os.remove(m.quiz_half_path('findings')); m.PART_WAIT = 1000; hs.append(m.quiz_merge()); m.PART_WAIT = 0
 json.dump({'questions': [{'kind': 'niche', 'q': 'f'}]}, open(m.quiz_half_path('findings'), 'w')); hs.append([m.quiz_merge(), [q_.get('slot') or q_.get('kind') for q_ in json.load(open(m.WORK + '/quiz.json'))['questions']]])
+m.quiz_half_check, m.quiz_save = hc_was, sv_was
 mm_was = m.quiz_mentions; m.quiz_mentions = lambda top=25: [('down', 8), ('beer', 7), ('cave', 7), ('find', 5), ('night', 6), ('beer tent', 5), ('real', 4)]
 hs.append(m.quiz_topics(10)); m.quiz_mentions = mm_was
+hs.append(m.quiz_merge())
 out.append(hs)
 dq = [{'kind': 'free', 'q': 'What did Jared find at a dog rescue in Thailand?', 'o': ['800+ dogs, many in wheelchairs for a joy run', 'Three kittens he took home that day', 'A vet clinic where he worked for a week', 'A litter of kittens he fostered'], 'a': 0, 'fact': 'f', 'about': 'passion', 'source': 'report interests'},
       {'kind': 'free', 'q': 'What does Jared compare when he follows new electric cars?', 'o': ['Prices and what each model can do', 'Paint colours and glossy finishes', 'Which celebrities drive electric cars', 'Sound systems and speaker quality'], 'a': 0, 'fact': 'f', 'about': 'passion', 'source': 'report interests'}]
@@ -3128,7 +3131,7 @@ wp_ = [m.drop_overcited(oc_), [len(p_['evidence']) for p_ in oc_['patterns']], l
        len(json.dumps(sl_['connect'])) < len(json.dumps(m.with_pinned_guide('get_report_guide', {}, None))) / 2, 'rubric' in sl_['traits'] and 'rubric' not in sl_['core']]
 gd_ = m.pinned_guide()['read']
 out.append([wrote_, cf['card'].get('rhythm'), cf['confidence'].get('basedOn'), cf['wellness']['rhythmAndActivity']['evidence'], sorted(trimmed_), wp_,
-            gd_['schema']['properties']['idealPartner']['properties']['needs'].get('maxItems'), 'three requirements' in gd_['spec'], gd_['schema']['$defs']['wellnessDimension']['properties']['evidence'].get('maxItems')])
+            sorted(gd_['schema']['properties']['idealPartner']['properties']), 'one short paragraph, three or four sentences' in gd_['spec'] and 'carefulOf' not in gd_['spec'] and 'For a steady one' not in json.dumps(gd_['schema']), gd_['schema']['$defs']['wellnessDimension']['properties']['evidence'].get('maxItems')])
 st_ = {'wellness': {'meaning': {'band': 'steady', 'reading': 'What you return to over years is consistent: friends and dogs. You visited a lab. It shows.', 'evidence': ['a', 'b', 'c']}, 'outlook': {'band': 'mixed', 'reading': 'One thing. Another thing.', 'evidence': ['a', 'b']}}}
 out.append([m.fix_mechanical(st_), st_['wellness']['meaning'], st_['wellness']['outlook']['evidence'], m._undated('You say thanks rather than leaving it assumed. In April 2022 you thanked them.')])
 ch_ = [{'post': '2019-06-27', 'quote': 'Finally an actual team!'}, {'post': '2022-09-25', 'quote': 'The Script live experience for the first time'}, {'post': '2023-05-21', 'quote': 'First cave trek with river crossings'}]
@@ -3136,7 +3139,9 @@ m._quiz_posts = lambda: {'2022-09-25': ['The Script live experience - for the fi
 qi_ = {'kind': 'niche', 'q': 'What did Jared see live?', 'o': ['The Script', 'Coldplay', 'Muse', 'Blur'], 'a': 0, 'about': 'pattern', 'source': 'report patterns'}
 out.append([m.quiz_one(ch_, []), m.quiz_one(ch_, ['First cave trek']), m.quiz_one(ch_, []) == m.quiz_one(list(ch_), []), m.QUIZ_SAVES_ON, m.quiz_saves_ok(), m.QUIZ_ONE_PICK,
             [p_ for p_ in m._quiz_item(dict(qi_, fact='He posted "The Script live experience" in 2022.'), 1, 1)[1] if 'quote mark' in p_],
-            len([p_ for p_ in m._quiz_item(dict(qi_, fact='He said "I love you" to a friend.'), 1, 1)[1] if 'quote mark' in p_]), m.QUIZ_HALVES['slots']])
+            len([p_ for p_ in m._quiz_item(dict(qi_, fact='He said "I love you" to a friend.'), 1, 1)[1] if 'quote mark' in p_]), m.QUIZ_HALVES['slots'],
+            m.quiz_one([{'post': '2018-12-25', 'quote': 'Christmas church service with the whole family choir singing'}, {'post': '2019-06-27', 'quote': 'Finally an actual team!'}], []),
+            m.quiz_one([{'post': '2018-12-25', 'quote': 'Christmas church service'}], [])])
 print(json.dumps(out))`, new URL('../skill/bin/psyche.py', import.meta.url).pathname]).toString());
       const md = require('../lib/skill.js').skillMd();
       const at = h => Buffer.byteLength(md.slice(0, md.indexOf(h)));
@@ -3148,13 +3153,15 @@ print(json.dumps(out))`, new URL('../skill/bin/psyche.py', import.meta.url).path
           got[9][0] === true && got[9][1] === 'high' && got[9][2] === 'slight' && got[9][3] === 3 && JSON.stringify(got[9][4]) === '["confidence.score","mbti.letters[0].strength","patterns"]' &&
           JSON.stringify(got[10]) === '[true,true,true,true]' &&
           got[11][0] === 1 && got[11][1] === 0 && got[11][3] === 0 && JSON.stringify(got[18].slice(0, 2)) === '[false,false]' && JSON.stringify(got[21][0]) === '[{"post":"2023-05-21","quote":"First cave trek with river crossings"}]' && JSON.stringify(got[21][1]) === '[{"post":"2019-06-27","quote":"Finally an actual team!"}]' &&
-          got[21][2] === true && got[21][3] === false && got[21][4] === false && got[21][5] === true && JSON.stringify(got[21][6]) === '[]' && got[21][7] === 1 && JSON.stringify(got[21][8]) === '["top","saves","year","caption","place"]' && JSON.stringify(got[20][0]) === '["wellness.meaning.evidence","wellness.meaning.reading"]' && got[20][1].reading === 'What you return to over years is consistent: friends and dogs.' && got[20][1].evidence.length === 1 && got[20][2].length === 2 &&
+          got[21][2] === true && got[21][3] === false && got[21][4] === false && got[21][5] === true && JSON.stringify(got[21][6]) === '[]' && got[21][7] === 1 && JSON.stringify(got[21][8]) === '["top","saves","year","caption","place"]' && JSON.stringify(got[21][9]) === '[{"post":"2019-06-27","quote":"Finally an actual team!"}]' && JSON.stringify(got[21][10]) === '[]' &&
+          /if name == 'slots' and not probs:[^]*?needs one question for each slot the plan offers/.test(fsx.readFileSync(new URL('../skill/bin/psyche.py', import.meta.url), 'utf8')) &&
+          /'year': 1 if posted and 'year' in planned else 0/.test(fsx.readFileSync(new URL('../skill/bin/psyche.py', import.meta.url), 'utf8')) && JSON.stringify(got[20][0]) === '[]' && got[20][1].reading === 'What you return to over years is consistent: friends and dogs. You visited a lab. It shows.' && got[20][1].evidence.length === 3 && got[20][2].length === 2 &&
           got[20][3] === 'You say thanks rather than leaving it assumed. You thanked them.' && JSON.stringify(got[19][0]) === '["card.rhythm","wellness.rhythmAndActivity.evidence","confidence.basedOn"]' && /^Evening person, peak 7pm-10pm, /.test(got[19][1]) &&
           JSON.stringify(got[19][2]) === '["120 posts and stories, 100 with words","300 own messages read","9 comments","60 timed lines for rhythm"]' &&
           /^60 timed lines: evening 100%, peak 19:00 to 22:00$/.test(got[19][3][0]) && /^Busiest day /.test(got[19][3][1]) && got[19][3][2] === 'a run with a friend in May 2025' &&
-          JSON.stringify(got[19][4]) === '["career.strengths","idealPartner.carefulOf","idealPartner.needs"]' && JSON.stringify(got[19][5][0]) === '["patterns[4].evidence"]' && JSON.stringify(got[19][5][1]) === '[3,3,3,3,2]' && got[19][5][2] === 0 &&
-          JSON.stringify(got[19][5][3].growth) === '["card","career","careerAssessment","development","patterns","wellness"]' && JSON.stringify(got[19][5][3].core) === '["bonus","card","cardHighlights","confidence","essence","regret","summary"]' &&
-          got[19][5][4] === true && got[19][5][5] === true && got[19][5][6] === true && got[19][6] === 3 && got[19][7] === true && got[19][8] === 3 && /^"admit you struggle to…" is in 5 places|^"you admit you struggle…" is in 5 places|^"here you admit you…" is in 5 places/.test(got[11][2]) &&
+          JSON.stringify(got[19][4]) === '["career.strengths"]' && JSON.stringify(got[19][5][0]) === '["patterns[4].evidence"]' && JSON.stringify(got[19][5][1]) === '[3,3,3,3,2]' && got[19][5][2] === 0 &&
+          JSON.stringify(got[19][5][3].growth) === '["card","career","careerAssessment","development","patterns","wellness"]' && JSON.stringify(got[19][5][3].core) === '["beliefs","bonus","card","cardHighlights","confidence","essence","interests","regret","summary","values"]' && JSON.stringify(got[19][5][3].traits) === '["bigFive","mbti","motivators","topMotivators"]' && /one JSON object with essence, summary, cardHighlights, interests, values, beliefs, regret/.test(md) && /mbti, bigFive, motivators and topMotivators/.test(md) &&
+          got[19][5][4] === true && got[19][5][5] === true && got[19][5][6] === true && JSON.stringify(got[19][6]) === '["summary"]' && got[19][7] === true && got[19][8] === 3 && /^"admit you struggle to…" is in 5 places|^"you admit you struggle…" is in 5 places|^"here you admit you…" is in 5 places/.test(got[11][2]) &&
           got[12][0].length === 1 && /^one moment, two years: a says Apr 2023 and b says Apr 2022, both about hong kong/.test(got[12][0][0]) && got[12][1].length === 0 && got[12][2].length === 0 &&
           got[14].length === 2 && /^questions 1 of 2 .*options 2 and 4 .* are one idea \("kitten"\)/.test(got[14][0]) && /^questions 1 of 2 .*: "dog" is in the question and only in the answer/.test(got[14][1]) &&
           JSON.stringify(got[15][0]) === '[]' && got[15][1].length === 1 && /^their most liked post \(June 2019, 79 likes against a median of 6\) isn't in the read/.test(got[15][1][0]) &&
@@ -3162,13 +3169,53 @@ print(json.dumps(out))`, new URL('../skill/bin/psyche.py', import.meta.url).path
           JSON.stringify(got[16]) === '[["golf","2 of their posts"],["food","their report"],["flight","2 of their posts"],null,null,null]' &&
           got[13][0].some(p => /question 2 of work\/quiz-slots\.json: this half has only top, saves, year, caption, place/.test(p)) && got[13][0].length === 1 &&
           got[13][1].some(p => /question 4 of work\/quiz-findings\.json: this half has only niche, fake, never, free$/.test(p)) && got[13][2] === false &&
-          JSON.stringify(got[13][3]) === '{"ok":false,"waiting":["findings"]}' && JSON.stringify(got[13][4]) === '[{"ok":true,"merged":5},["top","niche","year","saves","niche"]]' &&
-          JSON.stringify(got[13][5]) === '[["beer",7],["cave",7],["beer tent",5]]' &&
+          JSON.stringify(got[13][3]) === '{"ok":false,"waiting":["findings"]}' && JSON.stringify(got[13][4]) === '[{"ok":true,"merged":5,"checked":true},["top","niche","year","saves","niche"]]' &&
+          JSON.stringify(got[13][5]) === '[["beer",7],["cave",7],["beer tent",5]]' && got[13][6].ok === false && got[13][6].problems.some(p => /question 2 of work\/quiz-slots\.json: this half has only/.test(p)) &&
           JSON.stringify(got[17]) === '[["relationship.x"],"It lands harder than you mean it to. You joked about it. See e.g. this. Three weeks in, and then. Fine — really.","include",true]' && /fix_mechanical\(args\['answer'\]\)      # release 271: once more, after the last edits/.test(fsx.readFileSync(new URL('../skill/bin/psyche.py', import.meta.url), 'utf8')) &&
           /never another form of the same habit a close friend would also call them/.test(require('../lib/quizguide.js').spec) && require('../lib/quizguide.js').spec.length < 10000 &&
           /start four helpers at once, with the four briefs under FOUR HELPERS at the end/.test(md) && at('FOUR HELPERS (') > 52 * 1024 && !/wait-for patterns/.test(md) && /part-check growth/.test(md) && /get_report_guide '\{"part": "growth"\}'/.test(md) && /again at once each time it lists parts it is waiting for \(it waits by itself, so never sleep in between\)/.test(md) && at('0. Before reading anything') < 46 * 1024 &&
           /python3 bin\/psyche\.py wait-for digest/.test(md) && /python3 bin\/psyche\.py merge-parts/.test(md) && /part-check traits/.test(md) && /part-check connect/.test(md) && /check-answer @answer\.json --fix/.test(md),
         JSON.stringify(got).slice(0, 900));
+    }
+    {
+      // README "A quiz written before the tap" (release 274).
+      const got = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, json, sys, os, tempfile, time, hashlib
+spec = importlib.util.spec_from_file_location('p', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+d = tempfile.mkdtemp(); m.WORK = d; m.QUIZ_PRE = d + '/pre.json'; m.QUIZ_READY = d + '/ready.json'
+m._report_mark = lambda: 'abc'; m.PART_STEP = 0; saves = []
+m.quiz_save = lambda raw, dry=False: saves.append(raw) or {'saved': True, 'invite': {'line': 'x'}}
+r = [m.quiz_written_ahead()]
+m.write_private([m.QUIZ_PRE], {'report': 'abc', 'at': int(time.time())})
+r.append(m.quiz_written_ahead())
+open(d + '/quiz.json', 'w').write('{"questions": []}')
+m.write_private([m.QUIZ_READY], {'sha': hashlib.sha256(open(d + '/quiz.json', 'rb').read()).hexdigest(), 'report': 'abc', 'at': int(time.time())})
+r.append(m.quiz_written_ahead()); r.append([os.path.exists(m.QUIZ_PRE), os.path.exists(m.QUIZ_READY), len(saves)])
+m.write_private([m.QUIZ_PRE], {'report': 'old', 'at': int(time.time())}); r.append(m.quiz_written_ahead())
+src = open(sys.argv[1]).read()
+r.append(['if dry:\\n        return {\\'saved\\': False, \\'ok\\': True, \\'checked\\': len(items)}' in src, "got_ = quiz_save('@' + path_, dry=True)" in src,
+          'is one of the top topics the slots half asks about' in src, m.SPEED['quizAhead'], "argv[0] in ('quiz', 'quiz-ahead')" in src])
+print(json.dumps(r))`, new URL('../skill/bin/psyche.py', import.meta.url).pathname], { encoding: 'utf8' }));
+      check('a quiz written before the tap (release 274): quiz-ahead writes the quiz right after a new Psyche and keeps it unsaved; a quiz tap saves it at once when it is merged and checked for this Psyche, offers the quiz button again while its helpers still write, and ignores one from another Psyche; used once; quiz-merge runs every check quiz-save does without saving; a finding never takes one of the top topics',
+        got[0] === null && JSON.stringify(got[1]) === '{"waiting":true}' && got[2].saved === true && JSON.stringify(got[3]) === '[false,false,1]' && got[4] === null &&
+          JSON.stringify(got[5]) === '[true,true,true,true,true]', JSON.stringify(got));
+    }
+    {
+      // README "A date out, the sentence whole" and "The rhythm's numbers are its evidence" (release 274).
+      const got = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location('p', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+u = [m._undated(t) for t in ['and thanked them. In April 2023, after a hard month, you thanked the people.', 'Doing the same task every day, as in your March 2026 message about it, would leave you stuck.', 'In 2024 you moved.', 'You came back in May 2024 and stayed.']]
+ev = m.evidence_problems({'wellness': {'rhythmAndActivity': {'evidence': ['875 timed lines: evening 44%, peak 21:00 to 00:00', 'Busiest day Sundays, weekend share 36%']}, 'outlook': {'evidence': ['you thank people often']}}})
+m.check_digest = lambda: {'rhythm': {'hours': 'late night (00-04) 17%, evening (18-23) 44%', 'peak': '21:00 to 00:00', 'busiest day': 'Sun', 'weekend': '36%', 'of': '875 timed lines read'}}
+a = {'wellness': {'rhythmAndActivity': {'band': 'mixed', 'reading': 'R.', 'evidence': ['You run with a close friend on weeknights', 'Your 2025 Tuesday-night runs with a friend']}}}
+m.code_fields(a)
+ev = [ev, a['wellness']['rhythmAndActivity']['evidence'][2], m.evidence_problems(a)]
+src = open(sys.argv[1]).read()
+print(json.dumps([u, ev, "(?:answer\\\\.)?(%s)" in src, 'list(dict.fromkeys(code_fields(answer) + fix_mechanical(answer)))' in src]))`,
+        new URL('../skill/bin/psyche.py', import.meta.url).pathname], { encoding: 'utf8' }));
+      check('a date out, the sentence whole (release 274): a sentence\'s opening date goes with its comma and the sentence keeps its capital, an "as in …" aside goes whole with both commas; the rhythm area still needs one dated moment, as psycheai.io\'s import asks, and the merge keeps the line the check calls dated; part-check checks a part as the merge will have it; part-check keeps an "answer."-named problem of its own fields; merge-parts names each fixed field once',
+        got[0][0] === 'and thanked them. After a hard month, you thanked the people.' && got[0][1] === 'Doing the same task every day would leave you stuck.' && got[0][2] === 'You moved.' && got[0][3] === 'You came back and stayed.' &&
+          got[1][0].length === 2 && /^wellness\.rhythmAndActivity\.evidence: none of its items is a dated moment.*the counts are written by code at the merge/.test(got[1][0][0]) && /^wellness\.outlook\.evidence/.test(got[1][0][1]) &&
+          got[1][1] === 'Your 2025 Tuesday-night runs with a friend' && got[1][2].length === 0 && /seen = json\.loads\(json\.dumps\(got\)\)\n    code_fields\(seen\)/.test(fsx.readFileSync(new URL('../skill/bin/psyche.py', import.meta.url), 'utf8')) && got[2] === true && got[3] === true, JSON.stringify(got));
     }
     {
       // README "Say it in the chat": a file can't send anything to the chat, so the report and a Sync say what to type, with a Copy button.
@@ -5570,11 +5617,11 @@ print(json.dumps({'chars': sum(len(x) + 1 for x in out), 'n': len(out), 'years':
       put2.ok && oldGone && keptThree && taken.error && forgotten && quiz.KEEP_QUIZZES === 3 &&
       /quiz\.forget\(user\.id\);/.test(mcpSrc) && /'quiz_put', 'quiz_get', 'quiz_end'\]\);/.test(mcpSrc) && /quiz: quiz\.news\(user\)/.test(mcpSrc) && /require\('\.\/lib\/quiz'\)\.sweep\(\);/.test(srvSrc),
     JSON.stringify({ oldGone, keptThree, news3, forgotten, put2, taken, bad, a1, a2, data, news1, news2, queued, oldGone, taken, forgotten }).slice(0, 700));
-  check('the quiz page opens everything in the friend\'s browser from the code after the #, which is never sent: it is noindex, shows right or wrong after each answer and, on a miss, the right one with its fact (release 240), sends only a score and locked boxes, and gives the line to make their own quiz with the score (only after it): "Install psycheai.io/skill and make my quiz", with no link and no picks (release 239)',
+  check('the quiz page opens everything in the friend\'s browser from the code after the #, which is never sent: it is noindex, shows right or wrong after each answer and, on a miss, the right one with its fact (release 240), sends only a score and locked boxes, and gives the front page\'s line with the score (only after it): "Install psycheai.io/skill and generate my Psyche", with no link and no picks, and the front page\'s steps ending in Always allow this site (release 274)',
     /<meta name="robots" content="noindex">/.test(html) && /X-Robots-Tag': 'noindex'/.test(srvSrc) && (() => { try { new Function(page.JS); return true; } catch { return false; } })() &&
       /location\.hash/.test(page.JS) && !/fetch\([^)]*code/.test(page.JS.replace(/keyFor\([^)]*\)/g, '')) && /'✗ Not quite'/.test(page.JS) && /b\.className=ok\?'right':'wrong'/.test(page.JS) &&
       /if\(!ok&&\$\('q-opts'\)\.children\[q\.a\]\)\$\('q-opts'\)\.children\[q\.a\]\.classList\.add\('right'\);/.test(page.JS) && /if\(q\.f\)\{\$\('q-fact'\)/.test(page.JS) && /body:JSON\.stringify\(\{s:right,box:b\[0\],name:b\[1\]\}\)/.test(page.JS) &&
-      /function done\(again\)[^]*?\$\('q-line'\)\.textContent=installLine\(\)/.test(page.JS) && /return 'Install '\+short\+' and make my quiz';\}/.test(page.JS) && !/picks\.join\(''\)\+|id="q-myst"|\$\('q-myst'\)|you missed on/.test(page.JS + html) && /<section id="q-done" hidden>[^]*id="q-turn-box"/.test(html) && !/id="q-turn"/.test(html));
+      /function done\(again\)[^]*?\$\('q-line'\)\.textContent=installLine\(\)/.test(page.JS) && /return 'Install '\+short\+' and generate my Psyche';\}/.test(page.JS) && /<li><b>2<\/b>Paste in a new Muse chat<\/li><li><b>3<\/b>Tap Always allow this site<\/li>/.test(html) && !/make my quiz/i.test(page.JS + html) && !/picks\.join\(''\)\+|id="q-myst"|\$\('q-myst'\)|you missed on/.test(page.JS + html) && /<section id="q-done" hidden>[^]*id="q-turn-box"/.test(html) && !/id="q-turn"/.test(html));
   check('the quiz link\'s preview, by name (release 252): the link carries the maker\'s first name in its path (/quiz/Jared#<code>), the page served there previews "How well do you know Jared? 🔮" with a picture of its own, a path that isn\'t a name gets the plain page, the page\'s own link keeps the path, and a named link is still a quiz link to the skill',
     (h => /<meta property="og:title" content="How well do you know Jared\? 🔮">/.test(h) && /<meta property="og:image" content="[^"]*\/quiz\/preview\/Jared\.png">/.test(h) && /A PsycheAI quiz about Jared\. See if you really know them\./.test(h))(require('../lib/quizpage.js').page('Jared')) &&
       /How well do you know your friend\? 🔮/.test(require('../lib/quizpage.js').page('%3Cscript%3E')) && require('../lib/quizpage.js').quizName('Zoë') === 'Zoë' && require('../lib/quizpage.js').quizName('a/b') === '' &&
@@ -6070,7 +6117,11 @@ print(json.dumps(m.e2e_open(json.loads(sys.argv[3]), m.e2e_key('quiz-answer', sy
   const md = require('../lib/skill.js').skillMd();
   check('SKILL.md says how to make a quiz in one line near the top, inside the install read, with its limit in the same line (nothing from their messages), that the link is a line they copy and PsycheAI sends nothing, and that a friend\'s quiz link is made into their own quiz only on their tap; nothing about the quiz sits past the install read, where a mid-run look into SKILL.md has stopped Muse before (release 219)',
     /\n- \*\*The quiz\*\* \("Pop quiz my friends about me"\)[^\n]*nothing from their messages is quoted or described\.[^\n]*PsycheAI sends nothing itself: they copy the line\./.test(md) &&
-      Buffer.byteLength(md.slice(0, md.lastIndexOf('quiz'))) < Buffer.byteLength(md.slice(0, md.indexOf('## The guide'))) &&
+      // Release 274: the one exception, QUIZ AHEAD, inside FOUR HELPERS' first paragraph, which step 3 reads before the run
+      // needs it, so nothing sends Muse back into SKILL.md for it; a quiz tap needs no line of its own.
+      ((q) => Buffer.byteLength(q.slice(0, q.lastIndexOf('quiz'))) < Buffer.byteLength(q.slice(0, q.indexOf('## The guide'))))(md.replace(/ QUIZ AHEAD \(release 274\), for step 4:[^\n]*?the quiz waits for their tap\./, '')) &&
+      /FOUR HELPERS \(step 3's briefs, release 273\)\. The report is written in four parts at once, none waiting on another\. QUIZ AHEAD \(release 274\), for step 4: right after the ready message of a new Psyche[^\n]*nothing is saved or shared until they ask for a quiz/.test(md) &&
+      /Anything else comes after, QUIZ AHEAD first\./.test(md) && !/`waiting`/.test(md) &&
       /quiz-preview <the link>[^\n]*their quiz is made only if they tap it/.test(md) && /quiz-publish '<picks>'/.test(md) && !/\n## The quiz\n/.test(md));
   fsq.rmSync(dir, { recursive: true, force: true });
 }

@@ -22,8 +22,8 @@ const sync = museimport.guide('sync');
 if (!deep.spec.startsWith(read.spec)) throw new Error('The deep guide no longer extends the read guide');
 const musepdf = require(path.join(repo, 'lib', 'musepdf.js'));
 // Release 272 (README "A shorter report, for Muse"): Muse's report is written by helpers against the clock, so its copy of
-// the format asks for less where less reads as well: three pieces of evidence at most, a steady wellbeing area in a line,
-// three needs and two warnings in a partner, one other work strength and two kinds of draining work, and a regret of two
+// the format asks for less where less reads as well: three pieces of evidence at most, "who suits you" as one paragraph
+// (release 274), one other work strength and two kinds of draining work, and a regret of two
 // short paragraphs. psycheai.io's own reads keep the full format: only the pinned copy changes.
 const trimmed = (() => {
   const schema = JSON.parse(JSON.stringify(read.schema));
@@ -34,16 +34,22 @@ const trimmed = (() => {
   say(P.mbti.properties.letters.items.properties.evidence, 'Three or four of', 'Three of'); most(P.mbti.properties.letters.items.properties.evidence, 3);
   say(P.attachment.properties.derivedFrom, 'Two to four specific signals', 'Two or three specific signals'); most(P.attachment.properties.derivedFrom, 3);
   say(P.careerAssessment.properties.edge.properties.evidence, 'Two to four specific things', 'Two or three specific things'); most(P.careerAssessment.properties.edge.properties.evidence, 3);
-  say(D.wellnessDimension.properties.evidence, 'Two to four specific things', 'For a steady one, one; otherwise two or three specific things'); most(D.wellnessDimension.properties.evidence, 3);
-  say(D.wellnessDimension.properties.reading, 'Two or three sentences on', 'For a steady one, one sentence; otherwise two or three sentences on');
+  // Release 274 (README "Every wellbeing area alike; who suits you in a paragraph"): every area, steady or not, the same:
+  // two or three sentences and two or three pieces of evidence.
+  say(D.wellnessDimension.properties.evidence, 'Two to four specific things', 'Two or three specific things'); most(D.wellnessDimension.properties.evidence, 3);
   say(P.wellness.properties.overall, 'Two or three sentences drawing', 'Two sentences drawing');
-  say(P.idealPartner.properties.needs, 'Three to five concrete things', 'Three concrete things'); most(P.idealPartner.properties.needs, 3);
-  say(P.idealPartner.properties.carefulOf, 'Two to four honest warnings', 'Two honest warnings'); most(P.idealPartner.properties.carefulOf, 2);
+  // Release 274: "Who suits you" is one short paragraph; the needs and warnings lists go from Muse's report.
+  if (!P.idealPartner.properties.needs || !P.idealPartner.properties.carefulOf) throw new Error('trim: idealPartner.needs or carefulOf is gone');
+  delete P.idealPartner.properties.needs; delete P.idealPartner.properties.carefulOf;
+  P.idealPartner.required = ['summary'];
+  P.idealPartner.properties.summary.description = 'A short paragraph, three or four sentences, on what kind of partner truly suits this person: what they need in one, and the kind of partner or dynamic that would predictably go wrong for them, argued from their attachment style, love languages and relationship strengths and weaknesses. Specific to them, direct enough to be useful on its own; no lists.';
   say(P.career.properties.strengths, 'One or two work strengths', 'One work strength'); most(P.career.properties.strengths, 1);
   say(P.careerAssessment.properties.fit.properties.draining, 'Two or three kinds of work', 'Two kinds of work'); most(P.careerAssessment.properties.fit.properties.draining, 2);
   say(P.regret, 'Two or three short paragraphs', 'Two short paragraphs');
   let spec = read.spec;
-  for (const [from, to] of [['`needs`: three to five requirements', '`needs`: three requirements'], ['`carefulOf`: two to four partner types', '`carefulOf`: two partner types'],
+  for (const [from, to] of [
+    ['`needs`: three to five requirements that follow from their attachment, love languages and relationship strengths and weaknesses, each with its evidence, not pleasant adjectives. `carefulOf`: two to four partner types or dynamics that would predictably go wrong for this person, and what that would look like, not universal red flags. The test: if a line would fit a stranger with a different attachment style, it has not used the read. `summary`: the honest verdict in two or three sentences, not a recap.',
+     '`summary`: one short paragraph, three or four sentences: what they need in a partner, from their attachment, love languages and relationship strengths and weaknesses, and the kind of partner or dynamic that would predictably go wrong for them, not universal red flags. The test: if a sentence would fit a stranger with a different attachment style, it has not used the read.'],
     // Release 273 (README "Four helpers, nothing waiting"): five places for a moment, agreed with Jared (four writers can't see each other's).
     ['at most three times in the whole read', 'at most five times in the whole read'], ['**A moment cited three times at most**', '**A moment cited five times at most**'],
     ['two or three short paragraphs, kind and candid', 'two short paragraphs, kind and candid']]) {

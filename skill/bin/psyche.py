@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 273
+RELEASE = 274
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -3417,6 +3417,7 @@ SPEED = {
     'parts': True,          # the report by three helpers at once (core, traits, connect); off, the core one writes it all
     'leanQuiz': True,       # the quiz's task file carries their posts and highlights and fewer stories
     'quizHalves': True,     # release 270: the quiz by two helpers at once (slots, findings); twin QUIZ_PARTS in lib/skill.js
+    'quizAhead': True,      # release 274: the quiz written right after their Psyche, saved on the tap; twin QUIZ_AHEAD in lib/skill.js
 }
 COLLECT_WORKERS = 5 if SPEED['fiveAtOnce'] else 3      # conversations read at once (README "Three at a time")
 COLLECT_THREADS = CONVO_TOP + CONVO_SPARE   # their busiest contacts read, as the site's 10 and 5 spares
@@ -4904,7 +4905,12 @@ def _tx(x):
 _MONTH = '(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)'
 _UNDATED = [
     (re.compile(r'\s*\([^)]*\b(?:19|20)\d{2}\b[^)]*\)', re.A), ''),
-    (re.compile(r',?\s+(?:as in|like in|e\.g\.|for example|such as|most recently)\s+[^,.;!?]*\b(?:19|20)\d{2}\b', re.A | re.I), ''),
+    # Release 274 (README "A date out, the sentence whole"): an aside goes whole, with both its commas ("every day, as in your
+    # March 2026 message about it, would" read "every day message about it, would"), and a sentence's opening date goes
+    # with its comma ("it. In April 2023, after" read "it., after").
+    (re.compile(r'(,)?\s+(?:as in|like in|e\.g\.|for example|such as|most recently)\s+[^,.;!?]*\b(?:19|20)\d{2}\b[^,.;!?]*(,(?=\s))?', re.A | re.I),
+     ''),
+    (re.compile(r'(^|[.!?]\s+)(?:In|Since|From|During|By|Until)\s+(?:(?:early|late|mid)[- ])?(?:' + _MONTH + r'\.?\s+)?(?:19|20)\d{2},?\s+(?=[A-Za-z])', re.A), r'\1'),
     (re.compile(r'\s+(?:in|since|from|during|by|until)\s+(?:(?:early|late|mid)[- ])?' + _MONTH + r'\.?\s+(?:19|20)\d{2}\b', re.A | re.I), ''),
     (re.compile(r'\s+(?:in|since|during)\s+(?:19|20)\d{2}\b', re.A), ''),
     (re.compile(r'\s+([,.;!?])', re.A), r'\1'),
@@ -4913,13 +4919,15 @@ _UNDATED = [
 
 def _undated(t):
     t = '' if t is None else str(t)
+    was_capital = t.strip()[:1].isupper()
     for rx, sub in _UNDATED:
         t = rx.sub(sub, t)
     # Release 273 (README "A date taken out, a capital kept"): "…assumed. In April 2022 you thanked…" lost its date here
     # and left ". you thanked"; a sentence it starts begins with a capital again (never after e.g., i.e., vs or etc).
     t = re.sub(r'(\S*)([.!?]\s+)([a-z])(?=[a-z])', lambda m_: m_.group(0) if re.search(r'(?:^|\b)(?:e\.g|i\.e|vs|etc)$', m_.group(1), re.I)
                else m_.group(1) + m_.group(2) + m_.group(3).upper(), t)
-    return t.strip()
+    t = t.strip()
+    return t[:1].upper() + t[1:] if was_capital and t[:1].islower() else t
 
 
 def _first_sentence(text):
@@ -5663,7 +5671,8 @@ def evidence_problems(data):
             out.append('%s: "%s" is a summary of many, not a moment: use the one dated thing they did or wrote that shows it best ("your May 2025 comment fixing a friend\'s recipe")%s'
                        % (at, x[:70], '' if strict else ', or the count or rhythm behind it'))
         if not bad and not any(EV_MONTH.search(x) or EV_YEAR.search(x) for x in ev):
-            out.append('%s: none of its items is a dated moment: make at least one the dated thing they did or wrote that shows it best' % at)
+            out.append('%s: none of its items is a dated moment: make at least one the dated thing they did or wrote that shows it best%s'
+                       % (at, ' (the counts are written by code at the merge: add one dated moment of your own beside them)' if at == 'wellness.rhythmAndActivity.evidence' else ''))
         if len(out) >= 6:
             break
     return out
@@ -5680,7 +5689,9 @@ def evidence_problems(data):
 # card, regret, roast and confidence. Release 273 (README "Four helpers, nothing waiting"): growth writes the patterns too,
 # since everything that names them is its own; the patterns-first wait left it idle for two minutes.
 REPORT_PARTS = {
-    'traits': {'mbti': None, 'bigFive': None, 'motivators': None, 'topMotivators': None, 'values': None, 'beliefs': None, 'interests': None},
+    # Release 274 (README "Interests, values and beliefs to the core"): they left traits for the core, which had finished
+    # two minutes early; the guide's "two that overlap are one" for interests and values needs one writer to see both.
+    'traits': {'mbti': None, 'bigFive': None, 'motivators': None, 'topMotivators': None},
     'connect': {'relationship': None, 'attachment': None, 'idealPartner': None,
                 'card': ('relationshipStrengths', 'relationshipWeaknesses', 'conflictStyle'),
                 'wellness': ('lifeTrajectory', 'outlook', 'socialConnection', 'cognitiveLoad', 'meaning', 'rhythmAndActivity', 'overall')},
@@ -5778,8 +5789,10 @@ def part_check(name):
     if extra:
         problems.append('work/part-%s.json has %s, which another part writes: take it out' % (name, ', '.join(extra)))
     fix_mechanical(got)
-    own = re.compile(r'^"?(%s)\b' % '|'.join(re.escape(f) for f in fields))
-    problems += [p_ for p_ in (answer_check({'answer': got, 'name': 'x'}).get('problems') or [])
+    seen = json.loads(json.dumps(got))
+    code_fields(seen)      # release 274: checked as the merge will have it, so a part that passes here passes there
+    own = re.compile(r'^"?(?:answer\.)?(%s)\b' % '|'.join(re.escape(f) for f in fields))      # release 274: "answer.mbti…" is the part's too
+    problems += [p_ for p_ in (answer_check({'answer': seen, 'name': 'x'}).get('problems') or [])
                  if own.match(str(p_)) and not re.search(r'\b(missing|needs)\b', str(p_))]
     if not problems:
         with open(part_path(name), 'w', encoding='utf-8') as f:
@@ -5828,7 +5841,7 @@ def merge_parts():
     answer = join_parts({n_: _load(part_path(n_)) for n_ in ('core',) + tuple(REPORT_PARTS)})
     for f_, subs in CODE_FIELDS.items():      # the merge writes these; a helper that wrote one anyway is overruled
         answer.setdefault(f_, {})
-    fixed = code_fields(answer) + fix_mechanical(answer)
+    fixed = list(dict.fromkeys(code_fields(answer) + fix_mechanical(answer)))      # release 274: each field named once
     with open(os.path.join(HERE, 'answer.json'), 'w', encoding='utf-8') as f:
         json.dump(answer, f, ensure_ascii=False, indent=1)
     out = answer_check({'answer': answer, 'name': 'x'})
@@ -5865,7 +5878,9 @@ def code_fields(answer):
         area = (answer.get('wellness') or {}).get('rhythmAndActivity') if isinstance(answer.get('wellness'), dict) else None
         if isinstance(area, dict):
             own = [e for e in (area.get('evidence') or []) if isinstance(e, str) and not re.search(r'timed lines|weekend share|busiest day', e, re.I)]
-            dated = [e for e in own if MONTH_YEAR.search(e)]      # release 273: a dated one, as the evidence check asks
+            # Release 274 (README "One test for a dated moment"): dated by the evidence check's own test, so a line it
+            # accepts ("your 2025 Tuesday runs") is the one kept; MONTH_YEAR here kept an undated line in its place.
+            dated = [e for e in own if (EV_MONTH.search(e) or EV_YEAR.search(e)) and not EV_SPAN.search(e)]
             area['evidence'] = stat + (dated[:1] or own[:1])
             wrote.append('wellness.rhythmAndActivity.evidence')
     head = ''
@@ -5913,19 +5928,8 @@ def fix_mechanical(answer):
     marked slight, and one moment, identical each time, cited more than three times (the extras dropped from lists
     that keep two or more). Returns what was fixed, by field, so nothing changes unseen."""
     fixed = (trim_to_schema(answer) + drop_overcited(answer)) if isinstance(answer, dict) else []
-    # Release 273 (README "A steady area, in a line"): the format asks a steady wellbeing area for one sentence and one piece of
-    # evidence, and a helper wrote three of each: the first of each is kept.
-    for k_, area in ((answer.get('wellness') or {}).items() if isinstance(answer, dict) and isinstance(answer.get('wellness'), dict) else []):
-        if isinstance(area, dict) and str(area.get('band') or '').strip().lower() == 'steady':
-            ev = area.get('evidence')
-            if isinstance(ev, list) and len(ev) > 1:
-                del ev[1:]
-                fixed.append('wellness.%s.evidence' % k_)
-            rd = str(area.get('reading') or '')
-            one = re.match(r'^.{20,}?[.!?](?=\s|$)', rd.strip())
-            if one and one.group(0) != rd.strip():
-                area['reading'] = one.group(0)
-                fixed.append('wellness.%s.reading' % k_)
+    # Release 274 (README "Every wellbeing area alike; who suits you in a paragraph"): a steady area is no longer cut to one
+    # line, asked by Jared: every area keeps two or three sentences and two or three pieces of evidence.
     conf = answer.get('confidence') if isinstance(answer.get('confidence'), dict) else None
     if conf and isinstance(conf.get('score'), (int, float)):
         head = ''
@@ -8087,8 +8091,8 @@ def main(argv):
     if argv[0] == 'let-know' and len(argv) >= 2:
         print(json.dumps(let_know(' '.join(argv[1:])), ensure_ascii=False, indent=1))
         return
-    if argv[0] == 'quiz':
-        print(json.dumps(quiz_task(), ensure_ascii=False, indent=1))
+    if argv[0] in ('quiz', 'quiz-ahead'):
+        print(json.dumps(quiz_task(ahead=argv[0] == 'quiz-ahead'), ensure_ascii=False, indent=1))
         return
     if argv[0] == 'quiz-revelations' and len(argv) >= 2:
         print(json.dumps(quiz_revelations(argv[1]), ensure_ascii=False, indent=1))
@@ -8351,6 +8355,9 @@ def quiz_link(code, name):
     first = first if first and not re.search(r'[\d_]', first) else ''
     return BASE + '/quiz' + ('/' + urllib.parse.quote(first) if first else '') + '#' + code
 QUIZ_TASK = os.path.join(WORK, 'quiz-task.json')
+# Release 274 (README "A quiz written before the tap"): a quiz written right after their Psyche, saved only when they ask.
+QUIZ_PRE = os.path.join(WORK, 'quiz-prewrite.json')      # this Psyche's quiz is being written ahead
+QUIZ_READY = os.path.join(WORK, 'quiz-ready.json')       # work/quiz.json merged and passing every check, for this Psyche
 QUIZ_DRAFT = os.path.join(HERE, '.quiz-draft.json')
 QUIZ_REVS = os.path.join(HERE, '.quiz-revelations.json')
 QUIZ_LOG = os.path.join(HERE, '.quiz-log.json')      # release 242: each check, when and how many problems; on the device only    # release 236: the findings checked, before any question
@@ -8717,12 +8724,54 @@ def quiz_missed_label(name):
 QUIZ_POSTS_ROOM = 20000      # release 269: the quiz task file's posts and stories, with SPEED['leanQuiz']
 
 
-def quiz_task():
-    """python3 bin/psyche.py quiz: the task file to write their quiz from (guide.json's quiz), from their kept Psyche."""
+def _report_mark():
+    kept = read_first([REPORT, REPORT_KEPT]) or {}
+    return hashlib.sha256(json.dumps(kept.get('report') or {}, sort_keys=True, ensure_ascii=False).encode('utf-8')).hexdigest()[:16]
+
+
+def quiz_written_ahead():
+    """Release 274 (README "A quiz written before the tap"): the quiz written right after this Psyche, saved now if it's ready
+    (waiting for its helpers up to PART_STEP), {'waiting': True} while they still write, or None (none, or not this Psyche's)."""
+    pre = _load(QUIZ_PRE)
+    if not pre or pre.get('report') != _report_mark() or time.time() - (pre.get('at') or 0) > PART_WAIT:
+        return None
+    path_ = os.path.join(WORK, 'quiz.json')
+    end = time.time() + PART_STEP
+    while True:
+        ready = _load(QUIZ_READY) or {}
+        try:
+            with open(path_, 'rb') as f:
+                sha = hashlib.sha256(f.read()).hexdigest()
+        except OSError:
+            sha = ''
+        if ready.get('report') == pre.get('report') and ready.get('sha') == sha and (ready.get('at') or 0) >= (pre.get('at') or 0):
+            break
+        if time.time() >= end:
+            return {'waiting': True}
+        time.sleep(3)
+    for f_ in (QUIZ_PRE, QUIZ_READY):      # used once: the next quiz is written fresh
+        try:
+            os.remove(f_)
+        except OSError:
+            pass
+    got = quiz_save('@' + path_)
+    return got if got.get('saved') else None
+
+
+def quiz_task(ahead=False):
+    """python3 bin/psyche.py quiz: the task file to write their quiz from (guide.json's quiz), from their kept Psyche.
+    quiz-ahead (release 274): the same, written right after their Psyche and kept unsaved until they ask; a quiz tap then
+    saves it at once."""
     kept = read_first([REPORT, REPORT_KEPT]) or {}
     report = kept.get('report') if isinstance(kept.get('report'), dict) else None
     if not report:
         return {'error': 'There\'s no Psyche here yet to make a quiz from. Make their Psyche first.', 'buttons': ['Generate my Psyche', 'Back to the menu'], 'asButtons': True}
+    if not ahead and SPEED.get('quizAhead'):
+        done_ = quiz_written_ahead()
+        if done_ and done_.get('waiting'):      # its helpers still writing after PART_STEP: a tap again picks it up
+            return {'say': 'Your pop quiz is nearly ready. Tap below in a minute to get its link.', 'buttons': ['Pop quiz my friends about me'], 'asButtons': True}
+        if done_:
+            return done_
     # What it's written from (README "The quiz, what it asks"): the report's findings, interests and motivations, their
     # posts and stories with their dates, and their Instagram in numbers. Never their messages or comments' words, the
     # read's beliefs (stated-only) or its wellbeing (health).
@@ -8766,6 +8815,21 @@ def quiz_task():
         with open(os.path.join(WORK, 'quiz-task-%s.json' % n_), 'w', encoding='utf-8') as f:
             json.dump(d_, f, ensure_ascii=False, indent=1)
     pend = quiz_pending()
+    if ahead:
+        write_private([QUIZ_PRE], {'report': _report_mark(), 'at': int(time.time())})
+        for f_ in (QUIZ_READY, os.path.join(WORK, 'quiz.json'), QUIZ_REVS):
+            try:
+                os.remove(f_)
+            except OSError:
+                pass
+        return {'ahead': 'quiz', 'halves': [
+            {'half': 'slots', 'reads': 'work/quiz-task-slots.json', 'writes': 'work/quiz-slots.json', 'then': 'quiz-merge, until it passes (it checks the whole quiz: fix what it lists, in either half)', 'returns': 'quiz-merge\'s result'},
+            {'half': 'findings', 'reads': 'work/quiz-task-findings.json', 'writes': 'work/quiz-findings.json', 'returns': 'part saved'}]}
+    else:
+        try:
+            os.remove(QUIZ_PRE)      # a quiz written now replaces one written ahead
+        except OSError:
+            pass
     out = {'write': 'quiz', 'task': 'work/quiz-task.json', 'say': 'Making your pop quiz from your Psyche: it takes a few minutes. I\'ll share its link here when it\'s ready.',     # release 240: shown first
            'steps': ['read plan in work/quiz-task.json', 'work/quiz.json (questions; findings from plan.revelations), then quiz-save once']}     # release 265
     if SPEED['quizHalves']:
@@ -9106,6 +9170,9 @@ def quiz_one(choices, avoid, name_words=()):
     (most words of its own), the earliest of equals. Always the same for the same posts, so the save finds the same one."""
     key = lambda t: {w_ for w_ in re.findall(r"[a-z]{4,}", str(t).lower()) if w_ not in QUIZ_STOP and w_ not in QUIZ_COMMON and w_ not in QUIZ_GENERIC}
     gone = set().union(*[key(a) for a in avoid]) if avoid else set()
+    # Release 274 (README "A post the quiz can ask about"): never one on a topic a question can't be about (QUIZ_NEVER):
+    # the 21:31 quiz's year post was, so its question was refused, left out, and the save sent it back.
+    choices = [c for c in choices if not any(rx.search(str(c.get('quote') or '')) for rx, _ in QUIZ_NEVER)]
     fresh = [c for c in choices if not (key(c.get('quote')) & gone)] or list(choices)
     return sorted(fresh, key=lambda c: (-len(key(c.get('quote')) - set(name_words)), str(c.get('post'))))[:1]
 
@@ -9332,14 +9399,15 @@ def quiz_plan(name):
     # (`quiz_one`), so Muse words them and never chooses, and the findings half knows which posts are taken.
     last_ = [str(x.get('o')[x.get('a', 0)]) for x in ((read_first([QUIZ_KEPT, QUIZ_KEPT_SPARE]) or {}).get('questions') or [])
              if isinstance(x, dict) and isinstance(x.get('o'), list) and x.get('o') and isinstance(x.get('a', 0), int) and 0 <= x.get('a', 0) < len(x['o'])]
-    if firsts:
-        slots.append({'slot': 'year', 'choices': quiz_one(_kept_first(firsts, 10), last_) if QUIZ_ONE_PICK else _kept_first(firsts, 10)})
-    if caps:
-        slots.append({'slot': 'caption', 'choices': quiz_one(_kept_first(caps, 8), last_) if QUIZ_ONE_PICK else _kept_first(caps, 8)})
+    pick_ = lambda xs, n: quiz_one(_kept_first(xs, n), last_) if QUIZ_ONE_PICK else _kept_first(xs, n)      # none left: no slot
+    if firsts and pick_(firsts, 10):
+        slots.append({'slot': 'year', 'choices': pick_(firsts, 10)})
+    if caps and pick_(caps, 8):
+        slots.append({'slot': 'caption', 'choices': pick_(caps, 8)})
     # Four post slots at most, so with the built numbers question the quiz stays at five straight from their posts: the
     # place stands in only for one that has no material.
-    if places and len(slots) < room:
-        slots.append({'slot': 'place', 'choices': quiz_one(_kept_first(places, 10), last_) if QUIZ_ONE_PICK else _kept_first(places, 10)})
+    if places and len(slots) < room and pick_(places, 10):
+        slots.append({'slot': 'place', 'choices': pick_(places, 10)})
     slots.append({'slot': 'findings', 'count': '4 to 6', 'kinds': ['niche', 'fake', 'never', 'free']})
     # The last quiz's right answers (release 246, README "A fresh quiz, varied on purpose"), so a fresh one asks about
     # something else without reading old files.
@@ -9828,9 +9896,14 @@ def quiz_half_check(name):
         what = (x.get('slot') or x.get('kind')) if isinstance(x, dict) else None
         if what not in QUIZ_HALVES[name]:
             probs.append('question %d of work/quiz-%s.json: this half has only %s' % (i, name, ', '.join(QUIZ_HALVES[name])))
+    first_ = (str((read_first([REPORT, REPORT_KEPT]) or {}).get('name') or '').split(' ') or [''])[0][:30] or 'they'
+    if name == 'slots' and not probs:      # release 274: each slot the plan offers, here, not only at the save
+        have = [x.get('slot') for x in xs if isinstance(x, dict)]
+        gone = [sl['slot'] for sl in quiz_plan(first_)['slots'] if sl['slot'] in QUIZ_HALVES['slots'] and sl['slot'] not in have]
+        if gone:
+            probs.append('work/quiz-slots.json needs one question for each slot the plan offers; missing: %s' % ', '.join(gone))
     if probs:
         return {'ok': False, 'problems': probs}
-    first_ = (str((read_first([REPORT, REPORT_KEPT]) or {}).get('name') or '').split(' ') or [''])[0][:30] or 'they'
     if not (read_first([QUIZ_REVS]) or {}).get('revelations'):
         write_private([QUIZ_REVS], {'revelations': [dict(r, proof=[]) for r in quiz_report_revelations()], 'at': int(time.time())})
     revs_ = {r['id']: r for r in ((read_first([QUIZ_REVS]) or {}).get('revelations') or []) if isinstance(r, dict) and r.get('id')}
@@ -9847,6 +9920,16 @@ def quiz_half_check(name):
         probs += p
         if it:
             items.append(it)
+    if name == 'findings' and not probs:
+        # Release 274 (README "A quiz written before the tap"): never one of the three topics the slots half's "what they
+        # post about most" answers from ("flight" was its answer and a finding's topic, refused only at the save).
+        tops_ = [str(t.get('term') or '') for sl in quiz_plan(first_)['slots'] if sl['slot'] == 'top' for t in (sl.get('topics') or [])[:3]]
+        stem_ = lambda t: {_quiz_fold(w_)[:5] for w_ in re.findall(r"[a-z]{4,}", str(t).lower()) if w_ not in QUIZ_STOP}
+        for i_, it in enumerate(items, 1):
+            said_ = stem_(' '.join([str(it.get('q') or ''), str(it.get('fact') or '')] + [str(o) for o in it.get('o') or []]))
+            hit_ = next((t for t in tops_ if t and stem_(t) and stem_(t) <= said_), None)
+            if hit_:
+                probs.append('question %d of work/quiz-findings.json: "%s" is one of the top topics the slots half asks about: ask about something else' % (i_, hit_))
     if not probs:      # release 271: where each answer stands and how its options differ, here too, so the half fixes its own
         probs += quiz_grounded(items, len(items), quiz_facts(), lambda t: set())
         probs += quiz_linked(items, len(items))      # release 273: a finding's source, too (it only came up at quiz-save)
@@ -9855,12 +9938,26 @@ def quiz_half_check(name):
 
 def quiz_merge():
     """python3 bin/psyche.py quiz-merge: waits for the findings half, then joins both halves into work/quiz.json."""
+    # Release 274 (README "A merge takes only halves that pass"): the slots half is checked here first, so a failing one
+    # comes back now, not at the save; the findings half is waited for until it passes, as its helper may be fixing it.
+    if _load(quiz_half_path('slots')) is not None:
+        own = quiz_half_check('slots')
+        if not own.get('ok'):
+            return {'ok': False, 'problems': own.get('problems') or []}
+    stop_ = lambda: os.path.exists(os.path.join(WORK, 'quiz-stop.json'))
     end = time.time() + PART_STEP
-    while time.time() < end and _load(quiz_half_path('findings')) is None and not os.path.exists(os.path.join(WORK, 'quiz-stop.json')):
+    while time.time() < end and not stop_() and (_load(quiz_half_path('findings')) is None or not quiz_half_check('findings').get('ok')):
         time.sleep(3)
     slots, finds = _load(quiz_half_path('slots')), _load(quiz_half_path('findings'))
     if slots is None:
         return {'ok': False, 'problems': ['No work/quiz-slots.json yet: write the slots first.']}
+    if finds is not None and not stop_() and not quiz_half_check('findings').get('ok'):
+        try:
+            waited = time.time() - os.path.getmtime(QUIZ_TASK)
+        except OSError:
+            waited = PART_WAIT
+        if waited < PART_WAIT:
+            return {'ok': False, 'waiting': ['findings']}
     if finds is None:
         try:
             waited = time.time() - os.path.getmtime(QUIZ_TASK)
@@ -9870,14 +9967,23 @@ def quiz_merge():
             return {'ok': False, 'waiting': ['findings']}
         return {'ok': False, 'problems': ['The findings half never came: write 4 to 6 findings questions into work/quiz.json yourself, to the guide, then quiz-save.']}
     qs = list(slots.get('questions') or []) + list(finds.get('questions') or [])
-    with open(os.path.join(WORK, 'quiz.json'), 'w', encoding='utf-8') as f:
+    path_ = os.path.join(WORK, 'quiz.json')
+    with open(path_, 'w', encoding='utf-8') as f:
         json.dump({'questions': qs}, f, ensure_ascii=False, indent=1)
-    return {'ok': True, 'merged': len(qs)}
+    # Release 274 (README "A quiz written before the tap"): every check quiz-save runs, here, without saving: what only the
+    # whole quiz shows (a topic in two questions) comes back while a helper is still there to fix it, in either half.
+    got_ = quiz_save('@' + path_, dry=True)
+    if not got_.get('ok'):
+        return {'ok': False, 'merged': len(qs), 'problems': got_.get('problems') or []}
+    with open(path_, 'rb') as f:
+        write_private([QUIZ_READY], {'sha': hashlib.sha256(f.read()).hexdigest(), 'report': _report_mark(), 'at': int(time.time())})
+    return {'ok': True, 'merged': len(qs), 'checked': True}
 
 
-def quiz_save(raw):
+def quiz_save(raw, dry=False):
     """python3 bin/psyche.py quiz-save @work/quiz.json: the ten questions Muse wrote, checked, and made into their quiz at
-    once (release 230: every answer stands on the data, so nothing is put to them)."""
+    once (release 230: every answer stands on the data, so nothing is put to them). dry (release 274, quiz-merge): every
+    check, nothing saved."""
     try:
         got = json.loads(open(raw[1:], encoding='utf-8').read() if str(raw).startswith('@') else raw)
     except (OSError, ValueError) as err:
@@ -9921,7 +10027,8 @@ def quiz_save(raw):
         posted = bool(facts.get('postsByYear'))
         # Release 234 (README "First principles"): a rather, a never and the wildcard only when the data answers them for certain.
         # Release 234 (README "A structure that holds"): six kinds always (when there's data for them), the rest Muse's choice.
-        need = {'year': 1 if posted else 0, 'numbers': 1 if facts.get('peakHours') or facts.get('howTheyChanged') else 0, 'niche': 1, 'fake': 1,
+        planned = [sl['slot'] for sl in quiz_plan(first_)['slots']] if QUIZ_ONE_PICK else ['year']      # release 274: as the plan offers
+        need = {'year': 1 if posted and 'year' in planned else 0, 'numbers': 1 if facts.get('peakHours') or facts.get('howTheyChanged') else 0, 'niche': 1, 'fake': 1,
                 'favourite': 1 if quiz_top_ok() else 0, 'finale': 1}     # release 247: when the plan offers its slot
         over = ['%s (%d)' % (w_, kinds.count(w_)) for w_, most in (('rather', 1), ('year', 1), ('numbers', 1), ('niche', 2), ('place', 1), ('free', 2), ('drive', 2), ('caption', 1), ('never', 1), ('fake', 1), ('favourite', 2), ('liked', 1)) if kinds.count(w_) > most]
         if over:
@@ -10044,6 +10151,8 @@ def quiz_save(raw):
     quiz_log('quiz', probs)
     if probs:
         return {'saved': False, 'problems': probs[:20]}
+    if dry:
+        return {'saved': False, 'ok': True, 'checked': len(items)}
     kept = read_first([REPORT, REPORT_KEPT]) or {}
     items = [quiz_finale(x, ((kept.get('report') or {}).get('essence') or {}).get('character')) if x['kind'] == 'finale' else x for x in items]
     items = quiz_arc(quiz_spread(items))
