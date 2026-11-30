@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 272
+RELEASE = 273
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -4915,6 +4915,10 @@ def _undated(t):
     t = '' if t is None else str(t)
     for rx, sub in _UNDATED:
         t = rx.sub(sub, t)
+    # Release 273 (README "A date taken out, a capital kept"): "…assumed. In April 2022 you thanked…" lost its date here
+    # and left ". you thanked"; a sentence it starts begins with a capital again (never after e.g., i.e., vs or etc).
+    t = re.sub(r'(\S*)([.!?]\s+)([a-z])(?=[a-z])', lambda m_: m_.group(0) if re.search(r'(?:^|\b)(?:e\.g|i\.e|vs|etc)$', m_.group(1), re.I)
+               else m_.group(1) + m_.group(2) + m_.group(3).upper(), t)
     return t.strip()
 
 
@@ -5671,23 +5675,21 @@ def evidence_problems(data):
 # suggestions, the card and summary sum it all up) stays with the core helper, so nothing has to wait for anything.
 # A shared object is split by field: the connect part writes the card's relationship lines and conflict style, and the
 # wellbeing areas; the core part the rest of the card and wellness.suggestions, which join the plan.
-# Release 272 (README "Four helpers, the patterns first"): the core helper wrote about 40% and was always last. It now
-# writes the three patterns first (work/part-patterns.json, a minute in), which a fourth helper, growth, waits for and
-# writes career, careerAssessment, development and the plan from, while the core helper writes the character, summary,
-# card, regret, roast and confidence. The roast and confidence come back to the core, which has room now.
+# Release 272 (README "Four helpers, the patterns first"): the core helper wrote about 40% and was always last, so a fourth
+# helper, growth, writes career, careerAssessment, development and the plan, and the core helper the character, summary,
+# card, regret, roast and confidence. Release 273 (README "Four helpers, nothing waiting"): growth writes the patterns too,
+# since everything that names them is its own; the patterns-first wait left it idle for two minutes.
 REPORT_PARTS = {
-    'patterns': {'patterns': None},
     'traits': {'mbti': None, 'bigFive': None, 'motivators': None, 'topMotivators': None, 'values': None, 'beliefs': None, 'interests': None},
     'connect': {'relationship': None, 'attachment': None, 'idealPartner': None,
                 'card': ('relationshipStrengths', 'relationshipWeaknesses', 'conflictStyle'),
                 'wellness': ('lifeTrajectory', 'outlook', 'socialConnection', 'cognitiveLoad', 'meaning', 'rhythmAndActivity', 'overall')},
-    'growth': {'career': None, 'careerAssessment': None, 'development': None,
+    'growth': {'patterns': None, 'career': None, 'careerAssessment': None, 'development': None,
                'card': ('careerStrengths', 'careerWeaknesses', 'workStyle'), 'wellness': ('suggestions',)},
 }
 # Release 272 (README "Counts written by code"): fields that are counts in words, written at the merge from the digest,
 # so no helper writes them and they always agree with it.
 CODE_FIELDS = {'card': ('rhythm',), 'confidence': ('basedOn',)}
-MERGED_BY_CORE = ('patterns',)      # a part the core helper writes, never one it waits for at the merge
 PART_WAIT, PART_STEP = 900, 100      # seconds the parts are waited for in all, and in one call (a command may be cut off)
 READ_STARTED = os.path.join(WORK, 'read-started.json')
 
@@ -5757,7 +5759,7 @@ def join_parts(parts):
 def part_check(name):
     """python3 bin/psyche.py part-check core|traits|connect: one part, checked for its own fields only."""
     if name not in ('core',) + tuple(REPORT_PARTS):
-        return {'ok': False, 'problems': ['part-check takes core, patterns, traits, connect or growth.']}
+        return {'ok': False, 'problems': ['part-check takes one of: %s.' % ', '.join(('core',) + tuple(REPORT_PARTS))], 'bad': True}
     got = _load(part_path(name))
     if got is None:
         return {'ok': False, 'problems': ['No valid JSON object at work/part-%s.json yet.' % name]}
@@ -5790,8 +5792,7 @@ def part_check(name):
 
 
 def wait_for(what):
-    """python3 bin/psyche.py wait-for digest|patterns: returns once this read's collect has built the digest (or the core
-    helper's patterns have passed their check), or says to stop."""
+    """python3 bin/psyche.py wait-for digest: returns once this read's collect has built the digest, or says to stop."""
     if not SPEED['parts']:      # switched off: the core helper writes every field itself, from merge-parts' list
         write_private([os.path.join(WORK, 'parts-stop.json')], {'stop': True})
         return {'stop': True, 'result': 'Nothing to write: the core helper writes the whole read.'}
@@ -5805,11 +5806,6 @@ def wait_for(what):
             ready = os.path.getmtime(LAST_COLLECT) >= started and os.path.getmtime(DIGEST) >= started
         except OSError:
             ready = False
-        if what == 'patterns':      # release 272: the growth helper waits for the patterns the core helper writes first
-            if part_passed('patterns'):
-                return {'ready': True}
-            time.sleep(3)
-            continue
         if ready:
             own, _ = evidence_size()
             if own < MIN_OWN_WRITING:
@@ -5869,7 +5865,8 @@ def code_fields(answer):
         area = (answer.get('wellness') or {}).get('rhythmAndActivity') if isinstance(answer.get('wellness'), dict) else None
         if isinstance(area, dict):
             own = [e for e in (area.get('evidence') or []) if isinstance(e, str) and not re.search(r'timed lines|weekend share|busiest day', e, re.I)]
-            area['evidence'] = stat + own[:1]
+            dated = [e for e in own if MONTH_YEAR.search(e)]      # release 273: a dated one, as the evidence check asks
+            area['evidence'] = stat + (dated[:1] or own[:1])
             wrote.append('wellness.rhythmAndActivity.evidence')
     head = ''
     if os.path.exists(DIGEST):
@@ -5915,7 +5912,20 @@ def fix_mechanical(answer):
     confidence over its ceiling or a level that doesn't match its score, a letter that calls itself a lean but isn't
     marked slight, and one moment, identical each time, cited more than three times (the extras dropped from lists
     that keep two or more). Returns what was fixed, by field, so nothing changes unseen."""
-    fixed = trim_to_schema(answer) if isinstance(answer, dict) else []
+    fixed = (trim_to_schema(answer) + drop_overcited(answer)) if isinstance(answer, dict) else []
+    # Release 273 (README "A steady area, in a line"): the format asks a steady wellbeing area for one sentence and one piece of
+    # evidence, and a helper wrote three of each: the first of each is kept.
+    for k_, area in ((answer.get('wellness') or {}).items() if isinstance(answer, dict) and isinstance(answer.get('wellness'), dict) else []):
+        if isinstance(area, dict) and str(area.get('band') or '').strip().lower() == 'steady':
+            ev = area.get('evidence')
+            if isinstance(ev, list) and len(ev) > 1:
+                del ev[1:]
+                fixed.append('wellness.%s.evidence' % k_)
+            rd = str(area.get('reading') or '')
+            one = re.match(r'^.{20,}?[.!?](?=\s|$)', rd.strip())
+            if one and one.group(0) != rd.strip():
+                area['reading'] = one.group(0)
+                fixed.append('wellness.%s.reading' % k_)
     conf = answer.get('confidence') if isinstance(answer.get('confidence'), dict) else None
     if conf and isinstance(conf.get('score'), (int, float)):
         head = ''
@@ -5949,7 +5959,7 @@ def fix_mechanical(answer):
                 for n_, x in enumerate(v):
                     norm = re.sub(r'\W+', ' ', x.lower()).strip()
                     seen[norm] = seen.get(norm, 0) + 1
-                    if seen[norm] > 3 and len(keep) + (len(v) - n_ - 1) >= 2:
+                    if seen[norm] > MOMENT_TIMES and len(keep) + (len(v) - n_ - 1) >= 2:
                         fixed.append(key)
                         continue
                     keep.append(x)
@@ -6051,8 +6061,8 @@ def depth_problems(answer):
             problems.append('"%s" in %s: the report speaks to them as "you", never as "I"' % (FIRST_PERSON.search(v).group(0), key or 'a field'))
     walk(answer)
     for x, n in cited.values():
-        if n > 3:
-            problems.append('"%s" is cited %d times as evidence: use each moment at most three times, and find others' % (x[:80], n))
+        if n > MOMENT_TIMES:
+            problems.append('"%s" is cited %d times as evidence: use each moment at most %d times, and find others' % (x[:80], n, MOMENT_TIMES))
     return problems
 
 
@@ -6063,13 +6073,12 @@ MONTH_YEAR = re.compile(r'\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|Ma
 # "Oct 2026" and "October 2026" are one month: a group is keyed by its month's first three letters and its year.
 month_key = lambda m: m.group(1)[:3].lower() + ' ' + m.group(2)
 MOMENT_STOP = set('your you they them their this that with from about after before into over when then than what which while where have has had were was been being also just more most some only very said says say tell told show shows showed shown message messages story stories comment comments post posts thread threads exchange exchanges note friend friends people person someone they each other same again moment moments'.split())
-MOMENT_TIMES = 3
+MOMENT_TIMES = 5      # release 273: five places (agreed with Jared: less fixing, a vivid moment may come back)
 
 
-def reuse_problems(answer):
-    """A moment cited as evidence in more than three places (README "A moment, three times at most"): each dated
-    reference ("Your October 2021 messages about…") is grouped with others of the same month and year that share
-    its words, and a group found in more than MOMENT_TIMES places is a problem, named so it can be fixed."""
+def moment_groups(answer):
+    """The moments the read cites (README "A moment, three times at most"): each dated reference ("Your October 2021
+    messages about…") grouped with others of the same month and year that share its words, with where each is."""
     found = []
     for at, text in strings_in(answer):
         for m in MONTH_YEAR.finditer(text):
@@ -6085,16 +6094,54 @@ def reuse_problems(answer):
             if g['when'] == f['when'] and any(len(f['words'] & o) >= 2 for o in g['words']):
                 g['words'].append(f['words'])
                 g['at'].add(f['at'])
+                g['order'].append(f['at'])
                 break
         else:
-            groups.append({'when': f['when'], 'words': [f['words']], 'at': {f['at']}, 'text': f['text']})
+            groups.append({'when': f['when'], 'words': [f['words']], 'at': {f['at']}, 'order': [f['at']], 'text': f['text']})
+    return groups
+
+
+def reuse_problems(answer):
+    """A moment cited as evidence in more than MOMENT_TIMES places, named so it can be fixed."""
     problems = []
-    for g in groups:
+    for g in moment_groups(answer):
         if len(g['at']) > MOMENT_TIMES:
             places = sorted(re.sub(r'^answer\.', '', p) for p in g['at'])
             problems.append('"%s…" is cited in %d places (%s): a moment is evidence in %d places at most; give the others moments of their own'
                             % (g['text'].rstrip(), len(places), ', '.join(places[:6]), MOMENT_TIMES))
     return problems
+
+
+def drop_overcited(answer):
+    """Release 273 (README "Over-cited evidence, dropped"): a moment in more than MOMENT_TIMES places loses its later
+    places that are items of an evidence list (evidence, derivedFrom), each list keeping two; a place in prose stays for
+    the helper. Returns the lists it shortened."""
+    def find(path):
+        node = answer
+        for part in re.findall(r'\.([A-Za-z]+)|\[(\d+)\]', path):
+            node = node.get(part[0]) if part[0] and isinstance(node, dict) else (node[int(part[1])] if isinstance(node, list) and int(part[1]) < len(node) else None)
+            if node is None:
+                return None
+        return node
+    out, cut = [], {}
+    for g in moment_groups(answer):
+        places = list(dict.fromkeys(g['order']))
+        extra = len(places) - MOMENT_TIMES
+        for at in reversed(places):
+            if extra <= 0:
+                break
+            m = re.match(r'^answer((?:\.[A-Za-z]+|\[\d+\])*)\.(evidence|derivedFrom)\[(\d+)\]$', at)
+            lst = find(m.group(1) + '.' + m.group(2)) if m else None
+            key = m.group(1) + '.' + m.group(2) if m else None
+            if isinstance(lst, list) and len(lst) - len(cut.get(key, ())) > 2:      # each list keeps two
+                cut.setdefault(key, set()).add(int(m.group(3)))
+                extra -= 1
+    for path, idxs in cut.items():
+        node = find(path)
+        if isinstance(node, list):
+            node[:] = [x for k, x in enumerate(node) if k not in idxs]
+            out.append(path.lstrip('.'))
+    return out
 
 
 # Release 270 (README "One moment, said too often, or dated twice"): with three writers, the same words came back across
@@ -6282,6 +6329,29 @@ def sync_first(nxt, friend):
     return nxt
 
 
+# Release 273 (README "Each helper, its own part of the guide"): a part helper read the whole 58,000-character guide,
+# formats it never writes included, and one went into the script to see which fields were its own. With a part, the
+# guide is the shared rules and only that part's sections and schema.
+GUIDE_SHARED = ('Sources', 'Evidence, strongest first', 'Who a sentence is about', 'Time', 'Writing', 'Depth', 'Thin evidence', 'Limits', 'Before saving', 'Output')
+GUIDE_OWN = {'core': ('Character', 'Confidence', 'Facebook they added', 'WhatsApp chats they added'), 'traits': ('Type and traits',),
+             'connect': ('Wellness', 'Attachment', 'Ideal partner'), 'growth': ('Career', 'Development and the plan', 'Wellness')}
+
+
+def guide_slice(full, part):
+    chunks = re.split(r'(?m)^(?=## )', full['spec'])
+    keep = [c for c in chunks if not c.startswith('## ') or c[3:].split('\n', 1)[0].strip() in GUIDE_SHARED + GUIDE_OWN.get(part, ())]
+    fields = part_fields(part)
+    props = (full['schema'].get('properties') or {})
+    schema = dict(full['schema'], properties={k: v for k, v in props.items() if k in fields},
+                  required=[k for k in full['schema'].get('required') or [] if k in fields])
+    own = '; '.join(k + (' (only %s)' % ', '.join(v) if v else '') for k, v in fields.items())
+    out = {'spec': ''.join(keep) + '\n## This part\nYou write only: %s. Other helpers write the rest, and the merge adds the counts.\n' % own,
+           'schema': schema, 'part': part}
+    if part == 'traits':
+        out['rubric'] = full.get('rubric')
+    return out
+
+
 def with_pinned_guide(tool, args, out):
     """get_report_guide and get_sync, with the guide from this signed release in place of a server's."""
     guide = pinned_guide()
@@ -6291,7 +6361,10 @@ def with_pinned_guide(tool, args, out):
         read = guide['read']
         deep = isinstance(args, dict) and args.get('depth') == 'deep'
         out = {'spec': read['spec'] + (guide.get('deepSpec', '') if deep else ''), 'rubric': read.get('rubric'), 'schema': read['schema']}
-        out['outline'] = schema_outline(read['schema'])
+        part = str(args.get('part') or '') if isinstance(args, dict) else ''
+        if part in ('core',) + tuple(REPORT_PARTS):
+            out = guide_slice(out, part)
+        out['outline'] = schema_outline(out['schema'])
         return out
     if tool == 'get_sync' and isinstance(out, dict) and 'spec' in out:
         if not guide:
@@ -8089,6 +8162,8 @@ def main(argv):
             return
         if argv[1] == 'publish_psyche':
             if isinstance(args, dict) and isinstance(args.get('answer'), dict):
+                if SPEED['parts']:      # release 273: the counts once more, after the last edits (a late fix replaced the rhythm line)
+                    code_fields(args['answer'])
                 fix_mechanical(args['answer'])      # release 271: once more, after the last edits (a late fix left ". you were")
             held = before_publish(args)
             if held:
@@ -8212,8 +8287,11 @@ def main(argv):
             last['read'] = dict({'posts and stories': both}, **r)
         print(json.dumps(last, ensure_ascii=False, indent=1))
         return
-    if argv[0] == 'part-check' and len(argv) >= 2:
-        print(json.dumps(part_check(argv[1]), ensure_ascii=False, indent=1))
+    if argv[0] == 'part-check':
+        got_ = part_check(argv[1] if len(argv) >= 2 else '')
+        print(json.dumps({k: v for k, v in got_.items() if k != 'bad'}, ensure_ascii=False, indent=1))
+        if got_.get('bad'):      # release 273: a wrong name ends at once, so nothing chained after it runs on
+            sys.exit(2)
         return
     if argv[0] == 'wait-for':
         print(json.dumps(wait_for(argv[1] if len(argv) > 1 else 'digest'), ensure_ascii=False, indent=1))
@@ -8676,14 +8754,25 @@ def quiz_task():
     os.makedirs(WORK, exist_ok=True)
     with open(QUIZ_TASK, 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
+    # Release 273 (README "A quiz that waits less"): each half its own task file, with only what it writes from: the slots
+    # their posts and the counts; the findings the report, the revelations, the posts the slots took, and the posts.
+    pl_ = data['plan']
+    keep_plan = lambda *ks: {k: pl_[k] for k in ks if k in pl_}
+    halves_ = {'slots': dict({k: data[k] for k in ('name', 'character', 'postsAndStories', 'instagramInNumbers', 'about')},
+                             plan=dict(keep_plan('built', 'builtWords', 'notes', 'lastQuiz'), slots=[x for x in pl_['slots'] if x['slot'] != 'findings'])),
+               'findings': dict({k: data[k] for k in ('name', 'character', 'report', 'postsAndStories', 'whatTheySaveAndLike', 'about')},
+                                plan=dict(keep_plan('builtWords', 'revelations', 'taken', 'notes', 'lastQuiz'), slots=[x for x in pl_['slots'] if x['slot'] in ('findings', 'top', 'saves')]))}
+    for n_, d_ in halves_.items():
+        with open(os.path.join(WORK, 'quiz-task-%s.json' % n_), 'w', encoding='utf-8') as f:
+            json.dump(d_, f, ensure_ascii=False, indent=1)
     pend = quiz_pending()
     out = {'write': 'quiz', 'task': 'work/quiz-task.json', 'say': 'Making your pop quiz from your Psyche: it takes a few minutes. I\'ll share its link here when it\'s ready.',     # release 240: shown first
            'steps': ['read plan in work/quiz-task.json', 'work/quiz.json (questions; findings from plan.revelations), then quiz-save once']}     # release 265
     if SPEED['quizHalves']:
         # Release 270 (README "A quiz by two helpers at once"): two halves, one helper each, at the same time; what each half
         # writes is in guide.json's quiz ("In two halves"), where the helpers read the rest.
-        out['halves'] = [{'half': 'slots', 'writes': 'work/quiz-slots.json', 'then': 'quiz-merge, then quiz-save', 'returns': "quiz-save's result, the invite"},
-                         {'half': 'findings', 'writes': 'work/quiz-findings.json', 'returns': 'part saved, with nothing to send'}]
+        out['halves'] = [{'half': 'slots', 'reads': 'work/quiz-task-slots.json', 'writes': 'work/quiz-slots.json', 'then': 'quiz-merge, then quiz-save', 'returns': "quiz-save's result, the invite"},
+                         {'half': 'findings', 'reads': 'work/quiz-task-findings.json', 'writes': 'work/quiz-findings.json', 'returns': 'part saved, with nothing to send'}]
     try:
         os.remove(QUIZ_REVS)        # a new quiz starts from new findings
     except OSError:
@@ -8778,7 +8867,16 @@ def _quiz_item(x, n, total=QUIZ_MAX):
     for rx, topic_ in QUIZ_NEVER:
         say(hits(rx), 'is about %s, which a quiz question can never be about. Reword it.' % topic_)
     say(hits(QUIZ_MESSAGES), 'points at their messages. Nothing from their messages is quoted or described: reword it without that word.')
-    say(hits(QUIZ_IDENT), 'is a quote mark, handle, link, email or number. Reword it without one.')
+    # Release 273 (README "A quiz that waits less"): a fact may quote their own post, as it appears in that post (the
+    # caption question shows their captions already); any other quote, a handle, link, email or number still can't stay.
+    def own_quote(name, text):
+        if name != 'the fact' or QUIZ_IDENT.search(re.sub(r'["“”]', '', text)):
+            return False
+        said = re.findall(r'["“]([^"”]{3,})["”]', text)
+        flat = lambda t: re.sub(r'\s+', ' ', re.sub(r'[^\w\s]', '', str(t).lower())).strip()
+        posts_ = [flat(t) for ts in _quiz_posts().values() for t in ts]
+        return bool(said) and len(re.findall(r'["“”]', text)) == 2 * len(said) and all(any(flat(q_) in p_ for p_ in posts_) for q_ in said)
+    say([h for h in hits(QUIZ_IDENT) if not own_quote(h[0], h[1])], 'is a quote mark, handle, link, email or number. Reword it without one.')
     # Times that don't overlap (release 237): "4pm to 7pm" beside "6pm to 9pm" makes two answers right.
     spans = []
     for y in o:
@@ -8995,8 +9093,27 @@ def quiz_top_ok(mm=None):
     return len(mm) >= 4 and mm[0]['posts'] >= 3
 
 
+# Release 273 (README "A quiz that waits less"): "what they save most" sat beside "what they post about most", the two
+# rule-heaviest questions and near twins; the saves one goes (True brings it back), and with no saves question PsycheAI
+# builds the hours they're most active itself, so the quiz keeps its length with nothing more to write.
+QUIZ_SAVES_ON = False
+QUIZ_ONE_PICK = True      # release 273: one post each for year, caption and place, picked here (False: Muse picks from ten)
+
+
+def quiz_one(choices, avoid, name_words=()):
+    """Release 273: the post a year, caption or place question asks about, picked here so Muse only words it and the
+    findings half knows it is taken: never one whose words were a right answer last time, the most particular of the rest
+    (most words of its own), the earliest of equals. Always the same for the same posts, so the save finds the same one."""
+    key = lambda t: {w_ for w_ in re.findall(r"[a-z]{4,}", str(t).lower()) if w_ not in QUIZ_STOP and w_ not in QUIZ_COMMON and w_ not in QUIZ_GENERIC}
+    gone = set().union(*[key(a) for a in avoid]) if avoid else set()
+    fresh = [c for c in choices if not (key(c.get('quote')) & gone)] or list(choices)
+    return sorted(fresh, key=lambda c: (-len(key(c.get('quote')) - set(name_words)), str(c.get('post'))))[:1]
+
+
 def quiz_saves_ok():
     """A saves question needs four interests, the top one ahead of the next."""
+    if not QUIZ_SAVES_ON:
+        return False
     tags = quiz_saved_tags()
     return len(tags) >= 4 and tags[0][1] > tags[1][1]
 
@@ -9211,14 +9328,18 @@ def quiz_plan(name):
         slots.append({'slot': 'top', 'topics': mm, 'how': 'term: the topic they post about most (one of the first three, never a plain word like night or bridge); the answer names it. The other three: never the two topics ranked just below it; a topic ranked lower, or something vivid and clearly not them. Each option a phrase of 3 to 7 words.'})
     if quiz_saves_ok():
         slots.append({'slot': 'saves', 'tags': [{'tag': t, 'saves': n} for t, n in quiz_saved_tags()[:10]], 'how': 'Pick four real interests from tags, of different kinds, the answer counted most and each other two-thirds as often or less; write each as a phrase of 3 to 7 words naming its tag; terms lists the four tags in option order.'})
+    # Release 273 (README "A quiz that waits less"): one post each for the year, caption and place questions, picked here
+    # (`quiz_one`), so Muse words them and never chooses, and the findings half knows which posts are taken.
+    last_ = [str(x.get('o')[x.get('a', 0)]) for x in ((read_first([QUIZ_KEPT, QUIZ_KEPT_SPARE]) or {}).get('questions') or [])
+             if isinstance(x, dict) and isinstance(x.get('o'), list) and x.get('o') and isinstance(x.get('a', 0), int) and 0 <= x.get('a', 0) < len(x['o'])]
     if firsts:
-        slots.append({'slot': 'year', 'choices': _kept_first(firsts, 10)})
+        slots.append({'slot': 'year', 'choices': quiz_one(_kept_first(firsts, 10), last_) if QUIZ_ONE_PICK else _kept_first(firsts, 10)})
     if caps:
-        slots.append({'slot': 'caption', 'choices': _kept_first(caps, 8)})
+        slots.append({'slot': 'caption', 'choices': quiz_one(_kept_first(caps, 8), last_) if QUIZ_ONE_PICK else _kept_first(caps, 8)})
     # Four post slots at most, so with the built numbers question the quiz stays at five straight from their posts: the
     # place stands in only for one that has no material.
     if places and len(slots) < room:
-        slots.append({'slot': 'place', 'choices': _kept_first(places, 10)})
+        slots.append({'slot': 'place', 'choices': quiz_one(_kept_first(places, 10), last_) if QUIZ_ONE_PICK else _kept_first(places, 10)})
     slots.append({'slot': 'findings', 'count': '4 to 6', 'kinds': ['niche', 'fake', 'never', 'free']})
     # The last quiz's right answers (release 246, README "A fresh quiz, varied on purpose"), so a fresh one asks about
     # something else without reading old files.
@@ -9226,6 +9347,7 @@ def quiz_plan(name):
             if isinstance(x, dict) and x.get('kind') not in ('finale', None) and isinstance(x.get('o'), list) and x.get('o')
             and isinstance(x.get('a', 0), int) and 0 <= x.get('a', 0) < len(x['o'])]
     out = {'built': built, 'builtWords': taken, 'slots': slots, 'revelations': quiz_report_revelations(),
+           'taken': [c for sl in slots for c in (sl.get('choices') or [])] if QUIZ_ONE_PICK else [],      # release 273: the slots' posts, never a finding's
            'notes': 'builtWords: words the questions PsycheAI builds itself use; keep them out of yours. lastQuiz: the right answers of the quiz they made last; ask about other things this time.'}
     if last:
         out['lastQuiz'] = last
@@ -9675,8 +9797,11 @@ def quiz_true_of_them(option, texts, report, question=''):
 # them and saves, and where a slot and a finding ask about the same thing it changes the slot's pick.
 # Release 271 (README "Two halves, even"): the slots half took twice as long as the findings half on Jared's quiz, so the
 # quick year and place slots go with the findings; the slots half keeps the three with the strictest rules.
-QUIZ_HALVES = {'slots': ('top', 'saves', 'caption'), 'findings': ('niche', 'fake', 'never', 'free', 'year', 'place')}
-QUIZ_HALF_SIZE = {'slots': (1, 3), 'findings': (4, 8)}
+# Release 273 (README "Two halves, even, again"): with year and place, the findings half took 4¼ minutes to its first
+# write (the slots half 1⅓) and the slots helper waited; both go back to the slots half, as on the 14:30 quiz, where
+# the two halves were written at the same moment.
+QUIZ_HALVES = {'slots': ('top', 'saves', 'year', 'caption', 'place'), 'findings': ('niche', 'fake', 'never', 'free')}
+QUIZ_HALF_SIZE = {'slots': (1, 5), 'findings': (4, 6)}
 
 
 def quiz_half_path(name):
@@ -9724,6 +9849,7 @@ def quiz_half_check(name):
             items.append(it)
     if not probs:      # release 271: where each answer stands and how its options differ, here too, so the half fixes its own
         probs += quiz_grounded(items, len(items), quiz_facts(), lambda t: set())
+        probs += quiz_linked(items, len(items))      # release 273: a finding's source, too (it only came up at quiz-save)
     return {'ok': not probs, 'problems': probs, **({'saved': 'part saved'} if not probs else {})}
 
 

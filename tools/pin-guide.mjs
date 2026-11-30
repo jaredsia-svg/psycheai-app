@@ -43,7 +43,10 @@ const trimmed = (() => {
   say(P.careerAssessment.properties.fit.properties.draining, 'Two or three kinds of work', 'Two kinds of work'); most(P.careerAssessment.properties.fit.properties.draining, 2);
   say(P.regret, 'Two or three short paragraphs', 'Two short paragraphs');
   let spec = read.spec;
-  for (const [from, to] of [['`needs`: three to five requirements', '`needs`: three requirements'], ['`carefulOf`: two to four partner types', '`carefulOf`: two partner types']]) {
+  for (const [from, to] of [['`needs`: three to five requirements', '`needs`: three requirements'], ['`carefulOf`: two to four partner types', '`carefulOf`: two partner types'],
+    // Release 273 (README "Four helpers, nothing waiting"): five places for a moment, agreed with Jared (four writers can't see each other's).
+    ['at most three times in the whole read', 'at most five times in the whole read'], ['**A moment cited three times at most**', '**A moment cited five times at most**'],
+    ['two or three short paragraphs, kind and candid', 'two short paragraphs, kind and candid']]) {
     if (!spec.includes(from)) throw new Error('trim: "' + from + '" is gone from the read spec');
     spec = spec.replace(from, to);
   }

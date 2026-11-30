@@ -2958,7 +2958,7 @@ print(json.dumps([names, interest, m.evidence_problems(bad), m.evidence_problems
       // A thin report, caught (README "A thin report, caught"; the 4 Nov read had four made-up motivators, wellbeing
       // bands "strong" and "high", a "lean" marked moderate, a one-line roast and "loyal" in two pattern names).
       const got = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, json, sys
-spec = importlib.util.spec_from_file_location('p', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+spec = importlib.util.spec_from_file_location('p', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); m.MOMENT_TIMES = 3      # release 273: five in the product; the mechanism is held at three here
 thin = {'motivators': {'scores': [{'value': 'Curiosity', 'score': 80, 'line': 'x'}, {'value': 'achievement', 'score': 50, 'line': 'x'}]},
         'mbti': {'letters': [{'axis': 'E/I', 'choice': 'E', 'strength': 'moderate', 'why': 'The social side is ahead, but this is a lean, not a loud preference.'},
                              {'axis': 'N/S', 'choice': 'N', 'strength': 'clear', 'why': 'Pattern before detail, every time.'}]},
@@ -3111,7 +3111,7 @@ cap = {'relationship': {'x': 'It lands harder than you mean it to. you joked abo
 posts_ = ['Boomers debating their golf swing', 'now a national golfer', 'Best pizza in town', 'Booking flights again', 'booked flights to Japan', 'Hiking up the trail']
 rep2 = {'interests': [{'name': 'Travel and food'}], 'values': [{'value': 'Showing up for your own people'}]}
 out.append([m.quiz_true_of_them(o_, posts_, rep2) for o_ in ('Cricket, golf and sailing', 'Trying new restaurants and food', 'Booking flights for weekend trips', 'Knitting and pottery', 'He plans surprise parties for everyone', 'He sends a group card every holiday')])
-out.append([m.fix_mechanical(cap), cap['relationship']['x'], m.MESSAGE_CHOICES.get('Include my messages'), 'bonus' not in m.REPORT_PARTS['traits'] and 'bonus' in m.part_fields('core') and 'growth' in m.REPORT_PARTS and 'patterns' in m.REPORT_PARTS])
+out.append([m.fix_mechanical(cap), cap['relationship']['x'], m.MESSAGE_CHOICES.get('Include my messages'), 'bonus' not in m.REPORT_PARTS['traits'] and 'bonus' in m.part_fields('core') and 'growth' in m.REPORT_PARTS and 'patterns' in m.REPORT_PARTS['growth']])
 json.dump({'relationship': {}}, open(m.part_path('traits'), 'w')); pp_ = [m.part_passed('traits')]
 open(m.part_path('traits') + '.passed', 'w').write('x'); pp_.append(m.part_passed('traits'))
 os.remove(m.part_path('traits') + '.passed'); w('traits', {k: {} for k in m.REPORT_PARTS['traits']}); m.part_check('traits'); pp_.append(m.part_passed('traits') or os.path.exists(m.part_path('traits') + '.passed') is False)
@@ -3120,36 +3120,53 @@ open(m.DIGEST, 'w').write('# Psyche digest\\nbuilt: 2026-11-30 · reads: 1 · de
 cf = {'card': {'headline': 'h'}, 'confidence': {'score': 60}, 'wellness': {'rhythmAndActivity': {'evidence': ['a run with a friend in May 2025']}}, 'idealPartner': {'needs': [{}] * 5, 'carefulOf': [{}] * 4}, 'career': {'strengths': [{}] * 2}}
 wrote_ = m.code_fields(cf); trimmed_ = m.trim_to_schema(cf)
 open(m.READ_STARTED, 'w').write(json.dumps({'at': 0})); os.path.exists(m.WORK + '/parts-stop.json') and os.remove(m.WORK + '/parts-stop.json')
-wp_ = m.wait_for('patterns')
+ev_ = 'Your December 2025 visit to a dog rescue sheltering dogs'
+oc_ = {'patterns': [{'evidence': [ev_, 'Your May 2021 walk in the hills', 'Your June 2022 trip to the mountains']} for _ in range(5)], 'values': [{'evidence': [ev_, 'Your May 2019 note about friends']}]}
+sl_ = {p_: m.with_pinned_guide('get_report_guide', {'part': p_}, None) for p_ in ('core', 'traits', 'connect', 'growth')}
+wp_ = [m.drop_overcited(oc_), [len(p_['evidence']) for p_ in oc_['patterns']], len(m.reuse_problems(oc_)),
+       {p_: sorted(g_['schema']['properties']) for p_, g_ in sl_.items()}, '## Type and traits' in sl_['traits']['spec'] and '## Type and traits' not in sl_['growth']['spec'] and '## Career' in sl_['growth']['spec'] and '## Writing' in sl_['core']['spec'],
+       len(json.dumps(sl_['connect'])) < len(json.dumps(m.with_pinned_guide('get_report_guide', {}, None))) / 2, 'rubric' in sl_['traits'] and 'rubric' not in sl_['core']]
 gd_ = m.pinned_guide()['read']
 out.append([wrote_, cf['card'].get('rhythm'), cf['confidence'].get('basedOn'), cf['wellness']['rhythmAndActivity']['evidence'], sorted(trimmed_), wp_,
             gd_['schema']['properties']['idealPartner']['properties']['needs'].get('maxItems'), 'three requirements' in gd_['spec'], gd_['schema']['$defs']['wellnessDimension']['properties']['evidence'].get('maxItems')])
+st_ = {'wellness': {'meaning': {'band': 'steady', 'reading': 'What you return to over years is consistent: friends and dogs. You visited a lab. It shows.', 'evidence': ['a', 'b', 'c']}, 'outlook': {'band': 'mixed', 'reading': 'One thing. Another thing.', 'evidence': ['a', 'b']}}}
+out.append([m.fix_mechanical(st_), st_['wellness']['meaning'], st_['wellness']['outlook']['evidence'], m._undated('You say thanks rather than leaving it assumed. In April 2022 you thanked them.')])
+ch_ = [{'post': '2019-06-27', 'quote': 'Finally an actual team!'}, {'post': '2022-09-25', 'quote': 'The Script live experience for the first time'}, {'post': '2023-05-21', 'quote': 'First cave trek with river crossings'}]
+m._quiz_posts = lambda: {'2022-09-25': ['The Script live experience - for the first time']}
+qi_ = {'kind': 'niche', 'q': 'What did Jared see live?', 'o': ['The Script', 'Coldplay', 'Muse', 'Blur'], 'a': 0, 'about': 'pattern', 'source': 'report patterns'}
+out.append([m.quiz_one(ch_, []), m.quiz_one(ch_, ['First cave trek']), m.quiz_one(ch_, []) == m.quiz_one(list(ch_), []), m.QUIZ_SAVES_ON, m.quiz_saves_ok(), m.QUIZ_ONE_PICK,
+            [p_ for p_ in m._quiz_item(dict(qi_, fact='He posted "The Script live experience" in 2022.'), 1, 1)[1] if 'quote mark' in p_],
+            len([p_ for p_ in m._quiz_item(dict(qi_, fact='He said "I love you" to a friend.'), 1, 1)[1] if 'quote mark' in p_]), m.QUIZ_HALVES['slots']])
 print(json.dumps(out))`, new URL('../skill/bin/psyche.py', import.meta.url).pathname]).toString());
       const md = require('../lib/skill.js').skillMd();
       const at = h => Buffer.byteLength(md.slice(0, md.indexOf(h)));
       check('three helpers at once (release 269, README "Three helpers at once"): core, traits and connect cover the schema between them, nothing tied to the patterns outside the core, the card and wellness split by field; a part holds only its own fields; parts wait for this read\'s digest, or stop; merge-parts joins them field by field and names a part that never came; confidence, a lean\'s strength and a moment cited over three times are fixed, not sent back; SKILL.md\'s three briefs sit past the install read; a quiz finding over 120 characters is shortened, never dropped; release 270: a phrase in more than four places and one moment with two years are problems, a sentence starting in lower case is fixed, the roast and confidence are the traits part\'s, and "Include my messages" is the include tap; release 270: a quiz wrong option whose key word is in two of their posts or their report\'s interests and values is refused, the quiz in two halves (slots, findings) each checked alone and joined, and the top topics without words that are never a topic',
         got[0] === false && got[1] === true && got[2] === true && got[3] === true && got[4] === null &&
           got[5].some(p => /card in work\/part-connect\.json has headline, which another part writes/.test(p)) && got[5].some(p => /needs lifeTrajectory/.test(p)) && got[5].some(p => /has bonus, which another part writes/.test(p)) &&
-          got[6].ready === false && got[7][0] === false && /^These parts never came: write patterns, mbti, bigFive/.test(got[7][1]) &&
+          got[6].ready === false && got[7][0] === false && /^These parts never came: write mbti, bigFive/.test(got[7][1]) &&
           JSON.stringify(got[7][2]) === '{"headline":"At their best","relationshipStrengths":[],"relationshipWeaknesses":[],"conflictStyle":"x"}' && JSON.stringify(got[7][3]) === '["outlook"]' && got[8] === true &&
           got[9][0] === true && got[9][1] === 'high' && got[9][2] === 'slight' && got[9][3] === 3 && JSON.stringify(got[9][4]) === '["confidence.score","mbti.letters[0].strength","patterns"]' &&
           JSON.stringify(got[10]) === '[true,true,true,true]' &&
-          got[11][0] === 1 && got[11][1] === 0 && got[11][3] === 0 && JSON.stringify(got[18].slice(0, 2)) === '[false,false]' && JSON.stringify(got[19][0]) === '["card.rhythm","wellness.rhythmAndActivity.evidence","confidence.basedOn"]' && /^Evening person, peak 7pm-10pm, /.test(got[19][1]) &&
+          got[11][0] === 1 && got[11][1] === 0 && got[11][3] === 0 && JSON.stringify(got[18].slice(0, 2)) === '[false,false]' && JSON.stringify(got[21][0]) === '[{"post":"2023-05-21","quote":"First cave trek with river crossings"}]' && JSON.stringify(got[21][1]) === '[{"post":"2019-06-27","quote":"Finally an actual team!"}]' &&
+          got[21][2] === true && got[21][3] === false && got[21][4] === false && got[21][5] === true && JSON.stringify(got[21][6]) === '[]' && got[21][7] === 1 && JSON.stringify(got[21][8]) === '["top","saves","year","caption","place"]' && JSON.stringify(got[20][0]) === '["wellness.meaning.evidence","wellness.meaning.reading"]' && got[20][1].reading === 'What you return to over years is consistent: friends and dogs.' && got[20][1].evidence.length === 1 && got[20][2].length === 2 &&
+          got[20][3] === 'You say thanks rather than leaving it assumed. You thanked them.' && JSON.stringify(got[19][0]) === '["card.rhythm","wellness.rhythmAndActivity.evidence","confidence.basedOn"]' && /^Evening person, peak 7pm-10pm, /.test(got[19][1]) &&
           JSON.stringify(got[19][2]) === '["120 posts and stories, 100 with words","300 own messages read","9 comments","60 timed lines for rhythm"]' &&
           /^60 timed lines: evening 100%, peak 19:00 to 22:00$/.test(got[19][3][0]) && /^Busiest day /.test(got[19][3][1]) && got[19][3][2] === 'a run with a friend in May 2025' &&
-          JSON.stringify(got[19][4]) === '["career.strengths","idealPartner.carefulOf","idealPartner.needs"]' && got[19][5].ready === false && got[19][6] === 3 && got[19][7] === true && got[19][8] === 3 && /^"admit you struggle to…" is in 5 places|^"you admit you struggle…" is in 5 places|^"here you admit you…" is in 5 places/.test(got[11][2]) &&
+          JSON.stringify(got[19][4]) === '["career.strengths","idealPartner.carefulOf","idealPartner.needs"]' && JSON.stringify(got[19][5][0]) === '["patterns[4].evidence"]' && JSON.stringify(got[19][5][1]) === '[3,3,3,3,2]' && got[19][5][2] === 0 &&
+          JSON.stringify(got[19][5][3].growth) === '["card","career","careerAssessment","development","patterns","wellness"]' && JSON.stringify(got[19][5][3].core) === '["bonus","card","cardHighlights","confidence","essence","regret","summary"]' &&
+          got[19][5][4] === true && got[19][5][5] === true && got[19][5][6] === true && got[19][6] === 3 && got[19][7] === true && got[19][8] === 3 && /^"admit you struggle to…" is in 5 places|^"you admit you struggle…" is in 5 places|^"here you admit you…" is in 5 places/.test(got[11][2]) &&
           got[12][0].length === 1 && /^one moment, two years: a says Apr 2023 and b says Apr 2022, both about hong kong/.test(got[12][0][0]) && got[12][1].length === 0 && got[12][2].length === 0 &&
           got[14].length === 2 && /^questions 1 of 2 .*options 2 and 4 .* are one idea \("kitten"\)/.test(got[14][0]) && /^questions 1 of 2 .*: "dog" is in the question and only in the answer/.test(got[14][1]) &&
           JSON.stringify(got[15][0]) === '[]' && got[15][1].length === 1 && /^their most liked post \(June 2019, 79 likes against a median of 6\) isn't in the read/.test(got[15][1][0]) &&
           /Use their most liked post, and any that stood out for its year/.test(md) &&
           JSON.stringify(got[16]) === '[["golf","2 of their posts"],["food","their report"],["flight","2 of their posts"],null,null,null]' &&
-          got[13][0].some(p => /question 2 of work\/quiz-slots\.json: this half has only top, saves, caption/.test(p)) && got[13][0].some(p => /question 3 of work\/quiz-slots\.json/.test(p)) && got[13][0].some(p => /has 1 to 3 questions, not 4/.test(p)) &&
-          got[13][1].some(p => /question 4 of work\/quiz-findings\.json: this half has only niche, fake, never, free, year, place/.test(p)) && got[13][2] === false &&
+          got[13][0].some(p => /question 2 of work\/quiz-slots\.json: this half has only top, saves, year, caption, place/.test(p)) && got[13][0].length === 1 &&
+          got[13][1].some(p => /question 4 of work\/quiz-findings\.json: this half has only niche, fake, never, free$/.test(p)) && got[13][2] === false &&
           JSON.stringify(got[13][3]) === '{"ok":false,"waiting":["findings"]}' && JSON.stringify(got[13][4]) === '[{"ok":true,"merged":5},["top","niche","year","saves","niche"]]' &&
           JSON.stringify(got[13][5]) === '[["beer",7],["cave",7],["beer tent",5]]' &&
           JSON.stringify(got[17]) === '[["relationship.x"],"It lands harder than you mean it to. You joked about it. See e.g. this. Three weeks in, and then. Fine — really.","include",true]' && /fix_mechanical\(args\['answer'\]\)      # release 271: once more, after the last edits/.test(fsx.readFileSync(new URL('../skill/bin/psyche.py', import.meta.url), 'utf8')) &&
           /never another form of the same habit a close friend would also call them/.test(require('../lib/quizguide.js').spec) && require('../lib/quizguide.js').spec.length < 10000 &&
-          /start four helpers at once, with the four briefs under FOUR HELPERS at the end/.test(md) && at('FOUR HELPERS (') > 52 * 1024 && /python3 bin\/psyche\.py wait-for patterns/.test(md) && /part-check growth/.test(md) && /part-check patterns/.test(md) && at('0. Before reading anything') < 46 * 1024 &&
+          /start four helpers at once, with the four briefs under FOUR HELPERS at the end/.test(md) && at('FOUR HELPERS (') > 52 * 1024 && !/wait-for patterns/.test(md) && /part-check growth/.test(md) && /get_report_guide '\{"part": "growth"\}'/.test(md) && /again at once each time it lists parts it is waiting for \(it waits by itself, so never sleep in between\)/.test(md) && at('0. Before reading anything') < 46 * 1024 &&
           /python3 bin\/psyche\.py wait-for digest/.test(md) && /python3 bin\/psyche\.py merge-parts/.test(md) && /part-check traits/.test(md) && /part-check connect/.test(md) && /check-answer @answer\.json --fix/.test(md),
         JSON.stringify(got).slice(0, 900));
     }
@@ -5126,7 +5143,7 @@ print(json.dumps({'gone': not hasattr(m, 'top_people') and not hasattr(m, 'peopl
   // the Big Five sentence in full words, no he or she in a Sync, and a report that cites a moment three times at most, in "you".
   const r198 = await (async () => { try { return JSON.parse((await execFile('python3', ['-c', `
 import importlib.util, json
-spec = importlib.util.spec_from_file_location('p', ${JSON.stringify(pathx.join(pathx.dirname(new URL(import.meta.url).pathname), '..', 'skill', 'bin', 'psyche.py'))}); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+spec = importlib.util.spec_from_file_location('p', ${JSON.stringify(pathx.join(pathx.dirname(new URL(import.meta.url).pathname), '..', 'skill', 'bin', 'psyche.py'))}); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); m.MOMENT_TIMES = 3
 card = lambda n, c, o: {'firstName': n, 'confidence': c, 'bigFive': {'openness': o, 'conscientiousness': 52, 'extraversion': 62, 'agreeableness': 58, 'neuroticism': 55}}
 rep = {'summary': 'A first look at how you two click.', 'align': [{'title': 'A', 'detail': 'd', 'evidence': []}], 'differ': [], 'howToPartner': {}, 'caveats': 'Thin.'}
 thin = m.sync_html(rep, card('Jared', 71, 82), card('Jeff', 35, 55))
@@ -5597,6 +5614,7 @@ print(json.dumps({'chars': sum(len(x) + 1 for x in out), 'n': len(out), 'years':
 import importlib.util, json, os, sys
 os.environ['PSYCHEAI_HOME'] = os.path.join(sys.argv[1], 'home')
 spec = importlib.util.spec_from_file_location('p', os.path.join(sys.argv[1], 'bin', 'psyche.py')); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+m.QUIZ_SAVES_ON = True; m.QUIZ_ONE_PICK = False      # release 273: these fixtures hold the mechanisms of the earlier quiz; the new defaults are tested apart
 sent = []
 def post(tool, args):
     sent.append((tool, args)); return {'ok': True}
