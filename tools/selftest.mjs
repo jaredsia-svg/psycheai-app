@@ -3179,6 +3179,29 @@ print(json.dumps(out))`, new URL('../skill/bin/psyche.py', import.meta.url).path
         JSON.stringify(got).slice(0, 900));
     }
     {
+      // README "What isn't shown isn't counted", "A value's evidence, not its echo" and "A fake and a runner-up, handed over" (release 276).
+      const got = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location('p', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+one = 'Your May 2025 cave trek through Hang En with thirty river crossings'
+led = {'mbti': {'letters': [{'ledger': [{'note': one}]}]}, 'patterns': [{'evidence': [one]}], 'essence': {'why': one}}
+bad = {'values': [{'value': 'Showing up', 'detail': 'You keep arranging meals, runs and trips with the same friends across eight years, from a Hong Kong farewell in 2022 to pickleball and runs in October 2026.', 'evidence': 'You plan meet-ups across the record, from a Hong Kong stay in April 2022 when you thank the people who stood by you, to pickleball and running plans in October 2026.'}]}
+good = {'values': [{'value': 'Loyalty', 'detail': 'You keep showing up for the same friends and family across years, marking birthdays and farewells.', 'evidence': 'Group moments across 2018 to 2026, including a grateful April 2022 note to the people who accompanied you through your time in Hong Kong.'}]}
+mm = [{'term': t, 'posts': n} for t, n in [('dogs', 40), ('food', 35), ('travel', 30), ('tennis', 25), ('beer', 22), ('cave', 15), ('golf', 12), ('hike', 20), ('jazz', 8)]]
+print(json.dumps([sorted(g['at']) for g in m.moment_groups(led)], ensure_ascii=False) and [len(g['at']) for g in m.moment_groups(led)],
+      file=sys.stdout, end='')
+print(' ' + json.dumps([len(m.value_problems(bad)), len(m.value_problems(good)), m.quiz_wrong_topics(mm), m.quiz_wrong_topics(mm[:5]),
+                       m.quiz_fake_ideas('Mei', ['Bees on the roof today', 'Pumpkin spice latte'], {'interests': [{'name': 'Dogs'}]}),
+                       m.quiz_fake_ideas('Mei', [], {}) == m.quiz_fake_ideas('Mei', [], {})]))`,
+        new URL('../skill/bin/psyche.py', import.meta.url).pathname], { encoding: 'utf8' }).replace(/^(\[[^\]]*\]) /, '[$1,').replace(/$/, ']'));
+      const md = require('../lib/skill.js').skillMd();
+      check('what isn\'t shown isn\'t counted, a value\'s evidence not its echo, and a fake and a runner-up handed over (release 276): the hidden MBTI ledger is left out of "a moment in five places"; a value whose evidence tells its detail\'s moments again is a problem; the top slot carries wrong topics ranked sixth or lower and at most two-thirds of the third (none with too few topics); the findings slot carries fakes none of whose words is in a post or the report; the briefs say never the number of conversations read, a value\'s evidence is its count and span, and the rhythm area wants one dated moment with nothing to look up',
+        JSON.stringify(got[0]) === '[2]' && got[1][0] === 1 && got[1][1] === 0 && JSON.stringify(got[1][2]) === '["cave","golf","hike","jazz"]' && JSON.stringify(got[1][3]) === '[]' &&
+          got[1][4].length === 6 && !got[1][4].some(x => /bees|pumpkin/i.test(x)) && got[1][5] === true &&
+          /never the number of conversations read \(the sample's size, not a fact about them\)/.test(md) && /each value's evidence its count and span rather than the moments its detail tells/.test(md) &&
+          /in the rhythm area, write its reading and one dated moment of your own as evidence: the counts beside it are written by code at the merge, nothing for you to look up/.test(md) &&
+          /each writing its file before any check/.test(require('../lib/quizguide.js').spec) && require('../lib/quizguide.js').spec.length < 10000, JSON.stringify(got));
+    }
+    {
       // README "Places and words to steer clear of" (release 275).
       const got = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, json, sys
 spec = importlib.util.spec_from_file_location('p', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)

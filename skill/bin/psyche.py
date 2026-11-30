@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 275
+RELEASE = 276
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -4740,6 +4740,22 @@ def first_same(items, what):
     return []
 
 
+def value_problems(data):
+    """Release 276 (README "A value's evidence, not its echo"): a value's evidence is what supports it, with the count and
+    the span (the format), never the same moments as its detail told again: the 23:44 read's three values each said one
+    thing twice, from a Hong Kong farewell in 2022 to pickleball in October 2026, then from a Hong Kong stay in April 2022
+    to pickleball in October 2026."""
+    out = []
+    for i, v in enumerate(data.get('values') or [] if isinstance(data.get('values'), list) else []):
+        if not isinstance(v, dict) or not v.get('detail') or not v.get('evidence'):
+            continue
+        dated = lambda t: {(m_.group(1)[:3].lower(), m_.group(2)) for m_ in MONTH_YEAR.finditer(str(t))} | set(re.findall(r'\b(?:19|20)\d\d\b', str(t)))
+        both = dated(v['detail']) & dated(v['evidence'])
+        if len(both) >= 2 or same_point({'title': '', 'detail': v['detail']}, {'title': '', 'detail': v['evidence']}):
+            out.append('values[%d].evidence tells the same moments as its detail: give what supports it instead, with the count and the span (how many posts or messages, from when to when), and leave the moments to the detail' % i)
+    return out
+
+
 def holding_problems(data):
     """psycheai.io's holdingProblems: the career weakness shown beside "What holds you back" repeating it."""
     ca = data.get('careerAssessment') if isinstance(data.get('careerAssessment'), dict) else {}
@@ -6096,6 +6112,8 @@ def moment_groups(answer):
     messages about…") grouped with others of the same month and year that share its words, with where each is."""
     found = []
     for at, text in strings_in(answer):
+        if '.ledger' in at:      # release 276 (README "What isn't shown isn't counted"): the MBTI ledger is never shown
+            continue
         for m in MONTH_YEAR.finditer(text):
             # Words either side of the date, cut to their first five letters, so "deepened" and "deepens" agree.
             near = re.findall(r"[a-z][a-z'-]+", text[max(0, m.start() - 70):m.start()].lower())[-6:] + \
@@ -6260,7 +6278,7 @@ def answer_check(args):
     # What would stop or hold the publish: these are fixed first.
     problems = ['answer is missing the %s section' % k for k in schema.get('required', []) if k not in answer]
     problems += answer_problems(answer) + confidence_problems(answer) + quote_problems(answer)
-    problems += ei_problems(answer) + holding_problems(answer) + edge_problems(answer) + plan_problems(answer) + list_problems(answer) + evidence_problems(answer) + sample_problems(answer) + depth_problems(answer) + reuse_problems(answer) + phrase_problems(answer) + date_problems(answer) + landed_problems(answer) + echo_problems(answer)
+    problems += ei_problems(answer) + holding_problems(answer) + edge_problems(answer) + plan_problems(answer) + list_problems(answer) + evidence_problems(answer) + sample_problems(answer) + depth_problems(answer) + reuse_problems(answer) + phrase_problems(answer) + date_problems(answer) + landed_problems(answer) + echo_problems(answer) + value_problems(answer)
     # The format's own words copied in place of a kind of work, as psycheai.io's bundleFrom refused.
     fit = (answer.get('careerAssessment') or {}).get('fit') if isinstance(answer.get('careerAssessment'), dict) else None
     for k in ('suits', 'draining'):
@@ -9408,6 +9426,37 @@ def quiz_decoys(name, texts, report, n=6):
     return sorted(ok, key=lambda p_: hashlib.sha256((str(name) + p_).encode('utf-8')).hexdigest())[:n]
 
 
+# Release 276 (README "A fake and a runner-up, handed over"): fakes far from anyone's ordinary week. Spot the fake was sent
+# back four times on the 23:48 quiz, each fake sharing a word with their posts; these are kept only when none of their
+# key words is in a post or the report, so the findings helper can take one.
+QUIZ_FAKE_IDEAS = '''Keeps bees on a rooftop|Breeds show rabbits|Collects antique typewriters|Competes in sheepdog trials|Plays the bagpipes
+|Restores vintage motorcycles|Rides a unicycle to work|Builds model railways|Practises falconry|Carves wooden spoons|Sings in a barbershop quartet
+|Races homing pigeons|Grows giant pumpkins for contests|Competes in yo-yo tournaments|Plays the harp in an orchestra|Raises alpacas|Writes poetry in Latin
+|Collects meteorites|Fences with a sabre|Breeds koi carp|Plays polo on weekends|Restores grandfather clocks|Brews mead at home|Paints miniature soldiers
+|Sculpts ice for festivals|Plays the accordion|Collects vintage thimbles|Juggles fire at parties|Builds ships in bottles|Rears silkworms
+|Plays the theremin|Practises mounted archery|Makes stained glass windows|Keeps pet tarantulas|Writes with a quill pen|Bakes sourdough for a monastery
+|Competes in log rolling|Knits scarves for a llama sanctuary|Restores canal boats|Plays competitive croquet|Collects vintage gramophones|Trains as a rodeo clown'''
+
+
+def quiz_fake_ideas(name, texts, report, n=6):
+    """Fakes whose key words (as the fake check reads them) are in none of their posts and not in their report."""
+    key_ = lambda t: {_quiz_fold(w_)[:5] for w_ in re.findall(r"[a-z]{4,}", str(t).lower()) if w_ not in QUIZ_STOP and w_ not in QUIZ_COMMON and w_ not in QUIZ_GENERIC and w_ not in QUIZ_QWORDS}
+    seen = set().union(*[key_(t) for t in texts]) if texts else set()
+    seen |= key_(json.dumps(report or {}, ensure_ascii=False))
+    pool = [x.strip() for x in QUIZ_FAKE_IDEAS.replace('\n', '').split('|') if x.strip()]
+    ok = [x for x in pool if key_(x) and not (key_(x) & seen)]
+    return sorted(ok, key=lambda x: hashlib.sha256((str(name) + x).encode('utf-8')).hexdigest())[:n]
+
+
+def quiz_wrong_topics(mm):
+    """Release 276: topics a wrong option may name whichever of the first three is the answer: never the two below it or
+    one counted over two-thirds as often (quiz-save's rule), so ranked sixth or lower and at most two-thirds of the third."""
+    if len(mm) < 6:
+        return []
+    third = mm[2]['posts']
+    return [x['term'] for x in mm[5:] if x['posts'] <= third * 2 / 3]
+
+
 def quiz_plan(name):
     """The plan in the task file (release 243): what PsycheAI builds itself, and for each slot Muse fills, the material
     for it, already found and checked: the top terms, dated firsts, short captions of theirs, posts that name a place."""
@@ -9430,7 +9479,10 @@ def quiz_plan(name):
     mm = [{'term': t, 'posts': n} for t, n in quiz_topics(40) if not (st5(t) & tk5)][:12]
     slots = []
     if quiz_top_ok(mm):
-        slots.append({'slot': 'top', 'topics': mm, 'how': 'term: the topic they post about most (one of the first three, never a plain word like night or bridge); the answer names it. The other three: never the two topics ranked just below it; a topic ranked lower, or something vivid and clearly not them. Each option a phrase of 3 to 7 words.'})
+        wt_ = quiz_wrong_topics(mm)      # release 276 (README "A fake and a runner-up, handed over")
+        slots.append(dict({'slot': 'top', 'topics': mm, 'how': 'term: the topic they post about most (one of the first three, never a plain word like night or bridge); the answer names it. The other three: never the two topics ranked just below it; a topic ranked lower, or something vivid and clearly not them. Each option a phrase of 3 to 7 words.'
+                           + (' Each wrong option names one of wrongTopics, which suit whichever of the first three is the answer, and no word of a topic ranked above it.' if len(wt_) >= 3 else '')},
+                          **({'wrongTopics': wt_} if len(wt_) >= 3 else {})))
     if quiz_saves_ok():
         slots.append({'slot': 'saves', 'tags': [{'tag': t, 'saves': n} for t, n in quiz_saved_tags()[:10]], 'how': 'Pick four real interests from tags, of different kinds, the answer counted most and each other two-thirds as often or less; write each as a phrase of 3 to 7 words naming its tag; terms lists the four tags in option order.'})
     # Release 273 (README "A quiz that waits less"): one post each for the year, caption and place questions, picked here
@@ -9450,7 +9502,9 @@ def quiz_plan(name):
                           **({'decoys': decoys_, 'how': 'The three wrong options: three of decoys, places none of their posts names.'} if len(decoys_) >= 3 else {})))
     slots.append({'slot': 'findings', 'count': '4 to 6', 'kinds': ['niche', 'fake', 'never', 'free'],
                   'wrongOptionsAvoid': quiz_true_words([t for ts in _quiz_posts().values() for t in ts], (read_first([REPORT, REPORT_KEPT]) or {}).get('report')),
-                  'how': 'A wrong option of a niche or free question uses none of wrongOptionsAvoid: each is in their report or in enough of their posts that it may be true of them.'})
+                  'how': 'A wrong option of a niche or free question uses none of wrongOptionsAvoid: each is in their report or in enough of their posts that it may be true of them.'
+                         + ' The spot-the-fake fake, when no post of theirs can be twisted for it, is one of fakeIdeas in its own words: none of them shares a word with their posts.',
+                  'fakeIdeas': quiz_fake_ideas(name, [t for ts in _quiz_posts().values() for t in ts], (read_first([REPORT, REPORT_KEPT]) or {}).get('report'))})
     # The last quiz's right answers (release 246, README "A fresh quiz, varied on purpose"), so a fresh one asks about
     # something else without reading old files.
     last = [str(x.get('o')[x.get('a', 0)])[:70] for x in ((read_first([QUIZ_KEPT, QUIZ_KEPT_SPARE]) or {}).get('questions') or [])
