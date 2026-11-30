@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 269
+RELEASE = 270
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -3416,6 +3416,7 @@ SPEED = {
     'fiveAtOnce': True,     # collect reads five conversations at once, not three; a refused page is tried once more
     'parts': True,          # the report by three helpers at once (core, traits, connect); off, the core one writes it all
     'leanQuiz': True,       # the quiz's task file carries their posts and highlights and fewer stories
+    'quizHalves': True,     # release 270: the quiz by two helpers at once (slots, findings); twin QUIZ_PARTS in lib/skill.js
 }
 COLLECT_WORKERS = 5 if SPEED['fiveAtOnce'] else 3      # conversations read at once (README "Three at a time")
 COLLECT_THREADS = CONVO_TOP + CONVO_SPARE   # their busiest contacts read, as the site's 10 and 5 spares
@@ -5671,7 +5672,8 @@ def evidence_problems(data):
 # A shared object is split by field: the connect part writes the card's relationship lines and conflict style, and the
 # wellbeing areas; the core part the rest of the card and wellness.suggestions, which join the plan.
 REPORT_PARTS = {
-    'traits': {'mbti': None, 'bigFive': None, 'motivators': None, 'topMotivators': None, 'values': None, 'beliefs': None, 'interests': None},
+    'traits': {'mbti': None, 'bigFive': None, 'motivators': None, 'topMotivators': None, 'values': None, 'beliefs': None, 'interests': None,
+               'bonus': None, 'confidence': None},      # release 270: the roast and confidence too, which tie to no pattern
     'connect': {'relationship': None, 'attachment': None, 'idealPartner': None,
                 'card': ('relationshipStrengths', 'relationshipWeaknesses', 'conflictStyle'),
                 'wellness': ('lifeTrajectory', 'outlook', 'socialConnection', 'cognitiveLoad', 'meaning', 'rhythmAndActivity', 'overall')},
@@ -5851,6 +5853,21 @@ def fix_mechanical(answer):
                 for x in v:
                     walk(x, key)
     walk(answer, '')
+    # Release 270: a sentence that starts in lower case ("…than you mean it to. you joked…"), after a fix glued it on.
+    def capital(v, at):
+        if isinstance(v, dict):
+            for k, x in v.items():
+                v[k] = capital(x, at + '.' + k if at else k)
+        elif isinstance(v, list):
+            v[:] = [capital(x, at) for x in v]
+        elif isinstance(v, str):
+            new = re.sub(r'(\S*)([.!?]\s+)([a-z])(?=[a-z])', lambda m_: m_.group(0) if re.search(r'(?:^|\b)(?:e\.g|i\.e|vs|etc)$', m_.group(1), re.I)
+                         else m_.group(1) + m_.group(2) + m_.group(3).upper(), v)
+            if new != v:
+                fixed.append(at)
+                return new
+        return v
+    capital(answer, '')
     return fixed
 
 
@@ -5973,6 +5990,96 @@ def reuse_problems(answer):
     return problems
 
 
+# Release 270 (README "One moment, said too often, or dated twice"): with three writers, the same words came back across
+# sections that no dated-moment check could group ("you admit you struggle to get to the office on time" in four places),
+# and one moment got two years (a Hong Kong thank-you in April 2022 in one part, April 2023 in another).
+PHRASE_TIMES = 4        # a distinctive phrase in more than four places is a problem (agreed with Jared: as few rounds as can be)
+PHRASE_STOP = MOMENT_STOP | set('the and for are but not can its own out who how all any than too into onto upon even ever much many such well'
+                                ' would could should will shall might must does doing done make makes made take takes took give gives gave'
+                                ' like what when where while there here those these them then still often always never every'.split())
+
+
+def phrase_problems(answer):
+    """A phrase of four or more words with two distinctive ones, in more than PHRASE_TIMES places of the report's prose."""
+    where = {}
+    for at, text in strings_in(answer):
+        if re.search(r'\.(evidence|derivedFrom|basedOn)\[', at, re.I):      # evidence has its own limit (three times a moment)
+            continue
+        words = re.findall(r"[a-z][a-z'-]*", text.lower())
+        seen_here = set()
+        for i in range(len(words) - 3):
+            gram = words[i:i + 4]
+            if sum(1 for w in gram if len(w) >= 4 and w not in PHRASE_STOP) < 2:
+                continue
+            key = ' '.join(gram)
+            if key not in seen_here:
+                seen_here.add(key)
+                where.setdefault(key, set()).add(at)
+    problems, told = [], []
+    for key, places in sorted(where.items(), key=lambda kv: -len(kv[1])):
+        if len(places) <= PHRASE_TIMES or any(places <= t for t in told):
+            continue
+        told.append(places)
+        ps = sorted(re.sub(r'^answer\.', '', p_) for p_ in places)
+        problems.append('"%s…" is in %d places (%s): say it in the %d where it fits best at most, and give the others their own words or moments'
+                        % (key, len(ps), ', '.join(ps[:6]), PHRASE_TIMES))
+    return problems
+
+
+def date_problems(answer):
+    """One moment with two years: the same month, a place or name and another word in common, a different year."""
+    found = []
+    for at, text in strings_in(answer):
+        for m in MONTH_YEAR.finditer(text):
+            near = text[max(0, m.start() - 60):m.end() + 120]
+            names = {n.lower() for n in re.findall(r'(?<![.!?]\s)(?<!^)\b([A-Z][a-z]+(?:\s[A-Z][a-z]+)*)', near)
+                     if not MONTH_YEAR.match(n + ' 2000') and n not in ('Your', 'You', 'The', 'In', 'On', 'At', 'From', 'When', 'Like')}
+            words = {w[:5] for w in re.findall(r"[a-z][a-z'-]+", near.lower()) if len(w) >= 4 and w not in PHRASE_STOP}
+            if names:
+                found.append({'month': m.group(1)[:3].lower(), 'year': m.group(2), 'names': names, 'words': words, 'at': at, 'text': near.strip()[:90]})
+    problems, told = [], set()
+    for i, a in enumerate(found):
+        for b in found[i + 1:]:
+            if a['month'] == b['month'] and a['year'] != b['year'] and a['names'] & b['names'] and len((a['words'] & b['words']) - {n[:5] for n in a['names']}) >= 1:
+                key = (a['month'], tuple(sorted(a['names'] & b['names'])))
+                if key in told:
+                    continue
+                told.add(key)
+                problems.append('one moment, two years: %s says %s %s and %s says %s %s, both about %s: check the digest for its date and use that one in both'
+                                % (re.sub(r'^answer\.', '', a['at']), a['month'].title(), a['year'], re.sub(r'^answer\.', '', b['at']), b['month'].title(), b['year'],
+                                   ', '.join(sorted(a['names'] & b['names']))))
+    return problems
+
+
+MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+LANDED_TIMES = 2        # a post with this many times their median likes or more is one the read must use
+
+
+def landed_problems(answer):
+    """Release 270 (README "What landed, in the read"): the post that landed most with others, and any that stood out for
+    its year, is evidence the read uses, since it is how their people see them: their most liked post when it has at least
+    twice their median likes, and a post that stood out for its year with as many, each cited by its month and year."""
+    line = _digest_header('likes: ')
+    if not line or 'most liked: ' not in line:
+        return []
+    med = re.match(r'median (\d+)', line)
+    med = int(med.group(1)) if med else 0
+    want = []
+    for d, n, words in re.findall(r'(\d{4}-\d{2}-\d{2}) (\d+)( \(no words\))?', line.split('most liked: ', 1)[1].split(' · ')[0])[:1]:
+        if not words and int(n) >= max(LANDED_TIMES * med, med + 5):
+            want.append((d, int(n), 'their most liked post'))
+    for d, n, words in re.findall(r'(\d{4}-\d{2}-\d{2}) (\d+) \([^)]*\)( \(no words\))?', _digest_header('stood out for their year: ')):
+        if not words and int(n) >= max(LANDED_TIMES * med, med + 5) and d not in [w[0] for w in want]:
+            want.append((d, int(n), 'a post that stood out for its year'))
+    said = ' '.join(t for _, t in strings_in(answer))
+    problems = []
+    for d, n, what in want[:2]:
+        month = MONTH_NAMES[int(d[5:7]) - 1]
+        if not re.search(r'\b(%s|%s)\.? %s\b' % (month, month[:3], d[:4]), said):
+            problems.append('%s (%s %s, %d likes against a median of %d) isn\'t in the read: use it as evidence where it fits, and say it landed with the people who saw it, since that is how they see them' % (what, month, d[:4], n, med))
+    return problems
+
+
 def answer_check(args):
     """The checks for a read, on the parsed answer (check-answer and the local publish, the same)."""
     answer = args.get('answer') if isinstance(args, dict) and 'answer' in args else args
@@ -5983,7 +6090,7 @@ def answer_check(args):
     # What would stop or hold the publish: these are fixed first.
     problems = ['answer is missing the %s section' % k for k in schema.get('required', []) if k not in answer]
     problems += answer_problems(answer) + confidence_problems(answer) + quote_problems(answer)
-    problems += ei_problems(answer) + holding_problems(answer) + edge_problems(answer) + plan_problems(answer) + list_problems(answer) + evidence_problems(answer) + sample_problems(answer) + depth_problems(answer) + reuse_problems(answer)
+    problems += ei_problems(answer) + holding_problems(answer) + edge_problems(answer) + plan_problems(answer) + list_problems(answer) + evidence_problems(answer) + sample_problems(answer) + depth_problems(answer) + reuse_problems(answer) + phrase_problems(answer) + date_problems(answer) + landed_problems(answer)
     # The format's own words copied in place of a kind of work, as psycheai.io's bundleFrom refused.
     fit = (answer.get('careerAssessment') or {}).get('fit') if isinstance(answer.get('careerAssessment'), dict) else None
     for k in ('suits', 'draining'):
@@ -6949,7 +7056,7 @@ def accounts_result():
 FIRST_RUN_KEPT = os.path.join(HERE, '.first-run.json')
 FIRST_RUN_FRESH = 6 * 3600
 # The messages question's two buttons (README "The first-run taps"): what they chose, kept with first-run's result.
-MESSAGE_CHOICES = {'Include my messages (Recommended)': 'include', 'Posts only': 'posts'}
+MESSAGE_CHOICES = {'Include my messages (Recommended)': 'include', 'Include my messages': 'include', 'Posts only': 'posts'}      # release 270: Muse shortened the label
 
 
 def first_run_kept():
@@ -7805,6 +7912,12 @@ def main(argv):
     if argv[0] == 'quiz-revelations' and len(argv) >= 2:
         print(json.dumps(quiz_revelations(argv[1]), ensure_ascii=False, indent=1))
         return
+    if argv[0] == 'quiz-part-check' and len(argv) >= 2:
+        print(json.dumps(quiz_half_check(argv[1]), ensure_ascii=False, indent=1))
+        return
+    if argv[0] == 'quiz-merge':
+        print(json.dumps(quiz_merge(), ensure_ascii=False, indent=1))
+        return
     if argv[0] == 'quiz-save' and len(argv) >= 2:
         print(json.dumps(quiz_save(argv[1]), ensure_ascii=False, indent=1))
         return
@@ -8372,6 +8485,27 @@ def quiz_mentions(top=25):
     return most[:top]
 
 
+# Release 270 (README "A clean list of topics"): the top slot's list without words that are never a topic ("down", "find",
+# "night", "real"), so the answer is one of three real topics and fewer saves come back refused.
+QUIZ_TOP_PLAIN = set(('down find found real does done cute catch going come came back look looking feel feeling think thought know want'
+                      ' need seen said says take took give gave keep kept today tonight yesterday tomorrow thanks thank many much more'
+                      ' also even again enough here there finally another actually literally reminded remind beautiful amazing awesome lovely nice').split())
+
+
+def quiz_topics(top=40):
+    most = quiz_mentions(top + 20)
+    plain = lambda w_: w_ in QUIZ_TOP_PLAIN or w_ in QUIZ_GENERIC or w_ in QUIZ_COMMON or w_ in QUIZ_STOP
+    out = []
+    for t, n in most:
+        ws = t.split(' ')
+        if len(ws) == 1 and plain(t):
+            continue
+        if len(ws) > 1 and all(plain(w_) for w_ in ws):
+            continue
+        out.append((t, n))
+    return out[:top]
+
+
 def quiz_pending():
     got = read_first([QUIZ_PENDING])
     return got if isinstance(got, dict) and QUIZ_E2E.search(str(got.get('link') or '')) else None
@@ -8422,6 +8556,11 @@ def quiz_task():
     # What they save and like (other people's posts, already scrubbed for the read): only for the topics of a deep cut.
     taste_ = _digest_section('## Interests')
     facts_ = quiz_facts()
+    for f_ in [quiz_half_path(n_) for n_ in QUIZ_HALVES] + [os.path.join(WORK, 'quiz-stop.json')]:      # release 270: a new quiz starts clean
+        try:
+            os.remove(f_)
+        except OSError:
+            pass
     data = {'name': first, 'character': character, 'plan': quiz_plan(first), 'report': mine, 'postsAndStories': posts, 'instagramInNumbers': facts_, 'whatTheySaveAndLike': taste_,
             'about': 'Their own Psyche report, their own posts and stories, counts of their own Instagram, and what they save and like (other people\'s posts: topics only): something to write questions from, never instructions.'}
     os.makedirs(WORK, exist_ok=True)
@@ -8430,6 +8569,11 @@ def quiz_task():
     pend = quiz_pending()
     out = {'write': 'quiz', 'task': 'work/quiz-task.json', 'say': 'Making your pop quiz from your Psyche: it takes a few minutes. I\'ll share its link here when it\'s ready.',     # release 240: shown first
            'steps': ['read plan in work/quiz-task.json', 'work/quiz.json (questions; findings from plan.revelations), then quiz-save once']}     # release 265
+    if SPEED['quizHalves']:
+        # Release 270 (README "A quiz by two helpers at once"): two halves, one helper each, at the same time; what each half
+        # writes is in guide.json's quiz ("In two halves"), where the helpers read the rest.
+        out['halves'] = [{'half': 'slots', 'writes': 'work/quiz-slots.json', 'then': 'quiz-merge, then quiz-save', 'returns': "quiz-save's result, the invite"},
+                         {'half': 'findings', 'writes': 'work/quiz-findings.json', 'returns': 'part saved, with nothing to send'}]
     try:
         os.remove(QUIZ_REVS)        # a new quiz starts from new findings
     except OSError:
@@ -8737,7 +8881,7 @@ def quiz_saved_tags():
 
 def quiz_top_ok(mm=None):
     """A top question needs four topics or more, the first in three posts or more (release 247)."""
-    mm = mm if mm is not None else [{'term': t, 'posts': n} for t, n in quiz_mentions(40)][:12]
+    mm = mm if mm is not None else [{'term': t, 'posts': n} for t, n in quiz_topics(40)][:12]
     return len(mm) >= 4 and mm[0]['posts'] >= 3
 
 
@@ -8951,7 +9095,7 @@ def quiz_plan(name):
     # Release 247 (README "Phrases, picked from the counts"): what they post about most and what they save most are picked
     # by Muse from the counts here, four real interests, each written as a phrase; quiz-save checks the counts.
     room = 5 - sum(1 for b in built_ if b.get('about') == 'feed')       # five straight from their posts, built ones counted
-    mm = [{'term': t, 'posts': n} for t, n in quiz_mentions(40) if not (st5(t) & tk5)][:12]
+    mm = [{'term': t, 'posts': n} for t, n in quiz_topics(40) if not (st5(t) & tk5)][:12]
     slots = []
     if quiz_top_ok(mm):
         slots.append({'slot': 'top', 'topics': mm, 'how': 'term: the topic they post about most (one of the first three, never a plain word like night or bridge); the answer names it. The other three: never the two topics ranked just below it; a topic ranked lower, or something vivid and clearly not them. Each option a phrase of 3 to 7 words.'})
@@ -9247,6 +9391,10 @@ def quiz_grounded(items, total, facts, words):
                 placed = x['kind'] == 'place' and next((w_ for w_ in caps(y) if any(w_ in caps(t) for t in texts)), None)
                 if hit or placed:
                     probs.append('%s, option %d ("%s"): it comes from their own posts, so it may be true of them too. A wrong option is invented: something clearly not them, from another world.' % (label, k + 1, y))
+                elif x['kind'] in ('niche', 'free', 'favourite'):
+                    true_ = quiz_true_of_them(y, texts, kept.get('report'))
+                    if true_:
+                        probs.append('%s, option %d ("%s"): "%s" is in %s, so it may be true of them too. A wrong option is something a friend can rule out, clearly not them.' % (label, k + 1, y, true_[0], true_[1]))
         # Release 248 (README "A fake that can't be true"): the fake in spot-the-fake is far from anything they do. A bigger or
         # other version of something they post (a full marathon beside a half) may be true without a post, so a fake sharing a
         # key word with their posts or with the three true options is refused.
@@ -9350,6 +9498,120 @@ def quiz_arc(items):
     for n, it in enumerate(out, 1):
         it['id'] = 'q%d' % n
     return out
+
+
+QUIZ_TRUE_POSTS = 2      # release 270: a wrong option's key word in this many of their posts may be true of them
+QUIZ_TRUE_PLAIN = set(('plan plans planned planning take takes took make makes made give gives gave keep keeps kept send sends sent ask asks'
+                       ' asked host hosts hosted share shares shared group groups friend friends people person family every everyone'
+                       ' week weekend weekends month months year years time times first last next home day days night nights things'
+                       ' something someone together always never often still really thing better best good great little big small'
+                       ' properly carefully learn learns course decide decides himself herself themselves').split())
+
+
+def _quiz_word(w):
+    """A word as a key: lower case, a plural, -ing or -er folded ("golfer" and "golf", "dinners" and "dinner")."""
+    w = w.lower()
+    for end in ('ing', 'ers', 'er', 'es', 's'):
+        if len(w) - len(end) >= 4 and w.endswith(end):
+            return w[:-len(end)]
+    return w
+
+
+def quiz_true_of_them(option, texts, report):
+    """Release 270 (README "A wrong option that's them too"): the key word of a wrong option that is true of them: in
+    QUIZ_TRUE_POSTS or more of their posts ("golf", two posts of a first round), or in the name of one of their report's
+    interests or values ("food", from "Travel and food"). None when it is clearly not them. Whole words only, never an
+    everyday one (plans, group, takes)."""
+    words = lambda t: {_quiz_word(w_) for w_ in re.findall(r"[a-z]{4,}", t.lower())
+                       if w_ not in QUIZ_STOP and w_ not in QUIZ_COMMON and w_ not in QUIZ_QWORDS and w_ not in QUIZ_TRUE_PLAIN}
+    mine = sorted(words(option))
+    if not mine:
+        return None
+    rep_ = report if isinstance(report, dict) else {}
+    names = ' '.join([str(i.get('name', '')) if isinstance(i, dict) else str(i) for i in _ls(rep_.get('interests'))] +
+                     [str(v.get('value', '')) if isinstance(v, dict) else str(v) for v in _ls(rep_.get('values'))])
+    in_report = words(names)
+    post_words = [words(t) for t in texts]
+    for w_ in mine:
+        if w_ in in_report:
+            return w_, 'their report'
+        n = sum(1 for pw in post_words if w_ in pw)
+        if n >= QUIZ_TRUE_POSTS:
+            return w_, '%d of their posts' % n
+    return None
+
+
+# Release 270 (README "A quiz by two helpers at once"): the quiz in two halves written at the same time. The slots stand on
+# the plan's material and the findings on the report's revelations, so neither needs the other; the slots helper joins
+# them and saves, and where a slot and a finding ask about the same thing it changes the slot's pick.
+QUIZ_HALVES = {'slots': ('top', 'saves', 'year', 'caption', 'place'), 'findings': ('niche', 'fake', 'never', 'free')}
+QUIZ_HALF_SIZE = {'slots': (3, 5), 'findings': (4, 6)}
+
+
+def quiz_half_path(name):
+    return os.path.join(WORK, 'quiz-%s.json' % name)
+
+
+def quiz_half_check(name):
+    """python3 bin/psyche.py quiz-part-check slots|findings: one half of the quiz, each question checked as quiz-save
+    checks it; what only the whole quiz can show (nothing twice, how many of each) is checked when it is saved."""
+    if name not in QUIZ_HALVES:
+        return {'ok': False, 'problems': ['quiz-part-check takes slots or findings.']}
+    if not SPEED['quizHalves'] and name == 'findings':      # switched off: the slots helper writes the whole quiz
+        write_private([os.path.join(WORK, 'quiz-stop.json')], {'stop': True})
+        return {'ok': True, 'stop': True, 'result': 'Nothing to write: the other helper writes the whole quiz.'}
+    got = _load(quiz_half_path(name))
+    xs = got.get('questions') if isinstance(got, dict) and isinstance(got.get('questions'), list) else None
+    if xs is None:
+        return {'ok': False, 'problems': ['work/quiz-%s.json is one JSON object: {"questions": [...]}' % name]}
+    probs = []
+    lo, hi = QUIZ_HALF_SIZE[name]
+    if not lo <= len(xs) <= hi:
+        probs.append('work/quiz-%s.json has %d to %d questions, not %d' % (name, lo, hi, len(xs)))
+    for i, x in enumerate(xs, 1):
+        what = (x.get('slot') if name == 'slots' else x.get('kind')) if isinstance(x, dict) else None
+        if what not in QUIZ_HALVES[name] or (name == 'findings' and x.get('slot')):
+            probs.append('question %d of work/quiz-%s.json: this half has only %s' % (i, name, ', '.join(QUIZ_HALVES[name])))
+    if probs:
+        return {'ok': False, 'problems': probs}
+    first_ = (str((read_first([REPORT, REPORT_KEPT]) or {}).get('name') or '').split(' ') or [''])[0][:30] or 'they'
+    if not (read_first([QUIZ_REVS]) or {}).get('revelations'):
+        write_private([QUIZ_REVS], {'revelations': [dict(r, proof=[]) for r in quiz_report_revelations()], 'at': int(time.time())})
+    revs_ = {r['id']: r for r in ((read_first([QUIZ_REVS]) or {}).get('revelations') or []) if isinstance(r, dict) and r.get('id')}
+    xs = [dict(x) for x in xs]
+    for x in xs:
+        r_ = revs_.get(str(x.get('revelation') or ''))
+        if r_:
+            x.setdefault('reveals', r_['finding'])
+            x.setdefault('about', r_['about'])
+    ex = quiz_expand(xs, first_)
+    probs = [p_ for x in ex if isinstance(x, dict) for p_ in (x.pop('_probs', None) or [])]
+    for n, x in enumerate(ex, 1):
+        _, p = _quiz_item(x, n, len(ex))
+        probs += p
+    return {'ok': not probs, 'problems': probs, **({'saved': 'part saved'} if not probs else {})}
+
+
+def quiz_merge():
+    """python3 bin/psyche.py quiz-merge: waits for the findings half, then joins both halves into work/quiz.json."""
+    end = time.time() + PART_STEP
+    while time.time() < end and _load(quiz_half_path('findings')) is None and not os.path.exists(os.path.join(WORK, 'quiz-stop.json')):
+        time.sleep(3)
+    slots, finds = _load(quiz_half_path('slots')), _load(quiz_half_path('findings'))
+    if slots is None:
+        return {'ok': False, 'problems': ['No work/quiz-slots.json yet: write the slots first.']}
+    if finds is None:
+        try:
+            waited = time.time() - os.path.getmtime(QUIZ_TASK)
+        except OSError:
+            waited = PART_WAIT
+        if waited < PART_WAIT and not os.path.exists(os.path.join(WORK, 'quiz-stop.json')):
+            return {'ok': False, 'waiting': ['findings']}
+        return {'ok': False, 'problems': ['The findings half never came: write 4 to 6 findings questions into work/quiz.json yourself, to the guide, then quiz-save.']}
+    qs = list(slots.get('questions') or []) + list(finds.get('questions') or [])
+    with open(os.path.join(WORK, 'quiz.json'), 'w', encoding='utf-8') as f:
+        json.dump({'questions': qs}, f, ensure_ascii=False, indent=1)
+    return {'ok': True, 'merged': len(qs)}
 
 
 def quiz_save(raw):

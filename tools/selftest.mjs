@@ -2127,12 +2127,16 @@ m.saved({'ok': True})`, pathx.join(dir, 'bin', 'psyche.py')], { env: { ...proces
       // Release 198: a real read cites each moment three times at most; the site's mock repeats one line, so each gets a number.
       const distinctEvidence = (v, key = '', n = { i: 0 }) => Array.isArray(v) ? v.map(x => typeof x === 'string' && /evidence|derivedfrom|basedon/i.test(key) ? x + ' ' + (++n.i) : distinctEvidence(x, key, n))
         : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, distinctEvidence(x, k, n)])) : v;
+      // Release 270: the mock repeats its placeholder sentences in every field, which the phrase check now holds; each long one is made its own.
+      const distinctProse = (v, key = '', n = { i: 0 }) => Array.isArray(v) ? v.map(x => distinctProse(x, key, n))
+        : typeof v === 'string' ? (v.split(' ').length >= 4 && !/evidence|derivedfrom|basedon/i.test(key) ? ((t) => v.split(' ').map((w, i) => i % 3 === 2 ? w + ' zq' + t + String.fromCharCode(97 + i % 26) : w).join(' '))((++n.i).toString(26).replace(/[0-9]/g, d => 'abcdefghij'[d])) : v)
+        : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, distinctProse(x, k, n)])) : v;
       // A bare answer file: check-answer says how to publish it, and publish takes it with --name.
       // A whole read (the site's mock, from the report-view fixture), since publishing now checks it here (README "The report stays in Muse").
       // The mock read, with what a real one needs to pass (README "A thin report, caught"): a roast of two paragraphs, and pattern names that share no word.
       fsx.writeFileSync(pathx.join(dir, 'answer.json'), JSON.stringify(((a) => Object.assign(a, { confidence: Object.assign({}, a.confidence, { score: 72, level: 'moderate' }),
         bonus: Object.assign({}, a.bonus, { harsh: 'You have planned the same three trips every spring for four years, posted the itinerary each time, and taken one of them. The folder of saved routes is not a plan, it is a museum of plans.\n\nAnd every invite you send ends with "no pressure", which is how someone sounds when they would rather organise the whole thing than risk asking for help with any of it.' }),
-        patterns: a.patterns.map((p, i) => Object.assign({}, p, { name: ['The steady organiser', 'The quiet mentor', 'The careful planner'][i] || p.name })) }))(distinctEvidence(JSON.parse(fsx.readFileSync(new URL('./fixtures/report-view.json', import.meta.url), 'utf8'))[1].answer))));
+        patterns: a.patterns.map((p, i) => Object.assign({}, p, { name: ['The steady organiser', 'The quiet mentor', 'The careful planner'][i] || p.name })) }))(distinctProse(distinctEvidence(JSON.parse(fsx.readFileSync(new URL('./fixtures/report-view.json', import.meta.url), 'utf8'))[1].answer)))));
       skillState.bareCheck = await run('check-answer', '@' + pathx.join(dir, 'answer.json'));
       skillState.bare = await run('call', 'publish_psyche', '@' + pathx.join(dir, 'answer.json'), '--name', 'Mei Tan');
       skillState.tagKept = JSON.parse(fsx.readFileSync(pathx.join(keep, 'file-tag.json'), 'utf8'));
@@ -3082,16 +3086,48 @@ m.REPORT = d + '/r.json'; m.REPORT_KEPT = d + '/k.json'
 long_ = lambda h: {'name': h, 'line': 'You keep the same friends close for years by organising the next dinner, trip and game, which gives you a steady circle and costs you time.'}
 json.dump({'name': 'Mei Tan', 'report': {'patterns': [long_('The loyal convenor'), long_('The careful planner'), long_('The quiet mentor')], 'values': [{'value': 'Kindness to animals', 'detail': 'You look out for dogs wherever you go, and you want to give time to a shelter, not just money, every single year.'}]}}, open(m.REPORT, 'w'))
 out.append([len(r_['finding']) <= 120 for r_ in m.quiz_report_revelations()])
+rep_ = lambda n: {'s%d' % k: 'Here you admit you struggle to get to the office on time.' for k in range(n)}
+out.append([len(m.phrase_problems(rep_(5))), len(m.phrase_problems(rep_(4))), (m.phrase_problems(rep_(5)) or [''])[0][:60]])
+hk = {'a': 'Your April 2023 note of thanks to the people who carried you in Hong Kong', 'b': 'and your April 2022 thanks to the people who stayed with you in Hong Kong',
+      'c': 'Your May 2021 trip to Hong Kong with family', 'd': 'Your April 2024 run with a friend'}
+out.append([m.date_problems(hk), m.date_problems({'a': hk['a'], 'c': hk['c']}), m.date_problems({'a': 'Your April 2023 run', 'b': 'Your April 2022 run'})])
+m.QUIZ_TASK = m.WORK + '/quiz-task.json'; open(m.QUIZ_TASK, 'w').write('{}')
+json.dump({'questions': [{'slot': 'top'}, {'kind': 'niche'}]}, open(m.quiz_half_path('slots'), 'w'))
+json.dump({'questions': [{'kind': 'niche'}] * 3 + [{'slot': 'year'}]}, open(m.quiz_half_path('findings'), 'w'))
+hs = [m.quiz_half_check('slots')['problems'], m.quiz_half_check('findings')['problems'], m.quiz_half_check('other')['ok']]
+os.remove(m.quiz_half_path('findings')); m.PART_WAIT = 1000; hs.append(m.quiz_merge()); m.PART_WAIT = 0
+json.dump({'questions': [{'kind': 'niche', 'q': 'f'}]}, open(m.quiz_half_path('findings'), 'w')); hs.append([m.quiz_merge(), [q_.get('slot') or q_.get('kind') for q_ in json.load(open(m.WORK + '/quiz.json'))['questions']]])
+mm_was = m.quiz_mentions; m.quiz_mentions = lambda top=25: [('down', 8), ('beer', 7), ('cave', 7), ('find', 5), ('night', 6), ('beer tent', 5), ('real', 4)]
+hs.append(m.quiz_topics(10)); m.quiz_mentions = mm_was
+out.append(hs)
+open(m.DIGEST, 'w').write('# Psyche digest\\nlikes: median 6 a post (6 with counts) · most liked: 2019-06-27 79, 2019-07-07 75, 2013-02-10 6\\nstood out for their year: 2012-12-13 5 (1.7× 2012\\'s median)\\n## Posts and stories\\n')
+out.append([m.landed_problems({'a': 'Your June 2019 tribute to a school friend'}), m.landed_problems({'a': 'Nothing dated here'})])
+cap = {'relationship': {'x': 'It lands harder than you mean it to. you joked about it. See e.g. this.'}}
+posts_ = ['Boomers debating their golf swing', 'now a national golfer', 'Best pizza in town', 'Booking flights again', 'booked flights to Japan', 'Hiking up the trail']
+rep2 = {'interests': [{'name': 'Travel and food'}], 'values': [{'value': 'Showing up for your own people'}]}
+out.append([m.quiz_true_of_them(o_, posts_, rep2) for o_ in ('Cricket, golf and sailing', 'Trying new restaurants and food', 'Booking flights for weekend trips', 'Knitting and pottery', 'He plans surprise parties for everyone', 'He sends a group card every holiday')])
+out.append([m.fix_mechanical(cap), cap['relationship']['x'], m.MESSAGE_CHOICES.get('Include my messages'), 'bonus' in m.REPORT_PARTS['traits'] and 'confidence' in m.REPORT_PARTS['traits'] and 'bonus' not in m.part_fields('core')])
 print(json.dumps(out))`, new URL('../skill/bin/psyche.py', import.meta.url).pathname]).toString());
       const md = require('../lib/skill.js').skillMd();
       const at = h => Buffer.byteLength(md.slice(0, md.indexOf(h)));
-      check('three helpers at once (release 269, README "Three helpers at once"): core, traits and connect cover the schema between them, nothing tied to the patterns outside the core, the card and wellness split by field; a part holds only its own fields; parts wait for this read\'s digest, or stop; merge-parts joins them field by field and names a part that never came; confidence, a lean\'s strength and a moment cited over three times are fixed, not sent back; SKILL.md\'s three briefs sit past the install read; a quiz finding over 120 characters is shortened, never dropped',
+      check('three helpers at once (release 269, README "Three helpers at once"): core, traits and connect cover the schema between them, nothing tied to the patterns outside the core, the card and wellness split by field; a part holds only its own fields; parts wait for this read\'s digest, or stop; merge-parts joins them field by field and names a part that never came; confidence, a lean\'s strength and a moment cited over three times are fixed, not sent back; SKILL.md\'s three briefs sit past the install read; a quiz finding over 120 characters is shortened, never dropped; release 270: a phrase in more than four places and one moment with two years are problems, a sentence starting in lower case is fixed, the roast and confidence are the traits part\'s, and "Include my messages" is the include tap; release 270: a quiz wrong option whose key word is in two of their posts or their report\'s interests and values is refused, the quiz in two halves (slots, findings) each checked alone and joined, and the top topics without words that are never a topic',
         got[0] === false && got[1] === true && got[2] === true && got[3] === true && JSON.stringify(got[4]) === '["suggestions"]' &&
           got[5].some(p => /card in work\/part-connect\.json has headline, which another part writes/.test(p)) && got[5].some(p => /needs lifeTrajectory/.test(p)) && got[5].some(p => /has bonus, which another part writes/.test(p)) &&
           got[6].ready === false && got[7][0] === false && /^These parts never came: write mbti, bigFive/.test(got[7][1]) &&
           JSON.stringify(got[7][2]) === '{"headline":"At their best","relationshipStrengths":[],"relationshipWeaknesses":[],"conflictStyle":"x"}' && JSON.stringify(got[7][3]) === '["outlook","suggestions"]' && got[8] === true &&
           got[9][0] === true && got[9][1] === 'high' && got[9][2] === 'slight' && got[9][3] === 3 && JSON.stringify(got[9][4]) === '["confidence.score","evidence","mbti.letters[0].strength"]' &&
           JSON.stringify(got[10]) === '[true,true,true,true]' &&
+          got[11][0] === 1 && got[11][1] === 0 && /^"admit you struggle to…" is in 5 places|^"you admit you struggle…" is in 5 places|^"here you admit you…" is in 5 places/.test(got[11][2]) &&
+          got[12][0].length === 1 && /^one moment, two years: a says Apr 2023 and b says Apr 2022, both about hong kong/.test(got[12][0][0]) && got[12][1].length === 0 && got[12][2].length === 0 &&
+          JSON.stringify(got[14][0]) === '[]' && got[14][1].length === 1 && /^their most liked post \(June 2019, 79 likes against a median of 6\) isn't in the read/.test(got[14][1][0]) &&
+          /Use their most liked post, and any that stood out for its year/.test(md) &&
+          JSON.stringify(got[15]) === '[["golf","2 of their posts"],["food","their report"],["flight","2 of their posts"],null,null,null]' &&
+          got[13][0].some(p => /question 2 of work\/quiz-slots\.json: this half has only top, saves, year, caption, place/.test(p)) && got[13][0].some(p => /has 3 to 5 questions, not 2/.test(p)) &&
+          got[13][1].some(p => /question 4 of work\/quiz-findings\.json: this half has only niche, fake, never, free/.test(p)) && got[13][2] === false &&
+          JSON.stringify(got[13][3]) === '{"ok":false,"waiting":["findings"]}' && JSON.stringify(got[13][4]) === '[{"ok":true,"merged":3},["top","niche","niche"]]' &&
+          JSON.stringify(got[13][5]) === '[["beer",7],["cave",7],["beer tent",5]]' &&
+          JSON.stringify(got[16]) === '[["relationship.x"],"It lands harder than you mean it to. You joked about it. See e.g. this.","include",true]' &&
+          /never another form of the same habit a close friend would also call them/.test(require('../lib/quizguide.js').spec) && require('../lib/quizguide.js').spec.length < 10000 &&
           /start three helpers at once, with the three briefs under THREE HELPERS at the end/.test(md) && at('THREE HELPERS (') > 52 * 1024 && at('0. Before reading anything') < 46 * 1024 &&
           /python3 bin\/psyche\.py wait-for digest/.test(md) && /python3 bin\/psyche\.py merge-parts/.test(md) && /part-check traits/.test(md) && /part-check connect/.test(md) && /check-answer @answer\.json --fix/.test(md),
         JSON.stringify(got).slice(0, 900));
