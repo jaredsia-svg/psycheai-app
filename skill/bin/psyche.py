@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 271
+RELEASE = 272
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -5671,13 +5671,23 @@ def evidence_problems(data):
 # suggestions, the card and summary sum it all up) stays with the core helper, so nothing has to wait for anything.
 # A shared object is split by field: the connect part writes the card's relationship lines and conflict style, and the
 # wellbeing areas; the core part the rest of the card and wellness.suggestions, which join the plan.
+# Release 272 (README "Four helpers, the patterns first"): the core helper wrote about 40% and was always last. It now
+# writes the three patterns first (work/part-patterns.json, a minute in), which a fourth helper, growth, waits for and
+# writes career, careerAssessment, development and the plan from, while the core helper writes the character, summary,
+# card, regret, roast and confidence. The roast and confidence come back to the core, which has room now.
 REPORT_PARTS = {
-    'traits': {'mbti': None, 'bigFive': None, 'motivators': None, 'topMotivators': None, 'values': None, 'beliefs': None, 'interests': None,
-               'bonus': None, 'confidence': None},      # release 270: the roast and confidence too, which tie to no pattern
+    'patterns': {'patterns': None},
+    'traits': {'mbti': None, 'bigFive': None, 'motivators': None, 'topMotivators': None, 'values': None, 'beliefs': None, 'interests': None},
     'connect': {'relationship': None, 'attachment': None, 'idealPartner': None,
                 'card': ('relationshipStrengths', 'relationshipWeaknesses', 'conflictStyle'),
                 'wellness': ('lifeTrajectory', 'outlook', 'socialConnection', 'cognitiveLoad', 'meaning', 'rhythmAndActivity', 'overall')},
+    'growth': {'career': None, 'careerAssessment': None, 'development': None,
+               'card': ('careerStrengths', 'careerWeaknesses', 'workStyle'), 'wellness': ('suggestions',)},
 }
+# Release 272 (README "Counts written by code"): fields that are counts in words, written at the merge from the digest,
+# so no helper writes them and they always agree with it.
+CODE_FIELDS = {'card': ('rhythm',), 'confidence': ('basedOn',)}
+MERGED_BY_CORE = ('patterns',)      # a part the core helper writes, never one it waits for at the merge
 PART_WAIT, PART_STEP = 900, 100      # seconds the parts are waited for in all, and in one call (a command may be cut off)
 READ_STARTED = os.path.join(WORK, 'read-started.json')
 
@@ -5705,13 +5715,15 @@ def part_fields(name):
     req = (((pinned_guide() or {}).get('read') or {}).get('schema') or {}).get('required') or []
     out = {}
     for f in req:
-        given = [v for p_ in REPORT_PARTS.values() for k, v in p_.items() if k == f]
+        given = [v for p_ in list(REPORT_PARTS.values()) + [CODE_FIELDS] for k, v in p_.items() if k == f]
         if not given:
             out[f] = None
         elif all(v is not None for v in given):      # split by field: the core part writes the rest of it
             sub = (((pinned_guide() or {}).get('read') or {}).get('schema') or {}).get('properties', {}).get(f, {}).get('required') or []
             taken = {x for v in given for x in v}
-            out[f] = tuple(x for x in sub if x not in taken)
+            left = tuple(x for x in sub if x not in taken)
+            if left:
+                out[f] = left
     return out
 
 
@@ -5745,7 +5757,7 @@ def join_parts(parts):
 def part_check(name):
     """python3 bin/psyche.py part-check core|traits|connect: one part, checked for its own fields only."""
     if name not in ('core',) + tuple(REPORT_PARTS):
-        return {'ok': False, 'problems': ['part-check takes core, traits or connect.']}
+        return {'ok': False, 'problems': ['part-check takes core, patterns, traits, connect or growth.']}
     got = _load(part_path(name))
     if got is None:
         return {'ok': False, 'problems': ['No valid JSON object at work/part-%s.json yet.' % name]}
@@ -5778,7 +5790,8 @@ def part_check(name):
 
 
 def wait_for(what):
-    """python3 bin/psyche.py wait-for digest: returns once this read's collect has built the digest, or says to stop."""
+    """python3 bin/psyche.py wait-for digest|patterns: returns once this read's collect has built the digest (or the core
+    helper's patterns have passed their check), or says to stop."""
     if not SPEED['parts']:      # switched off: the core helper writes every field itself, from merge-parts' list
         write_private([os.path.join(WORK, 'parts-stop.json')], {'stop': True})
         return {'stop': True, 'result': 'Nothing to write: the core helper writes the whole read.'}
@@ -5792,6 +5805,11 @@ def wait_for(what):
             ready = os.path.getmtime(LAST_COLLECT) >= started and os.path.getmtime(DIGEST) >= started
         except OSError:
             ready = False
+        if what == 'patterns':      # release 272: the growth helper waits for the patterns the core helper writes first
+            if part_passed('patterns'):
+                return {'ready': True}
+            time.sleep(3)
+            continue
         if ready:
             own, _ = evidence_size()
             if own < MIN_OWN_WRITING:
@@ -5812,7 +5830,9 @@ def merge_parts():
         return {'ok': False, 'waiting': [n_ for n_ in REPORT_PARTS if not part_passed(n_)]}
     missing = [f for n_ in REPORT_PARTS if _load(part_path(n_)) is None for f in REPORT_PARTS[n_]]
     answer = join_parts({n_: _load(part_path(n_)) for n_ in ('core',) + tuple(REPORT_PARTS)})
-    fixed = fix_mechanical(answer)
+    for f_, subs in CODE_FIELDS.items():      # the merge writes these; a helper that wrote one anyway is overruled
+        answer.setdefault(f_, {})
+    fixed = code_fields(answer) + fix_mechanical(answer)
     with open(os.path.join(HERE, 'answer.json'), 'w', encoding='utf-8') as f:
         json.dump(answer, f, ensure_ascii=False, indent=1)
     out = answer_check({'answer': answer, 'name': 'x'})
@@ -5821,12 +5841,81 @@ def merge_parts():
     return dict(out, **({'fixed': fixed} if fixed else {}))
 
 
+DAY_FULL = {'Mon': 'Mondays', 'Tue': 'Tuesdays', 'Wed': 'Wednesdays', 'Thu': 'Thursdays', 'Fri': 'Fridays', 'Sat': 'Saturdays', 'Sun': 'Sundays'}
+
+
+def code_fields(answer):
+    """Release 272 (README "Counts written by code"): the card's rhythm, confidence.basedOn and the rhythm area's numbers,
+    written here from the digest, exactly, so no helper writes counts in words. Returns the fields it wrote."""
+    wrote = []
+    try:
+        got = check_digest()
+    except Exception:
+        got = {}
+    rh = got.get('rhythm') if isinstance(got.get('rhythm'), dict) else None
+    if rh:
+        shares = dict(re.findall(r'([a-z ]+) \([\d-]+\) (\d+)%', rh.get('hours') or ''))
+        top = max(shares, key=lambda k: int(shares[k])) if shares else ''
+        who = {'late night': 'Night owl', 'morning': 'Morning person', 'afternoon': 'Afternoon person', 'evening': 'Evening person'}.get(top.strip(), '')
+        peak = re.match(r'(\d\d):00 to (\d\d):00', rh.get('peak') or '')
+        hour = lambda h: '12am' if h == 0 else '12pm' if h == 12 else '%d%s' % (h % 12, 'am' if h < 12 else 'pm')
+        line = ', '.join(x for x in (who, 'peak %s-%s' % (hour(int(peak.group(1))), hour(int(peak.group(2)))) if peak else '', DAY_FULL.get(rh.get('busiest day'), '')) if x)
+        if isinstance(answer.get('card'), dict) and line:
+            answer['card']['rhythm'] = line[:47]
+            wrote.append('card.rhythm')
+        n = re.match(r'(\d+)', rh.get('of') or '')
+        stat = ['%s timed lines: %s, peak %s' % (n.group(1) if n else 'Their', ', '.join('%s %s%%' % (k.strip(), v) for k, v in sorted(shares.items(), key=lambda kv: -int(kv[1]))[:2] if int(v)), rh.get('peak')),
+                'Busiest day %s, weekend share %s' % (DAY_FULL.get(rh.get('busiest day'), rh.get('busiest day')), rh.get('weekend'))]
+        area = (answer.get('wellness') or {}).get('rhythmAndActivity') if isinstance(answer.get('wellness'), dict) else None
+        if isinstance(area, dict):
+            own = [e for e in (area.get('evidence') or []) if isinstance(e, str) and not re.search(r'timed lines|weekend share|busiest day', e, re.I)]
+            area['evidence'] = stat + own[:1]
+            wrote.append('wellness.rhythmAndActivity.evidence')
+    head = ''
+    if os.path.exists(DIGEST):
+        with open(DIGEST, encoding='utf-8') as f:
+            head = next((l for l in f.read().splitlines()[:6] if l.startswith('counts: ')), '')
+    parts_ = [x.strip() for x in head[len('counts: '):].split(' · ')] if head else []
+    pick = lambda rx: next((x for x in parts_ if re.search(rx, x)), '')
+    based = [x for x in (', '.join(y for y in (pick(r'posts and stories$'), pick(r'with words$')) if y), pick(r'own messages read'), pick(r'^\d[\d,]* comments$'),
+                         ('%s for rhythm' % rh['of'].split(' read')[0]) if rh else '') if x]
+    if isinstance(answer.get('confidence'), dict) and based:
+        answer['confidence']['basedOn'] = based[:4]
+        wrote.append('confidence.basedOn')
+    return wrote
+
+
+def trim_to_schema(answer):
+    """Release 272: a list longer than the pinned format allows (three pieces of evidence, three needs, two warnings) keeps
+    its first items, strongest first as the format asks; returns what it trimmed."""
+    schema = ((pinned_guide() or {}).get('read') or {}).get('schema') or {}
+    defs, out = schema.get('$defs') or {}, []
+
+    def walk(v, node, at):
+        while isinstance(node, dict) and '$ref' in node:
+            node = defs.get(node['$ref'].split('/')[-1], {})
+        if not isinstance(node, dict):
+            return
+        if isinstance(v, dict):
+            for k, x in v.items():
+                walk(x, (node.get('properties') or {}).get(k, {}), at + '.' + k if at else k)
+        elif isinstance(v, list):
+            most = node.get('maxItems')
+            if isinstance(most, int) and len(v) > most:
+                del v[most:]
+                out.append(at)
+            for x in v:
+                walk(x, node.get('items') or {}, at)
+    walk(answer, schema, '')
+    return out
+
+
 def fix_mechanical(answer):
     """Release 269 (README "Fewer rounds of fixes"): what a check would only send back to be retyped, fixed here: a
     confidence over its ceiling or a level that doesn't match its score, a letter that calls itself a lean but isn't
     marked slight, and one moment, identical each time, cited more than three times (the extras dropped from lists
     that keep two or more). Returns what was fixed, by field, so nothing changes unseen."""
-    fixed = []
+    fixed = trim_to_schema(answer) if isinstance(answer, dict) else []
     conf = answer.get('confidence') if isinstance(answer.get('confidence'), dict) else None
     if conf and isinstance(conf.get('score'), (int, float)):
         head = ''

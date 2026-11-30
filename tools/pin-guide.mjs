@@ -21,8 +21,36 @@ const deep = museimport.guide('read', 'deep');
 const sync = museimport.guide('sync');
 if (!deep.spec.startsWith(read.spec)) throw new Error('The deep guide no longer extends the read guide');
 const musepdf = require(path.join(repo, 'lib', 'musepdf.js'));
+// Release 272 (README "A shorter report, for Muse"): Muse's report is written by helpers against the clock, so its copy of
+// the format asks for less where less reads as well: three pieces of evidence at most, a steady wellbeing area in a line,
+// three needs and two warnings in a partner, one other work strength and two kinds of draining work, and a regret of two
+// short paragraphs. psycheai.io's own reads keep the full format: only the pinned copy changes.
+const trimmed = (() => {
+  const schema = JSON.parse(JSON.stringify(read.schema));
+  const P = schema.properties, D = schema.$defs;
+  const say = (node, from, to) => { if (!node.description.includes(from)) throw new Error('trim: "' + from + '" is gone from ' + node.description.slice(0, 60)); node.description = node.description.replace(from, to); };
+  const most = (node, n) => { node.maxItems = n; if (node.minItems > n) node.minItems = n; };
+  say(P.patterns.items.properties.evidence, 'Two to four moments', 'Two or three moments'); most(P.patterns.items.properties.evidence, 3);
+  say(P.mbti.properties.letters.items.properties.evidence, 'Three or four of', 'Three of'); most(P.mbti.properties.letters.items.properties.evidence, 3);
+  say(P.attachment.properties.derivedFrom, 'Two to four specific signals', 'Two or three specific signals'); most(P.attachment.properties.derivedFrom, 3);
+  say(P.careerAssessment.properties.edge.properties.evidence, 'Two to four specific things', 'Two or three specific things'); most(P.careerAssessment.properties.edge.properties.evidence, 3);
+  say(D.wellnessDimension.properties.evidence, 'Two to four specific things', 'For a steady one, one; otherwise two or three specific things'); most(D.wellnessDimension.properties.evidence, 3);
+  say(D.wellnessDimension.properties.reading, 'Two or three sentences on', 'For a steady one, one sentence; otherwise two or three sentences on');
+  say(P.wellness.properties.overall, 'Two or three sentences drawing', 'Two sentences drawing');
+  say(P.idealPartner.properties.needs, 'Three to five concrete things', 'Three concrete things'); most(P.idealPartner.properties.needs, 3);
+  say(P.idealPartner.properties.carefulOf, 'Two to four honest warnings', 'Two honest warnings'); most(P.idealPartner.properties.carefulOf, 2);
+  say(P.career.properties.strengths, 'One or two work strengths', 'One work strength'); most(P.career.properties.strengths, 1);
+  say(P.careerAssessment.properties.fit.properties.draining, 'Two or three kinds of work', 'Two kinds of work'); most(P.careerAssessment.properties.fit.properties.draining, 2);
+  say(P.regret, 'Two or three short paragraphs', 'Two short paragraphs');
+  let spec = read.spec;
+  for (const [from, to] of [['`needs`: three to five requirements', '`needs`: three requirements'], ['`carefulOf`: two to four partner types', '`carefulOf`: two partner types']]) {
+    if (!spec.includes(from)) throw new Error('trim: "' + from + '" is gone from the read spec');
+    spec = spec.replace(from, to);
+  }
+  return { spec, rubric: read.rubric, schema };
+})();
 const pinned = {
-  read: { spec: read.spec, rubric: read.rubric, schema: read.schema },
+  read: trimmed,
   deepSpec: deep.spec.slice(read.spec.length),
   sync: { spec: sync.spec, brief: sync.brief, schema: sync.schema },
   // The quiz's guide is this repo's own (lib/quizguide.js, README "The quiz"): psycheai.io has no quiz.
