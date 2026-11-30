@@ -46,13 +46,21 @@ const trimmed = (() => {
   say(P.career.properties.strengths, 'One or two work strengths', 'One work strength'); most(P.career.properties.strengths, 1);
   say(P.careerAssessment.properties.fit.properties.draining, 'Two or three kinds of work', 'Two kinds of work'); most(P.careerAssessment.properties.fit.properties.draining, 2);
   say(P.regret, 'Two or three short paragraphs', 'Two short paragraphs');
+  // Release 275, agreed with Jared: the card keeps only its headline. Muse's card is drawn from the rest of the read and
+  // shows none of its other lines (career, relationship, conflict, energy, rhythm); psycheai.io's card still does.
+  for (const k of Object.keys(P.card.properties)) if (k !== 'headline') delete P.card.properties[k];
+  if (!P.card.properties.headline) throw new Error('trim: card.headline is gone');
+  P.card.required = ['headline'];
+  // Release 275, agreed with Jared: one early sign per area to develop, not two (growth, the last part, writes less).
+  say(P.development.properties.develop.items.properties.earlySigns, 'Two observable behaviours', 'One observable behaviour'); most(P.development.properties.develop.items.properties.earlySigns, 1);
   let spec = read.spec;
   for (const [from, to] of [
     ['`needs`: three to five requirements that follow from their attachment, love languages and relationship strengths and weaknesses, each with its evidence, not pleasant adjectives. `carefulOf`: two to four partner types or dynamics that would predictably go wrong for this person, and what that would look like, not universal red flags. The test: if a line would fit a stranger with a different attachment style, it has not used the read. `summary`: the honest verdict in two or three sentences, not a recap.',
      '`summary`: one short paragraph, three or four sentences: what they need in a partner, from their attachment, love languages and relationship strengths and weaknesses, and the kind of partner or dynamic that would predictably go wrong for them, not universal red flags. The test: if a sentence would fit a stranger with a different attachment style, it has not used the read.'],
     // Release 273 (README "Four helpers, nothing waiting"): five places for a moment, agreed with Jared (four writers can't see each other's).
     ['at most three times in the whole read', 'at most five times in the whole read'], ['**A moment cited three times at most**', '**A moment cited five times at most**'],
-    ['two or three short paragraphs, kind and candid', 'two short paragraphs, kind and candid']]) {
+    ['two or three short paragraphs, kind and candid', 'two short paragraphs, kind and candid'],
+    ['`earlySigns`, two behaviours someone could notice early', '`earlySigns`, one behaviour someone could notice early']]) {
     if (!spec.includes(from)) throw new Error('trim: "' + from + '" is gone from the read spec');
     spec = spec.replace(from, to);
   }

@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 274
+RELEASE = 275
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -3417,7 +3417,7 @@ SPEED = {
     'parts': True,          # the report by three helpers at once (core, traits, connect); off, the core one writes it all
     'leanQuiz': True,       # the quiz's task file carries their posts and highlights and fewer stories
     'quizHalves': True,     # release 270: the quiz by two helpers at once (slots, findings); twin QUIZ_PARTS in lib/skill.js
-    'quizAhead': True,      # release 274: the quiz written right after their Psyche, saved on the tap; twin QUIZ_AHEAD in lib/skill.js
+    'quizAhead': False,     # release 274, off in 275 (asked by Jared): the quiz written right after their Psyche; twin QUIZ_AHEAD in lib/skill.js
 }
 COLLECT_WORKERS = 5 if SPEED['fiveAtOnce'] else 3      # conversations read at once (README "Three at a time")
 COLLECT_THREADS = CONVO_TOP + CONVO_SPARE   # their busiest contacts read, as the site's 10 and 5 spares
@@ -4756,6 +4756,17 @@ def holding_problems(data):
 NUMBER_WORDS = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split()
 
 
+# Release 275 (README "The guide's cautions stay in the guide"): the 22:46 read's rhythm area ended "Your posting times are
+# when you reached for your phone, never a sleep record, and silence in the digest is not a finding": the spec's caution to
+# the writer, copied into the report. They never see a digest, and a caution about the method isn't a finding about them.
+GUIDE_ECHO = re.compile(r'\bsleep record\b|\bis not a finding\b|\bnever a health assessment\b|\bsilence in the digest\b', re.I)
+
+
+def echo_problems(answer):
+    return ['%s says "%s", the guide\'s own caution to the writer, not something about them: take that sentence out' % (at, GUIDE_ECHO.search(text).group(0))
+            for at, text in strings_in(answer) if '.ledger' not in at and GUIDE_ECHO.search(text)][:3]
+
+
 def sample_problems(answer):
     """The number of conversations read, cited as if it were a fact about them ("15 conversations running from 2018")."""
     try:
@@ -5693,14 +5704,14 @@ REPORT_PARTS = {
     # two minutes early; the guide's "two that overlap are one" for interests and values needs one writer to see both.
     'traits': {'mbti': None, 'bigFive': None, 'motivators': None, 'topMotivators': None},
     'connect': {'relationship': None, 'attachment': None, 'idealPartner': None,
-                'card': ('relationshipStrengths', 'relationshipWeaknesses', 'conflictStyle'),
                 'wellness': ('lifeTrajectory', 'outlook', 'socialConnection', 'cognitiveLoad', 'meaning', 'rhythmAndActivity', 'overall')},
     'growth': {'patterns': None, 'career': None, 'careerAssessment': None, 'development': None,
-               'card': ('careerStrengths', 'careerWeaknesses', 'workStyle'), 'wellness': ('suggestions',)},
+               'wellness': ('suggestions',)},
+    # Release 275 (README "A card line nobody sees"): the card is the core's headline alone; its other lines were never shown.
 }
 # Release 272 (README "Counts written by code"): fields that are counts in words, written at the merge from the digest,
 # so no helper writes them and they always agree with it.
-CODE_FIELDS = {'card': ('rhythm',), 'confidence': ('basedOn',)}
+CODE_FIELDS = {'confidence': ('basedOn',)}      # release 275: card.rhythm went with the card's other lines
 PART_WAIT, PART_STEP = 900, 100      # seconds the parts are waited for in all, and in one call (a command may be cut off)
 READ_STARTED = os.path.join(WORK, 'read-started.json')
 
@@ -5793,7 +5804,10 @@ def part_check(name):
     code_fields(seen)      # release 274: checked as the merge will have it, so a part that passes here passes there
     own = re.compile(r'^"?(?:answer\.)?(%s)\b' % '|'.join(re.escape(f) for f in fields))      # release 274: "answer.mbti…" is the part's too
     problems += [p_ for p_ in (answer_check({'answer': seen, 'name': 'x'}).get('problems') or [])
-                 if own.match(str(p_)) and not re.search(r'\b(missing|needs)\b', str(p_))]
+                 if (own.match(str(p_)) or str(p_).startswith('one moment, two years:')) and not re.search(r'\b(missing|needs)\b', str(p_))]
+    # Release 275 (README "Caught in the part"): a part holds only its own fields, so one moment given two years inside it
+    # is the part's to fix; both on 22:46's read were (attachment and relationship, development and patterns), and went
+    # back to the core at the merge.
     if not problems:
         with open(part_path(name), 'w', encoding='utf-8') as f:
             json.dump(got, f, ensure_ascii=False, indent=1)
@@ -5869,9 +5883,6 @@ def code_fields(answer):
         peak = re.match(r'(\d\d):00 to (\d\d):00', rh.get('peak') or '')
         hour = lambda h: '12am' if h == 0 else '12pm' if h == 12 else '%d%s' % (h % 12, 'am' if h < 12 else 'pm')
         line = ', '.join(x for x in (who, 'peak %s-%s' % (hour(int(peak.group(1))), hour(int(peak.group(2)))) if peak else '', DAY_FULL.get(rh.get('busiest day'), '')) if x)
-        if isinstance(answer.get('card'), dict) and line:
-            answer['card']['rhythm'] = line[:47]
-            wrote.append('card.rhythm')
         n = re.match(r'(\d+)', rh.get('of') or '')
         stat = ['%s timed lines: %s, peak %s' % (n.group(1) if n else 'Their', ', '.join('%s %s%%' % (k.strip(), v) for k, v in sorted(shares.items(), key=lambda kv: -int(kv[1]))[:2] if int(v)), rh.get('peak')),
                 'Busiest day %s, weekend share %s' % (DAY_FULL.get(rh.get('busiest day'), rh.get('busiest day')), rh.get('weekend'))]
@@ -6249,7 +6260,7 @@ def answer_check(args):
     # What would stop or hold the publish: these are fixed first.
     problems = ['answer is missing the %s section' % k for k in schema.get('required', []) if k not in answer]
     problems += answer_problems(answer) + confidence_problems(answer) + quote_problems(answer)
-    problems += ei_problems(answer) + holding_problems(answer) + edge_problems(answer) + plan_problems(answer) + list_problems(answer) + evidence_problems(answer) + sample_problems(answer) + depth_problems(answer) + reuse_problems(answer) + phrase_problems(answer) + date_problems(answer) + landed_problems(answer)
+    problems += ei_problems(answer) + holding_problems(answer) + edge_problems(answer) + plan_problems(answer) + list_problems(answer) + evidence_problems(answer) + sample_problems(answer) + depth_problems(answer) + reuse_problems(answer) + phrase_problems(answer) + date_problems(answer) + landed_problems(answer) + echo_problems(answer)
     # The format's own words copied in place of a kind of work, as psycheai.io's bundleFrom refused.
     fit = (answer.get('careerAssessment') or {}).get('fit') if isinstance(answer.get('careerAssessment'), dict) else None
     for k in ('suits', 'draining'):
@@ -9370,6 +9381,33 @@ def quiz_report_revelations():
     return out
 
 
+# Release 275 (README "Places and words to steer clear of"): wrong options for the place question, as code hands them over.
+# A wrong place is refused when any of their posts names it, and for someone who travels most places Muse thinks of are in
+# their posts: the 22:46 quiz's place question was sent back five times. These are places none of their posts or their
+# report names, picked here, so the slots helper takes three and is done.
+QUIZ_DECOY_PLACES = '''Reykjavik, Lima, Nairobi, Marrakech, Anchorage, Ushuaia, Tbilisi, Montevideo, Accra, Windhoek, Ulaanbaatar,
+Asuncion, Valletta, Ljubljana, Tallinn, Riga, Vilnius, Sarajevo, Tirana, Chisinau, Yerevan, Baku, Almaty, Tashkent, Bishkek,
+Dushanbe, Muscat, Doha, Manama, Amman, Beirut, Addis Ababa, Kigali, Kampala, Lusaka, Harare, Gaborone, Maputo, Antananarivo,
+Dakar, Bamako, Niamey, Ouagadougou, Libreville, Luanda, Quito, La Paz, Bogota, Caracas, Panama City, San Jose, Managua,
+Tegucigalpa, Guatemala City, Havana, Kingston, Nassau, Port Louis, Victoria, Male, Thimphu, Kathmandu, Dhaka, Colombo,
+Vientiane, Naypyidaw, Dili, Port Moresby, Suva, Apia, Nuku'alofa, Honiara, Port Vila, Noumea, Hobart, Darwin, Perth,
+Christchurch, Queenstown, Winnipeg, Halifax, Calgary, Anchorage, Fairbanks, Boise, Omaha, Tulsa, Albuquerque, Tucson,
+Savannah, Charleston, Nashville, Memphis, Detroit, Cleveland, Pittsburgh, Montreal, Quebec City, Nuuk, Torshavn, Tromso,
+Bergen, Gothenburg, Aarhus, Turku, Tampere, Gdansk, Wroclaw, Brno, Bratislava, Debrecen, Timisoara, Plovdiv, Thessaloniki,
+Izmir, Antalya, Trabzon, Tabriz, Shiraz, Isfahan, Mashhad, Karachi, Lahore, Peshawar, Quetta, Chittagong, Sylhet, Mandalay,
+Luang Prabang, Battambang, Kuching, Kota Kinabalu, Davao, Cebu, Iloilo, Makassar, Manado, Ambon, Jayapura, Kupang'''
+
+
+def quiz_decoys(name, texts, report, n=6):
+    """Places none of their posts and none of their report names, the same for the same account."""
+    caps_ = lambda t: {w_.lower() for w_ in re.findall(r"\b[A-Z][a-zA-Z]+", t)}
+    seen = set().union(*[caps_(t) for t in texts]) if texts else set()
+    seen |= {w_.lower() for w_ in re.findall(r"[A-Za-z]+", json.dumps(report or {}, ensure_ascii=False))}
+    pool = list(dict.fromkeys(x.strip() for x in QUIZ_DECOY_PLACES.replace('\n', ' ').split(',') if x.strip()))
+    ok = [p_ for p_ in pool if not (caps_(p_) & seen)]
+    return sorted(ok, key=lambda p_: hashlib.sha256((str(name) + p_).encode('utf-8')).hexdigest())[:n]
+
+
 def quiz_plan(name):
     """The plan in the task file (release 243): what PsycheAI builds itself, and for each slot Muse fills, the material
     for it, already found and checked: the top terms, dated firsts, short captions of theirs, posts that name a place."""
@@ -9407,8 +9445,12 @@ def quiz_plan(name):
     # Four post slots at most, so with the built numbers question the quiz stays at five straight from their posts: the
     # place stands in only for one that has no material.
     if places and len(slots) < room and pick_(places, 10):
-        slots.append({'slot': 'place', 'choices': pick_(places, 10)})
-    slots.append({'slot': 'findings', 'count': '4 to 6', 'kinds': ['niche', 'fake', 'never', 'free']})
+        decoys_ = quiz_decoys(name, [t for ts in _quiz_posts().values() for t in ts], (read_first([REPORT, REPORT_KEPT]) or {}).get('report'))
+        slots.append(dict({'slot': 'place', 'choices': pick_(places, 10)},
+                          **({'decoys': decoys_, 'how': 'The three wrong options: three of decoys, places none of their posts names.'} if len(decoys_) >= 3 else {})))
+    slots.append({'slot': 'findings', 'count': '4 to 6', 'kinds': ['niche', 'fake', 'never', 'free'],
+                  'wrongOptionsAvoid': quiz_true_words([t for ts in _quiz_posts().values() for t in ts], (read_first([REPORT, REPORT_KEPT]) or {}).get('report')),
+                  'how': 'A wrong option of a niche or free question uses none of wrongOptionsAvoid: each is in their report or in enough of their posts that it may be true of them.'})
     # The last quiz's right answers (release 246, README "A fresh quiz, varied on purpose"), so a fresh one asks about
     # something else without reading old files.
     last = [str(x.get('o')[x.get('a', 0)])[:70] for x in ((read_first([QUIZ_KEPT, QUIZ_KEPT_SPARE]) or {}).get('questions') or [])
@@ -9836,13 +9878,33 @@ def _quiz_word(w):
     return w
 
 
+def _quiz_true_words(t):
+    return {_quiz_word(w_) for w_ in re.findall(r"[a-z]{4,}", str(t).lower())
+            if w_ not in QUIZ_STOP and w_ not in QUIZ_COMMON and w_ not in QUIZ_QWORDS and w_ not in QUIZ_TRUE_PLAIN}
+
+
+def quiz_true_words(texts, report, most=120):
+    """Release 275 (README "Places and words to steer clear of"): the words quiz_true_of_them would call true of them, most
+    posts first: the report's interest and value names, then words in enough of their posts. The findings half gets them, so
+    a wrong option avoids them on its first try (the 22:46 quiz's findings half was sent back three times for them)."""
+    rep_ = report if isinstance(report, dict) else {}
+    names = ' '.join([str(i.get('name', '')) if isinstance(i, dict) else str(i) for i in _ls(rep_.get('interests'))] +
+                     [str(v.get('value', '')) if isinstance(v, dict) else str(v) for v in _ls(rep_.get('values'))])
+    counts = {}
+    for t in texts:
+        for w_ in _quiz_true_words(t):
+            counts[w_] = counts.get(w_, 0) + 1
+    least = max(QUIZ_TRUE_POSTS, len(texts) // 200)
+    posted = [w_ for w_, c in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])) if c >= least]
+    return list(dict.fromkeys(sorted(_quiz_true_words(names)) + posted))[:most]
+
+
 def quiz_true_of_them(option, texts, report, question=''):
     """Release 270 (README "A wrong option that's them too"): the key word of a wrong option that is true of them: in
     QUIZ_TRUE_POSTS or more of their posts ("golf", two posts of a first round), or in the name of one of their report's
     interests or values ("food", from "Travel and food"). None when it is clearly not them. Whole words only, never an
     everyday one (plans, group, takes)."""
-    words = lambda t: {_quiz_word(w_) for w_ in re.findall(r"[a-z]{4,}", t.lower())
-                       if w_ not in QUIZ_STOP and w_ not in QUIZ_COMMON and w_ not in QUIZ_QWORDS and w_ not in QUIZ_TRUE_PLAIN}
+    words = _quiz_true_words
     mine = sorted(words(option) - words(question))      # release 271: a word the question itself uses is its topic, never a giveaway of truth
     if not mine:
         return None

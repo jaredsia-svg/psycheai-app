@@ -3069,7 +3069,7 @@ req = m.pinned_guide()['read']['schema']['required']
 core = m.part_fields('core')
 allf = sorted(set(core) | {f for p_ in m.REPORT_PARTS.values() for f in p_})
 out = [m.part_check('core')['ok'], allf == sorted(req), 'mbti' not in core and 'relationship' not in core and 'patterns' not in core and 'development' not in core and 'essence' in core and 'bonus' in core,
-       'relationshipStrengths' not in core['card'] and 'careerStrengths' not in core['card'] and 'rhythm' not in core['card'] and 'headline' in core['card'] and 'basedOn' not in core['confidence'], core.get('wellness')]
+       core['card'] is None and list(m.pinned_guide()['read']['schema']['properties']['card']['properties']) == ['headline'] and 'basedOn' not in core['confidence'], core.get('wellness')]
 w('connect', {'relationship': {}, 'attachment': {}, 'idealPartner': {}, 'card': {'relationshipStrengths': [], 'relationshipWeaknesses': [], 'conflictStyle': 'x', 'headline': 'h'}, 'wellness': {'outlook': {}}, 'bonus': {}})
 out.append(m.part_check('connect')['problems'])
 json.dump({'at': time.time() + 1000}, open(m.READ_STARTED, 'w')); open(m.DIGEST, 'w').write('# Psyche digest'); open(m.LAST_COLLECT, 'w').write('{}')
@@ -3147,20 +3147,21 @@ print(json.dumps(out))`, new URL('../skill/bin/psyche.py', import.meta.url).path
       const at = h => Buffer.byteLength(md.slice(0, md.indexOf(h)));
       check('three helpers at once (release 269, README "Three helpers at once"): core, traits and connect cover the schema between them, nothing tied to the patterns outside the core, the card and wellness split by field; a part holds only its own fields; parts wait for this read\'s digest, or stop; merge-parts joins them field by field and names a part that never came; confidence, a lean\'s strength and a moment cited over three times are fixed, not sent back; SKILL.md\'s three briefs sit past the install read; a quiz finding over 120 characters is shortened, never dropped; release 270: a phrase in more than four places and one moment with two years are problems, a sentence starting in lower case is fixed, the roast and confidence are the traits part\'s, and "Include my messages" is the include tap; release 270: a quiz wrong option whose key word is in two of their posts or their report\'s interests and values is refused, the quiz in two halves (slots, findings) each checked alone and joined, and the top topics without words that are never a topic',
         got[0] === false && got[1] === true && got[2] === true && got[3] === true && got[4] === null &&
-          got[5].some(p => /card in work\/part-connect\.json has headline, which another part writes/.test(p)) && got[5].some(p => /needs lifeTrajectory/.test(p)) && got[5].some(p => /has bonus, which another part writes/.test(p)) &&
+          got[5].some(p => /work\/part-connect\.json has card, bonus, which another part writes/.test(p)) && got[5].some(p => /needs lifeTrajectory/.test(p)) && got[5].some(p => /bonus, which another part writes/.test(p)) &&
           got[6].ready === false && got[7][0] === false && /^These parts never came: write mbti, bigFive/.test(got[7][1]) &&
-          JSON.stringify(got[7][2]) === '{"headline":"At their best","relationshipStrengths":[],"relationshipWeaknesses":[],"conflictStyle":"x"}' && JSON.stringify(got[7][3]) === '["outlook"]' && got[8] === true &&
+          JSON.stringify(got[7][2]) === '{"headline":"At their best"}' && JSON.stringify(got[7][3]) === '["outlook"]' && got[8] === true &&
           got[9][0] === true && got[9][1] === 'high' && got[9][2] === 'slight' && got[9][3] === 3 && JSON.stringify(got[9][4]) === '["confidence.score","mbti.letters[0].strength","patterns"]' &&
           JSON.stringify(got[10]) === '[true,true,true,true]' &&
           got[11][0] === 1 && got[11][1] === 0 && got[11][3] === 0 && JSON.stringify(got[18].slice(0, 2)) === '[false,false]' && JSON.stringify(got[21][0]) === '[{"post":"2023-05-21","quote":"First cave trek with river crossings"}]' && JSON.stringify(got[21][1]) === '[{"post":"2019-06-27","quote":"Finally an actual team!"}]' &&
           got[21][2] === true && got[21][3] === false && got[21][4] === false && got[21][5] === true && JSON.stringify(got[21][6]) === '[]' && got[21][7] === 1 && JSON.stringify(got[21][8]) === '["top","saves","year","caption","place"]' && JSON.stringify(got[21][9]) === '[{"post":"2019-06-27","quote":"Finally an actual team!"}]' && JSON.stringify(got[21][10]) === '[]' &&
           /if name == 'slots' and not probs:[^]*?needs one question for each slot the plan offers/.test(fsx.readFileSync(new URL('../skill/bin/psyche.py', import.meta.url), 'utf8')) &&
           /'year': 1 if posted and 'year' in planned else 0/.test(fsx.readFileSync(new URL('../skill/bin/psyche.py', import.meta.url), 'utf8')) && JSON.stringify(got[20][0]) === '[]' && got[20][1].reading === 'What you return to over years is consistent: friends and dogs. You visited a lab. It shows.' && got[20][1].evidence.length === 3 && got[20][2].length === 2 &&
-          got[20][3] === 'You say thanks rather than leaving it assumed. You thanked them.' && JSON.stringify(got[19][0]) === '["card.rhythm","wellness.rhythmAndActivity.evidence","confidence.basedOn"]' && /^Evening person, peak 7pm-10pm, /.test(got[19][1]) &&
+          got[20][3] === 'You say thanks rather than leaving it assumed. You thanked them.' && JSON.stringify(got[19][0]) === '["wellness.rhythmAndActivity.evidence","confidence.basedOn"]' && got[19][1] === null &&
           JSON.stringify(got[19][2]) === '["120 posts and stories, 100 with words","300 own messages read","9 comments","60 timed lines for rhythm"]' &&
           /^60 timed lines: evening 100%, peak 19:00 to 22:00$/.test(got[19][3][0]) && /^Busiest day /.test(got[19][3][1]) && got[19][3][2] === 'a run with a friend in May 2025' &&
           JSON.stringify(got[19][4]) === '["career.strengths"]' && JSON.stringify(got[19][5][0]) === '["patterns[4].evidence"]' && JSON.stringify(got[19][5][1]) === '[3,3,3,3,2]' && got[19][5][2] === 0 &&
-          JSON.stringify(got[19][5][3].growth) === '["card","career","careerAssessment","development","patterns","wellness"]' && JSON.stringify(got[19][5][3].core) === '["beliefs","bonus","card","cardHighlights","confidence","essence","interests","regret","summary","values"]' && JSON.stringify(got[19][5][3].traits) === '["bigFive","mbti","motivators","topMotivators"]' && /one JSON object with essence, summary, cardHighlights, interests, values, beliefs, regret/.test(md) && /mbti, bigFive, motivators and topMotivators/.test(md) &&
+          JSON.stringify(got[19][5][3].growth) === '["career","careerAssessment","development","patterns","wellness"]' && JSON.stringify(got[19][5][3].connect) === '["attachment","idealPartner","relationship","wellness"]' &&
+          /E\/I never rests on a close circle, old friends or long threads: that is loyalty, not energy/.test(md) && /A career strength never makes the same point as careerAssessment's edge, and a career weakness never repeats its holdingBack\./.test(md) && /and card \(only its headline\)/.test(md) && JSON.stringify(got[19][5][3].core) === '["beliefs","bonus","card","cardHighlights","confidence","essence","interests","regret","summary","values"]' && JSON.stringify(got[19][5][3].traits) === '["bigFive","mbti","motivators","topMotivators"]' && /one JSON object with essence, summary, cardHighlights, interests, values, beliefs, regret/.test(md) && /mbti, bigFive, motivators and topMotivators/.test(md) &&
           got[19][5][4] === true && got[19][5][5] === true && got[19][5][6] === true && JSON.stringify(got[19][6]) === '["summary"]' && got[19][7] === true && got[19][8] === 3 && /^"admit you struggle to…" is in 5 places|^"you admit you struggle…" is in 5 places|^"here you admit you…" is in 5 places/.test(got[11][2]) &&
           got[12][0].length === 1 && /^one moment, two years: a says Apr 2023 and b says Apr 2022, both about hong kong/.test(got[12][0][0]) && got[12][1].length === 0 && got[12][2].length === 0 &&
           got[14].length === 2 && /^questions 1 of 2 .*options 2 and 4 .* are one idea \("kitten"\)/.test(got[14][0]) && /^questions 1 of 2 .*: "dog" is in the question and only in the answer/.test(got[14][1]) &&
@@ -3178,6 +3179,31 @@ print(json.dumps(out))`, new URL('../skill/bin/psyche.py', import.meta.url).path
         JSON.stringify(got).slice(0, 900));
     }
     {
+      // README "Places and words to steer clear of" (release 275).
+      const got = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location('p', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+texts = ['Golf with dad at the range', 'First round of golf, finally', 'Lake walk in Hobart', 'Another lake swim', 'Off to Lima and Nairobi']
+d1 = m.quiz_decoys('Mei', texts, {'x': 'Reykjavik'}); d2 = m.quiz_decoys('Mei', texts, {'x': 'Reykjavik'})
+src = open(sys.argv[1]).read()
+print(json.dumps([m.quiz_true_words(texts, {'interests': [{'name': 'Travel and food'}]}), len(d1), d1 == d2, [p_ for p_ in d1 if p_ in ('Lima', 'Nairobi', 'Hobart', 'Reykjavik')],
+                  m.quiz_true_of_them('A day of golf', texts, {}), "'wrongOptionsAvoid': quiz_true_words(" in src, "'decoys': decoys_" in src]))`,
+        new URL('../skill/bin/psyche.py', import.meta.url).pathname], { encoding: 'utf8' }));
+      check('places and words to steer clear of (release 275): the place slot carries six wrong places none of their posts or report names, the same for the same account, and the findings half the words quiz_true_of_them would refuse in a wrong option (report interests and values first, then words in enough of their posts)',
+        JSON.stringify(got[0]) === '["food","travel","golf","lake"]' && got[1] === 6 && got[2] === true && got[3].length === 0 && JSON.stringify(got[4]) === '["golf","2 of their posts"]' && got[5] === true && got[6] === true, JSON.stringify(got));
+    }
+    {
+      // README "Caught in the part" and "The guide's cautions stay in the guide" (release 275).
+      const got = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location('p', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+src = open(sys.argv[1]).read()
+print(json.dumps([m.echo_problems({'wellness': {'rhythmAndActivity': {'reading': 'You are an evening person. Your posting times are when you reached for your phone, never a sleep record, and silence in the digest is not a finding.'}}}),
+                  m.echo_problems({'mbti': {'letters': [{'ledger': [{'note': 'never a sleep record'}]}]}, 'regret': 'four years of them in the digest.'}),
+                  "str(p_).startswith('one moment, two years:')) and not re.search" in src, '+ landed_problems(answer) + echo_problems(answer)' in src]))`,
+        new URL('../skill/bin/psyche.py', import.meta.url).pathname], { encoding: 'utf8' }));
+      check('caught in the part, and the guide\'s cautions stay in the guide (release 275): part-check keeps "one moment, two years" (a part holds only its own fields, so both are its own); a report sentence that repeats the guide\'s caution to the writer ("never a sleep record", "is not a finding") is a problem, never in the hidden ledger, and "in the digest" alone is not',
+        got[0].length === 1 && /^answer\.wellness\.rhythmAndActivity\.reading says "sleep record", the guide's own caution/.test(got[0][0]) && got[1].length === 0 && got[2] === true && got[3] === true, JSON.stringify(got));
+    }
+    {
       // README "A quiz written before the tap" (release 274).
       const got = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, json, sys, os, tempfile, time, hashlib
 spec = importlib.util.spec_from_file_location('p', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
@@ -3193,9 +3219,9 @@ r.append(m.quiz_written_ahead()); r.append([os.path.exists(m.QUIZ_PRE), os.path.
 m.write_private([m.QUIZ_PRE], {'report': 'old', 'at': int(time.time())}); r.append(m.quiz_written_ahead())
 src = open(sys.argv[1]).read()
 r.append(['if dry:\\n        return {\\'saved\\': False, \\'ok\\': True, \\'checked\\': len(items)}' in src, "got_ = quiz_save('@' + path_, dry=True)" in src,
-          'is one of the top topics the slots half asks about' in src, m.SPEED['quizAhead'], "argv[0] in ('quiz', 'quiz-ahead')" in src])
+          'is one of the top topics the slots half asks about' in src, not m.SPEED['quizAhead'], "argv[0] in ('quiz', 'quiz-ahead')" in src])
 print(json.dumps(r))`, new URL('../skill/bin/psyche.py', import.meta.url).pathname], { encoding: 'utf8' }));
-      check('a quiz written before the tap (release 274): quiz-ahead writes the quiz right after a new Psyche and keeps it unsaved; a quiz tap saves it at once when it is merged and checked for this Psyche, offers the quiz button again while its helpers still write, and ignores one from another Psyche; used once; quiz-merge runs every check quiz-save does without saving; a finding never takes one of the top topics',
+      check('a quiz written before the tap (release 274, switched off in 275 and kept for a later look): quiz-ahead writes the quiz right after a new Psyche and keeps it unsaved; a quiz tap saves it at once when it is merged and checked for this Psyche, offers the quiz button again while its helpers still write, and ignores one from another Psyche; used once; quiz-merge runs every check quiz-save does without saving; a finding never takes one of the top topics',
         got[0] === null && JSON.stringify(got[1]) === '{"waiting":true}' && got[2].saved === true && JSON.stringify(got[3]) === '[false,false,1]' && got[4] === null &&
           JSON.stringify(got[5]) === '[true,true,true,true,true]', JSON.stringify(got));
     }
@@ -6117,11 +6143,8 @@ print(json.dumps(m.e2e_open(json.loads(sys.argv[3]), m.e2e_key('quiz-answer', sy
   const md = require('../lib/skill.js').skillMd();
   check('SKILL.md says how to make a quiz in one line near the top, inside the install read, with its limit in the same line (nothing from their messages), that the link is a line they copy and PsycheAI sends nothing, and that a friend\'s quiz link is made into their own quiz only on their tap; nothing about the quiz sits past the install read, where a mid-run look into SKILL.md has stopped Muse before (release 219)',
     /\n- \*\*The quiz\*\* \("Pop quiz my friends about me"\)[^\n]*nothing from their messages is quoted or described\.[^\n]*PsycheAI sends nothing itself: they copy the line\./.test(md) &&
-      // Release 274: the one exception, QUIZ AHEAD, inside FOUR HELPERS' first paragraph, which step 3 reads before the run
-      // needs it, so nothing sends Muse back into SKILL.md for it; a quiz tap needs no line of its own.
-      ((q) => Buffer.byteLength(q.slice(0, q.lastIndexOf('quiz'))) < Buffer.byteLength(q.slice(0, q.indexOf('## The guide'))))(md.replace(/ QUIZ AHEAD \(release 274\), for step 4:[^\n]*?the quiz waits for their tap\./, '')) &&
-      /FOUR HELPERS \(step 3's briefs, release 273\)\. The report is written in four parts at once, none waiting on another\. QUIZ AHEAD \(release 274\), for step 4: right after the ready message of a new Psyche[^\n]*nothing is saved or shared until they ask for a quiz/.test(md) &&
-      /Anything else comes after, QUIZ AHEAD first\./.test(md) && !/`waiting`/.test(md) &&
+      // Release 275: the release 274 exception (QUIZ AHEAD) is gone with the quiz written ahead; nothing about the quiz past the install read again.
+      Buffer.byteLength(md.slice(0, md.lastIndexOf('quiz'))) < Buffer.byteLength(md.slice(0, md.indexOf('## The guide'))) && !/QUIZ AHEAD/.test(md) &&
       /quiz-preview <the link>[^\n]*their quiz is made only if they tap it/.test(md) && /quiz-publish '<picks>'/.test(md) && !/\n## The quiz\n/.test(md));
   fsq.rmSync(dir, { recursive: true, force: true });
 }
