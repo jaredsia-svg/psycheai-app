@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 268
+RELEASE = 269
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -3070,7 +3070,8 @@ def scrub(text, names=(), people=True):
     if people:
         text = NAME_RX.sub('[name]', text)
         text = CUE_NAME_RX.sub(lambda m: m.group(1) + '[name]', text)
-    return re.sub(r'\s+', ' ', text).strip()
+    # Release 269: a link a line break or a space had split ("https://" then the rest) is caught once the text is one line.
+    return re.sub(r'https?://\S*|www\.\S*', '[link]', re.sub(r'\s+', ' ', text), flags=re.I).strip()
 
 
 def thin(lines, cap):
@@ -3409,7 +3410,14 @@ IGM_CLI = os.environ.get('PSYCHEAI_IGM_CLI') or '/opt/hatch/bin/instagram-messag
 COLLECT_TYPES = (('POST,REEL', 'post'), ('STORY,HIGHLIGHT', 'story'))
 COLLECT_PAGES = 60          # a list's pages at most
 THREAD_FIRST, THREAD_FIRST_SAFE = 100, 50   # messages a page: 100 asked first, 50 if the tool refuses it (README "Bigger pages")
-COLLECT_WORKERS = 3          # conversations read at once (README "Three at a time")
+# Release 269 (README "Faster, each on its own switch"): each speed-up can be turned off here on its own, and the
+# skill goes back to how it worked before it. 'parts' has a twin in lib/skill.js (PARTS), for SKILL.md's briefs.
+SPEED = {
+    'fiveAtOnce': True,     # collect reads five conversations at once, not three; a refused page is tried once more
+    'parts': True,          # the report by three helpers at once (core, traits, connect); off, the core one writes it all
+    'leanQuiz': True,       # the quiz's task file carries their posts and highlights and fewer stories
+}
+COLLECT_WORKERS = 5 if SPEED['fiveAtOnce'] else 3      # conversations read at once (README "Three at a time")
 COLLECT_THREADS = CONVO_TOP + CONVO_SPARE   # their busiest contacts read, as the site's 10 and 5 spares
 THREAD_PAGES = 8            # a thread's pages at most (20 for the 4 busiest, which the plan wants most from)
 
@@ -3684,6 +3692,7 @@ def tagged_of(page, me_rx=None):
         who = p.get('tagged_users')
         t = local_time(p.get('post_creation_time') or p.get('created_at'), p.get('taken_at') or p.get('timestamp'))
         text = re.sub(r'\s+', ' ', str(p.get('post_caption_text') or caption_of(p))).strip()
+        text = re.sub(r'^\[(?=[^\]]*\d{4})[^\]]{4,40}\]\s*', '', text)      # release 269: a date they put in brackets first
         named = bool(me_rx and me_rx.search(text))
         if t:
             counts.append((t.year, len(who) if isinstance(who, list) and who else None, named))
@@ -3698,7 +3707,7 @@ def tagged_of(page, me_rx=None):
         if TASTE_CTA.search(seen_) or re.search(r'psyche\s*ai', seen_, re.I):
             seen_ = ''
         kept.append({'t': t.strftime('%Y-%m-%d'), 'people': len(who) if isinstance(who, list) else None, 'named': named, 'likes': post_count(p, 'like_count', 'likes_count', 'likes'),
-                     'text': text[:200], 'seen': seen_, 'id': str(p.get('media_id') or p.get('post_id') or '')})
+                     'text': text if len(text) <= 200 else text[:200].rsplit(' ', 1)[0].rstrip(' ,;:') + ' …', 'seen': seen_, 'id': str(p.get('media_id') or p.get('post_id') or '')})
     return read, kept, counts
 
 
@@ -4105,6 +4114,10 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                                         if size['n'] > THREAD_FIRST_SAFE:
                                             size['n'] = THREAD_FIRST_SAFE
                                             note('conversations', '%d messages a page refused (%s), read %d a page' % (first, str(err).split(':')[0], THREAD_FIRST_SAFE))
+                                    continue
+                                if SPEED['fiveAtOnce'] and not st.get('retried'):      # release 269: once more, a moment later
+                                    st['retried'] = True
+                                    time.sleep(2)
                                     continue
                                 st['failed'] = True
                                 with lock:
@@ -5651,6 +5664,196 @@ def evidence_problems(data):
     return out
 
 
+# Release 269 (README "Three helpers at once"): the report in three parts, written at the same time from the digest.
+# Only sections that need nothing from the rest go to the other two: what they're like (traits) and how they connect.
+# Everything tied to the three patterns (development names them, the plan joins development, career and wellbeing
+# suggestions, the card and summary sum it all up) stays with the core helper, so nothing has to wait for anything.
+# A shared object is split by field: the connect part writes the card's relationship lines and conflict style, and the
+# wellbeing areas; the core part the rest of the card and wellness.suggestions, which join the plan.
+REPORT_PARTS = {
+    'traits': {'mbti': None, 'bigFive': None, 'motivators': None, 'topMotivators': None, 'values': None, 'beliefs': None, 'interests': None},
+    'connect': {'relationship': None, 'attachment': None, 'idealPartner': None,
+                'card': ('relationshipStrengths', 'relationshipWeaknesses', 'conflictStyle'),
+                'wellness': ('lifeTrajectory', 'outlook', 'socialConnection', 'cognitiveLoad', 'meaning', 'rhythmAndActivity', 'overall')},
+}
+PART_WAIT, PART_STEP = 900, 100      # seconds the parts are waited for in all, and in one call (a command may be cut off)
+READ_STARTED = os.path.join(WORK, 'read-started.json')
+
+
+def part_path(name):
+    return os.path.join(WORK, 'part-%s.json' % name)
+
+
+def part_fields(name):
+    """{top-level field: None (all of it) or the fields of it this part writes}."""
+    if name in REPORT_PARTS:
+        return REPORT_PARTS[name]
+    req = (((pinned_guide() or {}).get('read') or {}).get('schema') or {}).get('required') or []
+    out = {}
+    for f in req:
+        given = [v for p_ in REPORT_PARTS.values() for k, v in p_.items() if k == f]
+        if not given:
+            out[f] = None
+        elif all(v is not None for v in given):      # split by field: the core part writes the rest of it
+            sub = (((pinned_guide() or {}).get('read') or {}).get('schema') or {}).get('properties', {}).get(f, {}).get('required') or []
+            taken = {x for v in given for x in v}
+            out[f] = tuple(x for x in sub if x not in taken)
+    return out
+
+
+def _load(path):
+    try:
+        with open(path, encoding='utf-8') as f:
+            v = json.load(f)
+        return v if isinstance(v, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def join_parts(parts):
+    """The parts as one answer, from {name: part}: each part's own fields only, a split object (card, wellness) joined
+    field by field, so a stray field in one part never overwrites another's."""
+    answer = {}
+    for name, got in parts.items():
+        own = part_fields(name)
+        for k, v in (got or {}).items():
+            if k not in own:
+                continue
+            if own[k] and isinstance(v, dict):
+                v = {x: y for x, y in v.items() if x in own[k]}
+            if isinstance(v, dict) and isinstance(answer.get(k), dict):
+                answer[k] = dict(answer[k], **v)
+            else:
+                answer[k] = v
+    return answer
+
+
+def part_check(name):
+    """python3 bin/psyche.py part-check core|traits|connect: one part, checked for its own fields only."""
+    if name not in ('core',) + tuple(REPORT_PARTS):
+        return {'ok': False, 'problems': ['part-check takes core, traits or connect.']}
+    got = _load(part_path(name))
+    if got is None:
+        return {'ok': False, 'problems': ['No valid JSON object at work/part-%s.json yet.' % name]}
+    fields, problems = part_fields(name), []
+    for f, sub in fields.items():
+        if f not in got:
+            problems.append('work/part-%s.json needs %s%s' % (name, f, ' (only %s)' % ', '.join(sub) if sub else ''))
+        elif sub and isinstance(got[f], dict):
+            gone = [x for x in sub if x not in got[f]]
+            extra = [x for x in got[f] if x not in sub]
+            if gone:
+                problems.append('%s in work/part-%s.json needs %s' % (f, name, ', '.join(gone)))
+            if extra:
+                problems.append('%s in work/part-%s.json has %s, which another part writes: take it out' % (f, name, ', '.join(extra)))
+    extra = [f for f in got if f not in fields]
+    if extra:
+        problems.append('work/part-%s.json has %s, which another part writes: take it out' % (name, ', '.join(extra)))
+    fix_mechanical(got)
+    own = re.compile(r'^"?(%s)\b' % '|'.join(re.escape(f) for f in fields))
+    problems += [p_ for p_ in (answer_check({'answer': got, 'name': 'x'}).get('problems') or [])
+                 if own.match(str(p_)) and not re.search(r'\b(missing|needs)\b', str(p_))]
+    if not problems:
+        with open(part_path(name), 'w', encoding='utf-8') as f:
+            json.dump(got, f, ensure_ascii=False, indent=1)
+    return {'ok': not problems, 'problems': problems, **({'saved': 'part saved'} if not problems else {})}
+
+
+def wait_for(what):
+    """python3 bin/psyche.py wait-for digest: returns once this read's collect has built the digest, or says to stop."""
+    if not SPEED['parts']:      # switched off: the core helper writes every field itself, from merge-parts' list
+        write_private([os.path.join(WORK, 'parts-stop.json')], {'stop': True})
+        return {'stop': True, 'result': 'Nothing to write: the core helper writes the whole read.'}
+    stop = os.path.join(WORK, 'parts-stop.json')
+    started = (_load(READ_STARTED) or {}).get('at') or 0
+    end = time.time() + PART_STEP
+    while time.time() < end:
+        if os.path.exists(stop):
+            return {'stop': True, 'result': 'Nothing to write: the read stopped before the parts.'}
+        try:
+            ready = os.path.getmtime(LAST_COLLECT) >= started and os.path.getmtime(DIGEST) >= started
+        except OSError:
+            ready = False
+        if ready:
+            own, _ = evidence_size()
+            if own < MIN_OWN_WRITING:
+                return {'stop': True, 'result': 'Nothing to write: too little of their own writing; the core helper says so.'}
+            return {'ready': True}
+        time.sleep(3)
+    return {'ready': False}
+
+
+def merge_parts():
+    """python3 bin/psyche.py merge-parts: waits for the two parts, joins all three into answer.json, fixes what it safely
+    can and checks it."""
+    end = time.time() + PART_STEP
+    while time.time() < end and not all(_load(part_path(n_)) for n_ in REPORT_PARTS):
+        time.sleep(3)
+    started = (_load(READ_STARTED) or {}).get('at') or 0
+    if not all(_load(part_path(n_)) for n_ in REPORT_PARTS) and time.time() - started < PART_WAIT and not os.path.exists(os.path.join(WORK, 'parts-stop.json')):
+        return {'ok': False, 'waiting': [n_ for n_ in REPORT_PARTS if not _load(part_path(n_))]}
+    missing = [f for n_ in REPORT_PARTS if _load(part_path(n_)) is None for f in REPORT_PARTS[n_]]
+    answer = join_parts({n_: _load(part_path(n_)) for n_ in ('core',) + tuple(REPORT_PARTS)})
+    fixed = fix_mechanical(answer)
+    with open(os.path.join(HERE, 'answer.json'), 'w', encoding='utf-8') as f:
+        json.dump(answer, f, ensure_ascii=False, indent=1)
+    out = answer_check({'answer': answer, 'name': 'x'})
+    if missing:
+        out = dict(out, ok=False, problems=['These parts never came: write %s in answer.json yourself, to the spec.' % ', '.join(missing)] + (out.get('problems') or []))
+    return dict(out, **({'fixed': fixed} if fixed else {}))
+
+
+def fix_mechanical(answer):
+    """Release 269 (README "Fewer rounds of fixes"): what a check would only send back to be retyped, fixed here: a
+    confidence over its ceiling or a level that doesn't match its score, a letter that calls itself a lean but isn't
+    marked slight, and one moment, identical each time, cited more than three times (the extras dropped from lists
+    that keep two or more). Returns what was fixed, by field, so nothing changes unseen."""
+    fixed = []
+    conf = answer.get('confidence') if isinstance(answer.get('confidence'), dict) else None
+    if conf and isinstance(conf.get('score'), (int, float)):
+        head = ''
+        if os.path.exists(DIGEST):
+            with open(DIGEST, encoding='utf-8') as f:
+                head = '\n'.join(f.read().splitlines()[:6])
+        cap, _ = source_cap(head)
+        low, _ = thin_cap() if os.path.exists(DIGEST) else (None, '')
+        most = min(cap, low) if low is not None else cap
+        if conf['score'] > most:
+            conf['score'] = most
+            fixed.append('confidence.score')
+        level = 'high' if conf['score'] >= 75 else 'moderate' if conf['score'] >= 60 else 'low' if conf['score'] >= 40 else 'very low'
+        if conf.get('level') and conf['level'] != level:
+            conf['level'] = level
+            fixed.append('confidence.level')
+    mbti = answer.get('mbti') if isinstance(answer.get('mbti'), dict) else {}
+    for i, l in enumerate(mbti.get('letters') or []):
+        if isinstance(l, dict) and str(l.get('strength') or '').strip().lower() in ('clear', 'moderate') and LEAN.search(str(l.get('why') or '') + ' ' + str(l.get('reading') or '')):
+            l['strength'] = 'slight'
+            fixed.append('mbti.letters[%d].strength' % i)
+    seen = {}
+
+    def walk(v, key):
+        if isinstance(v, dict):
+            for k, x in v.items():
+                walk(x, k)
+        elif isinstance(v, list):
+            if re.search(r'evidence|derivedfrom|basedon', key, re.I) and v and all(isinstance(x, str) for x in v):
+                keep = []
+                for n_, x in enumerate(v):
+                    norm = re.sub(r'\W+', ' ', x.lower()).strip()
+                    seen[norm] = seen.get(norm, 0) + 1
+                    if seen[norm] > 3 and len(keep) + (len(v) - n_ - 1) >= 2:
+                        fixed.append(key)
+                        continue
+                    keep.append(x)
+                v[:] = keep
+            else:
+                for x in v:
+                    walk(x, key)
+    walk(answer, '')
+    return fixed
+
+
 def check_answer(path):
     """python3 bin/psyche.py check-answer FILE: the answer file as publish_psyche will take it, checked here first."""
     try:
@@ -5661,7 +5864,8 @@ def check_answer(path):
         return {'ok': False, 'problems': ['No file at %s.' % path]}
     except ValueError as err:
         return {'ok': False, 'problems': ['Not valid JSON: %s.' % err]}
-    return answer_check(args)
+    out = answer_check(args)
+    return out
 
 
 SCHWARTZ = ('self-direction', 'stimulation', 'hedonism', 'achievement', 'power', 'security', 'conformity', 'tradition', 'benevolence', 'universalism')
@@ -6775,6 +6979,14 @@ def first_run_tap(label):
     if not b:
         return None
     choice = kept.get('messagesChoice') or 'include'
+    # Release 269: a new read starts clean (no part left from the last one), and parts wait for a digest newer than this.
+    for f_ in [part_path(n_) for n_ in ('core',) + tuple(REPORT_PARTS)] + [os.path.join(WORK, 'parts-stop.json')]:
+        try:
+            os.remove(f_)
+        except OSError:
+            pass
+    os.makedirs(WORK, exist_ok=True)
+    write_private([READ_STARTED], {'at': time.time()})
     out = {'via': 'account', 'messagesChoice': choice, 'stepOne': kept.get('stepOne'),
            'account': {k: b.get(k) for k in ('account_id', 'messages_account_id', 'messages_connected', 'name')}}
     if choice == 'include' and b.get('messages_connected') is False and kept.get('connectMessages'):
@@ -7777,8 +7989,31 @@ def main(argv):
             last['read'] = dict({'posts and stories': both}, **r)
         print(json.dumps(last, ensure_ascii=False, indent=1))
         return
+    if argv[0] == 'part-check' and len(argv) >= 2:
+        print(json.dumps(part_check(argv[1]), ensure_ascii=False, indent=1))
+        return
+    if argv[0] == 'wait-for':
+        print(json.dumps(wait_for(argv[1] if len(argv) > 1 else 'digest'), ensure_ascii=False, indent=1))
+        return
+    if argv[0] == 'merge-parts':
+        print(json.dumps(merge_parts(), ensure_ascii=False, indent=1))
+        return
+    if argv[0] == 'parts-stop':
+        os.makedirs(WORK, exist_ok=True)
+        write_private([os.path.join(WORK, 'parts-stop.json')], {'stop': True})
+        print(json.dumps({'ok': True}))
+        return
     if argv[0] == 'check-answer' and len(argv) >= 2:
-        print(json.dumps(check_answer(argv[1]), ensure_ascii=False, indent=1))
+        fixed = []
+        if '--fix' in argv[2:]:
+            got = _load(argv[1].lstrip('@'))
+            if got is not None:
+                fixed = fix_mechanical(got.get('answer') if isinstance(got.get('answer'), dict) else got)
+                if fixed:
+                    with open(argv[1].lstrip('@'), 'w', encoding='utf-8') as f:
+                        json.dump(got, f, ensure_ascii=False, indent=1)
+        out = check_answer(argv[1])
+        print(json.dumps(dict(out, **({'fixed': fixed} if fixed else {})), ensure_ascii=False, indent=1))
         return
     if argv[0] in ('why', 'correct'):
         print(json.dumps((why if argv[0] == 'why' else correct)(argv[1:]), ensure_ascii=False, indent=1))
@@ -8157,6 +8392,9 @@ def quiz_missed_label(name):
     return 'See what I missed on %s\'s quiz' % (name if name and name != 'Your friend' else 'my friend')
 
 
+QUIZ_POSTS_ROOM = 20000      # release 269: the quiz task file's posts and stories, with SPEED['leanQuiz']
+
+
 def quiz_task():
     """python3 bin/psyche.py quiz: the task file to write their quiz from (guide.json's quiz), from their kept Psyche."""
     kept = read_first([REPORT, REPORT_KEPT]) or {}
@@ -8171,6 +8409,14 @@ def quiz_task():
     # Every post and story in the digest their Psyche was written from (release 229): the first 16,000 characters were
     # often one stretch of time, and the questions kept circling the same few topics. Never their messages or comments.
     posts = _digest_section('## Posts and stories')
+    if SPEED['leanQuiz']:
+        # Release 269 (README "Faster, each on its own switch"): every post and highlight, and stories that disappeared
+        # spread evenly over the years in what's left of 20,000 characters: the quiz's slots already hold its choices.
+        lines = posts.splitlines()
+        kept_ = [l for l in lines if ' [story] ' not in l[:30]]
+        room_ = max(0, QUIZ_POSTS_ROOM - sum(len(l) + 1 for l in kept_))
+        gone_ = set(thin([l for l in lines if ' [story] ' in l[:30]], room_)) if room_ else set()
+        posts = '\n'.join(l for l in lines if l in gone_ or ' [story] ' not in l[:30])
     first = (str(kept.get('name') or '').split(' ') or [''])[0][:30]
     character = ((report.get('essence') or {}).get('character') or '')[:40]
     # What they save and like (other people's posts, already scrubbed for the read): only for the topics of a deep cut.
@@ -8656,8 +8902,19 @@ def quiz_report_revelations():
     rep_ = (read_first([REPORT, REPORT_KEPT]) or {}).get('report') or {}
     out = []
     first = lambda t: re.split(r'(?<=[.!?])\s', str(t or '').strip())[0]
+    def short(t, most=120):
+        # Release 269: a finding over 120 characters was dropped, so a full report gave the quiz one; now it is cut
+        # at its first clause, then at a word, so every pattern, value and interest can be asked.
+        t = re.sub(r'\s+', ' ', str(t or '')).strip()
+        if len(t) <= most:
+            return t
+        cut = re.split(r',\s+(?:which|and|but|while|so)\b', t)[0]
+        if len(cut) <= most:
+            return cut.rstrip(' ,;:') + '.'
+        return t[:most - 1].rsplit(' ', 1)[0].rstrip(' ,;:') + '…'
+
     def add(about, head, line, part):
-        finding = _quiz_clean('%s: %s' % (str(head).strip(), first(line)) if line else str(head).strip(), 120) or ''
+        finding = _quiz_clean(short('%s: %s' % (str(head).strip(), first(line)) if line else str(head).strip()), 120) or ''
         if not finding or QUIZ_FEED.search(finding) or QUIZ_MESSAGES.search(finding) or any(rx.search(finding) for rx, _ in QUIZ_NEVER):
             return
         out.append({'id': 'r%d' % (len(out) + 1), 'about': about, 'finding': finding, 'part': part})

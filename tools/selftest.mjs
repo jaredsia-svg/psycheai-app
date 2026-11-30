@@ -2477,7 +2477,7 @@ print(json.dumps({'fine': m.answer_problems(fine),
     [open(d + '/digest/digest.md').read(), m._digest_section('## Posts and stories'),
      (lambda calls: (m.read_photos(lambda *a: calls.append(a[-1]) or {'r': [{'narrative_summary': 'A dog on a beach'}]}, 'ACC1', [('n1', m.datetime(2021, 1, 1), 'post')], 0, (),
                                    [('m1', m.datetime(2022, 1, 1)), ('m2', m.datetime(2023, 1, 1))])['labelled'], calls))([]),
-     m.top_liked([(9, 'a', 1), (8, 'b', 2), (7, 'c', 3), (6, 'd', 4)])], setattr(m, 'DIGEST', was))[-2])(tempfile.mkdtemp(), m.DIGEST),
+     m.top_liked([(9, 'a', 1), (8, 'b', 2), (7, 'c', 3), (6, 'd', 4)]), m.scrub('see https://\\nexample.com/x and WWW.\\nfoo.sg ok')], setattr(m, 'DIGEST', was))[-2])(tempfile.mkdtemp(), m.DIGEST),
   'quotas': [m.convo_quotas([30000, 20000, 3000, 2000, 1000], 49800, 15000), m.convo_quotas([60000, 40000], 49800, 15000), m.convo_quotas([8000, 6000, 4000], 49800, 15000)],
   'context': (lambda d: (os.makedirs(d + '/digest'), os.makedirs(d + '/sources'), setattr(m, 'DIGEST', d + '/digest/digest.md'), setattr(m, 'SOURCES', d + '/sources'),
     open(d + '/digest/digest.md', 'w').write('# Psyche digest\\n## Messages\\n### Conversation 1\\n> Friend: Hey [you], tennis Saturday?\\n2024-01-02 10:00 Yes, I will book the court\\n'),
@@ -2747,7 +2747,7 @@ print(json.dumps({'tiny': tiny, 'mid': mid, 'full': full, 'say': m.THIN_SAY, 'li
         /On "I've connected another account" \(or their own words saying so\): `python3 bin\/psyche\.py accounts` rereads both account lists/.test(md) &&
         /^There isn't much of your own writing on Instagram to read yet, so your Psyche would be mostly a guess\./.test(T.say) &&
         /3\) When collect answers: if its result has tooThin and this brief doesn't say to write it even though it's thin, return only that tooThin as your result and write nothing\./.test(md) &&
-        /On "Make it anyway": send its anyway line as its own message, then start ONE helper with the same brief with its step 1 left out/.test(md) &&
+        /On "Make it anyway": send its anyway line as its own message, then start ONE helper with the (?:same|one-helper) brief with its step 1 left out/.test(md) &&
         /and its thinLine, when it has one, right under it/.test(instructions.MUSE_PROCEDURE) &&
         /if out\.get\('ok'\) and own < MIN_OWN_WRITING:\n            # Too little to read well[^\n]*\n            out\['tooThin'\] = \{'ownWriting': own, 'say': THIN_SAY, 'buttons': \['Add WhatsApp or Facebook and generate a Fresh Psyche', 'Make it anyway'\], 'anyway': ANYWAY_LINE\}/.test(fsx.readFileSync(new URL('../skill/bin/psyche.py', import.meta.url), 'utf8')), JSON.stringify(T));
     }
@@ -2884,11 +2884,11 @@ print(json.dumps({'tiny': tiny, 'mid': mid, 'full': full, 'say': m.THIN_SAY, 'li
       ((t) => Array.isArray(t) && (t[0].match(/\[most liked \d\]/g) || []).length === 5 && /\[post\] \[most liked 1\] post 19 about/.test(t[0]) &&
         /\[post\] \[most liked 4\] \(photo: A cat asleep on a windowsill\)$/m.test(t[0]) && /\[most liked 5\] post 3 about/.test(t[0]) &&
         /, (\d+) of (\d+) lines$/m.test(t[0]) && Number(t[0].match(/, (\d+) of (\d+) lines$/m)[1]) < Number(t[0].match(/, (\d+) of (\d+) lines$/m)[2]) && !/most liked/.test(t[1]) && /post 19 about/.test(t[1]) &&
-        JSON.stringify(t[2]) === '[2,["m1","m2"]]' && JSON.stringify(t[3]) === '[]')(skillState.leaving && skillState.leaving.topliked),
+        JSON.stringify(t[2]) === '[2,["m1","m2"]]' && JSON.stringify(t[3]) === '[]' && t[4] === 'see [link] example.com/x and [link] foo.sg ok')(skillState.leaving && skillState.leaving.topliked),
       JSON.stringify(skillState.leaving && skillState.leaving.topliked && [skillState.leaving.topliked[0].match(/^read: .*$/m), (skillState.leaving.topliked[0].match(/^.*most liked.*$/gm) || []).map(l => l.slice(0, 90)), skillState.leaving.topliked.slice(2)]));
     check('tagged by others (release 267; release 268: every post read counted by year and by how many were tagged, groups included, no names; kept only when they alone are tagged or the caption names them by handle, full or first name, which becomes [you]): collect reads tagged-posts once (never a group that does not name them, never one without a tag list that does not), with the date, likes, the poster\'s words (no call to action) and Instagram\'s own description, never who posted it or anyone else; the section\'s lines never start with a date, and check-digest knows it',
       ((c) => !!c && c[0].calls.filter(l => /^tagged-posts --account-id ACC1/.test(l)).length === 1 &&
-        /^## Tagged by others\nposts others tagged them in: 5 read, 2 where only they are tagged or the caption names them \(other groups left out\); how others show them, never their own words\ntagged in: 5 posts read · by year: 2024 5 · how many tagged with them: alone 1 · one other 1 · 10 or more 2 · named in the caption 2\n- 2024-06-15 · named in the caption, 17 tagged · 55 likes · the poster wrote: "Happy birthday \[you\]! with \[you\] and the whole crew" \(photo: A birthday cake with candles on a long table\.\)\n- 2024-02-11 · only them tagged · 51 likes · the poster wrote: "Birthday dinner for this one, finally [^"]* with \[you\]" \(photo: Two friends sharing a cake at a hawker centre\.\)$/m.test(c[0].digest) &&
+        /^## Tagged by others\nposts others tagged them in: 5 read, 2 where only they are tagged or the caption names them \(other groups left out\); how others show them, never their own words\ntagged in: 5 posts read · by year: 2024 5 · how many tagged with them: alone 1 · one other 1 · 10 or more 2 · named in the caption 2\n- 2024-06-15 · named in the caption, 17 tagged · 55 likes · the poster wrote: "Happy birthday \[you\]! with \[you\] and the whole crew and then we walked along the river for hours[a-z ]*[a-z] …" \(photo: A birthday cake with candles on a long table\.\)\n- 2024-02-11 · only them tagged · 51 likes · the poster wrote: "Birthday dinner for this one, finally [^"]* with \[you\]" \(photo: Two friends sharing a cake at a hawker centre\.\)$/m.test(c[0].digest) &&
         !/Merry Christmas|Comment YES|hiking trail|No tags listed|poster\d|Kai Ng|a bio of theirs|a family photo|mei\.t\b/i.test(c[0].digest.split('## Tagged by others')[1] || 'x') && !(c[0].r.problems || []).some(p => /unknown section|Tagged/.test(p)))(skillState.leaving && skillState.leaving.collect),
       JSON.stringify(skillState.leaving && skillState.leaving.collect && [(skillState.leaving.collect[0].digest.split('## Tagged by others')[1] || '').slice(0, 700), skillState.leaving.collect[0].r.problems]));
     check('conversations as psycheai.io takes them: the room shared by how much is in each, none over 15,000, what a short one leaves going to the ones with more',
@@ -3053,6 +3053,49 @@ print(json.dumps([before, after, len(m.source_stamps())]))`, new URL('../skill/b
         !/"Keep them"\./.test(instructions.MUSE_PROCEDURE) &&
         /THIN_LINE_ADDED = "Your read is still on the thin side: more WhatsApp chats \(up to three\) or your Facebook would make it sharper\."/.test(fsx.readFileSync(new URL('../skill/bin/psyche.py', import.meta.url), 'utf8')) &&
         /out\['thinLine'\] = THIN_LINE_ADDED if added else THIN_LINE/.test(fsx.readFileSync(new URL('../skill/bin/psyche.py', import.meta.url), 'utf8')));
+    {
+      // Release 269 (README "Three helpers at once"): three parts that need nothing from each other, a card and wellness split
+      // by field, parts that wait for this read's digest, and the three joined; mechanical problems fixed, not sent back.
+      const got = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, json, sys, os, tempfile, time
+spec = importlib.util.spec_from_file_location('p', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+d = tempfile.mkdtemp(); m.WORK = d + '/work'; m.HERE = d; os.makedirs(m.WORK); m.PART_WAIT = 0; m.PART_STEP = 1
+m.READ_STARTED = m.WORK + '/read-started.json'; m.DIGEST = d + '/digest.md'; m.LAST_COLLECT = d + '/last.json'
+w = lambda n, v: json.dump(v, open(m.part_path(n), 'w'))
+req = m.pinned_guide()['read']['schema']['required']
+core = m.part_fields('core')
+allf = sorted(set(core) | {f for p_ in m.REPORT_PARTS.values() for f in p_})
+out = [m.part_check('core')['ok'], allf == sorted(req), 'mbti' not in core and 'relationship' not in core and 'patterns' in core and 'development' in core,
+       'relationshipStrengths' not in core['card'] and 'headline' in core['card'], core['wellness']]
+w('connect', {'relationship': {}, 'attachment': {}, 'idealPartner': {}, 'card': {'relationshipStrengths': [], 'relationshipWeaknesses': [], 'conflictStyle': 'x', 'headline': 'h'}, 'wellness': {'outlook': {}}, 'bonus': {}})
+out.append(m.part_check('connect')['problems'])
+json.dump({'at': time.time() + 1000}, open(m.READ_STARTED, 'w')); open(m.DIGEST, 'w').write('# Psyche digest'); open(m.LAST_COLLECT, 'w').write('{}')
+out.append(m.wait_for('digest'))
+w('core', {'card': {'headline': 'At their best'}, 'wellness': {'suggestions': ['s']}}); json.dump({'at': 0}, open(m.READ_STARTED, 'w'))
+r = m.merge_parts(); a_ = json.load(open(d + '/answer.json'))
+out.append([r['ok'], r['problems'][0][:70], a_['card'], sorted(a_['wellness'])])
+json.dump({'stop': True}, open(m.WORK + '/parts-stop.json', 'w')); out.append(m.wait_for('digest')['stop'])
+ans = {'confidence': {'score': 99, 'level': 'high'}, 'mbti': {'letters': [{'strength': 'clear', 'why': 'Only a slight lean to E here.'}]},
+       'patterns': [{'evidence': ['Your May 2021 story', 'b%d' % k, 'c%d' % k]} for k in range(5)]}
+fx = m.fix_mechanical(ans)
+out.append([ans['confidence']['score'] <= 79, ans['confidence']['level'], ans['mbti']['letters'][0]['strength'], sum(p_['evidence'].count('Your May 2021 story') for p_ in ans['patterns']), sorted(set(fx))])
+m.REPORT = d + '/r.json'; m.REPORT_KEPT = d + '/k.json'
+long_ = lambda h: {'name': h, 'line': 'You keep the same friends close for years by organising the next dinner, trip and game, which gives you a steady circle and costs you time.'}
+json.dump({'name': 'Mei Tan', 'report': {'patterns': [long_('The loyal convenor'), long_('The careful planner'), long_('The quiet mentor')], 'values': [{'value': 'Kindness to animals', 'detail': 'You look out for dogs wherever you go, and you want to give time to a shelter, not just money, every single year.'}]}}, open(m.REPORT, 'w'))
+out.append([len(r_['finding']) <= 120 for r_ in m.quiz_report_revelations()])
+print(json.dumps(out))`, new URL('../skill/bin/psyche.py', import.meta.url).pathname]).toString());
+      const md = require('../lib/skill.js').skillMd();
+      const at = h => Buffer.byteLength(md.slice(0, md.indexOf(h)));
+      check('three helpers at once (release 269, README "Three helpers at once"): core, traits and connect cover the schema between them, nothing tied to the patterns outside the core, the card and wellness split by field; a part holds only its own fields; parts wait for this read\'s digest, or stop; merge-parts joins them field by field and names a part that never came; confidence, a lean\'s strength and a moment cited over three times are fixed, not sent back; SKILL.md\'s three briefs sit past the install read; a quiz finding over 120 characters is shortened, never dropped',
+        got[0] === false && got[1] === true && got[2] === true && got[3] === true && JSON.stringify(got[4]) === '["suggestions"]' &&
+          got[5].some(p => /card in work\/part-connect\.json has headline, which another part writes/.test(p)) && got[5].some(p => /needs lifeTrajectory/.test(p)) && got[5].some(p => /has bonus, which another part writes/.test(p)) &&
+          got[6].ready === false && got[7][0] === false && /^These parts never came: write mbti, bigFive/.test(got[7][1]) &&
+          JSON.stringify(got[7][2]) === '{"headline":"At their best","relationshipStrengths":[],"relationshipWeaknesses":[],"conflictStyle":"x"}' && JSON.stringify(got[7][3]) === '["outlook","suggestions"]' && got[8] === true &&
+          got[9][0] === true && got[9][1] === 'high' && got[9][2] === 'slight' && got[9][3] === 3 && JSON.stringify(got[9][4]) === '["confidence.score","evidence","mbti.letters[0].strength"]' &&
+          JSON.stringify(got[10]) === '[true,true,true,true]' &&
+          /start three helpers at once, with the three briefs under THREE HELPERS at the end/.test(md) && at('THREE HELPERS (') > 52 * 1024 && at('0. Before reading anything') < 46 * 1024 &&
+          /python3 bin\/psyche\.py wait-for digest/.test(md) && /python3 bin\/psyche\.py merge-parts/.test(md) && /part-check traits/.test(md) && /part-check connect/.test(md) && /check-answer @answer\.json --fix/.test(md),
+        JSON.stringify(got).slice(0, 900));
+    }
     {
       // README "Say it in the chat": a file can't send anything to the chat, so the report and a Sync say what to type, with a Copy button.
       const got = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, json, sys
