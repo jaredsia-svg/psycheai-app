@@ -3179,6 +3179,74 @@ print(json.dumps(out))`, new URL('../skill/bin/psyche.py', import.meta.url).path
         JSON.stringify(got).slice(0, 900));
     }
     {
+      // README "A quiz built from the read" (release 278).
+      const got = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, json, sys, os, tempfile
+spec = importlib.util.spec_from_file_location('p', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+d = tempfile.mkdtemp()
+fx = json.load(open(sys.argv[2]))[0]
+rep = fx.get('answer') if isinstance(fx.get('answer'), dict) and 'patterns' in fx['answer'] else next(v for v in fx.values() if isinstance(v, dict) and 'patterns' in v)
+m.HERE = d; m.REPORT = d + '/report.json'; m.REPORT_KEPT = d + '/kept.json'; m.WORK = d + '/work'; m.QUIZ_KEPT = d + '/q.json'; m.QUIZ_KEPT_SPARE = d + '/q2.json'
+m.QUIZ_BUILT = m.WORK + '/quiz-built.json'; m.QUIZ_SAVED = m.WORK + '/quiz-saved.json'; m.QUIZ_READY = m.WORK + '/r.json'; m.QUIZ_PRE = m.WORK + '/pre.json'
+m.QUIZ_DRAFT = d + '/draft.json'; m.QUIZ_LOG = d + '/log.json'; m.QUIZ_REVS = d + '/revs.json'
+os.makedirs(d + '/digest'); m.DIGEST = d + '/digest/digest.md'
+lines = ['2022-04-30 10:00 [post] swiss snow-filled summit in summer season!', '2023-02-12 21:00 [post] Toronto metropolitan crew out for dinner',
+         '2023-06-18 11:00 [post] Finally made it to the riverside bookshop with friends', '2024-01-05 22:00 [story] Beer garden night with the usual crew']
+lines += ['2024-%02d-%02d 22:30 [story] Beer and a quiet chat number %d' % (1 + k % 12, 1 + k % 27, k) for k in range(12)]
+lines += ['2025-%02d-10 23:00 [post] Morning run along the bay, lap %d' % (1 + k % 12, k) for k in range(6)]
+open(m.DIGEST, 'w').write('# Psyche digest\\ncounts: 22 posts and stories\\n## Posts and stories\\n' + '\\n'.join(lines) + '\\n')
+json.dump({'name': 'Jared Sia', 'report': rep}, open(m.REPORT, 'w'))
+m.quiz_publish = lambda raw: {'invite': {'line': 'Take my quiz', 'url': 'u'}, 'n': len((m._load(m.QUIZ_DRAFT) or {}).get('items') or [])}
+t = m.quiz_task_built({'name': 'Jared Sia', 'report': rep})
+built = m._load(m.QUIZ_BUILT)['questions']
+w = json.load(open(m.WORK + '/quiz.json'))
+kinds = [x['kind'] for x in built]
+nears = {x['kind']: x.get('near') for x in json.load(open(m.WORK + '/quiz.json'))['questions']}
+for x in w['questions']:
+    if x['kind'] == 'year': x['q'] = 'In what year did Jared say the bookshop was founded?'
+    if x['kind'] == 'place': x['o'][1] = 'Toronto again'; x['o'][3] = 'Montreal'
+    if x['kind'] == 'caption': x['o'][1] = 'burnt my toast again, chef\\'s kiss'
+json.dump(w, open(m.WORK + '/quiz.json', 'w'))
+saved = m.quiz_save('@' + m.WORK + '/quiz.json')
+items = m._load(m.QUIZ_DRAFT)['items']
+year_q = next((it['q'] for it in items if it['kind'] == 'year'), '')
+place_o = next((it['o'] for it in items if it['kind'] == 'place'), [])
+cap_o = next((it['o'] for it in items if it['kind'] == 'caption'), [])
+again = m.quiz_save('@' + m.WORK + '/quiz.json')
+open(m.DIGEST, 'w').write('# Psyche digest\\n## Posts and stories\\n2026-11-07 01:19 [post] I love noodles\\n')
+thin = m.quiz_task_built({'name': 'Jeff', 'report': {}})
+print(json.dumps([t.get('write'), len(built), sorted(set(kinds)), saved.get('saved'), saved.get('polished'), year_q, 'Toronto again' in place_o,
+                  "burnt my toast again, chef's kiss" in cap_o, bool(again.get('already')), thin.get('say', '')[:40], len(items), 'Montreal' in place_o, nears]))`,
+        new URL('../skill/bin/psyche.py', import.meta.url).pathname, new URL('fixtures/report-view.json', import.meta.url).pathname], { encoding: 'utf8' }));
+      const md = require('../lib/skill.js').skillMd();
+      check('a quiz built from the read (release 278): the tap builds the whole quiz here (from their posts and report, every wrong option screened) and writes it for Muse to word better; quiz-save keeps each change that passes (a livelier fake caption) and the built wording where one fails (a year question about what they said, a wrong place naming the answer), saves at once, and gives the same quiz back on a second save; too little to build ten says so; SKILL.md has Muse word it in one pass, with no helper',
+        got[0] === 'polish' && got[1] >= 10 && ['caption', 'finale', 'year'].every(k => got[2].includes(k)) && got[3] === true && got[4].kept >= 1 && got[4].builtWording >= 2 &&
+          /^In what year did Jared post this:/.test(got[5]) && got[6] === false && got[7] === true && got[8] === true && /^Your quiz needs more of your own posts/.test(got[9]) && got[10] === got[1] && got[11] === true && got[4].nearMisses >= 1 && got[12].place === 3 && got[12].caption === 3 && got[12].year == null &&
+          /with `write`: "polish", reply first with its say, then in that same turn word work\/quiz\.json better yourself: each q in plain, lively words; wrong options more vivid and believable, the one at near a near miss from their own posts made untrue/.test(md),
+        JSON.stringify(got));
+    }
+    {
+      // README "A year they did it" and "One plan per quiz" (release 278).
+      const got = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, json, sys, os, tempfile
+spec = importlib.util.spec_from_file_location('p', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+d = tempfile.mkdtemp(); m.WORK = d; m.QUIZ_TASK = d + '/quiz-task.json'
+m._report_mark = lambda: 'mk'
+plan = {'slots': [{'slot': 'year', 'choices': [{'post': '2023-06-18', 'quote': 'The most iconic bookstore in Paris, since 1951'}]}], 'built': []}
+json.dump({'plan': plan, 'reportMark': 'mk'}, open(m.QUIZ_TASK, 'w'))
+kept = m.quiz_plan('Jared') is not None and m.quiz_plan('Jared')['slots'][0]['choices'][0]['post'] == '2023-06-18'
+json.dump({'plan': plan, 'reportMark': 'other'}, open(m.QUIZ_TASK, 'w'))
+other = m.QUIZ_PLAN_KEPT and (m._load(m.QUIZ_TASK) or {}).get('reportMark') != m._report_mark()
+json.dump({'plan': plan, 'reportMark': 'mk'}, open(m.QUIZ_TASK, 'w'))
+bad = m.quiz_expand([{'slot': 'year', 'pick': 0, 'q': 'In what year did Jared say the most iconic bookstore in Paris started?', 'fact': 'f'}], 'Jared')
+good = m.quiz_expand([{'slot': 'year', 'pick': 0, 'q': 'In what year did Jared visit the most iconic bookstore in Paris?', 'fact': 'f'}], 'Jared')
+src = open(sys.argv[1]).read()
+print(json.dumps([kept, other, bad[0].get('_probs') or [], good[0].get('_probs') or [], bad[0].get('a') is not None and bad[0]['o'][bad[0]['a']],
+                  m.QUIZ_SAVE_ONCE, "return dict(done_['result'], already=" in src, "'reportMark': _report_mark()" in src]))`,
+        new URL('../skill/bin/psyche.py', import.meta.url).pathname], { encoding: 'utf8' }));
+      check('a year they did it, and one plan per quiz (release 278): a year question asking what they said or when something was founded is refused (its answer is the year of their post), "visit" passes; the checks read the plan the tap wrote for this Psyche, never one made again after a save; a second save of the same tap gives the first quiz back',
+        got[0] === true && got[1] === true && got[2].length === 1 && /asks about "say"\. Its answer is the year of their post, so ask when Jared did it/.test(got[2][0]) && got[3].length === 0 && got[4] === '2023' &&
+          got[5] === true && got[6] === true && got[7] === true, JSON.stringify(got));
+    }
+    {
       // README "What isn't shown isn't counted", "A value's evidence, not its echo" and "A fake and a runner-up, handed over" (release 276).
       const got = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, json, sys
 spec = importlib.util.spec_from_file_location('p', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
@@ -5710,7 +5778,7 @@ print(json.dumps({'chars': sum(len(x) + 1 for x in out), 'n': len(out), 'years':
 import importlib.util, json, os, sys
 os.environ['PSYCHEAI_HOME'] = os.path.join(sys.argv[1], 'home')
 spec = importlib.util.spec_from_file_location('p', os.path.join(sys.argv[1], 'bin', 'psyche.py')); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-m.QUIZ_SAVES_ON = True; m.QUIZ_ONE_PICK = False      # release 273: these fixtures hold the mechanisms of the earlier quiz; the new defaults are tested apart
+m.QUIZ_SAVES_ON = True; m.QUIZ_ONE_PICK = False; m.QUIZ_PLAN_KEPT = False; m.QUIZ_SAVE_ONCE = False; m.SPEED['quizBuilt'] = False      # release 273: these fixtures hold the mechanisms of the earlier quiz; the new defaults are tested apart
 sent = []
 def post(tool, args):
     sent.append((tool, args)); return {'ok': True}
@@ -6058,7 +6126,7 @@ print(json.dumps({'planRevs': plan.get('revelations'), 'likedQ': likedQ, 'likedF
       (Q.revEight || []).some(p => /revelations has 5 to 7 findings/.test(p)) &&
       Q.factBuilt.some(p => /questions \d+ of \d+ \("Which of these would Jared never do\?"\): its fact names "Conformity", which a question PsycheAI builds itself already reveals/.test(p)) &&
       require('../lib/quizguide.js').spec.includes("plan.lastQuiz: the last quiz's answers") && require('../lib/quizguide.js').spec.includes('never what plan.built reveals') &&
-      /reply first with its say, before reading anything, even after a status check or an update/.test(require('../lib/skill.js').skillMd()),
+      /with `write`: "polish", reply first with its say, then in that same turn word work\/quiz\.json better yourself/.test(require('../lib/skill.js').skillMd()),
     qerr || JSON.stringify(Q && { lastQuiz: Q.lastQuiz, notes: Q.planNotes, revEight: Q.revEight, factBuilt: Q.factBuilt }).slice(0, 1500));
   check('nothing twice, options included (release 237): a topic word of three letters or more, in any question or option, is in one question only, two when it is core to them (their report\'s interests or a revelation), with a few words that are never a topic left out; time windows that overlap are refused',
     Q && (Q.probs.overlap || []).some(p => /"4pm to 7pm" and "6pm to 9pm" overlap, so both could be right/.test(p)) &&
@@ -6081,7 +6149,7 @@ print(json.dumps({'planRevs': plan.get('revelations'), 'likedQ': likedQ, 'likedF
     qerr || JSON.stringify(Q && { shifts: Q.shifts, shiftProbs: Q.shiftProbs }).slice(0, 1500));
   check('the quiz says straight away that it takes a few minutes (release 240): quiz\'s say tells them, and SKILL.md has Muse reply with it first, then write the quiz in that same turn',
     Q && /^Making your pop quiz from your Psyche: it takes a few minutes\. I'll share its link here when it's ready\.$/.test(Q.task.say) &&
-      /- \*\*The quiz\*\* \("Pop quiz my friends about me"\): with `write`: "quiz", reply first with its say, before reading anything, even after a status check or an update, then, in that same turn, read its task file/.test(require('../lib/skill.js').skillMd()),
+      /- \*\*The quiz\*\* \("Pop quiz my friends about me"\): with `write`: "polish", reply first with its say, then in that same turn/.test(require('../lib/skill.js').skillMd()),
     JSON.stringify(Q && Q.task));
   check('no more guesses dressed as facts (release 241): would-they-rather is no longer asked and what drives them takes no scenes (which of two scenes they\'d pick is a guess); a what-drives-them wrong option can\'t come from their own posts; the guide never reuses its own examples',
     Q && (Q.probs.ratherNoStands || []).some(p => /what drives them is asked in plain words, never scenes/.test(p)) && (Q.probs.driveFromPosts || []).some(p => /it comes from their own posts/.test(p)) &&
