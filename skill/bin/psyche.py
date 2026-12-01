@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 276
+RELEASE = 277
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -2685,7 +2685,16 @@ def first_run():
     sent before this ran), the account question and its buttons, and step 1's line. No instruction to Muse
     rides in a tool result: SKILL.md says what to do."""
     account()
-    out = {'version': local_version()}
+    # Release 277 (README "Installed and checked in one call"): what status says, here too (connected, verified, an update,
+    # hasPsyche), so a first run needs no py_compile, status or verify of its own before it: three calls, about 14 seconds.
+    out = {'version': local_version(), 'connected': True, 'hasPsyche': bool(read_first([REPORT, REPORT_KEPT]))}
+    try:
+        man = json.loads(get('/skill/files').decode())
+        out['update_available'] = bool(man.get('version') and man.get('version') != out['version'])
+        signed, same = release_check(man)
+        out['verified'] = bool(signed and same)
+    except (urllib.error.URLError, http.client.HTTPException, ConnectionError, ValueError):
+        pass
     start = call('start', {}, first=True)    # a first run's welcome, even with a report kept here from before
     out['say'], out['reel'] = start.get('say'), start.get('reel')
     if start.get('error'):
