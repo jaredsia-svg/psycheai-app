@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 278
+RELEASE = 279
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -3426,7 +3426,7 @@ SPEED = {
     'parts': True,          # the report by three helpers at once (core, traits, connect); off, the core one writes it all
     'leanQuiz': True,       # the quiz's task file carries their posts and highlights and fewer stories
     'quizHalves': True,     # release 270: the quiz by two helpers at once (slots, findings); twin QUIZ_PARTS in lib/skill.js
-    'quizBuilt': True,      # release 278: the quiz built here and worded by Muse in one pass (False: written by two helpers)
+    'quizBuilt': False,     # release 278, off in 279 (asked by Jared: the Muse-written questions read better): built here, worded by Muse
     'quizAhead': False,     # release 274, off in 275 (asked by Jared): the quiz written right after their Psyche; twin QUIZ_AHEAD in lib/skill.js
 }
 COLLECT_WORKERS = 5 if SPEED['fiveAtOnce'] else 3      # conversations read at once (README "Three at a time")
@@ -9522,7 +9522,17 @@ def quiz_plan(name, fresh=False):
     firsts = [{'post': d, 'quote': t[:140]} for d, t in posts if QUIZ_FIRSTS.search(t) and clean(t[:140])]
     liked_ = {o_ for b in built_ if b['kind'] == 'liked' for o_ in b['o']}      # release 255: never a caption the most-liked question shows
     caps = [{'post': d, 'quote': t} for d, t in posts if 15 <= len(t) <= 70 and clean(t) and t not in liked_]
-    places = [{'post': d, 'quote': t[:140]} for d, t in posts if re.search(r'(?<=[a-z,] )[A-Z][a-z]{3,}', t[:140]) and clean(t[:140])]
+    # Release 279 (README "Back to the written quiz"): never a post naming their home, the place most of their posts name
+    # (the 16:49 quiz asked which place a post was about: Singapore, where Jared lives).
+    gaz_ = _bank(QUIZ_COUNTRIES) + _bank(QUIZ_CITIES)
+    named_ = {}
+    for d, t in posts:
+        for g_ in gaz_:
+            if re.search(r'(?<![A-Za-z])%s(?![A-Za-z])' % re.escape(g_), t, re.I):
+                named_[g_] = named_.get(g_, 0) + 1
+    home_ = max(named_, key=named_.get) if named_ and max(named_.values()) >= 3 else None
+    places = [{'post': d, 'quote': t[:140]} for d, t in posts if re.search(r'(?<=[a-z,] )[A-Z][a-z]{3,}', t[:140]) and clean(t[:140])
+              and not (home_ and re.search(r'(?<![A-Za-z])%s(?![A-Za-z])' % re.escape(home_), t, re.I))]
     built = [{'kind': b['kind'], 'q': b['q'], 'o': b['o'] if b['kind'] != 'finale' else 'their character and its three closest'} for b in built_]
     # Release 247 (README "Phrases, picked from the counts"): what they post about most and what they save most are picked
     # by Muse from the counts here, four real interests, each written as a phrase; quiz-save checks the counts.
@@ -9550,7 +9560,7 @@ def quiz_plan(name, fresh=False):
     if places and len(slots) < room and pick_(places, 10):
         decoys_ = quiz_decoys(name, [t for ts in _quiz_posts().values() for t in ts], (read_first([REPORT, REPORT_KEPT]) or {}).get('report'))
         slots.append(dict({'slot': 'place', 'choices': pick_(places, 10)},
-                          **({'decoys': decoys_, 'how': 'The three wrong options: three of decoys, places none of their posts names.'} if len(decoys_) >= 3 else {})))
+                          **({'decoys': decoys_, 'how': 'Ask about what they did there, in the post\'s own terms, never which place a post is about. The three wrong options: three of decoys, places none of their posts names.'} if len(decoys_) >= 3 else {})))
     slots.append({'slot': 'findings', 'count': '4 to 6', 'kinds': ['niche', 'fake', 'never', 'free'],
                   'wrongOptionsAvoid': quiz_true_words([t for ts in _quiz_posts().values() for t in ts], (read_first([REPORT, REPORT_KEPT]) or {}).get('report')),
                   'how': 'A wrong option of a niche or free question uses none of wrongOptionsAvoid: each is in their report or in enough of their posts that it may be true of them.'

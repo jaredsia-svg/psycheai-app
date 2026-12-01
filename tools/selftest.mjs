@@ -3185,7 +3185,7 @@ spec = importlib.util.spec_from_file_location('p', sys.argv[1]); m = importlib.u
 d = tempfile.mkdtemp()
 fx = json.load(open(sys.argv[2]))[0]
 rep = fx.get('answer') if isinstance(fx.get('answer'), dict) and 'patterns' in fx['answer'] else next(v for v in fx.values() if isinstance(v, dict) and 'patterns' in v)
-m.HERE = d; m.REPORT = d + '/report.json'; m.REPORT_KEPT = d + '/kept.json'; m.WORK = d + '/work'; m.QUIZ_KEPT = d + '/q.json'; m.QUIZ_KEPT_SPARE = d + '/q2.json'
+m.SPEED['quizBuilt'] = True; m.HERE = d; m.REPORT = d + '/report.json'; m.REPORT_KEPT = d + '/kept.json'; m.WORK = d + '/work'; m.QUIZ_KEPT = d + '/q.json'; m.QUIZ_KEPT_SPARE = d + '/q2.json'
 m.QUIZ_BUILT = m.WORK + '/quiz-built.json'; m.QUIZ_SAVED = m.WORK + '/quiz-saved.json'; m.QUIZ_READY = m.WORK + '/r.json'; m.QUIZ_PRE = m.WORK + '/pre.json'
 m.QUIZ_DRAFT = d + '/draft.json'; m.QUIZ_LOG = d + '/log.json'; m.QUIZ_REVS = d + '/revs.json'
 os.makedirs(d + '/digest'); m.DIGEST = d + '/digest/digest.md'
@@ -3221,7 +3221,9 @@ print(json.dumps([t.get('write'), len(built), sorted(set(kinds)), saved.get('sav
       check('a quiz built from the read (release 278): the tap builds the whole quiz here (from their posts and report, every wrong option screened) and writes it for Muse to word better; quiz-save keeps each change that passes (a livelier fake caption) and the built wording where one fails (a year question about what they said, a wrong place naming the answer), saves at once, and gives the same quiz back on a second save; too little to build ten says so; SKILL.md has Muse word it in one pass, with no helper',
         got[0] === 'polish' && got[1] >= 10 && ['caption', 'finale', 'year'].every(k => got[2].includes(k)) && got[3] === true && got[4].kept >= 1 && got[4].builtWording >= 2 &&
           /^In what year did Jared post this:/.test(got[5]) && got[6] === false && got[7] === true && got[8] === true && /^Your quiz needs more of your own posts/.test(got[9]) && got[10] === got[1] && got[11] === true && got[4].nearMisses >= 1 && got[12].place === 3 && got[12].caption === 3 && got[12].year == null &&
-          /with `write`: "polish", reply first with its say, then in that same turn word work\/quiz\.json better yourself: each q in plain, lively words; wrong options more vivid and believable, the one at near a near miss from their own posts made untrue/.test(md),
+          /with `write`: "quiz", reply first with its say/.test(md) && !/with `write`: "polish"/.test(md),      // release 279: the written quiz is shipped; this path stays behind its switch
+          /home_ = max\(named_, key=named_\.get\) if named_ and max\(named_\.values\(\)\) >= 3 else None/.test(fsx.readFileSync(new URL('../skill/bin/psyche.py', import.meta.url), 'utf8')) &&
+          /Ask about what they did there, in the post\\'s own terms, never which place a post is about/.test(fsx.readFileSync(new URL('../skill/bin/psyche.py', import.meta.url), 'utf8')) &&
         JSON.stringify(got));
     }
     {
@@ -6126,7 +6128,7 @@ print(json.dumps({'planRevs': plan.get('revelations'), 'likedQ': likedQ, 'likedF
       (Q.revEight || []).some(p => /revelations has 5 to 7 findings/.test(p)) &&
       Q.factBuilt.some(p => /questions \d+ of \d+ \("Which of these would Jared never do\?"\): its fact names "Conformity", which a question PsycheAI builds itself already reveals/.test(p)) &&
       require('../lib/quizguide.js').spec.includes("plan.lastQuiz: the last quiz's answers") && require('../lib/quizguide.js').spec.includes('never what plan.built reveals') &&
-      /with `write`: "polish", reply first with its say, then in that same turn word work\/quiz\.json better yourself/.test(require('../lib/skill.js').skillMd()),
+      /reply first with its say, before reading anything, even after a status check or an update/.test(require('../lib/skill.js').skillMd()),
     qerr || JSON.stringify(Q && { lastQuiz: Q.lastQuiz, notes: Q.planNotes, revEight: Q.revEight, factBuilt: Q.factBuilt }).slice(0, 1500));
   check('nothing twice, options included (release 237): a topic word of three letters or more, in any question or option, is in one question only, two when it is core to them (their report\'s interests or a revelation), with a few words that are never a topic left out; time windows that overlap are refused',
     Q && (Q.probs.overlap || []).some(p => /"4pm to 7pm" and "6pm to 9pm" overlap, so both could be right/.test(p)) &&
@@ -6149,7 +6151,7 @@ print(json.dumps({'planRevs': plan.get('revelations'), 'likedQ': likedQ, 'likedF
     qerr || JSON.stringify(Q && { shifts: Q.shifts, shiftProbs: Q.shiftProbs }).slice(0, 1500));
   check('the quiz says straight away that it takes a few minutes (release 240): quiz\'s say tells them, and SKILL.md has Muse reply with it first, then write the quiz in that same turn',
     Q && /^Making your pop quiz from your Psyche: it takes a few minutes\. I'll share its link here when it's ready\.$/.test(Q.task.say) &&
-      /- \*\*The quiz\*\* \("Pop quiz my friends about me"\): with `write`: "polish", reply first with its say, then in that same turn/.test(require('../lib/skill.js').skillMd()),
+      /- \*\*The quiz\*\* \("Pop quiz my friends about me"\): with `write`: "quiz", reply first with its say, before reading anything, even after a status check or an update, then, in that same turn, read its task file/.test(require('../lib/skill.js').skillMd()),
     JSON.stringify(Q && Q.task));
   check('no more guesses dressed as facts (release 241): would-they-rather is no longer asked and what drives them takes no scenes (which of two scenes they\'d pick is a guess); a what-drives-them wrong option can\'t come from their own posts; the guide never reuses its own examples',
     Q && (Q.probs.ratherNoStands || []).some(p => /what drives them is asked in plain words, never scenes/.test(p)) && (Q.probs.driveFromPosts || []).some(p => /it comes from their own posts/.test(p)) &&
