@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 280
+RELEASE = 281
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -6369,6 +6369,8 @@ def local_publish(args):
         nm_ = friend.get('name') if friend.get('name') and friend.get('name') != 'Your friend' else ''
         nxt['say'] = (('Next, your Sync with %s: their link is waiting.' % nm_) if nm_ else 'Next, your Sync: your friend\'s link is waiting.') + '\n\n' + SYNC_SHARES
         nxt['syncWith'] = friend.get('name')
+    elif (party_pending() or {}).get('role') == 'guest':     # release 281: a friend's party came with the install
+        party_first(nxt, party_pending())
     elif quiz_pending():     # a friend's quiz came with the install (README "A friend's quiz"): their quiz first, only on a tap
         quiz_first(nxt, quiz_pending())
     ideas = ask_ideas(card.get('patterns'))      # release 198: askButtons ends with "Back to the menu"
@@ -6885,6 +6887,9 @@ def already_synced(owner):
 def sync_preview(link):
     """A friend's Psyche link, looked at before anything is synced (README "A friend's link, named first"):
     whose it is, from their locked card, and the reply to give. Nothing is paired or sent about them."""
+    p_ = PARTY_E2E.search(str(link or ''))
+    if p_:     # release 281: a friend's Psyche Party invite comes the same way
+        return party_preview(p_.group(1), p_.group(2), p_.group(3))
     m = SYNC_E2E.search(str(link or ''))
     if not m:
         return {'older': True, 'note': 'An older link: go on as the guide says for it.'}
@@ -7179,7 +7184,8 @@ DATA_HERE = 'Your Instagram is read right here in your Muse account: nothing to 
 DATA_SENT = ('Your report and Psyche Card are made right here in Muse. None of your posts, messages or report go to PsycheAI; only if you '
              'Sync, your card\'s few lines, motivation scores and daily rhythm (when in the day you post and message) are shared, locked '
              'under your Sync link. A quiz you make shares its questions, your answers, your first name and your card with '
-             'friends who have its link, locked so PsycheAI can\'t read them.')
+             'friends who have its link, locked so PsycheAI can\'t read them; a Psyche Party shares your quiz questions, first name and '
+            'character with that party\'s players, locked the same way.')
 
 
 def keep_menu(out):
@@ -7263,6 +7269,7 @@ TAP_ROUTES = {
     'My Syncs': 'get_syncs', 'Show my Syncs': 'get_syncs',
     "I've shared it. Show our results": 'sync-ready', 'Show our results': 'sync-ready', 'My friend has synced': 'sync-ready',
     'Psyche Together with my partner': 'together-intro',
+    'Start a Psyche Party': 'party',
     'Pop quiz my friends about me': 'quiz', 'Quiz my friends about me': 'quiz', 'Make a quiz for my friends': 'quiz', 'Make a new quiz': 'quiz', 'Generate fresh pop quiz': 'quiz', 'Show my friends\' scores for my pop quiz': 'quiz-results', 'Write different questions': 'quiz', 'Show my quiz results': 'quiz-results',
 }
 # The buttons the guide answers, each because Muse itself does the next step: the first-run choices (first-run's result
@@ -7372,6 +7379,11 @@ def route_tap(label):
     if cmd is None and re.match(r'^Sync with [^\n@/:]{1,30}$', label) and (pending_sync() or {}).get('link'):
         out = call('sync_with', {'link': pending_sync()['link']})
         return dict(out, via='sync-with') if isinstance(out, dict) else out
+    if cmd is None and re.match(r"^Join [^\n@/:]{1,30}'s Psyche Party$", label):
+        pend = party_pending()
+        if not pend or pend.get('role') != 'guest':
+            return {'error': 'That party invite isn\'t here any more. Paste your friend\'s invite again.', 'via': 'party'}
+        return dict(party_go(), via='party')
     if cmd is None and re.match(r'^Make my quiz for [^\n@/:]{1,30}$', label):
         cmd = 'quiz'
     if cmd is None and re.match(r"^See what I missed on [^\n@/:]{1,30}'s quiz$", label):
@@ -7379,7 +7391,10 @@ def route_tap(label):
     if cmd is None:
         return None
     if cmd == 'quiz':
+        drop_party_pending()      # release 281: a quiz they asked for is never a party's, even with one started and left
         return dict(quiz_task(), via='quiz')
+    if cmd == 'party':
+        return dict(party_start(), via='party')
     if cmd == 'quiz-results':
         return dict(quiz_results(), via='quiz-results')
     if cmd == 'together-intro':
@@ -7517,10 +7532,11 @@ LABELS = frozenset([
     'Sunday evening', 'Monday morning', 'Not yet', 'Change it', 'Stop check-ins', 'Try again', 'Save to PsycheAI',
     'Explain why you said this', 'Correct something', 'More', 'Show our Psyche Together', 'Back to the menu', 'Ask something else', 'Install Psyche Together', 'Install and start Psyche Together', 'Install Psyche Together from https://app.psycheai.io/together and start it', TOGETHER_INSTALL, 'Fresh Psyche', 'Psyche Together with my partner', 'Continue Psyche Together', 'Add WhatsApp as data source', 'My data and privacy',
     'Delete everything', 'Yes, delete everything', 'Cancel', 'Make it anyway', "I've connected another account", "I've connected Instagram", 'Instagram messages', 'Add WhatsApp or Facebook and generate a Fresh Psyche', 'Privacy policy', 'Include my messages (Recommended)', 'Posts only',
-    'Pop quiz my friends about me', 'Quiz my friends about me', 'Make a quiz for my friends', 'Make a new quiz', 'Show my quiz results', 'Generate fresh pop quiz', 'Show my friends\' scores for my pop quiz', 'Make my quiz', 'Write different questions'])
+    'Pop quiz my friends about me', 'Quiz my friends about me', 'Make a quiz for my friends', 'Make a new quiz', 'Show my quiz results', 'Generate fresh pop quiz', 'Show my friends\' scores for my pop quiz', 'Make my quiz', 'Write different questions', 'Start a Psyche Party'])
 LABEL_FORMS = [re.compile(r'^My Syncs \(\d{1,3} new\)$'), re.compile(r'^Show my Sync with [^\n@/:]{1,40}$'), re.compile(r'^Pick [^\n@/:]{1,30}$'),
               re.compile(r'^Let [^\n@/:]{1,30} know$'), re.compile(r'^Sync with [^\n@/:]{1,30}$'),
-              re.compile(r'^Make my quiz for [^\n@/:]{1,30}$'), re.compile(r"^See what I missed on [^\n@/:]{1,30}'s quiz$")]
+              re.compile(r'^Make my quiz for [^\n@/:]{1,30}$'), re.compile(r"^See what I missed on [^\n@/:]{1,30}'s quiz$"),
+              re.compile(r"^Join [^\n@/:]{1,30}'s Psyche Party$")]
 
 
 def known_label(label):
@@ -7557,7 +7573,7 @@ def clean_result(value):
 
 # What's next after a Psyche, and the ideas to ask: the server's own (lib/next.js publish_psyche, lib/mcp.js
 # ASK_IDEAS and askIdeas), here so publishing asks nothing of it. The selftest holds them to the server's.
-AFTER_PUBLISH = {"say": "What's next?", "buttons": ["Pop quiz my friends about me", "Sync with a friend", "Add more data sources to raise my confidence score", "Psyche Together with my partner", "More"], "asButtons": True, "sources": ["WhatsApp, Facebook and Messenger", "WhatsApp chats", "Facebook and Messenger"], "more": {"buttons": ["Ask PsycheAI questions about myself", "My data and privacy"]}}
+AFTER_PUBLISH = {"say": "What's next?", "buttons": ["Pop quiz my friends about me", "Sync with a friend", "Add more data sources to raise my confidence score", "Psyche Together with my partner", "More"], "asButtons": True, "sources": ["WhatsApp, Facebook and Messenger", "WhatsApp chats", "Facebook and Messenger"], "more": {"buttons": ["Ask PsycheAI questions about myself", "Start a Psyche Party", "My data and privacy"]}}
 ASK_IDEAS = [
 "Who am I when I'm not being useful, impressive or needed?",
 "What do I keep trying to prove, and to whom?",
@@ -8308,7 +8324,7 @@ def main(argv):
             shutil.rmtree(d, ignore_errors=True)
         if everything:
             # Without its keys, what PsycheAI keeps locked for them can't be opened by anyone.
-            for f in (REPORT, REPORT_KEPT, KEYS, KEYS_KEPT, COACH, COACH_KEPT, CORRECTIONS, CORRECTIONS_KEPT, TAG_KEPT, SYNC_STORE, SYNC_STORE_KEPT, SYNC_PENDING, NEWS, FIRST_RUN_KEPT, QUIZ_KEPT, QUIZ_KEPT_SPARE, QUIZ_DRAFT, QUIZ_REVS, QUIZ_LOG, QUIZ_PENDING):     # NEWS: which Syncs news has said (release 198)
+            for f in (REPORT, REPORT_KEPT, KEYS, KEYS_KEPT, COACH, COACH_KEPT, CORRECTIONS, CORRECTIONS_KEPT, TAG_KEPT, SYNC_STORE, SYNC_STORE_KEPT, SYNC_PENDING, NEWS, FIRST_RUN_KEPT, QUIZ_KEPT, QUIZ_KEPT_SPARE, QUIZ_DRAFT, QUIZ_REVS, QUIZ_LOG, QUIZ_PENDING, PARTY_PENDING, PARTY_KEPT):     # NEWS: which Syncs news has said (release 198)
                 if os.path.exists(f):
                     os.remove(f)
         print(json.dumps({'ok': True, 'deleted': ['work/', 'sources/', 'notes/'] + (['digest/', 'report.json', 'keys', 'check-ins', 'corrections'] if everything else [])}))
@@ -10454,8 +10470,10 @@ def _quiz_finish(items):
     write_private([QUIZ_DRAFT], draft)
     # Made at once (release 230, README "No confirming"): every answer stands on the data, so nothing is put to them.
     got_ = dict(quiz_publish('{}'), saved=True)
+    if got_.get('invite') and party_pending():      # release 281: made for a Psyche Party: the party, not the quiz link
+        got_ = dict(party_finish(), saved=True)
     try:      # release 278 (README "One plan per quiz"): this tap's quiz is saved; a second save gives it back
-        if got_.get('invite'):
+        if got_.get('invite') or got_.get('party'):
             write_private([QUIZ_SAVED], {'task': os.path.getmtime(QUIZ_BUILT if SPEED.get('quizBuilt') and os.path.exists(QUIZ_BUILT) else QUIZ_TASK), 'result': got_})
     except OSError:
         pass
@@ -10736,6 +10754,226 @@ def quiz_publish(raw):
         # Release 239 (README "A shorter line to make their own"): no "See what I missed": a friend's right answers stay theirs.
     res['nextStep'] = _step('Friends answer on the quiz page, no app needed. Their names and answers come back to you here, locked so PsycheAI can\'t read them.', buttons)
     return res
+
+
+
+# ---------- Psyche Party (release 281, README "Psyche Party") ----------
+# A drinking game for two to ten friends, each with their Psyche. Each player's pop quiz questions, first name and
+# character are locked under the party's code (in the links after the #, which browsers never send) and kept on the
+# server with the game's turns; the game is played on the party page, on each phone. The quiz link is never shown.
+# The invite, or (from the party page, release 281) the invite with the place a guest already has: .<pid>.<claim>.
+PARTY_E2E = re.compile(r'/sync/?#party\.([A-Za-z0-9_-]{22})(?:\.(p\d{1,2})\.([A-Za-z0-9_-]{22}))?(?![A-Za-z0-9_-]|\.[A-Za-z0-9_-])')
+PARTY_PENDING = os.path.join(KEEP, 'party-pending.json')
+PARTY_KEPT = os.path.join(KEEP, 'party.json')
+PARTY_START = 'Start a Psyche Party'
+PARTY_HOURS = 12
+PARTY_MIN_Q, PARTY_MAX_Q = 3, 15
+PARTY_SHARES = ('Shared with this party\'s players only: your quiz questions, first name and character, locked so PsycheAI can\'t read them.')
+PARTY_QUIZ_SAY = 'Getting your Psyche Party questions ready: about a minute.'
+
+
+def party_label(name):
+    nm = re.sub(r'\s+', ' ', _letters(str(name or '')).strip())[:30]
+    return "Join %s's Psyche Party" % nm if nm and nm != 'Your friend' else "Join my friend's Psyche Party"
+
+
+def party_pending():
+    got = read_first([PARTY_PENDING])
+    return got if isinstance(got, dict) and got.get('role') in ('host', 'guest') and time.time() - int(got.get('at') or 0) < PARTY_HOURS * 3600 else None
+
+
+def drop_party_pending():
+    try:
+        os.remove(PARTY_PENDING)
+    except OSError:
+        pass
+
+
+def _new_code():
+    code = secrets.token_urlsafe(16)
+    while len(code) != 22:
+        code = secrets.token_urlsafe(16)
+    return code
+
+
+def party_box():
+    """This player's part of a party, to lock: first name, character and their pop quiz's questions, or None when they
+    have no quiz yet. From their quiz as its friends see it (its facts too), else from the copy kept here."""
+    kept = read_first([REPORT, REPORT_KEPT]) or {}
+    report = kept.get('report') if isinstance(kept.get('report'), dict) else {}
+    quiz_ = read_first([QUIZ_KEPT, QUIZ_KEPT_SPARE]) or {}
+    qs = None
+    if quiz_.get('code'):
+        try:
+            opened, _ = _quiz_open(quiz_['code'])
+            qs = opened.get('questions') if isinstance(opened, dict) else None
+        except Exception:
+            qs = None
+    if not qs:
+        qs = [dict({'q': x['q'], 'o': x['o'], 'a': x['a']}, **({'k': x['kind']} if x.get('kind') in QUIZ_KINDS else {}))
+              for x in quiz_.get('questions') or [] if isinstance(x, dict) and x.get('q') and isinstance(x.get('o'), list)]
+    qs = [{k: x[k] for k in ('q', 'o', 'a', 'k', 'f') if k in x} for x in qs or []
+          if isinstance(x, dict) and isinstance(x.get('o'), list) and 2 <= len(x['o']) <= 4 and isinstance(x.get('a'), int) and 0 <= x['a'] < len(x['o'])
+          and x.get('k') != 'finale']      # the finale's answer is their character, which the party shows as their picture
+    if len(qs) < PARTY_MIN_Q:
+        return None
+    name = (str(kept.get('name') or quiz_.get('name') or '').split(' ') or [''])[0][:30]
+    return {'v': 1, 'name': name, 'character': ((report.get('essence') or {}).get('character') or '')[:40], 'qs': qs[:PARTY_MAX_Q]}
+
+
+def party_result(kept):
+    """Their way into the party: the page's link (theirs alone: it carries their token), and for the host, the invite."""
+    play = BASE + '/party#%s.%s.%s' % (kept['code'], kept['pid'], kept['tok'])
+    if kept.get('role') == 'host':
+        # The invite line is on the party page's lobby, to copy or share from there: install words in a result were
+        # stopped by Muse's safety check (releases 212 and 213), and SKILL.md's install read has no room for a rule.
+        return {'party': {'play': play, 'host': True},
+                'say': 'Your Psyche Party is open 🍻 [Open Psyche Party](%s). Invite friends from its lobby.' % play,
+                'nextStep': _step(PARTY_SHARES, ['Back to the menu'])}
+    host = kept.get('host') or 'your friend'
+    if kept.get('claimed'):
+        return {'party': {'play': play, 'host': False},
+                'say': 'Your questions are in %s\'s Psyche Party 🍻 Keep playing on your open page, or [open it here](%s).' % (host, play),
+                'nextStep': _step(PARTY_SHARES, ['Back to the menu'])}
+    return {'party': {'play': play, 'host': False},
+            'say': 'You\'re in %s\'s Psyche Party! 🍻 [Open Psyche Party](%s)' % (host, play),
+            'nextStep': _step(PARTY_SHARES, ['Back to the menu'])}
+
+
+def party_kept_live():
+    kept = read_first([PARTY_KEPT]) or {}
+    if not (kept.get('code') and kept.get('pid') and kept.get('tok')) or time.time() - int(kept.get('at') or 0) >= PARTY_HOURS * 3600:
+        return None
+    try:
+        got = json.loads(get('/party/data/' + e2e_key('party-id', kept['code']).hex()).decode())
+    except Exception:
+        return None
+    if not isinstance(got, dict) or got.get('error') or (got.get('state') or {}).get('phase') == 'end':
+        return None
+    return kept
+
+
+def party_start():
+    """python3 bin/psyche.py tap "Start a Psyche Party": a party with them as host, from their pop quiz's questions; their
+    quiz is made first when they have none (its link isn't shown: the party is what they asked for)."""
+    if not read_first([REPORT, REPORT_KEPT]):
+        return {'error': 'Psyche Party is played with your Psyche. Make yours first.', 'buttons': ['Generate my Psyche', 'Back to the menu'], 'asButtons': True}
+    live = party_kept_live()
+    if live and live.get('role') == 'host':
+        return dict(party_result(live), already='Your party is still open: here it is again.')
+    write_private([PARTY_PENDING], {'role': 'host', 'at': int(time.time())})
+    return party_go()
+
+
+def party_seat():
+    """A friend's place in the party the moment they join, before their questions are written (README "Psyche Party":
+    "⏳ getting ready" in the lobby): their first name and character only, and their own link to play at once. Their
+    questions fill the same place (party_finish, with the same token). None for the host, a place they already have
+    from the party page, or when it can't be made."""
+    pend = party_pending()
+    if not pend or pend.get('role') != 'guest' or isinstance(pend.get('claim'), dict):
+        return None
+    if pend.get('tok') and pend.get('pid'):
+        return pend
+    kept = read_first([REPORT, REPORT_KEPT]) or {}
+    report = kept.get('report') if isinstance(kept.get('report'), dict) else {}
+    box = {'v': 1, 'name': (str(kept.get('name') or '').split(' ') or [''])[0][:30],
+           'character': ((report.get('essence') or {}).get('character') or '')[:40], 'qs': []}
+    tok = _new_code()
+    out = post_tool('party_join', {'e2e': {'id': e2e_key('party-id', pend['code']).hex(), 'box': e2e_seal(box, e2e_key('party', pend['code'])), 'n': 0},
+                                   'tok': hashlib.sha256(tok.encode()).hexdigest()})
+    if not isinstance(out, dict) or out.get('error') or not out.get('pid'):
+        return None
+    pend = dict(pend, tok=tok, pid=out['pid'])
+    write_private([PARTY_PENDING], pend)
+    return pend
+
+
+def party_go():
+    """With their questions ready, the party; without, the quiz to write first (quiz-save comes back here). A friend
+    joining gets their place and link first, so they show in the lobby and can guess while it's written."""
+    if party_box() is None:
+        seat = party_seat()
+        out = quiz_task()
+        if isinstance(out, dict) and not out.get('error'):
+            out['say'] = PARTY_QUIZ_SAY
+            if seat:
+                play = BASE + '/party#%s.%s.%s' % (seat['code'], seat['pid'], seat['tok'])
+                out['say'] = ('You\'re in %s\'s Psyche Party 🍻 [Open Psyche Party](%s) to start guessing. '
+                              'Your questions join you there in about a minute.') % (seat.get('name') or 'your friend', play)
+                out['party'] = {'play': play, 'host': False}
+            out['forParty'] = True
+        return out
+    return party_finish()
+
+
+def party_finish():
+    pend = party_pending()
+    if not pend:
+        return {'error': 'There\'s no party waiting here. Tap Start a Psyche Party, or paste your friend\'s invite again.'}
+    box = party_box()
+    if box is None:
+        return {'error': 'Your quiz questions aren\'t ready yet. Tap below to try again.', 'buttons': [PARTY_START if pend['role'] == 'host' else party_label(pend.get('name')), 'Back to the menu'], 'asButtons': True}
+    code = pend.get('code') if pend['role'] == 'guest' else _new_code()
+    tok = pend.get('tok') or _new_code()      # a place taken at Join keeps its link
+    args = {'e2e': {'id': e2e_key('party-id', code).hex(), 'box': e2e_seal(box, e2e_key('party', code)), 'n': len(box['qs'])},
+            'tok': hashlib.sha256(tok.encode()).hexdigest()}
+    if pend['role'] == 'guest' and isinstance(pend.get('claim'), dict):
+        args['claim'] = pend['claim']      # their place from the party page: their questions go there
+    out = post_tool('party_put' if pend['role'] == 'host' else 'party_join', args)
+    if not isinstance(out, dict) or out.get('error') or not out.get('pid'):
+        return out if isinstance(out, dict) and out.get('error') else {'error': 'PsycheAI could not open the party. Try again.'}
+    kept = {'code': code, 'pid': out['pid'], 'tok': tok, 'role': pend['role'], 'host': box['name'] if pend['role'] == 'host' else pend.get('name'), 'at': int(time.time()),
+            **({'claimed': True} if out.get('claimed') or pend.get('tok') else {})}
+    write_private([PARTY_KEPT], kept)
+    drop_party_pending()
+    return party_result(kept)
+
+
+def party_preview(code, pid=None, claim=None):
+    """A friend's party invite, pasted into Muse (through sync-preview): whose party it is, kept for after their card when
+    they have no Psyche yet, and the reply. Nothing is joined until they tap."""
+    try:
+        got = json.loads(get('/party/data/' + e2e_key('party-id', code).hex()).decode())
+    except Exception:
+        got = None
+    if not isinstance(got, dict) or got.get('error') or not got.get('players') or (got.get('state') or {}).get('phase') == 'end':
+        return {'error': 'That Psyche Party has ended, or the invite isn\'t complete. Ask your friend for a new one.'}
+    host = e2e_open(got['players'][0].get('box'), e2e_key('party', code))
+    name = re.sub(r'\s+', ' ', _letters(str((host or {}).get('name') or ''))).strip()[:30] or 'Your friend'
+    has = bool(read_first([REPORT, REPORT_KEPT]))
+    mine = read_first([PARTY_KEPT]) or {}
+    if mine.get('code') == code and mine.get('pid'):
+        return dict(party_result(mine), partyWith=name, hasPsyche=has, already='You\'re already in this party.')
+    write_private([PARTY_PENDING], dict({'role': 'guest', 'code': code, 'name': name, 'at': int(time.time())},
+                                        **({'claim': {'pid': pid, 'key': claim}} if pid and claim else {})))
+    out = {'partyWith': name, 'own': False, 'hasPsyche': has}
+    if has:
+        out['nextStep'] = _step('%s invited you to a Psyche Party 🍻 a drinking game about how well you know each other.\n\n%s' % (name if name != 'Your friend' else 'A friend', PARTY_SHARES),
+                                [party_label(name), 'Not now'])
+    else:
+        try:
+            out['firstRun'] = first_run()
+        except Exception as err:
+            out['firstRun'] = {'problem': 'Setting up could not finish here (%s).' % type(err).__name__}
+    return out
+
+
+def party_first(nxt, pend):
+    """After their card, with a friend's party waiting: only "Join <name>'s Psyche Party" and "More", the rest under More,
+    as a friend's Sync link does (sync_first)."""
+    rest = [b for b in nxt['buttons'] if b != 'More']
+    nxt['buttons'] = [party_label(pend.get('name'))] + [b for b in rest if b == 'Continue Psyche Together'] + ['More']
+    more_ = [b for b in rest if b != 'Continue Psyche Together'] + [b for b in (nxt.get('more') or {}).get('buttons') or [] if b not in rest]
+    nxt['more'] = dict(nxt.get('more') or {}, buttons=more_)
+    try:
+        write_private([MENU], dict(read_first([MENU]) or {}, more=more_, at=int(time.time())))
+    except Exception:
+        pass
+    nm_ = pend.get('name') if pend.get('name') and pend.get('name') != 'Your friend' else ''
+    nxt['say'] = ('Next, %s\'s Psyche Party.' % nm_) if nm_ else 'Next, your friend\'s Psyche Party.'
+    nxt['partyWith'] = pend.get('name')
+    return nxt
 
 
 def _quiz_open(code):

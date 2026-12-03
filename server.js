@@ -370,8 +370,9 @@ async function route(req, res) {
           `<pre id="invite" style="white-space:pre-wrap;word-break:break-word;background:var(--alt);border:1.5px dashed var(--line);border-radius:12px;padding:12px;font-size:.9rem">${esc(msg)}</pre>` +
           `<p><button type="button" id="copy">Copy</button></p><script>document.getElementById('copy').onclick=function(){navigator.clipboard.writeText(document.getElementById('invite').textContent).then(function(){document.getElementById('copy').textContent='Copied';});};</script>` +
           // A friend's Sync link opened in a browser (release 213): the code after # stays in this page, which only puts it
-          // in the line to copy, so pasting it syncs them with their friend. Nothing is sent anywhere.
-          (syncLink ? `<script>(function(){var h=location.hash;if(!/^#[A-Za-z0-9_-]{22}$/.test(h))return;` +
+          // in the line to copy, so pasting it syncs them with their friend. Nothing is sent anywhere. A Psyche Party invite
+          // (#party.<code>, release 281) goes to the party page, which shows its own line to paste.
+          (syncLink ? `<script>(function(){var h=location.hash;var pm=/^#party\\.([A-Za-z0-9_-]{22})(\\.p\\d{1,2}\\.[A-Za-z0-9_-]{22})?$/.exec(h);if(pm){location.replace('/party#party.'+pm[1]);return;}if(!/^#[A-Za-z0-9_-]{22}$/.test(h))return;` +
             `document.querySelector('h1').textContent=${JSON.stringify(shared.title)};` +
             `document.getElementById('invite').textContent=${JSON.stringify(skill.syncPrompt(''))}+h.slice(1);})();</script>` : '') +
           `<p>Free. Your posts and messages are read in Muse, on your own account: PsycheAI never stores them.</p>`, { head: preview.tags({ ...shared, url: BASE + url.pathname, base: BASE }) }), 'text/html');
@@ -466,6 +467,25 @@ async function route(req, res) {
       const html = togetherSample();
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'Content-Length': html.length });
       return res.end(req.method === 'HEAD' ? undefined : html);
+    }
+    // Psyche Party (lib/party.js, lib/partypage.js): the page, the party by id, and a player's move.
+    if (/^\/party\/?$/.test(url.pathname) && (req.method === 'GET' || req.method === 'HEAD')) return send(res, 200, require('./lib/partypage').page(), 'text/html', { 'X-Robots-Tag': 'noindex' });
+    const partyData = /^\/party\/data\/([0-9a-f]{64})$/.exec(url.pathname);
+    if (partyData && req.method === 'GET') { const out = require('./lib/party').data(partyData[1]); return send(res, out.error ? 404 : 200, out, 'application/json', { 'X-Robots-Tag': 'noindex', 'Cache-Control': 'no-store' }); }
+    const partyAct = /^\/party\/act\/([0-9a-f]{64})$/.exec(url.pathname);
+    if (partyAct && req.method === 'POST') {
+      let body = {};
+      try { body = JSON.parse(await readBody(req, 4096)); } catch { body = {}; }
+      const out = require('./lib/party').act(partyAct[1], body);
+      return send(res, out.error ? 400 : 200, out, 'application/json', { 'Cache-Control': 'no-store' });
+    }
+    // A friend joining from the page, with no PsycheAI (release 281): their name locked in their browser, and no questions.
+    const partyJoin = /^\/party\/join\/([0-9a-f]{64})$/.exec(url.pathname);
+    if (partyJoin && req.method === 'POST') {
+      let body = {};
+      try { body = JSON.parse(await readBody(req, 4096)); } catch { body = {}; }
+      const out = require('./lib/party').webJoin(partyJoin[1], body);
+      return send(res, out.error ? 400 : 200, out, 'application/json', { 'Cache-Control': 'no-store' });
     }
     // How well do you know me? (lib/quiz.js, lib/quizpage.js): the page, the locked quiz by id, and a friend's answers.
     if (/^\/quiz\/?$/.test(url.pathname) && (req.method === 'GET' || req.method === 'HEAD')) return send(res, 200, require('./lib/quizpage').page(), 'text/html', { 'X-Robots-Tag': 'noindex' });
@@ -591,6 +611,7 @@ async function main() {
     join.sweep();
     require('./lib/together').sweep().catch(() => {});
     require('./lib/quiz').sweep();
+    require('./lib/party').sweep();
     require('./lib/waitlist').announce();
     psyche.remindUnopened().catch(err => console.error('[psyche] reminder check failed:', err.message));
     notify.digest(Date.now(), { hasNewDrop: weekly.hasNewDrop });
