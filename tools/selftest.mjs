@@ -6483,6 +6483,47 @@ print(json.dumps(out))`, require('node:path').join(process.cwd(), 'skill', 'bin'
   const endedJoin = party.join(skillU(18), { e2e: { id: id5, box, n: 3 }, tok: party.hash('h18') });
   const noHiccups = !!tooSoon.error && movedOn.ok && movedOn.state.phase !== 'reveal' && /You left/.test(goneAnswer.error || '') && rejoined.ok && backIn5 &&
     again5.pid === 'p3' && !!endedWeb.error && !!endedJoin.error;
+  // A page closed without Leave: after AWAY_MS the round no longer waits for them, they drop out of the count, and the
+  // hot seat passes over them; opening the page again brings them back.
+  const id6 = '8'.repeat(64), T6 = Date.now(), AW = party.AWAY_MS + 1000;
+  party.put(skillU(19), { e2e: { id: id6, box, n: 3 }, tok: party.hash('h19') }, T6);
+  party.join(skillU(20), { e2e: { id: id6, box, n: 3 }, tok: party.hash('h20') }, T6);
+  party.webJoin(id6, { box: nameBox, tok: 'Z'.repeat(22), claim: 'Y'.repeat(22) }, T6);
+  party.act(id6, { pid: 'p1', tok: 'h19', act: 'start' }, T6);
+  const hot6 = party.data(id6, T6).state.hot, g6 = hot6 === 'p1' ? 'p2' : 'p1', t6 = { p1: 'h19', p2: 'h20' };
+  party.data(id6, T6 + AW, 'p1'); party.data(id6, T6 + AW, 'p2');
+  const awayShown = party.data(id6, T6 + AW).players.find(p => p.pid === 'p3').away === true;
+  const ans6 = party.act(id6, { pid: g6, tok: t6[g6], act: 'answer', k: 0 }, T6 + AW);
+  const notStuck = ans6.state.phase === 'reveal';
+  party.act(id6, { pid: 'p1', tok: 'h19', act: 'next' }, T6 + AW);
+  const passedOver = party.data(id6, T6 + AW).state.hot !== 'p3';
+  party.data(id6, T6 + AW + 500, 'p3');
+  const backHere = party.data(id6, T6 + AW + 600).players.find(p => p.pid === 'p3').away === false;
+  // Closing the page says "bye": they're away at once, with no wait; a page in the background, still polling, is here.
+  const T7 = T6 + AW + 1000;
+  party.data(id6, T7, 'p3');
+  party.act(id6, { pid: 'p3', tok: 'Z'.repeat(22), act: 'bye' }, T7 + 100);
+  const byeAway = party.data(id6, T7 + 200).players.find(p => p.pid === 'p3').away === true;
+  party.data(id6, T7 + 300, 'p3');
+  const byeBack = party.data(id6, T7 + 400).players.find(p => p.pid === 'p3').away === false;
+  const quietHere = party.data(id6, T7 + 300 + 60000).players.find(p => p.pid === 'p3').away === false && party.AWAY_MS >= 120000;
+  // Nothing waits on a closed page: with the host's closed, anyone starts; with the mover's and the host's closed, anyone
+  // moves on at once; an answer to a question the hot seat has since changed is refused.
+  const id7 = '7'.repeat(64), T8 = Date.now();
+  party.put(skillU(21), { e2e: { id: id7, box, n: 3 }, tok: party.hash('h21') }, T8);
+  party.join(skillU(22), { e2e: { id: id7, box, n: 3 }, tok: party.hash('h22') }, T8);
+  party.join(skillU(23), { e2e: { id: id7, box, n: 3 }, tok: party.hash('h23') }, T8);
+  const guestStart7 = party.act(id7, { pid: 'p2', tok: 'h22', act: 'start' }, T8 + 10);
+  party.act(id7, { pid: 'p1', tok: 'h21', act: 'bye' }, T8 + 20);
+  const startNoHost = party.act(id7, { pid: 'p2', tok: 'h22', act: 'start' }, T8 + 30);
+  const st7 = party.data(id7, T8 + 40).state, t7 = { p2: 'h22', p3: 'h23' }, hot7 = st7.hot, g7 = ['p2', 'p3'].find(x => x !== hot7);
+  party.act(id7, { pid: hot7, tok: t7[hot7], act: 'change' }, T8 + 50);
+  const stale7 = party.act(id7, { pid: g7, tok: t7[g7], act: 'answer', k: 0, q: st7.q }, T8 + 60);
+  const fresh7 = party.act(id7, { pid: g7, tok: t7[g7], act: 'answer', k: 0, q: party.data(id7, T8 + 61).state.q }, T8 + 62);
+  party.act(id7, { pid: hot7, tok: t7[hot7], act: 'bye' }, T8 + 70);
+  const moveOn7 = party.act(id7, { pid: g7, tok: t7[g7], act: 'next' }, T8 + 80);
+  const closedOk = !!guestStart7.error && startNoHost.ok && /changed/.test(stale7.error || '') && fresh7.ok && fresh7.state.phase === 'reveal' && moveOn7.ok;
+  const awayOk = awayShown && notStuck && passedOver && backHere && byeAway && byeBack && quietHere && closedOk;
   const hotNext = B('p1', 'h9', 'next').state;      // the hot seat moves on from their own round
   const nowHot = hotNext.phase === 'question' && hotNext.hot === 'p2';
   const opened = P ? await C.open(d.players[0].box, await C.keyFor('party', P.hostKept.code)) : null;
@@ -6492,10 +6533,10 @@ print(json.dumps(out))`, require('node:path').join(process.cwd(), 'skill', 'bin'
       badTok.error && guestStart.error && notHotChange.error && changed && hotAnswer.error && waits && revealed.phase === 'reveal' && revealed.answers !== null &&
       seen.size === 3 && st.phase === 'end' && d.state.history.length === 13 && back.pid === 'p2' && backIn && forgotGuest && onePerHost && forgotHost &&
       web.pid === 'p2' && webBad.error && webNeverHot && keptTurn && guestSkip.error && hotSkips && wrongClaim.error && claimedOk && bothToks && nowHot &&
-      noHiccups && !!putEmpty.error && seat.pid === 'p2' && !!bigEmpty.error && seatWaits && seatFilled &&
+      noHiccups && awayOk && !!putEmpty.error && seat.pid === 'p2' && !!bigEmpty.error && seatWaits && seatFilled &&
       !text.includes('party-user-') && !text.includes(party.hash(toks.p1)) && !text.includes('tok-one') &&
       idJs === id && opened && opened.name === 'Jared' && opened.character === 'Hermione Granger' && opened.qs.length === 6 && !opened.qs.some(x => x.k === 'finale') && opened.qs[0].k === 'year',
-    JSON.stringify({ put, j2, again, changed, waits, seen: [...seen], end: st.phase, n: d.state.history.length, opened: opened && opened.name, web, webNeverHot, keptTurn, ch3, guestSkip, hotSkips, claimed, bothToks, nowHot, putEmpty, seat, bigEmpty, seatWaits, seatFilled, tooSoon, movedOn, goneAnswer, rejoined, again5, endedWeb, endedJoin }).slice(0, 2400));
+    JSON.stringify({ put, j2, again, changed, waits, seen: [...seen], end: st.phase, n: d.state.history.length, opened: opened && opened.name, web, webNeverHot, keptTurn, ch3, guestSkip, hotSkips, claimed, bothToks, nowHot, putEmpty, seat, bigEmpty, seatWaits, seatFilled, tooSoon, movedOn, goneAnswer, rejoined, again5, endedWeb, endedJoin, awayShown, notStuck, passedOver, backHere, byeAway, byeBack, quietHere, guestStart7, startNoHost, stale7, fresh7, moveOn7 }).slice(0, 2600));
 
   const html = partypage.page();
   const skillMd281 = require('../lib/skill.js').skillMd();
@@ -6503,14 +6544,14 @@ print(json.dumps(out))`, require('node:path').join(process.cwd(), 'skill', 'bin'
   const cards = deck.NORMAL.concat(deck.SPICY);
   check('the Psyche Party page and deck (release 281): its script parses and opens boxes with the quiz page\'s locking; the lobby gives the invite line to copy or share (never a tool result), the spicy deck is the host\'s opt-in, the hot seat can change their question, the host or the hot seat can skip waiting; nobody drinks when everyone is right; a friend from the page sees the three steps to get their own turn at the bottom of every screen, with the line that brings their questions to their place; the PARTY INVITE line in SKILL.md (past the install read) adds a friend who pasted an invite once their Psyche is ready, with no tap; a sip can be water and it says 18+; nothing is sold; every wild card is a truth, dare, task or rule, and none is about sex, drugs, driving, health, bodies or looks',
     parses && /<title>Psyche Party<\/title>/.test(html) && partypage.JS.includes(require('../lib/quizpage.js').CRYPTO) &&
-      /Install PsycheAI from this link and join my Psyche Party: '\+location\.origin\+'\/sync#party\.'\+code/.test(partypage.JS) && /navigator\.share/.test(partypage.JS) &&
-      /act\('spicy'/.test(partypage.JS) && /Change question/.test(partypage.JS) && /act\('skip'\)/.test(partypage.JS) && /Sip, or swap for water\. 18\+/.test(html) &&
+      /return 'Install '\+sk\+' and generate my Psyche, then join '\+[^\n]*' Psyche Party: '\+o\+'\/sync#party\.'\+code/.test(partypage.JS) && /'https:\/\/psycheai\.io\/skill'/.test(partypage.JS) && /line='Join '\+\(h&&h!=='Someone'\?h\+'\\'s':'my'\)\+' Psyche Party 🍻 '\+location\.origin\+'\/party#party\.'\+code;/.test(partypage.JS) && /if\(boss\)\{var go=btn/.test(partypage.JS) && /ask\('Change your question\?'/.test(partypage.JS) && /ask\('Reveal the answer now\?'/.test(partypage.JS) && !/confirm\(/.test(partypage.JS) && /their Psyche Party invite, #party\.…\) is looked at once it's installed, with sync-preview/.test(require('../lib/skill.js').bootstrap()) && /navigator\.share/.test(partypage.JS) &&
+      /act\('spicy'/.test(partypage.JS) && /🔄 Change \('\+st\.left/.test(partypage.JS) && /head\('🍺 Wrong! Drink\.'\)/.test(partypage.JS) && !/still answering/.test(partypage.JS) && /act\('skip'\)/.test(partypage.JS) && /Sip, or swap for water\. 18\+/.test(html) &&
       !/\bPlus\b|price|upgrade/i.test(html) && cards.every(c => ['truth', 'dare', 'task', 'rule'].includes(c[0]) && typeof c[1] === 'string') &&
       !cards.some(c => /\b(sex|sexual|naked|nude|kiss|drug|weed|drive|driving|vomit|weight|fat|ugly|sexy|body|religio)/i.test(c[1])) &&
       /var pm=\/\^#party\\\\\.\(\[A-Za-z0-9_-\]\{22\}\)/.test(require('node:fs').readFileSync(require('node:path').join(process.cwd(), 'server.js'), 'utf8')) &&
-      !/hot seat drinks/.test(partypage.JS) && /Want a turn in the hot seat\?/.test(partypage.JS) && /Paste it into Muse\./.test(partypage.JS) && /'⏳ getting ready'/.test(partypage.JS) && /'Rejoin 🍻'/.test(partypage.JS) && /later\(box,'Move on ▶'\)/.test(partypage.JS) && /if\(d\.state\.phase==='end'\)\{fail\(/.test(partypage.JS) &&
+      !/hot seat drinks/.test(partypage.JS) && /Want a turn in the hot seat\?/.test(partypage.JS) && /Paste it into Muse\./.test(partypage.JS) && /'⏳ getting ready'/.test(partypage.JS) && /'Rejoin 🍻'/.test(partypage.JS) && /'\/party\/data\/'\+id\+'\?p='\+me/.test(partypage.JS) && /sendBeacon\('\/party\/act\/'\+id,JSON\.stringify\(\{pid:me,tok:tok,act:'bye'\}\)\)/.test(partypage.JS) && /function scoreboard\(st\)/.test(partypage.JS) && /scoreboard\(st\);\n \/\/ Last, small/.test(partypage.JS) && /return !p\.gone&&!p\.away;/.test(partypage.JS) && !/👀 guessing/.test(partypage.JS) && /if\(isHost\(\)\)invite\(box\)/.test(partypage.JS) && /links\.appendChild\(l\)/.test(partypage.JS) && /The game is on: join and guess straight away\./.test(partypage.JS) && /later\(box,'Move on ▶'\)/.test(partypage.JS) && /if\(d\.state\.phase==='end'\)\{fail\(/.test(partypage.JS) &&
       (partypage.JS.match(/people_\(/g) || []).length === 2 && /fetch\('\/party\/join\/'/.test(partypage.JS) &&
-      /'\/sync#party\.'\+code\+\(seat\.pid===me&&seat\.claim\?'\.'\+me\+'\.'\+seat\.claim:''\)/.test(partypage.JS) &&
+      /line=inviteLine\(seat\.pid===me&&seat\.claim\?'\.'\+me\+'\.'\+seat\.claim:''\)/.test(partypage.JS) &&
       /PARTY INVITE \(release 281\), for step 4: only when show ready's nextStep has `partyWith`[^\n]*once the ready message has been sent, in that same turn and with no tap, run python3 bin\/psyche\.py tap "<nextStep's first button>"/.test(skillMd281) &&
       skillMd281.indexOf('PARTY INVITE') > skillMd281.indexOf('0. Before reading anything'),
     JSON.stringify({ parses, n: cards.length }));
