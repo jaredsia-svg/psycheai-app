@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 279
+RELEASE = 280
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -467,7 +467,7 @@ PROMPTS = [
     ('💬', '#7b3fa0', 'Hard questions, answered from your data', 'Ask PsycheAI questions about myself'),
     ('🤝', '#2d5fa8', 'Where you click, and where you differ', 'Sync with a friend'),
     ('💞', '#c2366d', 'One private read of the two of you', 'Psyche Together with my partner'),
-    ('➕', '#2f7d5b', 'More of you, for a sharper Psyche', 'Add WhatsApp or Facebook and generate a Fresh Psyche'),
+    ('➕', '#2f7d5b', 'More of you, for a sharper Psyche', 'Add more data sources to raise my confidence score'),
     ('🔄', '#6a4bb5', 'Rewritten from your Instagram today', 'Fresh Psyche'),
     ('🔒', '#5a4f66', 'What\'s kept, and deleting it all', 'My data and privacy'),
 ]
@@ -2615,10 +2615,11 @@ def account_choice():
     """The account question (README "Messages, then the account"): one button per personal account, with its
     IDs and whether its messages are connected. The question only with more than one account, and the one read
     last time first, marked "(last time)". Raises when a list can't be read."""
-    ig_list = [a for a in instagram_accounts(ig(IG_CLI, 'accounts')) if not a['professional']]
+    every = instagram_accounts(ig(IG_CLI, 'accounts'))
+    ig_list = [a for a in every if not a['professional']]
     msg = {a['username']: a for a in instagram_accounts(ig(IGM_CLI, 'accounts'), True)}
-    if not ig_list:
-        return {'accounts': None, 'problem': 'No personal Instagram account came back.'}
+    if not ig_list:      # release 280: only a business or creator account is a different answer from none at all
+        return {'accounts': None, 'problem': 'Only a business or creator Instagram came back.' if every else 'No personal Instagram account came back.'}
     last = (read_first([LAST_COLLECT]) or {}).get('account')
     buttons = []
     for a in ig_list:
@@ -2641,7 +2642,9 @@ def account_choice():
 # When a first run can't go on, the words to say, so nothing further in SKILL.md is looked up (README "Nothing to
 # look up"): a read of SKILL.md partway through a run is what Muse's prompt-injection check has stopped.
 REPLY_NO_ACCOUNT = ("I can't see an Instagram account connected to your Muse yet. Connect your Instagram in Muse's settings, "
-                    "then send the prompt again.")
+                    "under Instagram, then tap below.")
+REPLY_BUSINESS_ONLY = ("The Instagram connected to your Muse is a business or creator account, which PsycheAI can't read. "
+                       "Connect your personal Instagram in Muse's settings, under Instagram, then tap below.")
 REPLY_NO_LISTS = "I couldn't read your Instagram accounts just now. Please send the prompt again in a minute."
 REPLY_NO_SERVER = "PsycheAI can't be reached right now. Please send the prompt again in a few minutes."
 
@@ -2653,6 +2656,18 @@ REPLY_NO_SERVER = "PsycheAI can't be reached right now. Please send the prompt a
 CONNECT_SAY = ("Your Instagram messages aren't connected yet. They're where you're most yourself: with them, your report reads "
                "how you talk to the people closest to you, not just what you post. Names are removed and nothing is quoted.")
 CONNECT_BUTTONS = ["I've connected them", 'Continue without messages']
+
+
+def instagram_messages_tap():
+    """Release 280: their Instagram messages for the next read: connected, a Fresh Psyche with them; not, the connect link."""
+    try:
+        out = with_connect(account_choice())
+    except (RuntimeError, RateLimited):
+        out = {}
+    con = out.get('connectMessages')
+    say = (con['say'] + "\n\nOnce they're connected, a Fresh Psyche reads them too.") if con else \
+        "Your Instagram messages are connected. A Fresh Psyche with them reads how you talk to the people closest to you, and can raise your confidence score."
+    return {'say': say, 'buttons': ['Fresh Psyche. DMs included (Recommended)', 'Back to the menu'], 'asButtons': True}
 
 
 def with_connect(out):
@@ -2676,7 +2691,10 @@ def with_reply(out):
     if out.get('error'):
         out['reply'] = REPLY_NO_SERVER
     elif out.get('accounts', 0) is None:
-        out['reply'] = REPLY_NO_LISTS if 'could not be read' in str(out.get('problem') or '') else REPLY_NO_ACCOUNT
+        problem_ = str(out.get('problem') or '')
+        out['reply'] = REPLY_NO_LISTS if 'could not be read' in problem_ else REPLY_BUSINESS_ONLY if 'business' in problem_ else REPLY_NO_ACCOUNT
+        if out['reply'] != REPLY_NO_LISTS:      # release 280 (README "No Instagram yet"): no dead end; the tap runs first-run again
+            out['buttons'], out['asButtons'] = ["I've connected Instagram"], True
     return out
 
 
@@ -6978,7 +6996,7 @@ def after_sync():
     """What's next once a new Sync is open (README "After a new Sync, what's next"): another Sync, Psyche Together
     (Continue, when their partner's invite waits) and another source."""
     together = 'Continue Psyche Together' if os.path.exists(os.path.join(KEEP, 'together-pending.json')) else 'Psyche Together with my partner'
-    return ['Sync with someone new', together, 'Add WhatsApp or Facebook and generate a Fresh Psyche', 'Back to the menu']
+    return ['Sync with someone new', together, 'Add more data sources to raise my confidence score', 'Back to the menu']
 
 
 # News on every command (README "News on every command", release 196): after the commands they tap through, a new
@@ -7155,7 +7173,7 @@ TOGETHER_INSTALL = 'Install Psyche Together from %s/together and start it' % BAS
 # Release 208 (README "Every menu tap"): the menu buttons Muse once answered with no command ("More", "My data and
 # privacy", adding a source) come from here, so each tap can carry news, at most one check every five minutes.
 MENU = os.path.join(HERE, '.menu.json')
-SOURCE_LABELS = ('Add WhatsApp or Facebook and generate a Fresh Psyche', 'Add WhatsApp or Facebook')
+SOURCE_LABELS = ('Add more data sources to raise my confidence score', 'Add WhatsApp or Facebook and generate a Fresh Psyche', 'Add WhatsApp or Facebook')      # release 280: the first, the label; the others still answer
 SOURCE_CHOICES = ['WhatsApp, Facebook and Messenger', 'WhatsApp chats', 'Facebook and Messenger', 'Back to the menu']          # release 216: "Facebook posts only" went
 DATA_HERE = 'Your Instagram is read right here in your Muse account: nothing to export or upload.'
 DATA_SENT = ('Your report and Psyche Card are made right here in Muse. None of your posts, messages or report go to PsycheAI; only if you '
@@ -7221,7 +7239,14 @@ def menu_tap(label):
         return {'say': '\n\n'.join(lines), 'buttons': ['Delete everything', 'Privacy policy', 'Back to the menu'], 'asButtons': True,
                 'links': {'Privacy policy': 'https://psycheai.io/muse-privacy'}}
     if label in SOURCE_LABELS:
-        return {'say': 'Which would you like to add?', 'buttons': SOURCE_CHOICES, 'asButtons': True}
+        # Release 280 (README "More sources, messages first"): a read without their Instagram messages offers them first.
+        no_msgs = (read_first([LAST_COLLECT]) or {}).get('messages') is False
+        return {'say': 'Each source you add makes your Psyche sharper and can raise its confidence score. Which would you like to add?',
+                'buttons': (['Instagram messages'] if no_msgs else []) + SOURCE_CHOICES, 'asButtons': True}
+    if label == 'Instagram messages':
+        return instagram_messages_tap()
+    if label == "I've connected Instagram":      # release 280 (README "No Instagram yet"): first-run again, in this chat
+        return dict(first_run(), via='first-run')
     # Release 219 (README "One command for every button"): a button that maps to one command runs it here, so Muse needs
     # nothing further down SKILL.md to answer it. The result is that command's own, with `via` naming it.
     routed = route_tap(label)
@@ -7485,13 +7510,13 @@ LABELS = frozenset([
     'Fresh Psyche. DMs included (Recommended)', 'Fresh Psyche. DMs excluded', 'I\'ve connected them', 'Continue without messages', 'Continue without Messenger', 'Not now',
     'Reveal my roast 🔥', 'Ask PsycheAI questions about myself', 'Sync with a friend', 'Weekly check-ins on my plan',
     'Add WhatsApp or Facebook as data source', 'Find potential romantic matches', 'Join the Psyche Pair waitlist', 'See this week\'s matches',
-    'WhatsApp, Facebook and Messenger', 'Facebook and Messenger', 'Facebook posts only', 'Facebook posts', 'Add WhatsApp or Facebook and generate a Fresh Psyche', 'Add WhatsApp or Facebook', 'WhatsApp chats', 'I\'ve shared my chats', 'I\'ve connected it', 'My Syncs',
+    'WhatsApp, Facebook and Messenger', 'Facebook and Messenger', 'Facebook posts only', 'Facebook posts', 'Add more data sources to raise my confidence score', 'Add WhatsApp or Facebook', 'WhatsApp chats', 'I\'ve shared my chats', 'I\'ve connected it', 'My Syncs',
     'Done', 'Yes', 'No thanks', 'Show my Syncs', 'Check daily for me', 'Someone else', 'I\'ll share it myself', 'I\'ve shared it. Show our results', 'Show our results', 'My friend has synced', 'Sync with someone else', 'Sync with someone new', 'Write it again',
     'Answer here instead', 'Looks right', 'Change something', 'Add a must-have', 'Add another', 'That\'s all', 'Not this week',
     'See who picked me', 'See my other matches', 'Yes, I\'d like to meet', 'Chat privately', 'Swap Instagram',
     'Sunday evening', 'Monday morning', 'Not yet', 'Change it', 'Stop check-ins', 'Try again', 'Save to PsycheAI',
     'Explain why you said this', 'Correct something', 'More', 'Show our Psyche Together', 'Back to the menu', 'Ask something else', 'Install Psyche Together', 'Install and start Psyche Together', 'Install Psyche Together from https://app.psycheai.io/together and start it', TOGETHER_INSTALL, 'Fresh Psyche', 'Psyche Together with my partner', 'Continue Psyche Together', 'Add WhatsApp as data source', 'My data and privacy',
-    'Delete everything', 'Yes, delete everything', 'Cancel', 'Make it anyway', "I've connected another account", 'Privacy policy', 'Include my messages (Recommended)', 'Posts only',
+    'Delete everything', 'Yes, delete everything', 'Cancel', 'Make it anyway', "I've connected another account", "I've connected Instagram", 'Instagram messages', 'Add WhatsApp or Facebook and generate a Fresh Psyche', 'Privacy policy', 'Include my messages (Recommended)', 'Posts only',
     'Pop quiz my friends about me', 'Quiz my friends about me', 'Make a quiz for my friends', 'Make a new quiz', 'Show my quiz results', 'Generate fresh pop quiz', 'Show my friends\' scores for my pop quiz', 'Make my quiz', 'Write different questions'])
 LABEL_FORMS = [re.compile(r'^My Syncs \(\d{1,3} new\)$'), re.compile(r'^Show my Sync with [^\n@/:]{1,40}$'), re.compile(r'^Pick [^\n@/:]{1,30}$'),
               re.compile(r'^Let [^\n@/:]{1,30} know$'), re.compile(r'^Sync with [^\n@/:]{1,30}$'),
@@ -7532,7 +7557,7 @@ def clean_result(value):
 
 # What's next after a Psyche, and the ideas to ask: the server's own (lib/next.js publish_psyche, lib/mcp.js
 # ASK_IDEAS and askIdeas), here so publishing asks nothing of it. The selftest holds them to the server's.
-AFTER_PUBLISH = {"say": "What's next?", "buttons": ["Pop quiz my friends about me", "Sync with a friend", "Add WhatsApp or Facebook and generate a Fresh Psyche", "Psyche Together with my partner", "More"], "asButtons": True, "sources": ["WhatsApp, Facebook and Messenger", "WhatsApp chats", "Facebook and Messenger"], "more": {"buttons": ["Ask PsycheAI questions about myself", "My data and privacy"]}}
+AFTER_PUBLISH = {"say": "What's next?", "buttons": ["Pop quiz my friends about me", "Sync with a friend", "Add more data sources to raise my confidence score", "Psyche Together with my partner", "More"], "asButtons": True, "sources": ["WhatsApp, Facebook and Messenger", "WhatsApp chats", "Facebook and Messenger"], "more": {"buttons": ["Ask PsycheAI questions about myself", "My data and privacy"]}}
 ASK_IDEAS = [
 "Who am I when I'm not being useful, impressive or needed?",
 "What do I keep trying to prove, and to whom?",
@@ -7803,7 +7828,7 @@ def thin_cap():
 # A source counts only for what of their own is in it (README "Confidence counts what was read"): an Instagram with a
 # post and five messages of their own is no source at all, and WhatsApp counts by its chats, as psycheai.io does.
 REAL_SOURCE = _env_int('PSYCHEAI_REAL_SOURCE', 2000)      # characters of their own words for Instagram or Facebook to count
-CAP_RANGES = ('Instagram with their own words in it, 65 to 79; with one WhatsApp chat or Facebook, 72 to 82; with two or more '
+CAP_RANGES = ('Instagram with their own words in it, 65 to 79 (without its messages, 60 to 74); with one WhatsApp chat or Facebook, 72 to 82; with two or more '
               'WhatsApp chats, or WhatsApp and Facebook, 72 to 86; all three, 76 to 90. With next to nothing of their own on '
               'Instagram: one WhatsApp chat 50 to 65, two 58 to 72, three 62 to 78; with Facebook too, up to 75 for one chat, 82 for two, 86 for three; Facebook alone 55 to 70')
 
@@ -7831,8 +7856,11 @@ def source_cap(head=''):
             wa = sum(1 for line in f if line.startswith('# Chat '))
     except OSError:
         wa = 0
+    msgs_ = re.search(r'([\d,]+) own messages read', head)
+    no_msgs = 'messages: not included' in head or bool(msgs_ and int(msgs_.group(1).replace(',', '')) == 0)
     if ig or not (wa or fb):        # with nothing else, Instagram is what there is, and the thin-read ceiling covers how little
-        cap = 90 if (wa and fb) else 86 if (wa >= 2 or (wa and fb)) else 82 if (wa or fb) else 79
+        # Release 280 (README "More sources, messages first"): Instagram without its messages stops at 74, not 79.
+        cap = 90 if (wa and fb) else 86 if (wa >= 2 or (wa and fb)) else 82 if (wa or fb) else 74 if no_msgs else 79
         what = 'Instagram' + (' and %d WhatsApp chat%s' % (wa, '' if wa == 1 else 's') if wa else '') + (' and Facebook' if fb else '')
     else:
         cap = {1: 75, 2: 82}.get(wa, 86) if fb and wa else 70 if fb else {0: 39, 1: 65, 2: 72}.get(wa, 78)
@@ -8315,10 +8343,10 @@ def main(argv):
         if not out.get('ok') and any('Nothing came back' in str(p) for p in out.get('problems') or []):
             who = username_of(opts.get('--account-id'))
             out['tooThin'] = {'ownWriting': 0, 'nothing': True, 'say': NOTHING_SAY % ('@' + who if who else 'your Instagram'),
-                              'buttons': ['Add WhatsApp or Facebook and generate a Fresh Psyche', "I've connected another account"]}
+                              'buttons': ['Add more data sources to raise my confidence score', "I've connected another account"]}
         elif out.get('ok') and own < MIN_OWN_WRITING:
             # Too little to read well (README "A thin read, said and capped"): the read stops here, with the offer.
-            out['tooThin'] = {'ownWriting': own, 'say': THIN_SAY, 'buttons': ['Add WhatsApp or Facebook and generate a Fresh Psyche', 'Make it anyway'], 'anyway': ANYWAY_LINE}
+            out['tooThin'] = {'ownWriting': own, 'say': THIN_SAY, 'buttons': ['Add more data sources to raise my confidence score', 'Make it anyway'], 'anyway': ANYWAY_LINE}
         print(json.dumps(out, ensure_ascii=False, indent=1))
         return
     if argv[0] == 'last-collect':
@@ -8815,7 +8843,7 @@ def quiz_task_built(kept):
         except OSError:
             pass
     if not qs:
-        return {'say': QUIZ_THIN_SAY, 'buttons': ['Add WhatsApp or Facebook and generate a Fresh Psyche', 'Back to the menu'], 'asButtons': True}
+        return {'say': QUIZ_THIN_SAY, 'buttons': ['Add more data sources to raise my confidence score', 'Back to the menu'], 'asButtons': True}
     for n, x in enumerate(qs, 1):
         x['id'] = 'q%d' % n
     write_private([QUIZ_BUILT], {'questions': qs, 'reportMark': _report_mark(), 'at': int(time.time())})
