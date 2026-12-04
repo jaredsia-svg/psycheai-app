@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 281
+RELEASE = 282
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -7302,8 +7302,11 @@ def accounts_result():
     with_reply(with_connect(out))
     # A first Psyche gets the first line even after "I've connected them"; a fresh one, its own (README "Connect, ready-made").
     out['stepOne'] = FRESH_STEP_ONE if read_first([REPORT, REPORT_KEPT]) else STEP_ONE
+    old = read_first([FIRST_RUN_KEPT]) or {}
+    if old.get('messagesChoice') == 'include' and any(b.get('messages_connected') for b in out.get('buttons') or [] if isinstance(b, dict)):
+        # Release 282: "connected" and step 1's line are one message, not two.
+        out['stepOne'] = 'Your messages are connected. ' + out['stepOne']
     if out.get('buttons') and not out.get('reply'):
-        old = read_first([FIRST_RUN_KEPT]) or {}
         keep = {k: out[k] for k in ('question', 'buttons', 'stepOne', 'connectMessages') if k in out}
         write_private([FIRST_RUN_KEPT], dict(keep, at=int(time.time()), **({'messagesChoice': old['messagesChoice']} if old.get('messagesChoice') else {})))
     return out
@@ -8360,7 +8363,9 @@ def main(argv):
             who = username_of(opts.get('--account-id'))
             out['tooThin'] = {'ownWriting': 0, 'nothing': True, 'say': NOTHING_SAY % ('@' + who if who else 'your Instagram'),
                               'buttons': ['Add more data sources to raise my confidence score', "I've connected another account"]}
-        elif out.get('ok') and own < MIN_OWN_WRITING:
+        elif out.get('ok') and own < MIN_OWN_WRITING and (party_pending() or {}).get('role') != 'guest':
+            # A friend's party invite came with the install (release 282, README "Psyche Party"): they came to play, so a
+            # thin read goes on with no question; the ready message's thinLine still offers more sources.
             # Too little to read well (README "A thin read, said and capped"): the read stops here, with the offer.
             out['tooThin'] = {'ownWriting': own, 'say': THIN_SAY, 'buttons': ['Add more data sources to raise my confidence score', 'Make it anyway'], 'anyway': ANYWAY_LINE}
         print(json.dumps(out, ensure_ascii=False, indent=1))

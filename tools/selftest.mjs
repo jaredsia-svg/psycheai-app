@@ -2753,7 +2753,7 @@ print(json.dumps({'tiny': tiny, 'mid': mid, 'full': full, 'say': m.THIN_SAY, 'li
         /3\) When collect answers: if its result has tooThin and this brief doesn't say to write it even though it's thin, return only that tooThin as your result and write nothing\./.test(md) &&
         /On "Make it anyway": send its anyway line as its own message, then start ONE helper with the (?:same|one-helper) brief with its step 1 left out/.test(md) &&
         /and its thinLine, when it has one, right under it/.test(instructions.MUSE_PROCEDURE) &&
-        /if out\.get\('ok'\) and own < MIN_OWN_WRITING:\n            # Too little to read well[^\n]*\n            out\['tooThin'\] = \{'ownWriting': own, 'say': THIN_SAY, 'buttons': \['Add more data sources to raise my confidence score', 'Make it anyway'\], 'anyway': ANYWAY_LINE\}/.test(fsx.readFileSync(new URL('../skill/bin/psyche.py', import.meta.url), 'utf8')), JSON.stringify(T));
+        /if out\.get\('ok'\) and own < MIN_OWN_WRITING and \(party_pending\(\) or \{\}\)\.get\('role'\) != 'guest':\n[^\n]*\n[^\n]*\n            # Too little to read well[^\n]*\n            out\['tooThin'\] = \{'ownWriting': own, 'say': THIN_SAY, 'buttons': \['Add more data sources to raise my confidence score', 'Make it anyway'\], 'anyway': ANYWAY_LINE\}/.test(fsx.readFileSync(new URL('../skill/bin/psyche.py', import.meta.url), 'utf8')), JSON.stringify(T));
     }
     check('Show our results (README "Show our results", "Sync, shared by them"): the link comes as one message (a line, then the link alone in a code block), what a Sync shares in the step after it, with "I\'ve shared it. Show our results" and "Back to the menu", no names and no send; sync-ready says the friend hasn\'t finished yet, with "Show our results" to tap again, then gives the Sync\'s page once it\'s written',
       ((E) => E && JSON.stringify(E.link.nextStep.buttons) === '["I\'ve shared it. Show our results","Back to the menu"]' && !('people' in E.link) && !/Who should I send it to/.test(E.link.nextStep.say) &&
@@ -6413,6 +6413,7 @@ print(json.dumps(out))`, require('node:path').join(process.cwd(), 'skill', 'bin'
   let guard = 0;
   while (st.phase !== 'end' && guard++ < 60) {
     if (st.phase === 'question') { seen.add(st.hot); for (const p of ['p1', 'p2', 'p3']) if (p !== st.hot) st = A(p, 'answer', 0).state; }
+    else if (st.phase === 'vote') st = A('p1', 'skip').state;      // a group round (checked below): the host reveals it
     else st = A('p1', 'next').state;
   }
   const d = party.data(id);
@@ -6531,7 +6532,7 @@ print(json.dumps(out))`, require('node:path').join(process.cwd(), 'skill', 'bin'
   check('the Psyche Party server keeps only locked boxes and the turns (release 281): started in the skill only, the id is the code\'s hash as the page makes it, a box opens in the browser with the party\'s code; a move needs the player\'s own token, only the host starts, skips and moves on, only the hot seat changes their question, the round waits for everyone unless the host skips, every player takes the hot seat, every question is asked once and the game ends when none is left; a player who left can come back; a new party ends the host\'s last one; a friend joins from the page with a name only and guesses, never in the hot seat, until their Psyche\'s questions claim that same place (their page keeps working); the hot seat skips waiting and moves on from their own round; changing a question never costs the hot seat their turn; "Delete everything" ends the parties they started and takes them out of the rest; nothing polled carries a user id or a token',
     put.ok && put.pid === 'p1' && museOnly.error && j2.pid === 'p2' && j3.pid === 'p3' && again.pid === 'p3' && d.players.length === 3 &&
       badTok.error && guestStart.error && notHotChange.error && changed && hotAnswer.error && waits && revealed.phase === 'reveal' && revealed.answers !== null &&
-      seen.size === 3 && st.phase === 'end' && d.state.history.length === 13 && back.pid === 'p2' && backIn && forgotGuest && onePerHost && forgotHost &&
+      seen.size === 3 && st.phase === 'end' && d.state.history.filter(r => r.g === undefined).length === 13 && d.state.history.filter(r => r.g !== undefined).length === 4 && back.pid === 'p2' && backIn && forgotGuest && onePerHost && forgotHost &&
       web.pid === 'p2' && webBad.error && webNeverHot && keptTurn && guestSkip.error && hotSkips && wrongClaim.error && claimedOk && bothToks && nowHot &&
       noHiccups && awayOk && !!putEmpty.error && seat.pid === 'p2' && !!bigEmpty.error && seatWaits && seatFilled &&
       !text.includes('party-user-') && !text.includes(party.hash(toks.p1)) && !text.includes('tok-one') &&
@@ -6544,17 +6545,82 @@ print(json.dumps(out))`, require('node:path').join(process.cwd(), 'skill', 'bin'
   const cards = deck.NORMAL.concat(deck.SPICY);
   check('the Psyche Party page and deck (release 281): its script parses and opens boxes with the quiz page\'s locking; the lobby gives the invite line to copy or share (never a tool result), the spicy deck is the host\'s opt-in, the hot seat can change their question, the host or the hot seat can skip waiting; nobody drinks when everyone is right; a friend from the page sees the three steps to get their own turn at the bottom of every screen, with the line that brings their questions to their place; the PARTY INVITE line in SKILL.md (past the install read) adds a friend who pasted an invite once their Psyche is ready, with no tap; a sip can be water and it says 18+; nothing is sold; every wild card is a truth, dare, task or rule, and none is about sex, drugs, driving, health, bodies or looks',
     parses && /<title>Psyche Party<\/title>/.test(html) && partypage.JS.includes(require('../lib/quizpage.js').CRYPTO) &&
-      /return 'Install '\+sk\+' and generate my Psyche, then join '\+[^\n]*' Psyche Party: '\+o\+'\/sync#party\.'\+code/.test(partypage.JS) && /'https:\/\/psycheai\.io\/skill'/.test(partypage.JS) && /line='Join '\+\(h&&h!=='Someone'\?h\+'\\'s':'my'\)\+' Psyche Party 🍻 '\+location\.origin\+'\/party#party\.'\+code;/.test(partypage.JS) && /if\(boss\)\{var go=btn/.test(partypage.JS) && /ask\('Change your question\?'/.test(partypage.JS) && /ask\('Reveal the answer now\?'/.test(partypage.JS) && !/confirm\(/.test(partypage.JS) && /their Psyche Party invite, #party\.…\) is looked at once it's installed, with sync-preview/.test(require('../lib/skill.js').bootstrap()) && /navigator\.share/.test(partypage.JS) &&
+      /return 'Install '\+sk\+' and generate my Psyche, then join '\+[^\n]*' Psyche Party: '\+o\+'\/sync#party\.'\+code/.test(partypage.JS) && /'https:\/\/psycheai\.io\/skill'/.test(partypage.JS) && /line='Join '\+\(h&&h!=='Someone'\?h\+'\\'s':'my'\)\+' Psyche Party 🍻 '\+location\.origin\+'\/party#party\.'\+code;/.test(partypage.JS) && /if\(boss\)\{var go=btn/.test(partypage.JS) && /ask\('Change your question\?'/.test(partypage.JS) && /'p-podium'/.test(partypage.JS) && /'👑 '\+nm\(champ\)\+' wins!'/.test(partypage.JS) && /if\(!x\[0\]\|\|!t\.right\[x\[0\]\]\)return;/.test(partypage.JS) && /ask\('Reveal the answer now\?'/.test(partypage.JS) && !/confirm\(/.test(partypage.JS) && /their Psyche Party invite, #party\.…\) is looked at once it's installed, with sync-preview/.test(require('../lib/skill.js').bootstrap()) && /navigator\.share/.test(partypage.JS) &&
       /act\('spicy'/.test(partypage.JS) && /🔄 Change \('\+st\.left/.test(partypage.JS) && /head\('🍺 Wrong! Drink\.'\)/.test(partypage.JS) && !/still answering/.test(partypage.JS) && /act\('skip'\)/.test(partypage.JS) && /Sip, or swap for water\. 18\+/.test(html) &&
       !/\bPlus\b|price|upgrade/i.test(html) && cards.every(c => ['truth', 'dare', 'task', 'rule'].includes(c[0]) && typeof c[1] === 'string') &&
       !cards.some(c => /\b(sex|sexual|naked|nude|kiss|drug|weed|drive|driving|vomit|weight|fat|ugly|sexy|body|religio)/i.test(c[1])) &&
       /var pm=\/\^#party\\\\\.\(\[A-Za-z0-9_-\]\{22\}\)/.test(require('node:fs').readFileSync(require('node:path').join(process.cwd(), 'server.js'), 'utf8')) &&
-      !/hot seat drinks/.test(partypage.JS) && /Want a turn in the hot seat\?/.test(partypage.JS) && /Paste it into Muse\./.test(partypage.JS) && /'⏳ getting ready'/.test(partypage.JS) && /'Rejoin 🍻'/.test(partypage.JS) && /'\/party\/data\/'\+id\+'\?p='\+me/.test(partypage.JS) && /sendBeacon\('\/party\/act\/'\+id,JSON\.stringify\(\{pid:me,tok:tok,act:'bye'\}\)\)/.test(partypage.JS) && /function scoreboard\(st\)/.test(partypage.JS) && /scoreboard\(st\);\n \/\/ Last, small/.test(partypage.JS) && /return !p\.gone&&!p\.away;/.test(partypage.JS) && !/👀 guessing/.test(partypage.JS) && /if\(isHost\(\)\)invite\(box\)/.test(partypage.JS) && /links\.appendChild\(l\)/.test(partypage.JS) && /The game is on: join and guess straight away\./.test(partypage.JS) && /later\(box,'Move on ▶'\)/.test(partypage.JS) && /if\(d\.state\.phase==='end'\)\{fail\(/.test(partypage.JS) &&
+      !/hot seat drinks/.test(partypage.JS) && /Want a turn in the hot seat\?/.test(partypage.JS) && /function later\(box,label\)\{var v=drawN;setTimeout\(function\(\)\{if\(drawN!==v\)return;/.test(partypage.JS) && /id="p-more"/.test(require('node:fs').readFileSync('lib/partypage.js', 'utf8')) && /more\.appendChild\(g\)/.test(partypage.JS) && !/st\.phase==='lobby'\)\)invite\(box\);/.test(partypage.JS) && /\.p-help \.p-line\{font-weight:400;font-size:\.8rem/.test(partypage.CSS) && /Paste it into Muse\./.test(partypage.JS) && /'⏳ getting ready'/.test(partypage.JS) && /'Rejoin 🍻'/.test(partypage.JS) && /'\/party\/data\/'\+id\+'\?p='\+me/.test(partypage.JS) && /sendBeacon\('\/party\/act\/'\+id,JSON\.stringify\(\{pid:me,tok:tok,act:'bye'\}\)\)/.test(partypage.JS) && /function scoreboard\(st\)/.test(partypage.JS) && /scoreboard\(st\);\n \/\/ Last, small/.test(partypage.JS) && /return !p\.gone&&!p\.away;/.test(partypage.JS) && !/👀 guessing/.test(partypage.JS) && /if\(isHost\(\)\)invite\(box\)/.test(partypage.JS) && /links\.appendChild\(l\)/.test(partypage.JS) && /The game is on: join and guess straight away\./.test(partypage.JS) && /later\(box,'Move on ▶'\)/.test(partypage.JS) && /if\(d\.state\.phase==='end'\)\{fail\(/.test(partypage.JS) &&
       (partypage.JS.match(/people_\(/g) || []).length === 2 && /fetch\('\/party\/join\/'/.test(partypage.JS) &&
       /line=inviteLine\(seat\.pid===me&&seat\.claim\?'\.'\+me\+'\.'\+seat\.claim:''\)/.test(partypage.JS) &&
-      /PARTY INVITE \(release 281\), for step 4: only when show ready's nextStep has `partyWith`[^\n]*once the ready message has been sent, in that same turn and with no tap, run python3 bin\/psyche\.py tap "<nextStep's first button>"/.test(skillMd281) &&
+      /PARTY INVITE \(release 282\), for step 4: only when show ready's nextStep has `partyWith`[^\n]*before the ready message, in that same turn and with no tap, run python3 bin\/psyche\.py tap "<nextStep's first button>"; the ready message ends with that result's say in place of "What's next\?" and its buttons/.test(skillMd281) && /and \(party_pending\(\) or \{\}\)\.get\('role'\) != 'guest':/.test(require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8')) && /out\['stepOne'\] = 'Your messages are connected\. ' \+ out\['stepOne'\]/.test(require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8')) &&
       skillMd281.indexOf('PARTY INVITE') > skillMd281.indexOf('0. Before reading anything'),
     JSON.stringify({ parses, n: cards.length }));
+  {
+    // Group rounds (asked by Jared): after every third hot-seat round, one question to everyone with three or more here,
+    // the kinds in turn: who here, would you rather, hot take.
+    const gid = 'e'.repeat(64), gbox = { v: 'e2e1', n: 'A'.repeat(22), c: 'B'.repeat(60), t: 'C'.repeat(43) };
+    const gt = { p1: 'GrpOne_0123456789abcde', p2: 'GrpTwo_0123456789abcde', p3: 'GrpThr_0123456789abcde' };
+    const gnow = Date.now();
+    party.put({ id: 'g1', via: 'skill' }, { e2e: { id: gid, box: gbox, n: 6 }, tok: party.hash(gt.p1) });
+    party.join({ id: 'g2', via: 'skill' }, { e2e: { id: gid, box: gbox, n: 6 }, tok: party.hash(gt.p2) });
+    party.join({ id: 'g3', via: 'skill' }, { e2e: { id: gid, box: gbox, n: 6 }, tok: party.hash(gt.p3) });
+    ['p1', 'p2', 'p3'].forEach(p => party.data(gid, gnow, p));
+    const ga = (pid, a, extra = {}) => party.act(gid, { pid, tok: gt[pid], act: a, ...extra }, gnow);
+    ga('p1', 'start');
+    const seenPh = [], kinds = [], R = {};
+    for (let i = 0; i < 80 && kinds.length < 3; i++) {
+      const st = party.data(gid, gnow).state;
+      seenPh.push(st.phase);
+      if (st.phase === 'question') for (const p of ['p1', 'p2', 'p3']) { if (p !== st.hot) ga(p, 'answer', { k: 0, q: st.q }); }
+      else if (st.phase === 'vote') {
+        const k = party.kindOf(st.g);
+        kinds.push(k);
+        if (k === 'who') {
+          R.selfVote = ga('p2', 'vote', { v: 'p2', g: st.g }).error;
+          R.staleVote = ga('p2', 'vote', { v: 'p3', g: st.g + 1 }).error;
+          ga('p1', 'vote', { v: 'p2', g: st.g }); ga('p1', 'vote', { v: 'p3', g: st.g });
+          R.hidden = JSON.parse(JSON.stringify(party.data(gid, gnow).state));
+          ga('p2', 'vote', { v: 'p3', g: st.g }); ga('p3', 'vote', { v: 'p2', g: st.g });
+          R.whoAfter = JSON.parse(JSON.stringify(party.data(gid, gnow).state));
+          R.earlyNext = ga('p2', 'next').error;
+          R.topNext = ga('p3', 'next').ok;
+        } else {
+          R.badPick = ga('p1', 'vote', { v: 'p2', g: st.g }).error;
+          // Two against one: the one drinks, and may move on.
+          ga('p1', 'vote', { v: 'a', g: st.g }); ga('p2', 'vote', { v: 'a', g: st.g }); ga('p3', 'vote', { v: 'b', g: st.g });
+          const after = party.data(gid, gnow).state;
+          R[k] = JSON.parse(JSON.stringify(after.history[after.history.length - 1]));
+          R[k + 'Next'] = ga('p3', 'next').ok;
+        }
+      } else ga('p1', 'next');
+    }
+    const last = R.whoAfter && R.whoAfter.history[R.whoAfter.history.length - 1];
+    const all = deck.ROUNDS.concat(deck.ROUNDS_SPICY), text = all.map(r => r.slice(1).join(' / '));
+    const gd = party.groupDrinkers;
+    const gR = all.findIndex(r => r[0] === 'rather');
+    check('Psyche Party group rounds: after every three hot-seat rounds everyone answers one question with no hot seat, the kinds in turn (who here, would you rather, hot take); in "who here" nobody votes for themselves, votes stay hidden until all are in and then only the count and who voted are kept, never who voted for whom, and the most votes drinks and moves on; in a choice of two the smaller side drinks, a tie means everyone and all the same means nobody; a vote for an old question is refused and a vote can change; the page shows all three and counts the sips; the questions are scenarios and dilemmas, never about sex, drugs, driving, health, bodies, looks or religion',
+      party.VOTE_EVERY === 3 && JSON.stringify(kinds) === '["who","rather","take"]' && seenPh.filter(x => x === 'question').length === 9 &&
+        R.selfVote === 'Pick someone else at the party.' && R.staleVote === 'The question just changed.' && R.badPick === 'Pick one of the two.' &&
+        R.hidden.answers === null && R.hidden.answered.length === 1 && JSON.stringify(R.whoAfter.answers) === '{}' &&
+        JSON.stringify(last.n) === '{"p3":2,"p2":1}' && !('a' in last) && !('by' in last) && last.who.length === 3 &&
+        !!R.earlyNext && R.topNext === true && R.rather && ['small', 'big', 'a', 'b'].includes(R.rather.d) && R.take && ['small', 'big', 'a', 'b'].includes(R.take.d) &&
+        (gd(R.rather).includes('p3') ? R.ratherNext === true : true) && (gd(R.take).includes('p3') ? R.takeNext === true : true) &&
+        // Who drinks is drawn after the votes: two on A, one on B.
+        JSON.stringify(gd({ g: gR, d: 'small', by: { p1: 'a', p2: 'a', p3: 'b' } })) === '["p3"]' && JSON.stringify(gd({ g: gR, d: 'big', by: { p1: 'a', p2: 'a', p3: 'b' } })) === '["p1","p2"]' &&
+        JSON.stringify(gd({ g: gR, d: 'a', by: { p1: 'a', p2: 'a', p3: 'b' } })) === '["p1","p2"]' && JSON.stringify(gd({ g: gR, d: 'b', by: { p1: 'a', p2: 'a', p3: 'b' } })) === '["p3"]' &&
+        JSON.stringify(gd({ g: gR, d: 'small', by: { p1: 'a', p2: 'b' } })) === '["p1","p2"]' && JSON.stringify(gd({ g: gR, d: 'small', by: { p1: 'a', p2: 'a' } })) === '[]' && JSON.stringify(gd({ g: gR, d: 'big', by: { p1: 'a', p2: 'a' } })) === '["p1","p2"]' &&
+        JSON.stringify(gd({ g: gR, by: { p1: 'a', p2: 'a', p3: 'b' } })) === '["p3"]' &&
+        !/The smaller side drinks\.'\)/.test(partypage.JS) && /Who drinks is revealed once everyone answers\./.test(partypage.JS) && /'🐑 Twist: the bigger side drinks\.'/.test(partypage.JS) && /var hb=\$\('p-helpbox'\);hb\.innerHTML='';help\(hb\);/.test(partypage.JS) && /el\('div','p-help q-glass'\)/.test(partypage.JS) &&
+        JSON.stringify(party.topVoted({ p1: 2, p2: 2, p3: 1 })) === '["p1","p2"]' &&
+        deck.KINDS.every(k => deck.ROUNDS.filter(r => r[0] === k).length >= 15) && all.every(r => r[0] === 'rather' ? r.length === 3 : r.length === 2) &&
+        text.every(q => typeof q === 'string' && q.length < 140) && new Set(text).size === text.length &&
+        !text.some(q => /\b(sex|sexual|naked|nude|kiss|drug|weed|drunk|drive|driving|vomit|weight|fat|ugly|sexy|body|religio|god|pray)/i.test(q)) &&
+        /vote:vote/.test(partypage.JS) && /act\('vote',p\.pid\)/.test(partypage.JS) && /act\('vote',x\[0\]\)/.test(partypage.JS) && /ask\('Reveal the votes now\?'/.test(partypage.JS) && /'🍺 The group picked you! Drink\.'/.test(partypage.JS) &&
+        /'⚖️ Dead heat: everyone drinks\.'/.test(partypage.JS) && /'🍺 Drink!'/.test(partypage.JS) &&
+        /groupDrinkers\(r\)\.forEach\(function\(pid\)\{t\[pid\]=\(t\[pid\]\|\|0\)\+1;\}\)/.test(partypage.JS) && /Nobody sees who voted for whom\./.test(partypage.JS) && /'Group\\'s pick'/.test(partypage.JS),
+      JSON.stringify({ kinds, seenPh, last, hidden: R.hidden && { a: R.hidden.answers, d: R.hidden.answered }, wa: R.whoAfter && R.whoAfter.answers, R: { ...R, hidden: undefined, whoAfter: undefined } }));
+  }
   // The lobby's QR code, read back by a reader written apart from lib/qr.js: its own alignment table and GF(256) tables;
   // the format must be a valid BCH word, every block's Reed-Solomon syndromes zero, and the text must come back.
   const qrRead = (q) => {
