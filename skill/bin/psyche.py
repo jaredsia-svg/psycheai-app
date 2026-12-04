@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 282
+RELEASE = 283
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -5879,7 +5879,8 @@ def wait_for(what):
             ready = False
         if ready:
             own, _ = evidence_size()
-            if own < MIN_OWN_WRITING:
+            # As collect (release 283): with a friend's party invite waiting, a thin read goes on, so the parts are written too.
+            if own < MIN_OWN_WRITING and (party_pending() or {}).get('role') != 'guest':
                 return {'stop': True, 'result': 'Nothing to write: too little of their own writing; the core helper says so.'}
             return {'ready': True}
         time.sleep(3)
@@ -10774,7 +10775,7 @@ PARTY_START = 'Start a Psyche Party'
 PARTY_HOURS = 12
 PARTY_MIN_Q, PARTY_MAX_Q = 3, 15
 PARTY_SHARES = ('Shared with this party\'s players only: your quiz questions, first name and character, locked so PsycheAI can\'t read them.')
-PARTY_QUIZ_SAY = 'Getting your Psyche Party questions ready: about a minute.'
+PARTY_QUIZ_SAY = 'Getting your Psyche Party questions ready: a few minutes.'
 
 
 def party_label(name):
@@ -10905,7 +10906,7 @@ def party_go():
             if seat:
                 play = BASE + '/party#%s.%s.%s' % (seat['code'], seat['pid'], seat['tok'])
                 out['say'] = ('You\'re in %s\'s Psyche Party 🍻 [Open Psyche Party](%s) to start guessing. '
-                              'Your questions join you there in about a minute.') % (seat.get('name') or 'your friend', play)
+                              'Your questions join you there in a few minutes.') % (seat.get('name') or 'your friend', play)
                 out['party'] = {'play': play, 'host': False}
             out['forParty'] = True
         return out

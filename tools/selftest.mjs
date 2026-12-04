@@ -6532,7 +6532,7 @@ print(json.dumps(out))`, require('node:path').join(process.cwd(), 'skill', 'bin'
   check('the Psyche Party server keeps only locked boxes and the turns (release 281): started in the skill only, the id is the code\'s hash as the page makes it, a box opens in the browser with the party\'s code; a move needs the player\'s own token, only the host starts, skips and moves on, only the hot seat changes their question, the round waits for everyone unless the host skips, every player takes the hot seat, every question is asked once and the game ends when none is left; a player who left can come back; a new party ends the host\'s last one; a friend joins from the page with a name only and guesses, never in the hot seat, until their Psyche\'s questions claim that same place (their page keeps working); the hot seat skips waiting and moves on from their own round; changing a question never costs the hot seat their turn; "Delete everything" ends the parties they started and takes them out of the rest; nothing polled carries a user id or a token',
     put.ok && put.pid === 'p1' && museOnly.error && j2.pid === 'p2' && j3.pid === 'p3' && again.pid === 'p3' && d.players.length === 3 &&
       badTok.error && guestStart.error && notHotChange.error && changed && hotAnswer.error && waits && revealed.phase === 'reveal' && revealed.answers !== null &&
-      seen.size === 3 && st.phase === 'end' && d.state.history.filter(r => r.g === undefined).length === 13 && d.state.history.filter(r => r.g !== undefined).length === 4 && back.pid === 'p2' && backIn && forgotGuest && onePerHost && forgotHost &&
+      seen.size === 3 && st.phase === 'end' && d.state.history.filter(r => r.g === undefined).length === 13 && d.state.history.filter(r => r.g !== undefined).length === 6 && back.pid === 'p2' && backIn && forgotGuest && onePerHost && forgotHost &&
       web.pid === 'p2' && webBad.error && webNeverHot && keptTurn && guestSkip.error && hotSkips && wrongClaim.error && claimedOk && bothToks && nowHot &&
       noHiccups && awayOk && !!putEmpty.error && seat.pid === 'p2' && !!bigEmpty.error && seatWaits && seatFilled &&
       !text.includes('party-user-') && !text.includes(party.hash(toks.p1)) && !text.includes('tok-one') &&
@@ -6576,6 +6576,7 @@ print(json.dumps(out))`, require('node:path').join(process.cwd(), 'skill', 'bin'
       else if (st.phase === 'vote') {
         const k = party.kindOf(st.g);
         kinds.push(k);
+        R.gs = (R.gs || []).concat(st.g);
         if (k === 'who') {
           R.selfVote = ga('p2', 'vote', { v: 'p2', g: st.g }).error;
           R.staleVote = ga('p2', 'vote', { v: 'p3', g: st.g + 1 }).error;
@@ -6593,14 +6594,21 @@ print(json.dumps(out))`, require('node:path').join(process.cwd(), 'skill', 'bin'
           R[k] = JSON.parse(JSON.stringify(after.history[after.history.length - 1]));
           R[k + 'Next'] = ga('p3', 'next').ok;
         }
-      } else ga('p1', 'next');
+      } else { if (st.phase === 'card') R.cards = (R.cards || []).concat(st.card.i); ga('p1', 'next'); }
     }
     const last = R.whoAfter && R.whoAfter.history[R.whoAfter.history.length - 1];
     const all = deck.ROUNDS.concat(deck.ROUNDS_SPICY), text = all.map(r => r.slice(1).join(' / '));
     const gd = party.groupDrinkers;
     const gR = all.findIndex(r => r[0] === 'rather');
     check('Psyche Party group rounds: after every three hot-seat rounds everyone answers one question with no hot seat, the kinds in turn (who here, would you rather, hot take); in "who here" nobody votes for themselves, votes stay hidden until all are in and then only the count and who voted are kept, never who voted for whom, and the most votes drinks and moves on; in a choice of two the smaller side drinks, a tie means everyone and all the same means nobody; a vote for an old question is refused and a vote can change; the page shows all three and counts the sips; the questions are scenarios and dilemmas, never about sex, drugs, driving, health, bodies, looks or religion',
-      party.VOTE_EVERY === 3 && JSON.stringify(kinds) === '["who","rather","take"]' && seenPh.filter(x => x === 'question').length === 9 &&
+      party.VOTE_EVERY === 2 && party.CARD_EVERY === 4 &&
+        // Best first: the top of each kind's list, and the top wild card.
+        // Best first, shuffled within each five: each kind's first deal is one of its top five, the first card one of the top five.
+        R.gs.length === 3 && ['who', 'rather', 'take'].every((k, i) => { const top = all.map((r, j) => [r, j]).filter(([r, j]) => r[0] === k && j < deck.ROUNDS.length).slice(0, 5).map(x => x[1]); return top.includes(R.gs[i]); }) &&
+        R.cards.length === 1 && R.cards[0] >= 0 && R.cards[0] < 5 &&
+        JSON.stringify(deck.interleave([0, 1, 2], [3])) === '[3,0,1,2]' && JSON.stringify(deck.interleave([0, 1], [])) === '[0,1]' &&
+        /a few minutes\./.test(require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8').match(/PARTY_QUIZ_SAY = [^\n]*/)[0]) &&
+        /if own < MIN_OWN_WRITING and \(party_pending\(\) or \{\}\)\.get\('role'\) != 'guest':\n                return \{'stop': True, 'result': 'Nothing to write: too little/.test(require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8')) && JSON.stringify(kinds) === '["who","rather","take"]' && seenPh.filter(x => x === 'question').length === 6 && seenPh.filter(x => x === 'card').length === 1 &&
         R.selfVote === 'Pick someone else at the party.' && R.staleVote === 'The question just changed.' && R.badPick === 'Pick one of the two.' &&
         R.hidden.answers === null && R.hidden.answered.length === 1 && JSON.stringify(R.whoAfter.answers) === '{}' &&
         JSON.stringify(last.n) === '{"p3":2,"p2":1}' && !('a' in last) && !('by' in last) && last.who.length === 3 &&
