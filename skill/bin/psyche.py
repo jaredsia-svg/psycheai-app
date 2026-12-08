@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 291
+RELEASE = 292
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -8730,11 +8730,13 @@ QUIZ_MAKE_BTN = 'Make my quiz'
 QUIZ_MIN, QUIZ_MAX = 10, 12      # release 234: up to twelve, at least ten, every one certain: a weak one is left out
 # Release 227 (README "The quiz, sharper"): ten questions of six kinds, no spares and no beliefs group. A year something
 # happened, their Instagram in numbers, would they rather, two deep, one hard, and their character to finish.
-QUIZ_KINDS = ('year', 'numbers', 'rather', 'niche', 'fake', 'caption', 'favourite', 'never', 'place', 'free', 'drive', 'liked', 'finale')
+QUIZ_KINDS = ('year', 'numbers', 'rather', 'niche', 'fake', 'caption', 'favourite', 'never', 'place', 'free', 'drive', 'liked', 'finale',
+              'fave', 'best', 'wisdom', 'count', 'spelling', 'likes', 'habit', 'passion')      # release 292 (README "Faves, bests and their own words")
 # Release 229 (README "An arc, and a fact for every right answer"): the order is set here, not by Muse: an easy warm-up, then
 # real knowledge, then the deep end, an honest question and the character. One year and one numbers question now, with
 # "Which came first?" and "Which would they never do?" in their place.
-QUIZ_ORDER = ('favourite', 'rather', 'caption', 'year', 'niche', 'drive', 'numbers', 'place', 'niche', 'fake', 'drive', 'never', 'free', 'finale')
+QUIZ_ORDER = ('fave', 'favourite', 'habit', 'rather', 'caption', 'wisdom', 'spelling', 'year', 'passion', 'niche', 'best', 'drive', 'numbers', 'likes',
+              'best', 'count', 'place', 'niche', 'fake', 'drive', 'free', 'finale')      # release 292: a fave to start, a best and a count in the middle
 # Release 231 (README "Where in the world, and a wildcard"): a place from their posts, and a wildcard last before the finale.
 # Release 230 (README "No confirming"): every answer must be clear from the data, so nothing is put to them and the
 # quiz is made at once; the scenario went, since only they could say how they'd act.
@@ -8885,6 +8887,34 @@ def _hour_label(h):
     return '12am' if h == 0 else '12pm' if h == 12 else ('%dam' % h if h < 12 else '%dpm' % (h - 12))
 
 
+def quiz_hours():
+    """How many of their own dated posts, stories and comments fall in each hour of the day (never their messages)."""
+    hours = [0] * 24
+    for head in ('## Posts and stories', '## Comments'):
+        for line in _digest_section(head).splitlines():
+            if TIMED.match(line):
+                hours[int(line[11:13].rstrip(':')) % 24] += 1
+    return hours
+
+
+# Release 292 (README "Questions where every option is theirs"): the emoji they use most, counted from their own posts and
+# stories (never comments, messages or Instagram's photo descriptions), each emoji once per post.
+QUIZ_EMOJI_ONE = re.compile('[\U0001F300-\U0001FAFF\u2600-\u27BF]')
+QUIZ_EMOJI_SKIP = set('\u2640\u2642\u2764\u2763\u2728\u2705\u2714\u2716\u274c')     # signs and ticks, never a habit worth asking
+
+
+def quiz_emoji():
+    """[(emoji, posts it is in)], most first, in two posts or more."""
+    seen = {}
+    for line in _digest_section('## Posts and stories').splitlines():
+        m = re.match(r'\d{4}-\d{2}-\d{2}\s*(?:\d{1,2}:\d{2}\s*)?(?:\[[a-z]+\]\s*)?(.*)', line.strip())
+        if not m:
+            continue
+        for e in set(QUIZ_EMOJI_ONE.findall(_no_photo(m.group(1)))) - QUIZ_EMOJI_SKIP:
+            seen[e] = seen.get(e, 0) + 1
+    return sorted(((e, n) for e, n in seen.items() if n >= 2), key=lambda en: (-en[1], en[0]))
+
+
 def quiz_facts():
     """Their Instagram in numbers, counted here from their own posts, stories and comments (never their messages), for
     the quiz's numbers questions (README "The quiz, sharper"): years, hours, days, and the hashtags of what they save and like."""
@@ -8923,6 +8953,9 @@ def quiz_facts():
             taste[which] = ['#%s (%d)' % (t, n) for t, n in tags[:15]]
     if taste:
         facts['hashtagsOfWhatTheySaveAndLike'] = taste
+        lk_ = quiz_liked_kinds(taste.get('likes') or [])      # release 292: the kinds of post they like, ranked
+        if lk_:
+            facts['likedKinds'] = ['#%s (%d: %s)' % (t_, n_, ' '.join('#' + m_ for m_ in ms_)) for t_, n_, ms_ in lk_[:8]]
     # What lands, what they keep, what they set aside (release 255): from the digest's header, for numbers questions.
     liked = [(d, n) for d, n, w in _most_liked() if w]
     if liked:
@@ -8932,6 +8965,15 @@ def quiz_facts():
         v = _digest_header(prefix)
         if v:
             facts[key] = v[:400]
+    emo_ = quiz_emoji()
+    if emo_:
+        facts['topEmoji'] = ['%s (%d posts)' % en for en in emo_[:8]]
+    acts_ = [a_ for a_ in quiz_activities() if a_[2]]      # release 292
+    if acts_:
+        facts['activities'] = ['%s (%d posts)' % (a_[0], a_[2]) for a_ in acts_[:10]]
+    sp_ = quiz_spelling()      # release 292
+    if sp_:
+        facts['spelling'] = ['%s: %s' % (w_, ', '.join('%s (%d posts)' % fn for fn in n_)) for w_, n_, _ in sp_]
     most = quiz_mentions()
     if most:
         facts['mostMentioned'] = ['%s (%d posts)' % (t, n) for t, n in most]
@@ -9245,7 +9287,8 @@ def _quiz_item(x, n, total=QUIZ_MAX):
     q = _quiz_clean(x.get('q'), 160)
     kind = x.get('kind')
     opts = x.get('o') if isinstance(x.get('o'), list) else []
-    o = [_quiz_clean(y, 70) for y in opts]
+    most_ = QUIZ_CAPTION_MAX if kind == 'caption' else 70      # release 292: a caption may be longer
+    o = [_quiz_clean(y, most_) for y in opts]
     want = (2, 2) if kind in QUIZ_TWO else (4, 4) if kind == 'fake' else (2, 4) if kind == 'free' else (3, 4)
     # Release 241 (README "Fewer save rounds"): each long part is named with its length, and the finale takes any options
     # (PsycheAI sets them itself).
@@ -9256,8 +9299,8 @@ def _quiz_item(x, n, total=QUIZ_MAX):
         probs.append('%s: q is the question, 1 to 160 characters' % label)
     for i_, y_ in enumerate(opts):
         n_ = len(re.sub(r'\s+', ' ', str(y_ or '')).strip())
-        if n_ > 70:
-            probs.append('%s, option %d ("%s"): it is %d characters; each option is 70 at most' % (label, i_ + 1, str(y_)[:40] + '…', n_))
+        if n_ > most_:
+            probs.append('%s, option %d ("%s"): it is %d characters; each option is %d at most' % (label, i_ + 1, str(y_)[:40] + '…', n_, most_))
     if kind == 'finale':
         pass
     elif not want[0] <= len(o) <= want[1] or not all(o) or len({y.lower() for y in o if y}) != len(o):
@@ -9287,10 +9330,13 @@ def _quiz_item(x, n, total=QUIZ_MAX):
         probs.append('%s: a is the index (from 0) of the option you think is theirs' % label)
     # Retired (release 241, README "No more guesses dressed as facts"): which of two scenes they'd pick is a guess. A report's
     # ranking of two abstract motivations can't decide a concrete choice, and both scenes came from their own posts.
+    # Retired (release 292, asked by Jared): "Which would Jared never do?" was a matter of opinion, its answer the extreme one.
+    if kind == 'never':
+        probs.append('%s: would-they-never is no longer asked: it is a matter of opinion. Ask a deep cut, a wildcard or spot the fake instead.' % label)
     if kind == 'rather':
         probs.append('%s: would-they-rather is no longer asked: which of two scenes they\'d pick is a guess, never certain. Ask what drives them in plain words, or something their posts show.' % label)
     if kind not in QUIZ_KINDS:
-        probs.append('%s: kind is one of %s' % (label, ', '.join(k_ for k_ in QUIZ_KINDS if k_ != 'rather')))
+        probs.append('%s: kind is one of %s' % (label, ', '.join(k_ for k_ in QUIZ_KINDS if k_ not in ('rather', 'never'))))
     # Wrong options clearly apart from the answer (release 226, README "Wrong options, far from the truth"): a year question's
     # options are years (any years: Jared, they needn't be spread out), and no option mostly repeats the answer's own words.
     if kind == 'year' and all(o):
@@ -9349,7 +9395,7 @@ def _quiz_item(x, n, total=QUIZ_MAX):
     stands = [_quiz_clean(y, 40) for y in x.get('stands')] if isinstance(x.get('stands'), list) else None
     return {'kind': kind, 'q': q, 'o': o, 'a': a, 'f': fact, 'r': reveals, 'about': about if kind != 'finale' else 'character',
             'src': _quiz_clean(x.get('source'), 60), 'stands': stands, 'quote': _quiz_clean(x.get('quote'), 140), 'contra': {'post': str((x.get('contradicts') or {}).get('post') or '')[:10], 'quote': _quiz_clean((x.get('contradicts') or {}).get('quote'), 140) or ''} if isinstance(x.get('contradicts'), dict) else None, 'rev': _quiz_clean(x.get('revelation'), 20),
-            'built': bool(x.get('built')), 'counted': bool(x.get('counted')), 'top': (_quiz_clean(x.get('top'), 40) or '').lower(), 'shift': _quiz_clean(x.get('shift'), 20) or '', 'term': (_quiz_clean(x.get('term'), 40) or '').lower()}, probs
+            'built': bool(x.get('built')), 'counted': bool(x.get('counted')), 'top': (_quiz_clean(x.get('top'), 40) or '').lower(), 'shift': _quiz_clean(x.get('shift'), 20) or '', 'term': (_quiz_clean(x.get('term'), 40) or '').lower(), 'known': _quiz_clean(x.get('known'), 140) or ''}, probs
 
 
 QUIZ_GENERIC = set('time day week month year people friend thing place every first best new old good great love life world home city way end start part kind lot one two three four five six ten night morning evening weekend jared long short big small little high low last next same own full half never always ever often self still its'.split())
@@ -9358,7 +9404,7 @@ QUIZ_LIKELY = re.compile(r"\b(most likely|more likely|likely to|probably|would m
 QUIZ_SOURCE = re.compile(r'^(post|report|numbers|saves)\b[\s:]*(.*)$', re.I)
 QUIZ_WHEN = re.compile(r"\b(19|20)\d\d\b|\b(january|february|march|april|june|july|august|september|october|november|december|jan|feb|apr|jun|jul|aug|sept|oct|nov|dec)\b|\blast (year|summer|winter|month)\b", re.I)
 QUIZ_LOADED = re.compile(r"\b(no|not|without|never|blindly|blind|careless(?:ly)?|lazy|lazily|ignor(?:e|es|ed|ing)|evidence|pointless|selfish(?:ly)?|rude(?:ly)?|reckless(?:ly)?|thoughtless(?:ly)?|cheat|lie|mindless(?:ly)?)\b", re.I)
-QUIZ_FALSE = ('favourite', 'niche', 'place', 'caption', 'free', 'drive')     # kinds whose wrong options must be false of them
+QUIZ_FALSE = ('favourite', 'niche', 'place', 'caption', 'free', 'drive', 'fave', 'best', 'wisdom')     # kinds whose wrong options must be false of them
 
 
 def _quiz_posts():
@@ -9487,9 +9533,9 @@ def _quiz_ranked():
 # Each motivation in plain words for the what-drives-them question (release 251, README "Motivations in plain words"):
 # "Self-direction" or "Conformity" means little to a friend.
 QUIZ_DRIVE_PLAIN = {'self-direction': 'Freedom to make their own choices', 'stimulation': 'Novelty, challenge and excitement',
-                    'hedonism': 'Pleasure and enjoying life', 'achievement': 'Succeeding and being recognised for it',
-                    'power': 'Status, influence and being in charge', 'security': 'Safety and a stable life',
-                    'conformity': 'Fitting in and following the rules', 'tradition': 'Respecting custom and heritage',
+                    'hedonism': 'Enjoying life and its pleasures', 'achievement': 'Succeeding and being recognised for it',
+                    'power': 'Leading and having a say in things', 'security': 'A safe, steady and settled life',
+                    'conformity': 'Doing things properly, by the book', 'tradition': 'Keeping customs and heritage alive',
                     'benevolence': 'Looking after the people close to them', 'universalism': 'Fairness and caring for the wider world'}
 
 
@@ -9514,7 +9560,7 @@ QUIZ_TAG_SAME = [set(g.split()) for g in (
     'food foodie foodporn foodstagram eats yummy delicious instafood foodlover',
     'travel travelgram wanderlust trip travelling traveling traveller travelphotography',
     'fitness gym workout fit fitnessmotivation training',
-    'dog dogs puppy puppies doggo dogsofinstagram',
+    'dog dogs puppy puppies doggo dogsofinstagram goldenretriever labrador corgi bulldog frenchie poodle shiba husky pug beagle',      # release 292: and breeds
     'cat cats kitten catsofinstagram',
     'coffee cafe coffeelover latte',
     'fashion style ootd outfit',
@@ -9678,30 +9724,84 @@ def quiz_built(name):
     out, name = [], name or 'they'
     ranked = _quiz_ranked()
     if len(ranked) >= 6:
-        top, low = ranked[0], ranked[-3:]
+        # Release 292 (README "Questions where every option is theirs"): the top against three from the middle (ranked
+        # fourth or lower, each QUIZ_DRIVE_GAP points or more below it), not their three weakest, which read as
+        # unflattering and were never picked. With too few clear of it, the weakest three, as before.
+        mid_ = [r_ for r_ in ranked[3:] if r_[1] <= ranked[0][1] - QUIZ_DRIVE_GAP][:3]
+        top, low = ranked[0], (mid_ if len(mid_) == 3 else ranked[-3:])
         out.append({'kind': 'drive', 'built': True, 'about': 'motivation', 'source': 'report motivators',
                     'q': 'Which most closely describes what drives %s?' % name, 'o': [top[2]] + [l[2] for l in low], 'a': 0,
                     'reveals': '%s drives them more than anything' % top[0],
-                    'fact': ('%s\'s strongest motivation of ten: %s (%s). Weakest: %s.' % (name, top[2].lower(), top[0].lower(), low[-1][2].lower()))[:150]})
+                    'fact': ('%s\'s strongest motivation of ten: %s (%s).' % (name, top[2].lower(), top[0].lower()))[:150]})
     # Release 247 (README "Phrases, picked from the counts"): what they post about most and what they save most are slots
     # now: the counts are here, Muse picks four real interests from them and writes each as a phrase. Only when there are
     # no saves to ask about does PsycheAI build the hours they're most active.
-    peak = quiz_facts().get('peakHours')
-    if peak and not quiz_saves_ok():
-        m = re.match(r'(\d{1,2})(am|pm)', peak)
-        h = (int(m.group(1)) % 12 + (12 if m.group(2) == 'pm' else 0)) if m else 0
-        wins = ['%s to %s' % (_hour_label(h + d), _hour_label(h + d + 3)) for d in (0, 6, 12, 18)]
-        part = 'a morning person' if 5 <= h < 11 else 'an afternoon poster' if 11 <= h < 17 else 'an evening person' if 17 <= h < 22 else 'a night owl'
-        out.append({'kind': 'numbers', 'built': True, 'about': 'feed', 'source': 'numbers peakHours',
-                    'q': 'At what time of day is %s most active on Instagram?' % name, 'o': wins, 'a': 0,
-                    'fact': 'Most of %s\'s posts land between %s: %s, on Instagram at least.' % (name, peak.replace(' to ', ' and '), part)})
+    emo_ = quiz_emoji_question(name) if not quiz_saves_ok() else None
+    if emo_:
+        out.append(emo_)
+    hrs_ = quiz_hours_question(name) if not quiz_saves_ok() and not emo_ else None
+    if hrs_:
+        out.append(hrs_)
     # The post that landed most (release 255, README "The quiz uses what lands"): their most liked post with words against
     # three of theirs outside their five most liked, when the top one has half as many likes again as the fifth, so it's certain.
     lk = quiz_liked(name)
     if lk:
         out.append(lk)
+    li_ = quiz_likes_question(name)      # release 292: the kind of post they like most
+    if li_:
+        out.append(li_)
+    hb_ = quiz_habit_question(name)      # release 292: what they do most for fun
+    if hb_:
+        out.append(hb_)
+    ps_ = quiz_passion_question(name)      # release 292: their passion, from the report
+    if ps_:
+        out.append(ps_)
+    sp_ = quiz_spelling_question(name)      # release 292 (README "Faves, bests and their own words")
+    if sp_:
+        out.append(sp_)
     out.append({'kind': 'finale', 'built': True, 'q': 'Which character did PsycheAI say %s is?' % name, 'o': ['-'], 'a': 0})
     return out
+
+
+QUIZ_DRIVE_GAP = 12      # release 292: a what-drives-them wrong option is this many points or more below their top motivation
+QUIZ_COUNT_LEAD = 1.3    # release 292: a counted answer (an emoji, an hour) is this many times any wrong option's count, so it's certain
+
+
+def quiz_emoji_question(name):
+    """Release 292 (README "Questions where every option is theirs"): "Which emoji turns up most in Jared's posts?", four
+    emoji they use, the answer in five posts or more and QUIZ_COUNT_LEAD times each other; none of them is a giveaway,
+    since all four are theirs."""
+    emo = quiz_emoji()
+    if len(emo) < 4 or emo[0][1] < 5:
+        return None
+    top = emo[0]
+    wrong = [en for en in emo[1:] if top[1] >= QUIZ_COUNT_LEAD * en[1]][:3]
+    if len(wrong) < 3:
+        return None
+    return {'kind': 'numbers', 'built': True, 'about': 'feed', 'source': 'numbers topEmoji',
+            'q': 'Which emoji turns up most in %s\'s posts?' % name, 'o': [top[0]] + [e for e, _ in wrong], 'a': 0,
+            'fact': ('%s is in %d of %s\'s posts and stories, more than any other emoji.' % (top[0], top[1], name))[:150]}
+
+
+def quiz_hours_question(name):
+    """When they're most active (release 243), with release 292's options (README "Questions where every option is
+    theirs"): three-hour windows next to the busiest, not six hours apart (a 3am window was never picked), each counted
+    QUIZ_COUNT_LEAD times less than the busiest, so it stays certain."""
+    hours = quiz_hours()
+    if sum(hours) < 20:
+        return None
+    win = lambda h: hours[h % 24] + hours[(h + 1) % 24] + hours[(h + 2) % 24]
+    h = max(range(24), key=win)
+    best = win(h)
+    near = sorted([h + 3 * k for k in (-3, -2, -1, 1, 2, 3, 4)], key=lambda s_: (-win(s_), abs(s_ - h)))
+    wrong = [s_ for s_ in near if best >= QUIZ_COUNT_LEAD * win(s_)][:3]
+    if len(wrong) < 3:
+        return None
+    label = lambda s_: '%s to %s' % (_hour_label(s_), _hour_label(s_ + 3))
+    part = 'a morning person' if 5 <= h % 24 < 11 else 'an afternoon poster' if 11 <= h % 24 < 17 else 'an evening person' if 17 <= h % 24 < 22 else 'a night owl'
+    return {'kind': 'numbers', 'built': True, 'about': 'feed', 'source': 'numbers peakHours',
+            'q': 'At what time of day is %s most active on Instagram?' % name, 'o': [label(h)] + [label(s_) for s_ in sorted(wrong)], 'a': 0,
+            'fact': 'Most of %s\'s posts land between %s: %s, on Instagram at least.' % (name, label(h).replace(' to ', ' and '), part)}
 
 
 def quiz_liked(name):
@@ -9777,35 +9877,89 @@ Izmir, Antalya, Trabzon, Tabriz, Shiraz, Isfahan, Mashhad, Karachi, Lahore, Pesh
 Luang Prabang, Battambang, Kuching, Kota Kinabalu, Davao, Cebu, Iloilo, Makassar, Manado, Ambon, Jayapura, Kupang'''
 
 
-def quiz_decoys(name, texts, report, n=6):
-    """Places none of their posts and none of their report names, the same for the same account."""
+# Release 292 (README "Nothing marks the answer"): wrong places from the answer's own part of the world, so "Hoi An" sits
+# beside Luang Prabang and Chiang Mai, never beside Ouagadougou. Countries beside countries, cities beside cities.
+QUIZ_REGIONS = {
+    'Southeast Asia': ('Singapore|Malaysia|Indonesia|Thailand|Vietnam|Cambodia|Laos|Myanmar|Philippines|Brunei',
+                       'Bangkok|Chiang Mai|Phuket|Krabi|Hanoi|Ho Chi Minh City|Da Nang|Hoi An|Hue|Siem Reap|Phnom Penh|Luang Prabang|Vientiane|Yangon'
+                       '|Kuala Lumpur|Penang|Malacca|Langkawi|Kota Kinabalu|Kuching|Bali|Jakarta|Yogyakarta|Bandung|Lombok|Manila|Cebu|Boracay|Palawan'),
+    'East Asia': ('Japan|Korea|China|Taiwan|Mongolia',
+                  'Tokyo|Kyoto|Osaka|Nara|Hiroshima|Fukuoka|Sapporo|Okinawa|Nagoya|Seoul|Busan|Jeju|Beijing|Shanghai|Shenzhen|Guangzhou|Chengdu'
+                  '|Hangzhou|Hong Kong|Macau|Taipei|Tainan|Kaohsiung'),
+    'South Asia': ('India|Nepal|Sri Lanka|Maldives|Bhutan|Bangladesh', 'Delhi|Mumbai|Goa|Jaipur|Bangalore|Kathmandu|Pokhara|Colombo|Kandy'),
+    'Oceania': ('Australia|New Zealand|Fiji', 'Sydney|Melbourne|Brisbane|Perth|Adelaide|Gold Coast|Auckland|Queenstown|Wellington|Christchurch'),
+    'Western Europe': ('France|Italy|Spain|Portugal|Germany|Switzerland|Austria|Netherlands|Belgium|England|Scotland|Ireland',
+                       'Paris|Nice|Lyon|Rome|Venice|Florence|Milan|Naples|Barcelona|Madrid|Seville|Lisbon|Porto|Berlin|Munich|Zurich|Geneva|Vienna'
+                       '|Amsterdam|Brussels|London|Edinburgh|Dublin'),
+    'Northern and Eastern Europe': ('Denmark|Norway|Sweden|Finland|Iceland|Poland|Czechia|Hungary|Croatia|Greece|Turkey',
+                                    'Copenhagen|Oslo|Stockholm|Helsinki|Reykjavik|Prague|Budapest|Krakow|Dubrovnik|Athens|Santorini|Istanbul'),
+    'Middle East and Africa': ('Egypt|Morocco|Jordan|Kenya|Tanzania|South Africa', 'Dubai|Abu Dhabi|Doha|Cairo|Marrakech|Cape Town|Nairobi|Zanzibar'),
+    'North America': ('Canada|Mexico', 'New York|San Francisco|Los Angeles|Las Vegas|Seattle|Chicago|Boston|Honolulu|Vancouver|Toronto|Montreal|Mexico City|Cancun'),
+    'South America': ('Peru|Chile|Argentina|Brazil|Colombia', 'Lima|Cusco|Santiago|Buenos Aires|Rio de Janeiro|Sao Paulo|Bogota|Cartagena'),
+}
+
+
+def quiz_place_named(text):
+    """The place of QUIZ_REGIONS a post names, longest name first, as (place, region, 0 for a country or 1 for a city), or None."""
+    names = sorted(((p_, r_, k) for r_, both in QUIZ_REGIONS.items() for k in (0, 1) for p_ in both[k].split('|')), key=lambda x: -len(x[0]))
+    return next((x for x in names if re.search(r'(?<![A-Za-z])%s(?![A-Za-z])' % re.escape(x[0]), str(text or ''), re.I)), None)
+
+
+def quiz_decoys(name, texts, report, n=6, near=None):
+    """Places none of their posts and none of their report names, the same for the same account: from the part of the world
+    near names (release 292), countries for a country and cities for a city; the far-off list only for a place outside it."""
     caps_ = lambda t: {w_.lower() for w_ in re.findall(r"\b[A-Z][a-zA-Z]+", t)}
     seen = set().union(*[caps_(t) for t in texts]) if texts else set()
     seen |= {w_.lower() for w_ in re.findall(r"[A-Za-z]+", json.dumps(report or {}, ensure_ascii=False))}
-    pool = list(dict.fromkeys(x.strip() for x in QUIZ_DECOY_PLACES.replace('\n', ' ').split(',') if x.strip()))
-    ok = [p_ for p_ in pool if not (caps_(p_) & seen)]
-    return sorted(ok, key=lambda p_: hashlib.sha256((str(name) + p_).encode('utf-8')).hexdigest())[:n]
+    at = quiz_place_named(near) if near else None
+    mix = lambda pool: sorted([p_ for p_ in pool if not (caps_(p_) & seen) and not (at and p_.lower() == at[0].lower())],
+                              key=lambda p_: hashlib.sha256((str(name) + p_).encode('utf-8')).hexdigest())
+    if at:      # its own region first, then the same kind of place elsewhere when they've been to most of it
+        return (mix(QUIZ_REGIONS[at[1]][at[2]].split('|')) + mix([p_ for r_, both in QUIZ_REGIONS.items() if r_ != at[1] for p_ in both[at[2]].split('|')]))[:n]
+    return mix(list(dict.fromkeys(x.strip() for x in QUIZ_DECOY_PLACES.replace('\n', ' ').split(',') if x.strip())))[:n]
 
 
-# Release 276 (README "A fake and a runner-up, handed over"): fakes far from anyone's ordinary week. Spot the fake was sent
-# back four times on the 23:48 quiz, each fake sharing a word with their posts; these are kept only when none of their
-# key words is in a post or the report, so the findings helper can take one.
-QUIZ_FAKE_IDEAS = '''Keeps bees on a rooftop|Breeds show rabbits|Collects antique typewriters|Competes in sheepdog trials|Plays the bagpipes
-|Restores vintage motorcycles|Rides a unicycle to work|Builds model railways|Practises falconry|Carves wooden spoons|Sings in a barbershop quartet
-|Races homing pigeons|Grows giant pumpkins for contests|Competes in yo-yo tournaments|Plays the harp in an orchestra|Raises alpacas|Writes poetry in Latin
-|Collects meteorites|Fences with a sabre|Breeds koi carp|Plays polo on weekends|Restores grandfather clocks|Brews mead at home|Paints miniature soldiers
-|Sculpts ice for festivals|Plays the accordion|Collects vintage thimbles|Juggles fire at parties|Builds ships in bottles|Rears silkworms
-|Plays the theremin|Practises mounted archery|Makes stained glass windows|Keeps pet tarantulas|Writes with a quill pen|Bakes sourdough for a monastery
-|Competes in log rolling|Knits scarves for a llama sanctuary|Restores canal boats|Plays competitive croquet|Collects vintage gramophones|Trains as a rodeo clown'''
+# Release 276 (README "A fake and a runner-up, handed over") handed over fakes far from anyone's week ("Trains as a rodeo
+# clown"), and friends spotted them at once. Release 292 (README "Nothing marks the answer"): everyday things many people
+# do, so a friend who knows them can rule one out and a stranger can't, kept only when none of their key words (verbs like
+# plays and goes aside) is in a post or the report.
+QUIZ_FAKE_IDEAS = '''Goes to Pilates every week|Bakes sourdough at weekends|Collects vinyl records|Plays bass in a band|Runs a monthly book club
+|Trains for triathlons|Takes pottery classes|Goes bouldering after work|Grows herbs on the balcony|Learns Korean on an app|Swims laps before work
+|Goes camping most long weekends|Shoots on a film camera|Paints with watercolours|Goes to stand-up comedy nights|Practises piano most evenings
+|Does hot yoga|Cycles to work|Brews craft beer at home|Builds Lego sets|Plays mahjong every Sunday|Goes fishing at dawn|Surfs on every holiday
+|Skis every winter|Plays golf on weekends|Collects sneakers|Journals every night|Meditates every morning|Watches every Marvel premiere
+|Follows every Formula 1 race|Trains in Muay Thai|Knits in front of the TV|Sings in a choir|Plays Dungeons and Dragons|Goes birdwatching
+|Writes a food blog|Takes salsa classes|Does crossfit|Volunteers at a soup kitchen|Restores old furniture'''
+# Everyday interests for a deep cut's or a value question's wrong options (release 292): the same kind of thing people
+# like them love, so the answer doesn't stand out as the only real one; kept only when none is true of them.
+QUIZ_WRONG_IDEAS = '''Yoga and pilates|Bouldering|Cycling|Swimming|Hiking|Golf|Football|Basketball|Badminton|Board games|Video games|Anime
+|K-dramas|Baking|Cooking at home|Coffee|Wine|Craft beer|Photography|Painting|Guitar|Piano|Singing|Dancing|Reading novels|Podcasts
+|Fashion|Sneakers|Skincare|Interior design|Gardening|Cats|Camping|Fishing|Diving|Surfing|Skiing|Concerts|Stand-up comedy|Journaling
+|Meditation|Formula 1|Marvel films|Lego|Thrifting|Astronomy|Chess|Running|Bubble tea|Karaoke'''
+QUIZ_FAKE_PLAIN = set(('play plays playing goes does doing runs takes collect collects learn learns builds build every week weekly monthly'
+                       ' most weekend weekends class classes after before front night evening evenings morning holiday winter sunday'
+                       ' writes follows watches trains practises').split())
+
+
+def _quiz_fake_key(t):
+    return {_quiz_fold(w_)[:5] for w_ in re.findall(r"[a-z]{4,}", str(t).lower())
+            if w_ not in QUIZ_STOP and w_ not in QUIZ_COMMON and w_ not in QUIZ_GENERIC and w_ not in QUIZ_QWORDS and w_ not in QUIZ_FAKE_PLAIN}
 
 
 def quiz_fake_ideas(name, texts, report, n=6):
-    """Fakes whose key words (as the fake check reads them) are in none of their posts and not in their report."""
-    key_ = lambda t: {_quiz_fold(w_)[:5] for w_ in re.findall(r"[a-z]{4,}", str(t).lower()) if w_ not in QUIZ_STOP and w_ not in QUIZ_COMMON and w_ not in QUIZ_GENERIC and w_ not in QUIZ_QWORDS}
-    seen = set().union(*[key_(t) for t in texts]) if texts else set()
-    seen |= key_(json.dumps(report or {}, ensure_ascii=False))
+    """Everyday fakes whose key words (as the fake check reads them) are in none of their posts and not in their report."""
+    seen = set().union(*[_quiz_fake_key(t) for t in texts]) if texts else set()
+    seen |= _quiz_fake_key(json.dumps(report or {}, ensure_ascii=False))
     pool = [x.strip() for x in QUIZ_FAKE_IDEAS.replace('\n', '').split('|') if x.strip()]
-    ok = [x for x in pool if key_(x) and not (key_(x) & seen)]
+    ok = [x for x in pool if _quiz_fake_key(x) and not (_quiz_fake_key(x) & seen)]
+    return sorted(ok, key=lambda x: hashlib.sha256((str(name) + x).encode('utf-8')).hexdigest())[:n]
+
+
+def quiz_wrong_ideas(name, texts, report, n=8):
+    """Release 292: everyday interests none of which is true of them (quiz_true_of_them) or in a post's words."""
+    pool = [x.strip() for x in QUIZ_WRONG_IDEAS.replace('\n', '').split('|') if x.strip()]
+    seen = set().union(*[_quiz_fake_key(t) for t in texts]) if texts else set()
+    ok = [x for x in pool if not quiz_true_of_them(x, texts, report) and not (_quiz_fake_key(x) & seen)]
     return sorted(ok, key=lambda x: hashlib.sha256((str(name) + x).encode('utf-8')).hexdigest())[:n]
 
 
@@ -9816,6 +9970,369 @@ def quiz_wrong_topics(mm):
         return []
     third = mm[2]['posts']
     return [x['term'] for x in mm[5:] if x['posts'] <= third * 2 / 3]
+
+
+QUIZ_FOUND_LEAST, QUIZ_FEED_LEAVE = 3, 4      # release 292: what drives them, their passion and spot the fake at least; four never straight from posts
+QUIZ_FEED_MOST = 8      # release 292: up to eight of twelve straight from their posts (was six), for the faves and bests
+QUIZ_CAPTION_MIN, QUIZ_CAPTION_MAX = 30, 90      # release 292: a caption question's caption, in characters (was 15 to 70)
+QUIZ_TWIST_HOW = ('wrong: three captions they never wrote, each made from one of twists by changing what it is about (another place, '
+                  'thing, food or feeling, at least half its words new), so it reads as theirs (their slang, emoji, case and punctuation) '
+                  'and is about as long as the real one; never a post of theirs as it stands.')
+
+# Release 292 (README "Faves, bests and their own words", asked by Jared: "Superlative and fave questions should be
+# prioritised"): what they call their favourite, what they call the best they've had, a line of theirs that reads as a
+# lesson, a count from something they did, and how they spell a word. Found here, so the answer stands on their words.
+QUIZ_FAVE = re.compile(r"\b(?:fave|fav|favou?rite)s?\b", re.I)
+QUIZ_FAVE_NOT = re.compile(r"\b(?:your|ur|his|her|their|whose|which(?: one)?(?: is)?)\s+(?:all[- ]time\s+)?(?:fave|fav|favou?rite)", re.I)
+QUIZ_BEST = re.compile(r"\b(?:best|sickest|greatest|finest|tastiest|nicest|coolest|craziest|prettiest|yummiest)\b", re.I)
+QUIZ_BEST_NOT = re.compile(r"\ball the best\b|\b(?:try|tried|trying|doing|did|do)\s+(?:their|my|his|her|our|your)\s+best\b|\bbest\s+(?:of luck|wishes|friends?|regards|kept)\b|"
+                           r"\bknown for\b|\bbesties?\b|#\w*best|\bbest[- ]seller", re.I)
+QUIZ_BEST_MINE = re.compile(r"\b(?:i'?ve|i have|i'?d|ever|in a while|since|found|goes to|award|of (?:my|the) (?:life|trip|year))\b", re.I)
+QUIZ_WISDOM = re.compile(r"\b(?:life|lessons?|learn(?:t|ed|ing)?|it'?s (?:all )?about|isn'?t about|not about|remember|the key|the secret|never (?:give|stop|forget)|"
+                         r"always|grateful|patience|happiness|success|truth|wisdom|the best things?|worth it)\b", re.I)
+QUIZ_WISDOM_STRONG = re.compile(r"\b(?:it'?s (?:all )?about|isn'?t about|not about|life is|life isn'?t|the key|the secret|lessons?)\b", re.I)
+QUIZ_WISDOM_MIN, QUIZ_WISDOM_MAX = 50, 125      # long enough for its context, short enough for the question's 160
+QUIZ_COUNT_RX = re.compile(r"(?<![\w$£€.,/:'-])(\d{1,3})(\+?)(?![A-Za-z\d])\s*(?:x\s+)?((?:[a-z]+\s+)?[a-z]{3,}s)\b", re.I)
+QUIZ_COUNT_UNITS = set('years yrs months weeks days hours hrs mins minutes seconds secs kms metres meters miles dollars bucks cents yen pounds euros '
+                       'followers likes views comments posts stories'.split())
+QUIZ_SPELLINGS = (      # (the word, its spellings; the first is the dictionary's): asked only when theirs isn't the first; the first word that qualifies is asked, so the rarer habits come first
+    ('birthday', ('birthday', 'bday', 'bdae', "b'day")), ('because', ('because', 'cos', 'coz', 'cuz')),
+    ('probably', ('probably', 'prob', 'prolly', 'probs')), ('tomorrow', ('tomorrow', 'tmr', 'tmrw', 'tmw')),
+    ('thanks', ('thanks', 'thx', 'tks', 'thks')), ('especially', ('especially', 'esp', 'espesh', 'specially')),
+    ('okay', ('okay', 'ok', 'okie', 'oki')), ('really', ('really', 'rly', 'rlly', 'realli')),
+    ('laugh', ('', 'haha', 'hehe', 'lol', 'lmao')))
+QUIZ_SPELL_RX = {'haha': r"\b(?:ha){2,}h?\b", 'hehe': r"\b(?:he){2,}h?\b|\bheh\b", 'lol': r"\blo+l+\b", 'lmao': r"\blmf?ao+\b"}
+QUIZ_SPELL_MIN, QUIZ_SPELL_LEAD = 3, 2      # theirs in three posts or more, twice as many as any other
+
+
+def _quiz_tidy(t):
+    """A line without the handles and names at its end (they're never quoted), or None when one is left inside it."""
+    t = re.sub(r'(?:\s*\[[A-Za-z ]{2,20}\])+\s*$', '', str(t)).strip()
+    return t if t and not QUIZ_PLACEHOLDER.search(t) and not QUIZ_IDENT.search(t) else None
+
+
+def _quiz_clause(t, m, most=140):
+    """The sentence of t that holds match m, up to most characters."""
+    a = max([0] + [k + 1 for k in range(m.start()) if t[k] in '.!?\n' and (k + 1 >= len(t) or t[k + 1] == ' ')])
+    b = min([len(t)] + [k + 1 for k in range(m.end(), len(t)) if t[k] in '.!?' and (k + 1 >= len(t) or t[k + 1] in ' .!?)')])
+    while b < len(t) and t[b] in '.!?)':
+        b += 1
+    return t[a:b].strip()[:most]
+
+
+QUIZ_FAITH = re.compile(r"\b(?:gospel|bible|jesus|christ\w*|lord|buddh\w*|islam\w*|muslim\w*|hindu\w*|amen|sermon\w*|scripture\w*)\b", re.I)
+
+
+def _quiz_sensitive(t):
+    return any(rx.search(t) for rx, _ in QUIZ_NEVER) or bool(QUIZ_MESSAGES.search(t)) or bool(QUIZ_FAITH.search(t))
+
+
+def _quiz_safe(q, m_text):
+    """q cut before the first word a question can never be about, when what it found (m_text) is still in it; else None."""
+    if QUIZ_FAITH.search(q):      # a line about faith is left out whole: what's left of it would ask about it still
+        return None
+    hits_ = [h_.start() for rx in [r_ for r_, _ in QUIZ_NEVER] + [QUIZ_MESSAGES] for h_ in [rx.search(q)] if h_]
+    if not hits_:
+        return q
+    cut = re.sub(r'[\s,;:(\-]+\S*$', '', q[:min(hits_)]).strip() if min(hits_) else ''
+    return cut if m_text.lower() in cut.lower() and len(cut) >= 15 else None
+
+
+def quiz_faves(posts=None):
+    """Their posts naming their own favourite (never asking someone else's), all-time ones first: [{post, quote}]."""
+    out = []
+    for d, t in posts if posts is not None else _quiz_post_lines():
+        m = QUIZ_FAVE.search(t)
+        if not m or QUIZ_FAVE_NOT.search(t):
+            continue
+        q = _quiz_tidy(_quiz_clause(t, m))
+        q = q and _quiz_safe(q, m.group(0))
+        if not q or len(q) < 15:
+            continue
+        score = 3 if re.search(r'all[- ]?time', q, re.I) else 2 if re.search(r'\bmy\b', q, re.I) else 1
+        out.append((score, d, {'post': d, 'quote': q}))
+    return [c for _, _, c in sorted(out, key=lambda r: (-r[0], r[1]))]
+
+
+def quiz_bests(posts=None):
+    """Their posts calling something the best (or sickest, finest…) they've had or seen, never "all the best" or a
+    question: [{post, quote}], those with words that set them apart ("in sg", "since wimbledon 2008") first, then those
+    that say they had it themselves ("I've seen", "ever", "found")."""
+    out = []
+    for d, t in posts if posts is not None else _quiz_post_lines():
+        m = QUIZ_BEST.search(t)
+        if not m or QUIZ_BEST_NOT.search(t):
+            continue
+        q = _quiz_tidy(_quiz_clause(t, m))
+        q = q and '?' not in q and _quiz_safe(q, m.group(0))
+        if not q or len(q) < 15:
+            continue
+        out.append((2 * min(2, len(quiz_best_context(q))) + (1 if QUIZ_BEST_MINE.search(q) else 0), d, {'post': d, 'quote': q}))
+    return [c for _, _, c in sorted(out, key=lambda r: (-r[0], r[1]))]
+
+
+def quiz_wisdom(posts=None):
+    """Lines of theirs that read as a lesson or words to live by, 50 to 125 characters and ten words or more, so a friend
+    has the context: [{post, quote}], the clearest first ("it's about", "life is", "lessons")."""
+    out = []
+    for d, t in posts if posts is not None else _quiz_post_lines():
+        q = _quiz_tidy(t)
+        if not q or not QUIZ_WISDOM_MIN <= len(q) <= QUIZ_WISDOM_MAX or len(q.split()) < 10 or not QUIZ_WISDOM.search(q) or QUIZ_BEST_NOT.search(q) or _quiz_sensitive(q):
+            continue
+        out.append((2 * len(QUIZ_WISDOM_STRONG.findall(q)) + len(QUIZ_WISDOM.findall(q)), d, {'post': d, 'quote': q}))
+    return [c for _, _, c in sorted(out, key=lambda r: (-r[0], r[1]))]
+
+
+def quiz_counts(posts=None):
+    """Their posts counting something (30+ river crossings), 3 to 999 of it, never years, money, units or their own
+    followers: [{post, quote, count}]. Muse picks one that counts what they did."""
+    out = []
+    for d, t in posts if posts is not None else _quiz_post_lines():
+        for m in QUIZ_COUNT_RX.finditer(t):
+            n, noun = int(m.group(1)), m.group(3).lower().split()[-1]
+            if not 3 <= n <= 999 or noun in QUIZ_COUNT_UNITS or re.match(r'\s*(?:k|m|bn|%|th|st|nd|rd)\b', t[m.end(1):m.end(1) + 3], re.I):
+                continue
+            q = _quiz_tidy(_quiz_clause(t, m))
+            if q and m.group(0) in q and not _quiz_sensitive(q):
+                out.append(dict({'post': d, 'quote': q, 'count': n}, **({'plus': True} if m.group(2) else {})))
+                break
+    return out
+
+
+def quiz_count_options(n, seed='', plus=False):
+    """Four counts for a how-many question: theirs and three spread around it, as round as theirs is, so none stands out.
+    With plus ("30+"), none just above theirs, which could be true too."""
+    step = 10 if n % 10 == 0 and n >= 20 else 5 if n % 5 == 0 and n >= 10 else 1
+    shapes = ((1 / 3, 2 / 3, 1, 5 / 3), (1 / 2, 1, 3 / 2, 2), (1, 2, 3, 5), (1 / 4, 1 / 2, 3 / 4, 1))
+    k = sum(ord(c_) for c_ in str(seed)) % len(shapes)
+    for shape in shapes[k:] + shapes[:k]:
+        if plus and 1.5 in [round(f_, 2) for f_ in shape]:
+            continue
+        base = shape.index(1)
+        got = []
+        for i_, f_ in enumerate(shape):
+            v = n if i_ == base else max(step, int(round(n * f_ / step)) * step)
+            if step == 1 and i_ != base and v % 5 == 0 and n % 5:
+                v += 1 if v < n else -1 if v - 1 > n else 1
+            got.append(v)
+        if len(set(got)) == 4 and min(got) >= 1:
+            return [str(v) for v in got], base
+    return [str(v) for v in (n, n + 1, n + 2, n + 3)], 0
+
+
+# Release 292 (README "Faves, bests and their own words", asked by Jared): what they do most for fun, counted from all their
+# posts (never by the day a post went up: a weekend's story can be posted on a Monday). Each with its area of life.
+QUIZ_ACTIVITIES = (
+    ('Food hunting', 'food adventures', r"\b(?:food|meals?|dinner|lunch|eats|pizza|sushi|burgers?|laksa|ramen|omakase|kaiseki|brunch|cafes?|foodie|hawker|dim sum|steak|noodles?|tacos?|desserts?|ice ?cream|icecream|bakery|supper)\b"),
+    ('Bars and drinks', 'nights out', r"\b(?:beers?|bars?|pubs?|pub crawl|cocktails?|martinis?|wine|whisky|gin|brewery|sake|bar hop\w*)\b"),
+    ('Hiking', 'travels', r"\b(?:hik\w*|treks?|trekking|summit|trails?|mountains?|caves?)\b"),
+    ('Camping', 'travels', r"\b(?:camp|camping|campsite|tents?|glamping)\b"),
+    ('Travel', 'travels', r"\b(?:flights?|airport|trip|travel\w*|holiday|vacation|backpack\w*)\b"),
+    ('The beach', 'travels', r"\b(?:beach\w*|snorkel\w*|surf\w*)\b"),
+    ('Running', 'sporty side', r"\b(?:running|marathons?|jog\w*|half marathon)\b"),
+    ('Tennis', 'sporty side', r"\btennis\b"),
+    ('The gym', 'sporty side', r"\b(?:gym|workouts?|lifting|crossfit|pilates|yoga)\b"),
+    ('Cycling', 'sporty side', r"\b(?:cycl\w*|bike rides?|biking)\b"),
+    ('Swimming', 'sporty side', r"\b(?:swim\w*)\b"),
+    ('Golf', 'sporty side', r"\bgolf\w*\b"),
+    ('Dogs', 'love of animals', r"\b(?:dogs?|pupp\w*|doggo|shelter|cats?|kittens?)\b"),
+    ('Board games', 'downtime', r"\b(?:board games?|monopoly|mahjong|catan|poker)\b"),
+    ('Movies and shows', 'downtime', r"\b(?:movies?|cinema|films?|netflix|musicals?|theatre|theater)\b"),
+    ('Gaming', 'downtime', r"\b(?:gaming|playstation|xbox|nintendo)\b"),
+    ('Reading', 'reading', r"\b(?:books?|reading|novels?|library|podcasts?)\b"),
+    ('Concerts', 'taste in music', r"\b(?:concerts?|gigs?|live music|festival)\b"),
+    ('Karaoke', 'taste in music', r"\bkaraoke\b"),
+    ('Cooking', 'food adventures', r"\b(?:cook\w*|bak(?:e|ed|ing)|recipes?|homemade)\b"),
+    ('Shopping', 'shopping habits', r"\b(?:shopping|thrift\w*|flea market)\b"),
+)
+QUIZ_HABIT_MIN = 5      # the answer in five posts or more, QUIZ_COUNT_LEAD times each other option
+
+
+def quiz_activities():
+    """[(label, topic, posts it is in)], most first: each activity counted once a post, from their posts and stories."""
+    texts = [t.lower() for ts in _quiz_posts().values() for t in ts]
+    got = [(lab, top, sum(1 for t in texts if re.search(rx, t))) for lab, top, rx in QUIZ_ACTIVITIES]
+    return sorted(got, key=lambda g: -g[2])
+
+
+def quiz_habit_question(name):
+    """Release 292: "Which of these does Jared do most for fun?": the activity their posts show most against those ranked
+    below it, any within QUIZ_COUNT_LEAD of it left out (as with what they like), so the answer is certain."""
+    acts = quiz_activities()
+    if not acts or acts[0][2] < QUIZ_HABIT_MIN:
+        return None
+    top = acts[0]
+    rest = [a_ for a_ in acts[1:] if a_[2] >= 1 and top[2] >= QUIZ_COUNT_LEAD * a_[2]][:3]
+    rest += [a_ for a_ in acts[1:] if a_[2] == 0 and top[2] >= QUIZ_COUNT_LEAD * a_[2]][:3 - len(rest)]
+    if len(rest) < 3:
+        return None
+    return {'kind': 'habit', 'built': True, 'about': 'feed', 'source': 'numbers activities',
+            'q': 'Which of these does %s do most for fun?' % name, 'o': [a_[0] for a_ in [top] + rest], 'a': 0,
+            'fact': ('%s turns up in %d of %s\'s posts, more than any of the others here.' % (top[0], top[2], name))[:150]}
+
+
+def quiz_passion_question(name):
+    """Release 292 (asked by Jared: "Which cause gets Jared's weekends?" read as vague): "What is Jared passionate about?",
+    the report's strongest interest (core first), when their posts or the posts they like show it three times or more,
+    against three everyday interests none of which is true of them (quiz_wrong_ideas)."""
+    rep_ = (read_first([REPORT, REPORT_KEPT]) or {}).get('report') or {}
+    ints = [i_ for i_ in _ls(rep_.get('interests')) if isinstance(i_, dict) and i_.get('name')]
+    rank = {'core': 0, 'strong': 1}
+    ints = sorted([i_ for i_ in ints if str(i_.get('intensity') or '').lower() in rank], key=lambda i_: rank[str(i_['intensity']).lower()])
+    texts = [t for ts in _quiz_posts().values() for t in ts]
+    liked = ' '.join((quiz_facts().get('likedKinds') or [])).lower()
+    # Never what another built question answers already: the kind of post they like most, what they do most for fun. (A
+    # passion is core to them, so another question may come back to it: quiz-save lets it, see "ask about the same thing".)
+    lq_, hq_ = quiz_likes_question(name), quiz_habit_question(name)
+    other_ = ' '.join([q_['o'][0] for q_ in (lq_, hq_) if q_]).lower()
+    taken_ = {_quiz_fold(w_)[:5] for w_ in re.findall(r"[a-z]{3,}", other_)}
+    for i_ in ints:
+        nm = re.sub(r'\s+', ' ', str(i_['name'])).strip()[:40]
+        keys = [_quiz_fold(w_)[:5] for w_ in re.findall(r"[a-z]{4,}", nm.lower()) if w_ not in QUIZ_STOP and w_ not in QUIZ_GENERIC]
+        if not keys or _quiz_sensitive(nm) or set(keys) & taken_:
+            continue
+        n = sum(1 for t in texts if any(k_ in {_quiz_fold(w_)[:5] for w_ in re.findall(r"[a-z]{4,}", t.lower())} for k_ in keys))
+        if n < 3 and not any(k_ in liked for k_ in keys):
+            continue
+        wrong = [w_ for w_ in quiz_wrong_ideas(name, texts, rep_, n=12) if not ({_quiz_fold(x_)[:5] for x_ in re.findall(r"[a-z]{4,}", w_.lower())} & set(keys))][:3]
+        if len(wrong) < 3:
+            return None
+        return {'kind': 'passion', 'built': True, 'about': 'passion', 'source': 'report interests',
+                'q': 'What is %s passionate about?' % name, 'o': [nm] + wrong, 'a': 0,
+                'reveals': '%s is one of their core interests' % nm,
+                'fact': ('%s: one of %s\'s strongest interests, in the report and all through the posts and likes.' % (nm, name))[:150]}
+    return None
+
+
+QUIZ_LIKE_SKIP = re.compile(r'psyche|dating|relationship|toxic|narciss|sex|nsfw|onlyfans|thirst', re.I)
+
+
+def quiz_liked_kinds(likes):
+    """Release 292 (asked by Jared: "what kind of posts does Jared like the most?"): the hashtags of the posts they like,
+    as kinds, ranked: [(the kind's shortest tag, likes, its tags)], tags of one kind counted together (QUIZ_TAG_SAME, and
+    tags that start with another, tenniscoach with tennis); places, tags everyone uses, PsycheAI's own and private ones left out."""
+    raw = [(t.lower(), int(n)) for t, n in re.findall(r'#([^\s(]+) \((\d+)\)', ' '.join(likes))]
+    raw = [(t, n) for t, n in raw if re.fullmatch(r'[a-z][a-z0-9]{2,30}', t) and t not in QUIZ_TAG_PLAIN and t not in QUIZ_TAG_PLACES
+           and not QUIZ_LIKE_SKIP.search(t) and not _quiz_sensitive(t)]
+    tags = [t for t, _ in raw]
+    kind = lambda t: next((g_ for g_ in QUIZ_TAG_SAME if t in g_ or any(len(w_) >= 4 and t.startswith(w_) for w_ in g_)), None)      # bulldogpabs is a bulldog
+    head = {}
+    for t, _ in raw:
+        g_ = kind(t)
+        pre = next((u for u in tags if u != t and len(u) >= 4 and t.startswith(u)), None)
+        head[t] = (next((u for u in tags if u in g_ or any(len(w_) >= 4 and u.startswith(w_) for w_ in g_)), t) if g_
+                   else head.get(pre, pre) if pre else t)
+    got, short, members = {}, {}, {}
+    for t, n in raw:
+        h = head[t]
+        got[h] = got.get(h, 0) + n
+        members.setdefault(h, []).append(t)
+        if len(t) < len(short.get(h, t + '_')):
+            short[h] = t
+    return sorted(((short[h], n, members[h]) for h, n in got.items()), key=lambda tn: -tn[1])
+
+
+def quiz_likes_question(name):
+    """Release 292: "Which hashtag turns up most in the posts Jared likes?": the kind they like most against the kinds
+    ranked below it, any too close to it (under QUIZ_COUNT_LEAD times fewer) left out, so the answer is certain."""
+    kinds = quiz_liked_kinds(((quiz_facts().get('hashtagsOfWhatTheySaveAndLike') or {}).get('likes')) or [])
+    if not kinds or kinds[0][1] < 8:
+        return None
+    top = kinds[0]
+    rest = [tn for tn in kinds[1:] if top[1] >= QUIZ_COUNT_LEAD * tn[1]][:3]
+    if len(rest) < 3:
+        return None
+    tags_ = ', '.join('#' + m_ for m_ in top[2][:3])
+    return {'kind': 'likes', 'built': True, 'about': 'feed', 'source': 'numbers likedKinds',
+            'q': 'Which kind of post does %s like most on Instagram?' % name, 'o': ['#' + tn[0] for tn in [top] + rest], 'a': 0,
+            'fact': ('%d of the posts %s liked lately are #%s posts (%s), more than the others here.' % (top[1], name, top[0], tags_))[:150]}
+
+
+def quiz_spelling():
+    """[(word, [(spelling, posts it is in)], theirs)] for each word whose spelling of theirs is not the dictionary's, in
+    QUIZ_SPELL_MIN posts or more and QUIZ_SPELL_LEAD times any other spelling, in QUIZ_SPELLINGS' order."""
+    texts = [t.lower() for ts in _quiz_posts().values() for t in ts]
+    out = []
+    for word, forms in QUIZ_SPELLINGS:
+        n = [(f_, sum(1 for t in texts if re.search(QUIZ_SPELL_RX.get(f_) or r"(?<![\w'])%s(?![\w'])" % re.escape(f_), t))) for f_ in forms if f_]
+        n.sort(key=lambda fn: -fn[1])
+        if n[0][1] >= QUIZ_SPELL_MIN and n[0][1] >= QUIZ_SPELL_LEAD * n[1][1] and n[0][0] != forms[0]:
+            out.append((word, n, n[0][0]))
+    return out
+
+
+def quiz_spelling_question(name):
+    """Release 292: "How does Jared usually spell birthday in posts?", or how they laugh, with four spellings, counted."""
+    got = quiz_spelling()
+    if not got:
+        return None
+    word, n, theirs = got[0]
+    o = [f_ for f_, _ in n[:4]]
+    q = ('How does %s usually laugh in posts?' % name) if word == 'laugh' else ('How does %s usually spell %s in posts?' % (name, word))
+    return {'kind': 'spelling', 'built': True, 'about': 'feed', 'source': 'numbers spelling', 'q': q, 'o': o, 'a': 0,
+            'fact': ('%s writes %s in %d posts and stories, more than any other way.' % (name, theirs, n[0][1]))[:150]}
+
+
+QUIZ_FAVE_HOW = ('Pick a post where they name their own favourite. q asks what it is, in the post\'s terms ("What is %s\'s all-time '
+                 'favourite …?"), never naming it; o: the answer as the post names it and three of the same kind a stranger could '
+                 'believe, none in their posts (nor another choice\'s); a; fact.')
+QUIZ_BEST_HOW = ('Pick a post where they call something the best they\'ve had or seen. q names that thing and the post\'s year and asks '
+                 'where, which or who ("Where did %s find the best value sushi in 2022?", "Which match did %s call the best since …?"); '
+                 'the answer is the detail the post names (sg is Singapore), or a public event its date and words pin down for '
+                 'certain (a final on that day), named with its date in known; o: it and three of the same kind; a; fact.')
+QUIZ_WISDOM_HOW = ('Pick the line that reads most like a lesson or words to live by. blank: the one to three words of it a close friend '
+                   'would know, those that make it theirs, never its first word; wrong: three that fit the gap as well, the same kind '
+                   'and length (one may be the well-known saying\'s, when theirs twists one); fact. PsycheAI words the question.')
+QUIZ_COUNT_HOW = ('Only when one counts something they did themselves (never a fact about a place or others): pick it; q asks how many, '
+                  'in the post\'s terms, never saying the number; fact. PsycheAI makes the four numbers. Else leave it out.')
+QUIZ_SLOT_FIRST = ('fave', 'best', 'wisdom', 'caption', 'count', 'top', 'year', 'place', 'saves')      # then a second best; the rest are backups (asked by Jared)      # release 292: kept first when room is short
+
+
+def quiz_gap(x, c, base, name):
+    """A wisdom slot made whole (release 292): their line with the blank's words taken out, the blank the answer."""
+    slot = x['slot']
+    blank = re.sub(r'\s+', ' ', str(x.get('blank') or '')).strip()
+    wrong = [str(w) for w in (x.get('wrong') or [])][:3]
+    probs = list(x.get('_probs') or [])
+    hit_ = re.search(r'(?<![\w\'])%s(?![\w\'])' % re.escape(blank), c['quote'], re.I) if blank else None
+    if not hit_ or not 1 <= len(blank.split()) <= 3 or hit_.start() == 0:
+        probs.append('slot %s: blank is one to three words of their line ("%s"), as written there, never its first word' % (slot, c['quote']))
+        hit_ = re.search(r'\S+$', c['quote'])
+    if len(wrong) != 3 or any(not w.strip() or len(w.split()) > 3 or w.strip().lower() == blank.lower() for w in wrong):
+        probs.append('slot %s: wrong is three other words that fit the gap, each one to three words, never the blank itself' % slot)
+    gap_ = c['quote'][:hit_.start()] + '___' + c['quote'][hit_.end():]
+    out = dict(base, kind=slot, q='Finish %s\'s line: %s' % (name, gap_),
+               o=[c['quote'][hit_.start():hit_.end()]] + wrong, a=0, **{k: v for k, v in x.items() if k not in ('o', 'a', 'q', 'wrong', 'blank', '_probs')})
+    if probs:
+        out['_probs'] = probs
+    return out
+
+
+QUIZ_PLACE_SHORT = {'sg': 'singapore', 'hk': 'hong kong', 'kl': 'kuala lumpur', 'nyc': 'new york', 'ny': 'new york', 'la': 'los angeles',
+                    'sf': 'san francisco', 'jb': 'johor bahru', 'bkk': 'bangkok', 'uk': 'united kingdom britain london', 'us': 'united states america'}
+QUIZ_BEST_PLAIN = set('''best sickest greatest finest tastiest nicest coolest craziest prettiest yummiest ive i've seen had have ever while
+finally found goes go award this that one ones the of in a an so far really time now least for my to is it its was got here there
+at by and with just yet all most more very what which who place thing things'''.split())
+
+
+def quiz_best_context(t):
+    """The words of a best line that set it apart (a place, a time, a detail), the gap and the plain words aside."""
+    return [w_ for w_ in re.findall(r"[a-z0-9']{2,}", t.replace('___', ' ').lower()) if w_ not in QUIZ_BEST_PLAIN and w_ not in QUIZ_STOP]
+
+
+def quiz_twists(pick, caps, avoid=()):
+    """Release 292: three captions of theirs about as long as the picked one (within a third), on other subjects (no key
+    word shared with it or with each other), for Muse to twist into the wrong options."""
+    key = lambda t: {_quiz_fold(w_)[:5] for w_ in re.findall(r"[a-z]{4,}", str(t).lower()) if w_ not in QUIZ_STOP and w_ not in QUIZ_COMMON and w_ not in QUIZ_GENERIC}
+    n, used, out = len(pick['quote']), key(pick['quote']), []
+    for c in sorted(caps, key=lambda c: (abs(len(c['quote']) - n), str(c['post']))):
+        if c['quote'] == pick['quote'] or c['quote'] in avoid or abs(len(c['quote']) - n) > n / 3 or key(c['quote']) & used:
+            continue
+        out.append(c['quote'])
+        used |= key(c['quote'])
+        if len(out) == 3:
+            break
+    return out
 
 
 def quiz_plan(name, fresh=False):
@@ -9833,12 +10350,14 @@ def quiz_plan(name, fresh=False):
     built_ = quiz_built(name)
     # Release 244 (README "A plan that fits together"): the built questions' words are taken, so no slot asks about them.
     # Release 246: called builtWords, since Muse read "taken" as the last quiz's words.
-    taken = sorted({w_ for b in built_ if b['kind'] in ('numbers', 'favourite') for o_ in b['o'] for w_ in re.findall(r"[a-z]{3,}", o_.lower())} - {'to', 'am', 'pm'})
+    taken = sorted({w_ for b in built_ if b['kind'] in ('numbers', 'favourite', 'spelling', 'likes') for o_ in b['o'] for w_ in re.findall(r"[a-z]{3,}", o_.lower())} - {'to', 'am', 'pm'})
     st5 = lambda t: {_quiz_fold(w_)[:5] for w_ in re.findall(r"[a-z]{3,}", t.lower())}
     tk5 = set().union(*[st5(t) for t in taken]) if taken else set()
     firsts = [{'post': d, 'quote': t[:140]} for d, t in posts if QUIZ_FIRSTS.search(t) and clean(t[:140])]
     liked_ = {o_ for b in built_ if b['kind'] == 'liked' for o_ in b['o']}      # release 255: never a caption the most-liked question shows
-    caps = [{'post': d, 'quote': t} for d, t in posts if 15 <= len(t) <= 70 and clean(t) and t not in liked_]
+    # Release 292 (README "Nothing marks the answer"): a caption long enough to be theirs alone (asked by Jared: "not just a
+    # few words, distinctive"), and three more of theirs about as long, for Muse to twist into captions they never wrote.
+    caps = [{'post': d, 'quote': t} for d, t in posts if QUIZ_CAPTION_MIN <= len(t) <= QUIZ_CAPTION_MAX and len(t.split()) >= 5 and clean(t) and t not in liked_]
     # Release 279 (README "Back to the written quiz"): never a post naming their home, the place most of their posts name
     # (the 16:49 quiz asked which place a post was about: Singapore, where Jared lives).
     gaz_ = _bank(QUIZ_COUNTRIES) + _bank(QUIZ_CITIES)
@@ -9850,6 +10369,10 @@ def quiz_plan(name, fresh=False):
     home_ = max(named_, key=named_.get) if named_ and max(named_.values()) >= 3 else None
     places = [{'post': d, 'quote': t[:140]} for d, t in posts if re.search(r'(?<=[a-z,] )[A-Z][a-z]{3,}', t[:140]) and clean(t[:140])
               and not (home_ and re.search(r'(?<![A-Za-z])%s(?![A-Za-z])' % re.escape(home_), t, re.I))]
+    # Release 292: a post naming a place of QUIZ_REGIONS first, so its wrong places come from the same part of the world.
+    # A place they were at ("a scorching day in Siem Reap"), not one a post only mentions ("reminded me of Brunei").
+    at_ = lambda t: (lambda x: x and re.search(r'\b(?:in|at|to)\s+(?:the\s+)?%s(?![A-Za-z])' % re.escape(x[0]), t, re.I))(quiz_place_named(t))
+    places = [c for c in places if at_(c['quote'])] or [c for c in places if quiz_place_named(c['quote'])] or places
     built = [{'kind': b['kind'], 'q': b['q'], 'o': b['o'] if b['kind'] != 'finale' else 'their character and its three closest'} for b in built_]
     # Release 247 (README "Phrases, picked from the counts"): what they post about most and what they save most are picked
     # by Muse from the counts here, four real interests, each written as a phrase; quiz-save checks the counts.
@@ -9871,18 +10394,59 @@ def quiz_plan(name, fresh=False):
     if firsts and pick_(firsts, 10):
         slots.append({'slot': 'year', 'choices': pick_(firsts, 10), 'how': 'Ask when %s did it, as the post says ("In what year did %s visit …?"): the answer is the year of the post, never a year something began, and never what they said.' % (name or 'they', name or 'they')})
     if caps and pick_(caps, 8):
-        slots.append({'slot': 'caption', 'choices': pick_(caps, 8)})
+        ch_ = pick_(caps, 8)
+        tw_ = quiz_twists(ch_[0], caps, liked_)
+        slots.append(dict({'slot': 'caption', 'choices': ch_}, **({'twists': tw_, 'how': QUIZ_TWIST_HOW} if len(tw_) == 3 else {})))
     # Four post slots at most, so with the built numbers question the quiz stays at five straight from their posts: the
     # place stands in only for one that has no material.
     if places and len(slots) < room and pick_(places, 10):
-        decoys_ = quiz_decoys(name, [t for ts in _quiz_posts().values() for t in ts], (read_first([REPORT, REPORT_KEPT]) or {}).get('report'))
-        slots.append(dict({'slot': 'place', 'choices': pick_(places, 10)},
-                          **({'decoys': decoys_, 'how': 'Ask about what they did there, in the post\'s own terms, never which place a post is about. The three wrong options: three of decoys, places none of their posts names.'} if len(decoys_) >= 3 else {})))
-    slots.append({'slot': 'findings', 'count': '4 to 6', 'kinds': ['niche', 'fake', 'never', 'free'],
-                  'wrongOptionsAvoid': quiz_true_words([t for ts in _quiz_posts().values() for t in ts], (read_first([REPORT, REPORT_KEPT]) or {}).get('report')),
-                  'how': 'A wrong option of a niche or free question uses none of wrongOptionsAvoid: each is in their report or in enough of their posts that it may be true of them.'
-                         + ' The spot-the-fake fake, when no post of theirs can be twisted for it, is one of fakeIdeas in its own words: none of them shares a word with their posts.',
-                  'fakeIdeas': quiz_fake_ideas(name, [t for ts in _quiz_posts().values() for t in ts], (read_first([REPORT, REPORT_KEPT]) or {}).get('report'))})
+        used_ = {c_['quote'] for sl_ in slots for c_ in (sl_.get('choices') or [])}      # release 292: never the year's or caption's post
+        pl_ = pick_([c for c in places if c['quote'] not in used_] or places, 10)
+        decoys_ = quiz_decoys(name, [t for ts in _quiz_posts().values() for t in ts], (read_first([REPORT, REPORT_KEPT]) or {}).get('report'), near=pl_[0]['quote'])
+        slots.append(dict({'slot': 'place', 'choices': pl_},
+                          **({'decoys': decoys_, 'how': 'Ask about what they did there, in the post\'s own terms, never which place a post is about. The three wrong options: three of decoys, places near it that none of their posts names, written as the answer is.'} if len(decoys_) >= 3 else {})))
+    # Release 292 (README "Faves, bests and their own words"): what they call their favourite and the best they've had,
+    # a line of theirs to finish, and a count from something they did, asked before the others when there's material.
+    fv_, bs_ = [c for c in quiz_faves(posts) if c['quote'] not in liked_], [c for c in quiz_bests(posts) if c['quote'] not in liked_]
+    wi_, ct_ = quiz_wisdom(posts), quiz_counts(posts)
+    # Muse picks among these (pick: its index): which names the thing, which counts what they did, takes judgement. Never
+    # a post whose words were a right answer last time; the clearest first, as the finders rank them.
+    k4_ = lambda t: {w_ for w_ in re.findall(r"[a-z]{4,}", str(t).lower()) if w_ not in QUIZ_STOP and w_ not in QUIZ_COMMON and w_ not in QUIZ_GENERIC}
+    gone_ = set().union(*[k4_(a) for a in last_]) if last_ else set()
+    six_ = lambda xs: ([c for c in xs if not (k4_(c['quote']) & gone_)] or xs)[:6]
+    if fv_:
+        slots.append({'slot': 'fave', 'choices': six_(fv_), 'how': QUIZ_FAVE_HOW % (name or 'they')})
+    if bs_:
+        slots.append({'slot': 'best', 'choices': (lambda xs: ([c for c in xs if not (k4_(c['quote']) & gone_)] or xs)[:10])(bs_), 'how': QUIZ_BEST_HOW % ((name or 'they'), (name or 'they'))})
+    if wi_:
+        slots.append({'slot': 'wisdom', 'choices': six_(wi_), 'how': QUIZ_WISDOM_HOW})
+        slots = [sl_ for sl_ in slots if sl_['slot'] != 'caption']      # one caption question: theirs to finish
+    if ct_:
+        slots.append({'slot': 'count', 'optional': True, 'choices': six_(ct_), 'how': QUIZ_COUNT_HOW})
+    # Seven of twelve straight from their posts at most, the built ones counted: the slots first in QUIZ_SLOT_FIRST stay.
+    room_ = QUIZ_FEED_MOST - sum(1 for b in built_ if b.get('about') == 'feed')
+    ord_ = sorted(slots, key=lambda sl_: QUIZ_SLOT_FIRST.index(sl_['slot']))
+    keep_ = [sl_ for sl_ in ord_ if sl_['slot'] in ('fave', 'best', 'wisdom')]
+    # The first (fave, best, wisdom when there's material), then a second best before any backup, then the backups.
+    best_ = next((sl_ for sl_ in keep_ if sl_['slot'] == 'best' and len(sl_.get('choices') or []) >= 2), None)
+    if best_ and len(keep_) < room_:
+        best_['count'] = 2
+    used_ = len(keep_) + (1 if best_ and best_.get('count') == 2 else 0)
+    for sl_ in [sl_ for sl_ in ord_ if sl_ not in keep_]:
+        if used_ < room_:
+            keep_.append(sl_)
+            used_ += 1
+    keep_ = keep_[:max(1, room_)]
+    slots = [sl_ for sl_ in slots if sl_ in keep_]
+    texts_, rep_ = [t for ts in _quiz_posts().values() for t in ts], (read_first([REPORT, REPORT_KEPT]) or {}).get('report')
+    # Release 292 (README "Nothing marks the answer"): no list of words to avoid (it left only things unlike them, so the
+    # answer was the one that sounded like them); everyday ideas instead, none true of them.
+    # Release 292: spot the fake first; a deep cut and a wildcard only when the twelve leave room (backups).
+    n_f = max(1, min(6, QUIZ_MAX - len(built_) - sum(sl_.get('count', 1) for sl_ in slots)))
+    slots.append({'slot': 'findings', 'count': str(n_f), 'kinds': ['fake'] + (['niche', 'free'] if n_f > 1 else []),
+                  'how': 'The spot-the-fake fake, when no post of theirs can be twisted for it, is one of fakeIdeas, worded like the three true ones.'
+                         + (' Wrong options of a deep cut or wildcard: everyday things people like them love, like wrongIdeas, the same kind and style as the answer.' if n_f > 1 else ''),
+                  'wrongIdeas': quiz_wrong_ideas(name, texts_, rep_), 'fakeIdeas': quiz_fake_ideas(name, texts_, rep_)})
     # The last quiz's right answers (release 246, README "A fresh quiz, varied on purpose"), so a fresh one asks about
     # something else without reading old files.
     last = [str(x.get('o')[x.get('a', 0)])[:70] for x in ((read_first([QUIZ_KEPT, QUIZ_KEPT_SPARE]) or {}).get('questions') or [])
@@ -9966,6 +10530,14 @@ def quiz_expand(xs, name):
                 x = dict(base, kind='caption', q='Which of these is a caption from %s\'s posts?' % name, o=[c['quote']] + wrong, a=0, **{k: v for k, v in x.items() if k not in ('o', 'a', 'q', 'wrong')})
             elif x['slot'] == 'place':
                 x = dict(base, kind='place', **x)
+            elif x['slot'] in ('fave', 'best'):      # release 292: Muse words it; quiz-save checks the answer is in the post
+                x = dict(base, kind=x['slot'], **x)
+            elif x['slot'] == 'wisdom':      # release 292: their line with a gap, the gap's words the answer
+                x = quiz_gap(x, c, base, name)
+            elif x['slot'] == 'count':
+                # Release 292: the count their post gives and three around it, as round as theirs.
+                os_, a_ = quiz_count_options(int(c['count']), c['quote'], bool(c.get('plus')))
+                x = dict(base, kind='count', o=os_, a=a_, **{k: v for k, v in x.items() if k not in ('o', 'a')})
         x.pop('slot', None)
         x.pop('pick', None)
         out.append(x)
@@ -9999,7 +10571,7 @@ def quiz_examples():
     return [q_ for q_ in re.findall(r'"([^"]{6,120})"', spec) if q_.count(' ') >= 1] + list(QUIZ_PAST_EXAMPLES)
 
 
-def quiz_tops(items, total):
+def quiz_tops(items, total, asked=True):
     """The top of something (release 237, README "The top of something"): a question about the extreme of their interests
     names its term in mostMentioned, posted about three times or more, and its answer names it; a favourite always does,
     and at least two questions do when their posts have two such terms."""
@@ -10024,7 +10596,7 @@ def quiz_tops(items, total):
             probs.append('%s: the answer ("%s") doesn\'t name its top ("%s"). The right option is the top thing itself.' % (label, right, t))
         if (x.get('src') or '').lower() != 'numbers mostmentioned':
             probs.append('%s: a top-of-something question stands on the count: source "numbers mostMentioned"' % label)
-    if tops < min(1, len(big)) and quiz_top_ok():      # release 247: asked when the plan offers its slot
+    if tops < min(1, len(big)) and quiz_top_ok() and asked:      # release 247: asked when the plan offers its slot
         probs.append('the quiz has %d question about the top of something; it needs %d: ask about the very top of their interests (what they post about most of a kind), with top naming its term in mostMentioned' % (tops, min(2, len(big))))
     return probs
 
@@ -10085,6 +10657,49 @@ def quiz_linked(items, total):
     return probs
 
 
+# Release 292 (README "Nothing marks the answer"): where the wrong options are written for the question (a caption, a deep
+# cut, a wildcard, a place, what they post about most, and spot the fake's fake), every option has the same style. The
+# answer alone with a "…", an emoji, "The", a capital or lower-case start, end punctuation or quote marks, or much longer
+# or shorter than the rest, is picked by a stranger: Jared's quizzes were easy for this. Built questions, years, counts
+# and the finale have options that are all theirs or all alike, so they are not checked.
+QUIZ_STYLED = ('caption', 'niche', 'free', 'place', 'fake', 'favourite', 'fave', 'best', 'wisdom')      # release 292: and the new written kinds
+QUIZ_EMOJI = re.compile('[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u2190-\u21FF\u2300-\u23FF]')
+QUIZ_TELLS = (
+    ('a "…" or "..."', lambda t: '\u2026' in t or '...' in t),
+    ('an emoji', lambda t: bool(QUIZ_EMOJI.search(t))),
+    ('"The" at its start', lambda t: bool(re.match(r'the\s', t, re.I))),
+    ('a lower-case first letter', lambda t: bool(re.match(r'[^A-Za-z]*[a-z]', t))),
+    ('"!" or "?" at its end', lambda t: t.rstrip()[-1:] in ('!', '?')),
+    ('a full stop at its end', lambda t: t.rstrip().endswith('.') and not t.rstrip().endswith('...')),
+    ('quote marks', lambda t: bool(re.search('["\u201c\u201d]', t))),
+)
+QUIZ_STYLE_LONG, QUIZ_STYLE_SHORT, QUIZ_STYLE_GAP = 1.3, 0.7, 8     # longer than 1.3 times the longest other, or under 0.7 of the shortest, by 8 characters or more
+
+
+def quiz_style(x, label):
+    """Release 292: problems where the answer (spot the fake's fake) is told apart from the other options by its style."""
+    o, a = x.get('o') or [], x.get('a')
+    if x.get('kind') not in QUIZ_STYLED or x.get('built') or not (isinstance(a, int) and 0 <= a < len(o)) or len(o) < 3:
+        return []
+    ans = str(o[a])
+    others = [str(y) for k, y in enumerate(o) if k != a and not QUIZ_ALL.match(str(y))]
+    if len(others) < 2:
+        return []
+    who = 'the fake' if x.get('kind') == 'fake' else 'the answer'
+    probs = []
+    for what, has in QUIZ_TELLS:
+        if has(ans) and not any(has(y) for y in others):
+            probs.append('%s: only %s ("%s") has %s, which marks it out. Every option in the same style: all with it, or none.' % (label, who, ans, what))
+        elif not has(ans) and all(has(y) for y in others):
+            probs.append('%s: every option but %s ("%s") has %s, which marks it out. Every option in the same style: all with it, or none.' % (label, who, ans, what))
+    longest, shortest = max(len(y) for y in others), min(len(y) for y in others)
+    if len(ans) > QUIZ_STYLE_LONG * longest and len(ans) - longest >= QUIZ_STYLE_GAP:
+        probs.append('%s: %s ("%s", %d characters) is much longer than the rest (%d at most), which marks it out. Keep all of them about as long.' % (label, who, ans, len(ans), longest))
+    elif len(ans) < QUIZ_STYLE_SHORT * shortest and shortest - len(ans) >= QUIZ_STYLE_GAP:
+        probs.append('%s: %s ("%s", %d characters) is much shorter than the rest (%d at least), which marks it out. Keep all of them about as long.' % (label, who, ans, len(ans), shortest))
+    return probs
+
+
 def quiz_grounded(items, total, facts, words):
     """Problems with where the answers stand and how the options differ (README "First principles")."""
     probs = []
@@ -10105,7 +10720,8 @@ def quiz_grounded(items, total, facts, words):
             continue
         how, what = m.group(1).lower(), m.group(2).strip()
         right = x['o'][x['a']] if isinstance(x['a'], int) and 0 <= x['a'] < len(x['o']) else ''
-        want = {'year': 'post', 'caption': 'post', 'place': 'post', 'numbers': 'numbers', 'rather': 'report', 'never': 'report', 'drive': 'report'}.get(x['kind'])
+        want = {'year': 'post', 'caption': 'post', 'place': 'post', 'numbers': 'numbers', 'rather': 'report', 'never': 'report', 'drive': 'report',
+                'fave': 'post', 'best': 'post', 'wisdom': 'post', 'count': 'post', 'spelling': 'numbers', 'likes': 'numbers', 'habit': 'numbers'}.get(x['kind'])
         if want and how != want:
             probs.append('%s: a %s question stands on a %s, so its source is "%s"' % (label, x['kind'], {'post': 'dated post or story', 'numbers': 'count in instagramInNumbers', 'report': 'finding the report states'}[want],
                                                                                     {'post': 'post YYYY-MM-DD', 'numbers': 'numbers <count>', 'report': 'report <part>'}[want]))
@@ -10124,9 +10740,10 @@ def quiz_grounded(items, total, facts, words):
                 probs.append('%s: quote is the words in their post on %s that say it, as written. If no words in a post of theirs say it plainly, leave the question out.' % (label, day))
             elif not any(norm(quote) in norm(t) for t in said):
                 probs.append('%s: "%s" isn\'t in their post on %s. quote is words from that post, as written.' % (label, quote, day))
-            elif x['kind'] in ('year', 'place'):
+            elif x['kind'] in ('year', 'place', 'count'):      # release 292: and a count (a fave or best names its kind, "drink", which the post needn't)
                 stem5 = lambda t: {w_[:5] for w_ in cw(t)}
-                topic = stem5(x['q']) - stem5(' '.join(QUIZ_QWORDS)) - stem5('year city place visit visited where which when name first time times finally trying tried start started') - stem5(str(kept.get('name') or ''))
+                topic = stem5(x['q']) - stem5(' '.join(QUIZ_QWORDS)) - stem5('year city place visit visited where which when name first time times finally trying tried start started'
+                                                                                     ' call called favourite favorite fave best ever seen many much') - stem5(str(kept.get('name') or ''))
                 said_ = stem5(quote + ' ' + (right if x['kind'] == 'place' else ''))
                 if topic and len(topic & said_) < 0.5 * len(topic):
                     probs.append('%s: the question says more than their post does ("%s"). Ask only what the post says they did, in its terms: a comment on someone else\'s news, pet or trip is never theirs.' % (label, quote))
@@ -10134,6 +10751,32 @@ def quiz_grounded(items, total, facts, words):
                 probs.append('%s: its source is a post from %s, but the answer is %s. The answer is the year of the post that says it.' % (label, day[:4], right))
             if x['kind'] == 'caption' and not any(cw(right) and len(cw(right) & cw(t)) >= 0.7 * len(cw(right)) for t in said):
                 probs.append('%s: "%s" isn\'t the caption of their post on %s. The right option is their own caption, as posted.' % (label, right, day))
+            # Release 292 (README "Faves, bests and their own words"): the answer is what their post names, the count it gives.
+            st4 = lambda t: {_quiz_fold(w_)[:4] for w_ in re.findall(r"[a-z]{3,}", t.lower()) if w_ not in QUIZ_STOP}
+            if x['kind'] == 'fave' and quote and not st4(right) & st4(quote):
+                probs.append('%s: "%s" isn\'t what their post calls their favourite ("%s"). The answer is the thing the post names, in its words.' % (label, right, quote))
+            # Release 292 (asked by Jared: "Where did Jared find the best value sushi in 2023?"): a best asks where, which or
+            # who about the thing they called the best, in the post's year; its answer is a detail the post names, or a
+            # public event its date and words pin down (known, with that date).
+            if x['kind'] == 'best' and quote:
+                known_ = x.get('known') or ''
+                said4 = st4(quote + ' ' + ' '.join(v for k_, v in QUIZ_PLACE_SHORT.items() if re.search(r'\b%s\b' % k_, quote.lower())))
+                thing_ = st4(' '.join(quiz_best_context(quote))) - st4(right)
+                if day[:4] not in (x.get('q') or ''):
+                    probs.append('%s: say the year of their post (%s) in the question, so friends know which time it was: "… in %s?"' % (label, day[:4], day[:4]))
+                if not st4(x.get('q') or '') & thing_:
+                    probs.append('%s: the question names what they called the best, in the post\'s words ("%s"), and asks where, which or who' % (label, quote))
+                if not st4(right) & said4 and not (known_ and st4(right) & st4(known_) and day[:4] in known_):
+                    probs.append('%s: "%s" isn\'t in their post ("%s"). The answer is a detail the post names, or a public event its date and words pin down for certain, named with its date in known.' % (label, right, quote))
+            if x['kind'] == 'count' and quote and not re.search(r'(?<!\d)%s(?!\d)' % re.escape(right), quote):
+                probs.append('%s: their post ("%s") doesn\'t count %s. The answer is the number the post gives.' % (label, quote, right))
+            if x['kind'] in ('fave', 'best'):
+                # Any post of theirs calling something a favourite or the best, asked or not ("Is this really the best burger in sg??").
+                others_ = [t for _, t in _quiz_post_lines() if (QUIZ_BEST.search(t) or QUIZ_FAVE.search(t)) and quote not in t]
+                for k, y in enumerate(x['o']):
+                    hit_ = k != x['a'] and next((t for t in others_ if st4(y) - QUIZ_GENERIC and (st4(y) - QUIZ_GENERIC) <= st4(t)), None)
+                    if hit_:
+                        probs.append('%s, option %d ("%s"): another post of theirs calls it a favourite or the best ("%s"), so it may be right too. Choose something they never posted.' % (label, k + 1, y, hit_[:60]))
             if x['kind'] == 'place' and caps(right) and not any(caps(right) & caps(t) for t in said):
                 probs.append('%s: their post on %s doesn\'t name "%s". The answer is the place that post names.' % (label, day, right))
         elif how == 'report' and what.split(' ')[0].lower().rstrip('.,') not in parts_:
@@ -10170,7 +10813,7 @@ def quiz_grounded(items, total, facts, words):
                 hit = next((t for t in texts if len(mine_) >= 2 and len(mine_ & cw(t)) >= max(2, 0.6 * len(mine_))), None)
                 placed = x['kind'] == 'place' and next((w_ for w_ in caps(y) if any(w_ in caps(t) for t in texts)), None)
                 if hit or placed:
-                    probs.append('%s, option %d ("%s"): it comes from their own posts, so it may be true of them too. A wrong option is invented: something clearly not them, from another world.' % (label, k + 1, y))
+                    probs.append('%s, option %d ("%s"): it comes from their own posts, so it may be true of them too. A wrong option is one they never posted: an everyday thing like them, but not theirs.' % (label, k + 1, y))
                 elif x['kind'] in ('niche', 'free', 'favourite'):
                     true_ = quiz_true_of_them(y, texts, kept.get('report'), x.get('q') or '')
                     if true_:
@@ -10179,7 +10822,7 @@ def quiz_grounded(items, total, facts, words):
         # other version of something they post (a full marathon beside a half) may be true without a post, so a fake sharing a
         # key word with their posts or with the three true options is refused.
         if x['kind'] == 'fake' and isinstance(x['a'], int) and 0 <= x['a'] < len(x['o']):
-            key_ = lambda t: {_quiz_fold(w_)[:5] for w_ in re.findall(r"[a-z]{4,}", t.lower()) if w_ not in QUIZ_STOP and w_ not in QUIZ_COMMON and w_ not in QUIZ_GENERIC and w_ not in QUIZ_QWORDS}
+            key_ = _quiz_fake_key      # release 292: everyday verbs (plays, goes, takes) are no sign it is true of them
             fk = key_(x['o'][x['a']])
             # Release 250 (README "Believable fakes, ordinary nevers"): a fake may twist one of their posts when it names the post
             # that rules it out (contradicts: a wrong year, place or way); it still never echoes the three true options.
@@ -10193,7 +10836,7 @@ def quiz_grounded(items, total, facts, words):
             near = next(((w_, t) for t in pool_ for w_ in sorted(fk & key_(t))), None)
             if near:
                 near = (next((w_ for w_ in re.findall(r"[a-z]{4,}", x['o'][x['a']].lower()) if _quiz_fold(w_)[:5] == near[0]), near[0]), near[1])
-                probs.append('%s: the fake ("%s") is close to something true of them ("%s", in "%s"), so they may have done it without posting. The fake is far from anything they do, from another world.' % (label, x['o'][x['a']], near[0], near[1][:60]))
+                probs.append('%s: the fake ("%s") is close to something true of them ("%s", in "%s"), so they may have done it without posting. The fake is an everyday thing their posts never show, like fakeIdeas.' % (label, x['o'][x['a']], near[0], near[1][:60]))
         # Release 264 (README "Never a dates question"): spot the fake and never are about who they are, never when: an option
         # with a year or a month turns them into guessing dates, and a fake twisted by its year has nothing to say about them.
         if x['kind'] in ('fake', 'never'):
@@ -10249,6 +10892,7 @@ def quiz_grounded(items, total, facts, words):
             given = sorted((kw(x['q']) & kw(x['o'][x['a']])) - set().union(*[kw(y) for _, y in wrong_]))
             if given and x['kind'] != 'never':
                 probs.append('%s: "%s" is in the question and only in the answer, so a stranger can pick it. Leave it out of the answer, or let the wrong options be about it too.' % (label, given[0]))
+        probs += quiz_style(x, label)
     return probs
 
 
@@ -10368,8 +11012,8 @@ def quiz_true_of_them(option, texts, report, question=''):
 # Release 273 (README "Two halves, even, again"): with year and place, the findings half took 4¼ minutes to its first
 # write (the slots half 1⅓) and the slots helper waited; both go back to the slots half, as on the 14:30 quiz, where
 # the two halves were written at the same moment.
-QUIZ_HALVES = {'slots': ('top', 'saves', 'year', 'caption', 'place'), 'findings': ('niche', 'fake', 'never', 'free')}
-QUIZ_HALF_SIZE = {'slots': (1, 5), 'findings': (4, 6)}
+QUIZ_HALVES = {'slots': ('top', 'saves', 'year', 'caption', 'place', 'fave', 'best', 'wisdom', 'count'), 'findings': ('niche', 'fake', 'free')}      # release 292: and the new slots
+QUIZ_HALF_SIZE = {'slots': (1, 8), 'findings': (1, 6)}      # release 292: more from their posts, findings from three
 
 
 def quiz_half_path(name):
@@ -10399,7 +11043,7 @@ def quiz_half_check(name):
     first_ = (str((read_first([REPORT, REPORT_KEPT]) or {}).get('name') or '').split(' ') or [''])[0][:30] or 'they'
     if name == 'slots' and not probs:      # release 274: each slot the plan offers, here, not only at the save
         have = [x.get('slot') for x in xs if isinstance(x, dict)]
-        gone = [sl['slot'] for sl in quiz_plan(first_)['slots'] if sl['slot'] in QUIZ_HALVES['slots'] and sl['slot'] not in have]
+        gone = [sl['slot'] for sl in quiz_plan(first_)['slots'] if sl['slot'] in QUIZ_HALVES['slots'] and sl['slot'] not in have and not sl.get('optional')]
         if gone:
             probs.append('work/quiz-slots.json needs one question for each slot the plan offers; missing: %s' % ', '.join(gone))
     if probs:
@@ -10560,8 +11204,8 @@ def quiz_build(name):
              and isinstance(x.get('a', 0), int) and 0 <= x.get('a', 0) < len(x['o'])]
     clean = lambda t: not QUIZ_PLACEHOLDER.search(t) and not QUIZ_IDENT.search(t) and '"' not in t and not any(rx.search(t) for rx, _ in QUIZ_NEVER)
     when = lambda d: time.strftime('%-d %b %Y', time.strptime(d[:10], '%Y-%m-%d')) if re.match(r'\d{4}-\d{2}-\d{2}', str(d)) else str(d)
-    qs = [dict(x, built=True) for x in quiz_built(name) if x.get('kind') != 'finale']
-    used = set().union(*[_quiz_key(' '.join(map(str, x.get('o') or []))) for x in qs] or [set()])
+    qs = [dict(x, built=True) for x in quiz_built(name) if x.get('kind') not in ('finale', 'habit', 'passion', 'likes', 'spelling')]      # release 292: the written quiz's new kinds stay there
+    used = set().union(*[_quiz_key(' '.join(map(str, x.get('o') or []))) for x in qs if x.get('kind') != 'drive'] or [set()])      # release 292: drive's plain words ("by the book") give nothing away
 
     def add(x):
         words = _quiz_key(' '.join(map(str, x['o'])))
@@ -10823,11 +11467,12 @@ def quiz_save(raw, dry=False):
         # Release 234 (README "First principles"): a rather, a never and the wildcard only when the data answers them for certain.
         # Release 234 (README "A structure that holds"): six kinds always (when there's data for them), the rest Muse's choice.
         planned = [sl['slot'] for sl in quiz_plan(first_)['slots']] if QUIZ_ONE_PICK else ['year']      # release 274: as the plan offers
-        need = {'year': 1 if posted and 'year' in planned else 0, 'numbers': 1 if facts.get('peakHours') or facts.get('howTheyChanged') else 0, 'niche': 1, 'fake': 1,
-                'favourite': 1 if quiz_top_ok() else 0, 'finale': 1}     # release 247: when the plan offers its slot
-        over = ['%s (%d)' % (w_, kinds.count(w_)) for w_, most in (('rather', 1), ('year', 1), ('numbers', 1), ('niche', 2), ('place', 1), ('free', 2), ('drive', 2), ('caption', 1), ('never', 1), ('fake', 1), ('favourite', 2), ('liked', 1)) if kinds.count(w_) > most]
+        best_n = next((sl['count'] for sl in quiz_plan(first_)['slots'] if sl['slot'] == 'best' and isinstance(sl.get('count'), int)), 0) if QUIZ_ONE_PICK else 0
+        need = {'year': 1 if posted and 'year' in planned else 0, 'numbers': 1 if facts.get('peakHours') or facts.get('howTheyChanged') else 0, 'fake': 1, 'best': best_n,
+                'favourite': 1 if quiz_top_ok() and ('top' in planned or not QUIZ_ONE_PICK) else 0, 'finale': 1}     # release 247: when the plan offers its slot (292: and keeps it)
+        over = ['%s (%d)' % (w_, kinds.count(w_)) for w_, most in (('rather', 1), ('year', 1), ('numbers', 1), ('niche', 2), ('place', 1), ('free', 2), ('drive', 2), ('caption', 1), ('never', 1), ('fake', 1), ('favourite', 2), ('liked', 1), ('fave', 1), ('best', 2), ('wisdom', 1), ('count', 1), ('spelling', 1), ('likes', 1), ('habit', 1), ('passion', 1)) if kinds.count(w_) > most]
         if over:
-            probs.append('questions has at most one rather, year, place, numbers, caption, never and spot-the-fake question, and two each of deep cuts, wildcards, favourites and what-drives-them; this has %s' % ', '.join(over))
+            probs.append('questions has at most one rather, year, place, numbers, caption, never, spot-the-fake, fave, wisdom, count, spelling, likes, habit and passion question, and two each of deep cuts, wildcards, favourites, bests and what-drives-them; this has %s' % ', '.join(over))
         short = ['%d %s' % (k_, w_) for w_, k_ in need.items() if k_ and kinds.count(w_) < k_]
         if short:
             probs.append('questions has at least %s, as guide.json\'s quiz asks' % ', '.join(short))
@@ -10852,7 +11497,7 @@ def quiz_save(raw, dry=False):
         words = lambda t: {w_[:-2] if w_.endswith("'s") else w_.strip("'") for w_ in re.findall(r"[a-z']{3,}", t.lower())} - QUIZ_COMMON - QUIZ_QWORDS - name_
         for i, x in enumerate(items):
             for k, y in enumerate(items[i + 1:], i + 1):
-                if 'finale' in (x['kind'], y['kind']):
+                if 'finale' in (x['kind'], y['kind']) or 'passion' in (x['kind'], y['kind']):      # release 292: a passion is core: it may come back
                     continue
                 wq, wy = words(x['q']), words(y['q'])
                 ax, ay = words(x['o'][x['a']]), words(y['o'][y['a']])
@@ -10906,21 +11551,23 @@ def quiz_save(raw, dry=False):
         # First principles (release 234, README "First principles"): every answer stands on something in the file, the wrong
         # options are invented (never from their own posts, where they might be true too), and no two options are alike.
         probs += quiz_linked(items, total)
-        probs += quiz_tops(items, total)
+        probs += quiz_tops(items, total, 'top' in planned or not QUIZ_ONE_PICK)      # release 292: only when the plan keeps its slot
         probs += quiz_shifted(items, total)
         probs += quiz_grounded(items, total, facts, words)
-        # Who they are, covered (release 234, README "A structure that holds"): at least five questions about a finding,
-        # across at least three parts of them, with no fixed count of any one (a fixed count made Muse stretch a question to fit).
+        # Who they are, covered (release 234, README "A structure that holds"): at least four questions about a finding
+        # (five until release 292, which made room for faves and bests), across at least three parts of them, with no fixed
+        # count of any one (a fixed count made Muse stretch a question to fit).
         abouts = [x.get('about') for x in items if x['kind'] != 'finale']
         found_ = [w_ for w_ in abouts if w_ and w_ != 'feed']
-        if len(found_) < 5 or len(set(found_)) < 3:
-            probs.append('the quiz shows too little of who they are: it needs at least 5 questions about a finding (this has %d), across at least 3 of motivation, value, passion, pattern, contradiction and turning point (this has %d). Start from the report\'s findings, as guide.json\'s quiz says.' % (len(found_), len(set(found_))))
+        if len(found_) < QUIZ_FOUND_LEAST or len(set(found_)) < 2:
+            probs.append('the quiz shows too little of who they are: it needs at least %d questions about a finding (this has %d), across at least 2 of motivation, value, passion, pattern, contradiction and turning point (this has %d). Start from the report\'s findings, as guide.json\'s quiz says.' % (QUIZ_FOUND_LEAST, len(found_), len(set(found_))))
         many_ = ['%s (%d)' % (w_, abouts.count(w_)) for w_ in QUIZ_ABOUT if w_ != 'feed' and abouts.count(w_) > 4]
         if many_:
             probs.append('no more than four questions are about any one part of them; this has %s' % ', '.join(many_))
         # Balanced (release 234): up to half straight from their posts, the rest from what the report finds.
-        if abouts.count('feed') > total // 2:
-            probs.append('%d of %d questions are straight from their posts (about "feed"); up to %d may be. Make the rest about who they are, from the report\'s findings.' % (abouts.count('feed'), total, total // 2))
+        feed_most = total - QUIZ_FEED_LEAVE      # release 292: seven of twelve (was half)
+        if abouts.count('feed') > feed_most:
+            probs.append('%d of %d questions are straight from their posts (about "feed"); up to %d may be. Make the rest about who they are, from the report\'s findings.' % (abouts.count('feed'), total, feed_most))
         # A portrait, not a scatter (release 232): no two questions reveal the same thing about them.
         for i, x in enumerate(items):
             for k, y in enumerate(items[i + 1:], i + 1):

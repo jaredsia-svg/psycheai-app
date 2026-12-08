@@ -3262,7 +3262,7 @@ print(json.dumps(out))`, new URL('../skill/bin/psyche.py', import.meta.url).path
           got[9][0] === true && got[9][1] === 'high' && got[9][2] === 'slight' && got[9][3] === 3 && JSON.stringify(got[9][4]) === '["confidence.score","mbti.letters[0].strength","patterns"]' &&
           JSON.stringify(got[10]) === '[true,true,true,true]' &&
           got[11][0] === 1 && got[11][1] === 0 && got[11][3] === 0 && JSON.stringify(got[18].slice(0, 2)) === '[false,false]' && JSON.stringify(got[21][0]) === '[{"post":"2023-05-21","quote":"First cave trek with river crossings"}]' && JSON.stringify(got[21][1]) === '[{"post":"2019-06-27","quote":"Finally an actual team!"}]' &&
-          got[21][2] === true && got[21][3] === false && got[21][4] === false && got[21][5] === true && JSON.stringify(got[21][6]) === '[]' && got[21][7] === 1 && JSON.stringify(got[21][8]) === '["top","saves","year","caption","place"]' && JSON.stringify(got[21][9]) === '[{"post":"2019-06-27","quote":"Finally an actual team!"}]' && JSON.stringify(got[21][10]) === '[]' &&
+          got[21][2] === true && got[21][3] === false && got[21][4] === false && got[21][5] === true && JSON.stringify(got[21][6]) === '[]' && got[21][7] === 1 && JSON.stringify(got[21][8]) === '["top","saves","year","caption","place","fave","best","wisdom","count"]' && JSON.stringify(got[21][9]) === '[{"post":"2019-06-27","quote":"Finally an actual team!"}]' && JSON.stringify(got[21][10]) === '[]' &&
           /if name == 'slots' and not probs:[^]*?needs one question for each slot the plan offers/.test(fsx.readFileSync(new URL('../skill/bin/psyche.py', import.meta.url), 'utf8')) &&
           /'year': 1 if posted and 'year' in planned else 0/.test(fsx.readFileSync(new URL('../skill/bin/psyche.py', import.meta.url), 'utf8')) && JSON.stringify(got[20][0]) === '[]' && got[20][1].reading === 'What you return to over years is consistent: friends and dogs. You visited a lab. It shows.' && got[20][1].evidence.length === 3 && got[20][2].length === 2 &&
           got[20][3] === 'You say thanks rather than leaving it assumed. You thanked them.' && JSON.stringify(got[19][0]) === '["wellness.rhythmAndActivity.evidence","confidence.basedOn"]' && got[19][1] === null &&
@@ -3278,7 +3278,7 @@ print(json.dumps(out))`, new URL('../skill/bin/psyche.py', import.meta.url).path
           /Use their most liked post, and any that stood out for its year/.test(md) &&
           JSON.stringify(got[16]) === '[["golf","2 of their posts"],["food","their report"],["flight","2 of their posts"],null,null,null]' &&
           got[13][0].some(p => /question 2 of work\/quiz-slots\.json: this half has only top, saves, year, caption, place/.test(p)) && got[13][0].length === 1 &&
-          got[13][1].some(p => /question 4 of work\/quiz-findings\.json: this half has only niche, fake, never, free$/.test(p)) && got[13][2] === false &&
+          got[13][1].some(p => /question 4 of work\/quiz-findings\.json: this half has only niche, fake, free$/.test(p)) && got[13][2] === false &&
           JSON.stringify(got[13][3]) === '{"ok":false,"waiting":["findings"]}' && JSON.stringify(got[13][4]) === '[{"ok":true,"merged":5,"checked":true},["top","niche","year","saves","niche"]]' &&
           JSON.stringify(got[13][5]) === '[["beer",7],["cave",7],["beer tent",5]]' && got[13][6].ok === false && got[13][6].problems.some(p => /question 2 of work\/quiz-slots\.json: this half has only/.test(p)) &&
           JSON.stringify(got[17]) === '[["relationship.x"],"It lands harder than you mean it to. You joked about it. See e.g. this. Three weeks in, and then. Fine — really.","include",true]' && /fix_mechanical\(args\['answer'\]\)      # release 271: once more, after the last edits/.test(fsx.readFileSync(new URL('../skill/bin/psyche.py', import.meta.url), 'utf8')) &&
@@ -3410,10 +3410,187 @@ texts = ['Golf with dad at the range', 'First round of golf, finally', 'Lake wal
 d1 = m.quiz_decoys('Mei', texts, {'x': 'Reykjavik'}); d2 = m.quiz_decoys('Mei', texts, {'x': 'Reykjavik'})
 src = open(sys.argv[1]).read()
 print(json.dumps([m.quiz_true_words(texts, {'interests': [{'name': 'Travel and food'}]}), len(d1), d1 == d2, [p_ for p_ in d1 if p_ in ('Lima', 'Nairobi', 'Hobart', 'Reykjavik')],
-                  m.quiz_true_of_them('A day of golf', texts, {}), "'wrongOptionsAvoid': quiz_true_words(" in src, "'decoys': decoys_" in src]))`,
+                  m.quiz_true_of_them('A day of golf', texts, {}), "'wrongOptionsAvoid'" not in src, "'decoys': decoys_" in src]))`,
         new URL('../skill/bin/psyche.py', import.meta.url).pathname], { encoding: 'utf8' }));
-      check('places and words to steer clear of (release 275): the place slot carries six wrong places none of their posts or report names, the same for the same account, and the findings half the words quiz_true_of_them would refuse in a wrong option (report interests and values first, then words in enough of their posts)',
+      check('places and words to steer clear of (release 275): the place slot carries six wrong places none of their posts or report names, the same for the same account; quiz_true_words lists the words quiz_true_of_them would refuse in a wrong option (report interests and values first, then words in enough of their posts), no longer handed to the findings half (release 292)',
         JSON.stringify(got[0]) === '["food","travel","golf","lake"]' && got[1] === 6 && got[2] === true && got[3].length === 0 && JSON.stringify(got[4]) === '["golf","2 of their posts"]' && got[5] === true && got[6] === true, JSON.stringify(got));
+    }
+    {
+      // README "Faves, bests and their own words" (release 292): their go-to, their passion and a second best.
+      const fsH292 = require('node:fs'), pathH292 = require('node:path'), osH292 = require('node:os');
+      const runH292 = (lines, interests) => {
+        const d_ = fsH292.mkdtempSync(pathH292.join(osH292.tmpdir(), 'quizH292-'));
+        fsH292.mkdirSync(pathH292.join(d_, 'bin')); fsH292.mkdirSync(pathH292.join(d_, 'digest'));
+        fsH292.copyFileSync(new URL('../skill/bin/psyche.py', import.meta.url).pathname, pathH292.join(d_, 'bin', 'psyche.py'));
+        fsH292.writeFileSync(pathH292.join(d_, 'digest', 'digest.md'), ['# Psyche digest', '## Posts and stories', ...lines, '## Comments', '## Messages'].join('\n'));
+        fsH292.writeFileSync(pathH292.join(d_, 'report.json'), JSON.stringify({ name: 'Jared Sia', report: { interests } }));
+        return JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, json, os, sys
+os.environ['PSYCHEAI_HOME'] = os.path.join(sys.argv[1], 'home')
+spec = importlib.util.spec_from_file_location('p', os.path.join(sys.argv[1], 'bin', 'psyche.py')); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+m.QUIZ_PLAN_KEPT = False
+plan = m.quiz_plan('Jared', fresh=True)
+print(json.dumps([m.quiz_habit_question('Jared'), m.quiz_passion_question('Jared'), [[s_['slot'], s_.get('count', 1)] for s_ in plan['slots']]], ensure_ascii=False))`, d_], { encoding: 'utf8' }));
+      };
+      const day = (i, t) => `2025-0${1 + (i % 9)}-1${i % 10} 20:00 [story] ${t} number ${i}`;
+      const base = [...[0, 1, 2, 3, 4, 5].map(i => day(i, 'Cocktails and drinks with the crew')), ...[6, 7, 8, 9].map(i => day(i, 'Ramen run')), day(10, 'Hiking up the ridge'),
+        ...[11, 12, 13].map(i => day(i, 'Tennis doubles this morning')),
+        '2023-01-01 03:53 [story] Best fireworks I\'ve seen in a while at the marina bay countdown',
+        '2024-10-01 21:22 [story] Finally found the best pizza in sg (at least for now)!!!'];
+      const [hq, pq, slotsH] = runH292(base, [{ name: 'Drinks', intensity: 'core' }, { name: 'Tennis', intensity: 'strong' }]);
+      const [hq2] = runH292([...base, day(14, 'Ramen again'), day(15, 'More ramen')], []);
+      const bestH = slotsH.find(s_ => s_[0] === 'best');
+      check('faves, bests and their own words (release 292): "Which of these does Jared do most for fun?" is built from what every post shows them doing (never the day it went up), the answer in five posts or more and 1.3 times each option against it, one too close left out (ramen and pizza 5 against 6); "What is Jared passionate about?" is the report\'s core or strong interest their posts show three times or more, never what the go-to already answers (drinks); with room the best slot is asked twice',
+        hq && hq.kind === 'habit' && hq.built === true && hq.q === 'Which of these does Jared do most for fun?' && hq.o[0] === 'Bars and drinks' && hq.a === 0 && hq.o.length === 4 &&
+          !hq.o.includes('Food hunting') && /^Bars and drinks turns up in 6 of Jared's posts/.test(hq.fact) &&
+          hq2 && hq2.o[0] === 'Food hunting' && !hq2.o.includes('Bars and drinks') &&
+          pq && pq.kind === 'passion' && pq.q === 'What is Jared passionate about?' && pq.o[0] === 'Tennis' && pq.o.length === 4 && new Set(pq.o).size === 4 &&
+          bestH && bestH[1] === 2,
+        JSON.stringify([hq, hq2, pq, slotsH]).slice(0, 900));
+    }
+    {
+      // README "Faves, bests and their own words" (release 292).
+      const fsF292 = require('node:fs'), pathF292 = require('node:path'), osF292 = require('node:os');
+      const dF292 = fsF292.mkdtempSync(pathF292.join(osF292.tmpdir(), 'quizF292-'));
+      fsF292.mkdirSync(pathF292.join(dF292, 'bin')); fsF292.mkdirSync(pathF292.join(dF292, 'digest'));
+      fsF292.copyFileSync(new URL('../skill/bin/psyche.py', import.meta.url).pathname, pathF292.join(dF292, 'bin', 'psyche.py'));
+      const linesF292 = [
+        '2026-09-29 22:10 [highlight] My all time fave - earl grey martini.',
+        '2024-12-22 05:07 [highlight] Cute finds - Which one is your fave? 🤪',
+        '2023-05-21 01:26 [story] Do you see the stegosaurus (my fave dinosaur btw) on the walls of this temple built in 1186?',
+        '2023-01-01 03:53 [story] Recession? No way!! Best fireworks I\'ve seen in a while.. [handle]',
+        '2022-06-11 21:56 [story] All the best for your next sydney chapter of life, pam! [handle]',
+        '2024-12-24 21:25 [story] Is this really the best burger in sg?? [handle]',
+        '2024-10-01 21:22 [story] Finally found the best pizza in sg (at least for now)!!! Thanks [handle]',
+        '2025-05-16 19:11 [story] Sickest sunset I\'ve seen in sg 😱 #nofilter',
+        '2025-06-08 12:01 [highlight] What an epic comeback!!! 😱😱😱 Best match since wimbledon 2008 final!',
+        '2026-05-10 05:06 [highlight] This is prob the best depiction of the gospel to me.',
+        '2023-01-15 21:35 [story] Life isn\'t about waiting for the storm to pass, it\'s about learning to play tennis in the rain... [handle] [handle]',
+        '2023-05-22 08:00 [story] Enroute to the caves! We had to do 30+ river crossings in 40°c weather.. and the leeches',
+        '2025-04-07 09:00 [story] 4D chess in play.',
+        '2024-02-02 10:00 [story] Its been 7 years since I\'ve seen this guy',
+        ...[1, 2, 3, 4].map(i => `2024-0${i}-0${i} 12:00 [story] Happy bdae to my buddy number ${i}!`),
+        ...[1, 2, 3].map(i => `2025-0${i}-0${i} 12:00 [story] Late again cos the trains number ${i}`)];
+      fsF292.writeFileSync(pathF292.join(dF292, 'digest', 'digest.md'), ['# Psyche digest', '## Posts and stories', ...linesF292, '## Comments', '## Messages', '## Interests', "### What they like (other people's posts: the latest 250 of 780)",
+        'hashtags: #straitstimes 11 · #tennis 11 · #dogsofinstagram 10 · #singapore 10 · #tenniscoach 9 · #dog 7 · #dogs 7 · #personalitytest 7 · #psycheai 7 · #bulldogpabs 6 · #goldenretriever 6 · #funny 4'].join('\n'));
+      fsF292.writeFileSync(pathF292.join(dF292, 'report.json'), JSON.stringify({ name: 'Jared Sia', report: { essence: { character: 'Sherlock' }, interests: [{ name: 'Tennis', intensity: 'core' }],
+        motivators: { scores: [['stimulation', 85], ['self-direction', 80], ['benevolence', 76], ['universalism', 70], ['achievement', 66], ['hedonism', 60], ['security', 45], ['power', 40], ['tradition', 30], ['conformity', 20]].map(([value, score]) => ({ value, score })) } } }));
+      const got = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, json, os, sys
+os.environ['PSYCHEAI_HOME'] = os.path.join(sys.argv[1], 'home')
+spec = importlib.util.spec_from_file_location('p', os.path.join(sys.argv[1], 'bin', 'psyche.py')); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+m.QUIZ_PLAN_KEPT = False
+plan = m.quiz_plan('Jared', fresh=True)
+sl = {s_['slot']: s_ for s_ in plan['slots']}
+pick = lambda slot, key: next(i_ for i_, c_ in enumerate(sl[slot]['choices']) if key in c_['quote'])
+ex = m.quiz_expand([{'slot': 'wisdom', 'pick': pick('wisdom', 'tennis'), 'blank': 'tennis', 'wrong': ['dance', 'golf', 'football'], 'fact': 'f'},
+                    {'slot': 'wisdom', 'pick': pick('wisdom', 'tennis'), 'blank': 'Life', 'wrong': ['dance', 'golf'], 'fact': 'f'},
+                    {'slot': 'count', 'pick': pick('count', 'river'), 'q': 'How many river crossings did Jared do on the way to the caves?', 'fact': 'f'},
+                    {'slot': 'fave', 'pick': pick('fave', 'martini'), 'q': "What is Jared's all-time favourite drink?", 'o': ['Negroni', 'Espresso martini', 'Fireworks', 'Gin and tonic'], 'a': 0, 'fact': 'f'},
+                    {'slot': 'fave', 'pick': pick('fave', 'martini'), 'q': "What is Jared's all-time favourite drink?", 'o': ['Earl grey martini', 'Negroni', 'Pina colada', 'Gin and tonic'], 'a': 0, 'fact': 'f'},
+                    {'slot': 'best', 'pick': pick('best', 'sunset'), 'q': 'Where did Jared say he saw the sickest sunset in 2025?', 'o': ['Singapore', 'Bali', 'Phuket', 'Langkawi'], 'a': 0, 'fact': 'f'},
+                    {'slot': 'best', 'pick': pick('best', 'wimbledon'), 'q': 'Which match did Jared call the best since the Wimbledon 2008 final, in 2025?', 'o': ['Alcaraz vs Sinner', 'Djokovic vs Nadal', 'Medvedev vs Zverev', 'Ruud vs Rune'], 'a': 0, 'known': '2025 French Open final, 8 June 2025: Alcaraz beat Sinner', 'fact': 'f'},
+                    {'slot': 'best', 'pick': pick('best', 'wimbledon'), 'q': 'Which match did Jared call the best since the Wimbledon 2008 final?', 'o': ['Alcaraz vs Sinner', 'Djokovic vs Nadal', 'Medvedev vs Zverev', 'Ruud vs Rune'], 'a': 0, 'fact': 'f'},
+                    {'slot': 'best', 'pick': pick('best', 'pizza'), 'q': 'Where did Jared find the best pizza in 2024?', 'o': ['Singapore', 'Penang', 'Jakarta', 'Bangkok'], 'a': 0, 'fact': 'f'},
+                    {'slot': 'best', 'pick': pick('best', 'pizza'), 'q': 'Where did Jared find the best pizza in 2024?', 'o': ['Singapore', 'Penang', 'burger', 'Bangkok'], 'a': 0, 'fact': 'f'}], 'Jared')
+bgr = [m.quiz_grounded([m._quiz_item(x_, 1)[0]], 1, m.quiz_facts(), lambda t: set()) for x_ in ex[5:]]
+lq = m.quiz_likes_question('Jared')
+lk = m.quiz_liked_kinds(['#tennis (11)', '#dogsofinstagram (10)', '#singapore (10)', '#tenniscoach (9)', '#dog (7)', '#psycheai (7)', '#personalitytest (7)', '#bulldogpabs (6)', '#goldenretriever (6)', '#straitstimes (11)', '#datingadvice (3)', '#funny (4)', '#aicoach (4)'])
+items = [m._quiz_item(x_, 1)[0] for x_ in ex[:5]]
+gr = [m.quiz_grounded([it], 1, m.quiz_facts(), lambda t: set()) for it in items]
+bad_count = m.quiz_grounded([dict(items[2], o=['45', '60', '90', '150'], a=0)], 1, m.quiz_facts(), lambda t: set())
+print(json.dumps([[c_['quote'] for c_ in m.quiz_faves()], [c_['quote'] for c_ in m.quiz_bests()], [c_['quote'] for c_ in m.quiz_wisdom()], m.quiz_counts(),
+                  m.quiz_spelling_question('Jared'), [s_['slot'] for s_ in plan['slots']], sl['count'].get('optional'), plan['slots'][-1]['count'],
+                  [x_.get('q') for x_ in ex[:3]], [x_.get('o') for x_ in ex[:3]], [x_.get('_probs') for x_ in ex[:2]], gr, bad_count,
+                  m.quiz_count_options(30, 'x', True), [m.quiz_count_options(n_, str(n_)) for n_ in (7, 18, 30, 140)], m.quiz_facts().get('spelling'),
+                  [b_['kind'] for b_ in plan['built']], plan['builtWords'], m.QUIZ_FEED_MOST, m.QUIZ_FOUND_LEAST, bgr, lq, lk, m.QUIZ_SLOT_FIRST], ensure_ascii=False))`,
+        dF292], { encoding: 'utf8' }));
+      const [faves, bests, wisdom, counts, spell, slots, countOpt, nFind, qs, os, wprobs, gr, badCount, plus, opts, spellFacts, built, builtWords, feedMost, foundLeast, bgr, lq, lk, slotFirst] = got;
+      const specF292 = require('../lib/quizguide.js').spec;
+      check('faves, bests and their own words (release 292): what they call their own favourite (never "your fave", a line about faith cut before it) and the best they\'ve had or seen (never "all the best", a question or faith; lines whose other words set them apart first) are found, as are a line of theirs that reads as a lesson (handles off its end), a count from a post (never 4D, years or money) and how they spell a word; the plan asks fave, best, wisdom (in place of the caption) and an optional count first, the findings slot says how many the twelve leave; wisdom becomes "Finish Jared\'s line: … ___ …" and a best "Fill the gap in Jared\'s post: … ___ …" with the blank the answer, a first-word blank, a blank of best itself and a best line with nothing setting it apart refused, as is a wrong option another post calls the best (asked or not); a count gets four numbers as round as theirs, none just above a "30+"; a fave whose answer isn\'t in the post, or with an option another post calls the best, is refused, as is a count the post doesn\'t give; spelling is built, its word kept out of the slots; eight of twelve may be straight from their posts and three findings are enough; the guide and the page name them',
+        JSON.stringify(faves) === JSON.stringify(['My all time fave - earl grey martini.', 'Do you see the stegosaurus (my fave dinosaur btw) on the walls of this']) &&
+          bests.includes('Finally found the best pizza in sg (at least for now)!!!') && bests.includes("Best fireworks I've seen in a while..") && bests.indexOf("Best fireworks I've seen in a while..") === bests.length - 1 &&
+          bgr[0].length === 0 && bgr[1].length === 0 && bgr[2].some(p => /say the year of their post \(2025\)/.test(p)) && bgr[2].some(p => /"Alcaraz vs Sinner" isn't in their post/.test(p)) &&
+          bgr[3].length === 0 && bgr[4].some(p => /option 3 \("burger"\): another post of theirs calls it a favourite or the best \("Is this really the best burger/.test(p)) &&
+          lq && lq.q === 'Which kind of post does Jared like most on Instagram?' && lq.kind === 'likes' && lq.built === true && JSON.stringify(lq.o) === '["#dog","#tennis","#straitstimes","#personalitytest"]' && /^36 of the posts Jared liked lately are #dog posts/.test(lq.f || lq.fact) &&
+          JSON.stringify(lk.map(k => [k[0], k[1]])) === '[["dog",29],["tennis",20],["straitstimes",11],["personalitytest",7],["funny",4],["aicoach",4]]' &&
+          slotFirst.indexOf('count') > slotFirst.indexOf('caption') &&
+          JSON.stringify(wisdom) === JSON.stringify(["Life isn't about waiting for the storm to pass, it's about learning to play tennis in the rain..."]) &&
+          counts.length === 1 && counts[0].count === 30 && counts[0].plus === true && /30\+ river crossings/.test(counts[0].quote) &&
+          spell && spell.q === 'How does Jared usually spell birthday in posts?' && spell.o[0] === 'bdae' && spell.o.length === 4 && spell.kind === 'spelling' && spell.built === true && /bdae in 4 posts/.test(spell.fact) &&
+          ['fave', 'best', 'wisdom', 'count'].every(k => slots.includes(k)) && !slots.includes('caption') && countOpt === true && /^\d$/.test(nFind) &&
+          qs[0] === "Finish Jared's line: Life isn't about waiting for the storm to pass, it's about learning to play ___ in the rain..." && JSON.stringify(os[0]) === '["tennis","dance","golf","football"]' &&
+          wprobs[0] == null && wprobs[1].some(p => /never its first word/.test(p)) && wprobs[1].some(p => /wrong is three other words/.test(p)) &&
+          os[2].includes('30') && os[2].length === 4 && new Set(os[2]).size === 4 &&
+          gr[0].length === 0 && gr[2].length === 0 && gr[3].some(p => /"Negroni" isn't what their post calls their favourite/.test(p)) && gr[3].some(p => /option 3 \("Fireworks"\): another post of theirs calls it a favourite or the best/.test(p)) && gr[4].length === 0 &&
+          badCount.some(p => /doesn't count 45/.test(p)) &&
+          plus[0].includes('30') && !plus[0].some(v => +v > 30 && +v < 50) && opts.every(([o, a]) => o.length === 4 && new Set(o).size === 4) &&
+          Array.isArray(spellFacts) && /^birthday: bdae \(4 posts\)/.test(spellFacts[0]) && built.includes('spelling') && builtWords.includes('bdae') && feedMost === 8 && foundLeast === 3 &&
+          ['- **fave** (asked first)', '- **best:** q names what they called the best and the post\'s year', '- **wisdom:**', 'the kind of post they like most', 'only public figures at a public event', '- **count** (when it counts what they did)', 'how they spell a word their own way', 'up to eight straight from their posts'].every(w => specF292.includes(w)) && specF292.length < 10000 &&
+          ['fave', 'best', 'wisdom', 'count', 'spelling', 'likes'].every(k => require('../lib/quizguide.js').schema.properties.questions.items.properties.kind.enum.includes(k)) &&
+          /'wisdom':\['💬 Finish the line',''\]/.test(require('../lib/quizpage.js').JS) && /'spelling':\['✍️ How they spell it',''\]/.test(require('../lib/quizpage.js').JS) && /'likes':\['👍 What they like',''\]/.test(require('../lib/quizpage.js').JS),
+        JSON.stringify(got).slice(0, 1500));
+    }
+    {
+      // README "Nothing marks the answer" (release 292).
+      const fs291 = require('node:fs'), path291 = require('node:path'), os291 = require('node:os');
+      const d291 = fs291.mkdtempSync(path291.join(os291.tmpdir(), 'quiz291-'));
+      fs291.mkdirSync(path291.join(d291, 'bin')); fs291.mkdirSync(path291.join(d291, 'digest'));
+      fs291.copyFileSync(new URL('../skill/bin/psyche.py', import.meta.url).pathname, path291.join(d291, 'bin', 'psyche.py'));
+      const lines291 = [];
+      for (let i = 0; i < 12; i++) lines291.push(`2024-0${1 + (i % 9)}-1${i % 9} 23:1${i % 6} [story] Late night ramen run number ${i} 😱`);
+      for (let i = 0; i < 4; i++) lines291.push(`2023-0${1 + i}-0${1 + i} 22:30 [story] Board game night again 🤣 round ${i}`);
+      for (let i = 0; i < 3; i++) lines291.push(`2022-0${1 + i}-0${1 + i} 21:05 [story] Sunday tennis with the crew 🤩 set ${i}`);
+      for (let i = 0; i < 2; i++) lines291.push(`2021-0${1 + i}-0${1 + i} 20:40 [post] Puppy cuddles at the shelter 😢 visit ${i}`);
+      lines291.push('2022-05-03 14:10 [post] Tb to a scorching 40°c day in Siem Reap with the whole crew');
+      lines291.push('2022-06-04 15:10 [post] Mile 20 and still smiling somehow, legs are gone but heart is full');
+      lines291.push('2022-07-04 16:10 [post] Finally found the best laksa in town after three weekends of hunting');
+      lines291.push('2022-08-04 17:10 [post] Rooftop picnic with homies to welcome the new year in style!!');
+      lines291.push('2022-09-04 18:10 [post] My nieces destroyed me at monopoly deal again, no mercy at all');
+      fs291.writeFileSync(path291.join(d291, 'digest', 'digest.md'), ['# Psyche digest', '## Posts and stories', ...lines291, '## Comments', '## Messages'].join('\n'));
+      fs291.writeFileSync(path291.join(d291, 'report.json'), JSON.stringify({ name: 'Jared Sia', report: { essence: { character: 'Sherlock' }, interests: [{ name: 'Tennis', intensity: 'core' }],
+        motivators: { scores: [['stimulation', 85], ['self-direction', 80], ['benevolence', 76], ['universalism', 70], ['achievement', 66], ['hedonism', 60], ['security', 45], ['power', 40], ['tradition', 30], ['conformity', 20]].map(([value, score]) => ({ value, score })) } } }));
+      const got = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, json, os, sys
+os.environ['PSYCHEAI_HOME'] = os.path.join(sys.argv[1], 'home')
+spec = importlib.util.spec_from_file_location('p', os.path.join(sys.argv[1], 'bin', 'psyche.py')); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+m.QUIZ_PLAN_KEPT = False
+st = lambda kind, o, a=0, built=False: m.quiz_style({'kind': kind, 'o': o, 'a': a, 'built': built}, 'q')
+style = [st('niche', ['Slow travel in old towns', 'Bouldering after work', 'Cooking dinner at home', 'Board game nights']),
+         st('caption', ['swiss summit in summer!', 'Best laksa in town, finally', 'New year rooftop picnic', 'Monopoly deal losses again']),
+         st('caption', ['Best laksa in town finally…', 'Rooftop picnic with the homies', 'Monopoly deal losses again', 'Swiss summit in summer']),
+         st('niche', ['Tennis 🎾', 'Bouldering', 'Cooking', 'Board games']),
+         st('niche', ['Restoring vintage film cameras by hand at home', 'Bouldering', 'Cooking', 'Board games']),
+         st('fake', ['He ran a half marathon', 'He grew chillies at home', 'He hiked three peaks', 'He keeps a pet tortoise']),
+         st('niche', ['The art of slow travel', 'Bouldering', 'Cooking at home', 'Board game nights'], built=True),
+         st('year', ['2019', '2020', '2021', '2022'])]
+built = m.quiz_built('Jared')
+drive = next(b for b in built if b['kind'] == 'drive')
+emo = next((b for b in built if b.get('source') == 'numbers topEmoji'), None)
+hrs = m.quiz_hours_question('Jared')
+plan = m.quiz_plan('Jared', fresh=True)
+sl = {s_['slot']: s_ for s_ in plan['slots']}
+texts = [t for ts in m._quiz_posts().values() for t in ts]
+never = m._quiz_item({'kind': 'never', 'q': 'Which would Jared never do?', 'o': ['A', 'B', 'C', 'D'], 'a': 0, 'fact': 'f', 'about': 'value', 'reveals': 'r'}, 1)[1]
+cap90 = m._quiz_item({'kind': 'caption', 'q': 'Which caption?', 'o': ['x' * 85, 'y' * 84, 'z' * 86, 'w' * 85], 'a': 0, 'fact': 'f', 'about': 'feed'}, 1)[1]
+src = open(os.path.join(sys.argv[1], 'bin', 'psyche.py')).read()
+print(json.dumps([[len(p_) for p_ in style], style[0][:1] + style[1][:1] + style[2][:1] + style[4][:1], drive['o'], emo, hrs and hrs['o'],
+                  sl.get('caption'), m.quiz_decoys('Jared', texts, {}, near='a day in Hoi An'), m.quiz_place_named('reminded me of Brunei Jungle'),
+                  sl['findings'].get('wrongIdeas'), sl['findings'].get('fakeIdeas'), 'wrongOptionsAvoid' in sl['findings'], sl['findings']['kinds'],
+                  never, cap90, m.quiz_facts().get('topEmoji'), "'never'" in repr(m.QUIZ_ORDER), [p_ for p_ in m.quiz_fake_ideas('Jared', ['Off to play tennis'], {}, n=50) if 'Plays' in p_][:1]], ensure_ascii=False))`,
+        d291], { encoding: 'utf8' }));
+      const [lens, msgs, drive, emo, hrs, cap, decoys, brunei, wrongIdeas, fakeIdeas, avoid, kinds, never, cap90, topEmoji, neverOrder, plays] = got;
+      check('nothing marks the answer (release 292): where wrong options are written for the question, an answer told apart by its case, end punctuation, a "…", an emoji or its length is refused (spot the fake\'s fake too), and a set alike in style passes, as do built questions and years; what drives them sets the top against three from the middle, worded so none reads as a flaw; the emoji they use most is built from their own posts, certain by its count; the hours are the windows next to the busiest; the caption slot asks a caption of 30 to 90 characters with three of theirs to twist; decoy places come from the answer\'s own region; the findings carry everyday wrong ideas and fakes and no words to avoid, a fake\'s everyday verb ("Plays") no sign it is theirs; never is retired',
+        lens[0] === 0 && lens[1] >= 2 && lens[2] >= 1 && lens[3] >= 1 && lens[4] === 1 && lens[5] === 0 && lens[6] === 0 && lens[7] === 0 &&
+          /only the answer \("swiss summit in summer!"\) has a lower-case first letter/.test(msgs.join(' ')) && /much longer than the rest/.test(msgs.join(' ')) &&
+          drive[0] === 'Novelty, challenge and excitement' && JSON.stringify(drive.slice(1)) === JSON.stringify(['Fairness and caring for the wider world', 'Succeeding and being recognised for it', 'Enjoying life and its pleasures']) &&
+          emo && emo.o[0] === '😱' && emo.a === 0 && emo.o.length === 4 && /😱 is in 12 of Jared's posts/.test(emo.fact) && emo.kind === 'numbers' && Array.isArray(topEmoji) && topEmoji[0] === '😱 (12 posts)' &&
+          hrs && hrs[0] === '9pm to 12am' && hrs.length === 4 && hrs.slice(1).every(h => /^\d+(am|pm) to \d+(am|pm)$/.test(h)) &&
+          cap && cap.choices[0].quote.length >= 30 && cap.twists && cap.twists.length === 3 && !cap.twists.includes(cap.choices[0].quote) && /never a post of theirs as it stands/.test(cap.how) &&
+          decoys.length === 6 && decoys.every(p => ['Bangkok', 'Chiang Mai', 'Phuket', 'Krabi', 'Hanoi', 'Ho Chi Minh City', 'Da Nang', 'Hue', 'Phnom Penh', 'Luang Prabang', 'Vientiane', 'Yangon', 'Kuala Lumpur', 'Penang', 'Malacca', 'Langkawi', 'Kota Kinabalu', 'Kuching', 'Bali', 'Jakarta', 'Yogyakarta', 'Bandung', 'Lombok', 'Manila', 'Cebu', 'Boracay', 'Palawan'].includes(p)) &&
+          JSON.stringify(brunei) === '["Brunei","Southeast Asia",0]' &&
+          wrongIdeas.length === 8 && !wrongIdeas.some(x => /tennis|board/i.test(x)) && fakeIdeas.length === 6 && avoid === false && kinds[0] === 'fake' && kinds.every(k => ['fake', 'niche', 'free'].includes(k)) && plays.length === 1 &&
+          never.some(p => /would-they-never is no longer asked/.test(p)) && cap90.length === 0 && neverOrder === false &&
+          !/Trains as a rodeo clown|Writes poetry in Latin/.test(fs291.readFileSync(new URL('../skill/bin/psyche.py', import.meta.url).pathname, 'utf8').split('QUIZ_FAKE_IDEAS = ')[1].split("'''")[1]) &&
+          require('../lib/quizguide.js').spec.includes('## Nothing marks the answer') && require('../lib/quizguide.js').spec.includes('else one of fakeIdeas') && !require('../lib/quizguide.js').spec.includes('kind "never"') &&
+          require('../lib/quizguide.js').spec.length < 10000, JSON.stringify(got).slice(0, 1500));
     }
     {
       // README "Caught in the part" and "The guide's cautions stay in the guide" (release 275).
@@ -5947,7 +6124,7 @@ r = lambda text, a=0, sure=True: dict(q('rather', text, a, ['Lead a team of fift
 good = {'questions': [q('year', 'In which year did Jared host his first supper club?', 1, ['2016', '2018', '2020', '2023']),
                       q('numbers', 'At what time of day is Jared most active on Instagram?', 2, ['Early morning, 6am to 9am', 'Mid-afternoon, 12pm to 3pm', 'Evening, 7pm to 10pm', 'The small hours, 1am to 4am']),
                       q('drive', 'Which most closely describes what drives Jared?', 0, ['Planning every detail well ahead', 'Being the star of the show', 'Beating every rival', 'Drifting wherever the day goes']),
-                      q('never', 'Which of these would Jared never do?', 2, ['Sign up for a muddy obstacle race', 'Spend a Sunday baking sourdough', 'Skip a friend\'s leaving drinks for overtime', 'Join a dawn hike with strangers']),
+                      dict(q('free', 'Which of these does Jared put first?', 2, ['Signing up for muddy obstacle races', 'Spending Sundays baking sourdough', 'Turning up for friends over work', 'Joining dawn hikes with strangers']), about='value', revelation='r_nev', source='report patterns', quote=''),      # release 292: was a never
                       q('niche', 'What has Jared quietly been teaching himself?', 1, ['Rebuilding old radios by hand', 'Speaking conversational Portuguese', 'Fermenting hot sauce at home', 'Playing jazz piano by ear']),
                       q('fake', 'Which of these is NOT true about Jared?', 3, ['He ran a half marathon in the rain', 'He grew chillies on a windowsill', 'He hiked three peaks in one weekend', 'He keeps a pet tortoise named Kevin']),
                       q('niche', 'Which oddly specific thing fills Jared\'s saved posts?', 0, ['Minimalist Japanese apartments', 'Street food in Mexico City', 'Rescue greyhounds finding homes', 'Vintage Swiss watch repairs']),
@@ -5984,7 +6161,7 @@ for x in good['questions']:
     if x['kind'] == 'niche':
         x['revelation'] = next(niche_)
     elif x['kind'] in rid:
-        x['revelation'] = rid[x['kind']]
+        x.setdefault('revelation', rid[x['kind']])
 good['questions'][4]['source'] = 'post 2021-04-12'; good['questions'][4]['quote'] = 'Day 100 of Portuguese lessons'
 def bad(change):
     b = json.loads(json.dumps(good)); change(b); return m.quiz_save(json.dumps(b))
@@ -6024,7 +6201,7 @@ probs = {
   'ten': bad(lambda b: b.__setitem__('questions', [x for x in b['questions'] if x['kind'] != 'free'])),
   'driveOk': bad(lambda b: b['questions'][2].update(kind='drive', q='What drives Jared most?', o=['Planning every detail well ahead', 'Being admired by a big crowd', 'Winning at any cost', 'Keeping life simple and slow'], a=0, about='motivation', source='report patterns', reveals='He feels safest with a plan in hand')),
   'driveWrong': bad(lambda b: b['questions'][2].update(kind='drive', q='What drives Jared most?', o=['Being admired by a big crowd', 'Planning every detail well ahead', 'Winning at any cost', 'Keeping life simple and slow'], a=0, about='passion', source='report patterns', reveals='He feels safest with a plan in hand')),
-  'twoFindings': bad(lambda b: [x.update(about='feed') for x in b['questions'] if x['kind'] in ('numbers', 'fake', 'never', 'free')]),
+  'twoFindings': bad(lambda b: [x.update(about='feed') for x in b['questions'] if x['kind'] not in ('drive', 'finale')]),
   'scenes': bad(lambda b: b['questions'][2].update(kind='drive', q="Which most closely describes Jared's ideal Saturday?", o=['A day mapping out next month in a fresh notebook', 'A packed festival with a roaring crowd', 'A trophy match he refuses to lose', 'A slow lie-in with nowhere to be'], a=0, stands=['planning', 'attention', 'winning', 'rest'], about='motivation', source='report patterns', reveals='He feels safest with a plan in hand')),
   'scenesSame': bad(lambda b: b['questions'][2].update(kind='drive', q="Which most closely describes Jared's ideal Saturday?", o=['A day mapping out next month in a fresh notebook', 'A packed festival with a roaring crowd', 'A trophy match he refuses to lose', 'A slow lie-in with nowhere to be'], a=1, stands=['planning', 'attention', 'attention', 'rest'], about='motivation', source='report patterns', reveals='He feels safest with a plan in hand')),
   'scenesWrong': bad(lambda b: b['questions'][2].update(kind='drive', q="Which most closely describes Jared's ideal Saturday?", o=['A day mapping out next month in a fresh notebook', 'A packed festival with a roaring crowd', 'A trophy match he refuses to lose', 'A slow lie-in with nowhere to be'], a=2, stands=['planning', 'attention', 'winning', 'rest'], about='motivation', source='report patterns', reveals='He feels safest with a plan in hand')),
@@ -6053,9 +6230,9 @@ probs = {
   'landmark': bad(lambda b: b['questions'][9].update(q='Where was Jared when he crossed the An Hoi bridge?', o=['Hue, in Vietnam', 'Hoi An, in Vietnam', 'Nha Trang, in Vietnam', 'Da Nang, in Vietnam'], a=1)),
   'fakeTwist': bad(lambda b: (b['questions'][5]['o'].__setitem__(b['questions'][5]['a'], 'Day 10 of Swedish lessons'), b['questions'][5].update(contradicts={'post': '2021-04-12', 'quote': 'Day 100 of Portuguese lessons'}))),
   'fakeTwistBad': bad(lambda b: (b['questions'][5]['o'].__setitem__(b['questions'][5]['a'], 'Day 10 of Swedish lessons'), b['questions'][5].update(contradicts={'post': '2021-04-12', 'quote': 'Day 10 of Swedish lessons'}))),
-  'neverLoaded': bad(lambda b: b['questions'][3]['o'].__setitem__(b['questions'][3]['a'], 'Back a cause with no evidence it works')),
+  'neverLoaded': bad(lambda b: b['questions'][3].update(kind='never', q='Which of these would Jared never do?')),      # release 292: never is retired
   'fakeYear': bad(lambda b: b['questions'][5]['o'].__setitem__((b['questions'][5]['a'] + 1) % 4, 'He watched his first grand slam match in 2023')),
-  'neverMonth': bad(lambda b: b['questions'][3]['o'].__setitem__((b['questions'][3]['a'] + 1) % 4, 'Join a poker night in June with old friends')),
+  'neverMonth': bad(lambda b: b['questions'][3].update(kind='never', q='Which of these would Jared never do?', o=['Join a poker night in June with friends'] + b['questions'][3]['o'][1:])),
   'fakeNear': bad(lambda b: b['questions'][5]['o'].__setitem__(b['questions'][5]['a'], 'He ran a full marathon in Seoul')),
   'giveaway': bad(lambda b: b['questions'][8].update(q="What's Jared's favourite coffee find in Melbourne?", o=['The best flat white in Melbourne', 'The best iced latte in Seoul', 'The best espresso in Rome', 'The best cold brew in Austin'], a=0)),
 }
@@ -6138,12 +6315,12 @@ slotQuiz = {'revelations': revs, 'questions': [
   {'kind': 'niche', 'about': 'passion', 'revelation': 'r_n1', 'source': 'post 2021-04-12', 'quote': 'Day 100 of Portuguese lessons', 'q': 'What has Jared quietly been teaching himself?', 'o': ['Speaking Portuguese', 'Playing jazz piano by ear', 'Fermenting hot sauce at home', 'Carving wooden spoons'], 'a': 0, 'fact': 'A hundred days of lessons and counting.'},
   {'kind': 'niche', 'about': 'passion', 'revelation': 'r_n2', 'source': 'saves', 'q': 'Which oddly specific thing fills Jared\'s saved posts?', 'o': ['Minimalist Japanese apartments', 'Vintage Swiss watch repairs', 'Street food in Mexico City', 'Rescue greyhounds finding homes'], 'a': 0, 'fact': 'Small homes, good design: he saves them by the dozen.'},
   {'kind': 'fake', 'about': 'contradiction', 'revelation': 'r_fake', 'source': 'report summary', 'q': 'Which of these is NOT true about Jared?', 'o': ['He keeps a pet tortoise named Kevin', 'He ran a half marathon in the rain', 'He grew chillies on a windowsill', 'He hiked three peaks in one weekend'], 'a': 0, 'fact': 'No tortoise: the rest is all him.'},
-  {'kind': 'never', 'about': 'value', 'revelation': 'r_nev', 'source': 'report patterns', 'q': 'Which of these would Jared never do?', 'o': ['Skip a friend\'s leaving drinks for overtime', 'Join a dawn hike with strangers', 'Spend an afternoon baking sourdough', 'Sign up for a muddy obstacle race'], 'a': 0, 'fact': 'Friends come before overtime, every time.'}]}
+  {'kind': 'free', 'about': 'value', 'revelation': 'r_nev', 'source': 'report patterns', 'q': 'Which of these does Jared put first?', 'o': ['Turning up for friends over work', 'Joining dawn hikes with strangers', 'Spending afternoons baking sourdough', 'Signing up for muddy obstacle races'], 'a': 0, 'fact': 'Friends come before overtime, every time.'}]}
 open(os.path.join(sys.argv[1], 'slot.json'), 'w').write(json.dumps(slotQuiz))
 slotSaved = m.quiz_save('@' + os.path.join(sys.argv[1], 'slot.json'))
 slotOpened = m.e2e_open(sent[-1][1]['e2e']['box'], m.e2e_key('quiz', m.read_first([m.QUIZ_KEPT])['code'])) if slotSaved.get('saved') else None
 # Release 246: a fact never names what a built question reveals; the next plan carries the last quiz's answers; 7 findings at most.
-factQuiz = json.loads(json.dumps(slotQuiz)); factQuiz['questions'][6]['fact'] = 'Conformity ranks near last for him: friends come first.'
+factQuiz = json.loads(json.dumps(slotQuiz)); factQuiz['questions'][6]['fact'] = 'Achievement ranks lower for him: friends come first.'
 factBuilt = m.quiz_save(json.dumps(factQuiz)).get('problems') or []
 lastPlan = m.quiz_plan('Jared')
 # Release 253: earlier quizzes stay open, their scores shown under the newest.
@@ -6178,7 +6355,7 @@ print(json.dumps({'planRevs': plan.get('revelations'), 'likedQ': likedQ, 'likedF
       Q.opened && Q.opened.name === 'Jared' && Q.opened.character === 'Sherlock' && Q.opened.questions.length === 12 && Q.opened.questions[11].k === 'finale' && Q.opened.questions[11].o[Q.opened.questions[11].a] === 'Sherlock Holmes' && Q.opened.questions[10].k === 'free' && Q.opened.questions[10].o.length === 2 &&
       JSON.stringify(Q.opened.questions[11].o.slice().sort()) === '["Elsa","Hermione Granger","Remy","Sherlock Holmes"]' && Q.likeAll &&
       Q.opened.questions[4].q === 'Which most closely describes what drives Jared?' && Q.opened.questions[4].o[Q.opened.questions[4].a] === 'Planning every detail well ahead' && Q.opened.questions[4].o.length === 4 &&
-      JSON.stringify(Q.opened.questions.map(x => x.k)) === '["favourite","caption","year","niche","drive","numbers","place","niche","fake","never","free","finale"]' &&
+      JSON.stringify(Q.opened.questions.map(x => x.k)) === '["favourite","caption","year","niche","drive","numbers","place","niche","fake","free","free","finale"]' &&
       Q.opened.questions.every(x => x.k === 'finale' ? !x.f : /^True and specific/.test(x.f)) && /\/quiz\/Jared#[A-Za-z0-9_-]{22}$/.test(Q.pub.invite.url) && Q.namedLink === true && Q.draftGone && Q.pub.invite.say.startsWith('[Open your quiz](' + Q.pub.invite.url + '): have a look before you send it.\n\nHere\'s your quiz.') &&
       JSON.stringify(Q.pubButtons) === '["Show my friends\' scores for my pop quiz","Generate fresh pop quiz","Back to the menu"]' && Q.labels2.every(Boolean) && !/quiz_widget|QZ_JS|That\'s not true about me/.test(fsq.readFileSync(pathq.join(process.cwd(), 'skill', 'bin', 'psyche.py'), 'utf8')),
     qerr || JSON.stringify(Q && { straight: Q.straight, n: Q.n, kinds: Q.opened && Q.opened.questions.map(x => x.k) }).slice(0, 900));
@@ -6198,7 +6375,7 @@ print(json.dumps({'planRevs': plan.get('revelations'), 'likedQ': likedQ, 'likedF
   check('one method, from the report (release 233): the guide runs in order (read it all, revelations from the report\'s motivations, values, passions, patterns, contradictions and turning points, the so-what test, a kind for each, the question about the finding, read as a stranger); every question but the finale says what it is about, its reveals is a finding and never what they posted, and the quiz covers at least one motivation (release 234; two before), a value, two passions and a pattern or contradiction, at most four of one; about never reaches the published quiz',
     Q && (Q.probs.feedReveal || []).some(p => /questions 5 of 12, reveals .*"jokes" is about what they posted/.test(p)) && !(Q.probs.noAbout || []).some(p => /about is one of/.test(p)) &&      // release 265: about comes with the finding it asks
       Array.isArray(Q.planRevs) && JSON.stringify(Q.planRevs) === '[{"id":"r1","about":"pattern","finding":"The planner: Plans ahead","part":"patterns"},{"id":"r2","about":"passion","finding":"Running","part":"interests"}]' &&
-      (Q.probs.coverage || []).some(p => /needs at least 5 questions about a finding \(this has 11\), across at least 3 of motivation, value, passion, pattern, contradiction and turning point \(this has 1\)/.test(p)) && (Q.probs.coverage || []).some(p => /no more than four .* passion \(11\)/.test(p)) &&
+      (Q.probs.coverage || []).some(p => /needs at least 3 questions about a finding \(this has 11\), across at least 2 of motivation, value, passion, pattern, contradiction and turning point \(this has 1\)/.test(p)) && (Q.probs.coverage || []).some(p => /no more than four .* passion \(11\)/.test(p)) &&
       Q.opened.questions.every(x => !('about' in x)) &&
       ['## The method, in order', 'taken from their report', 'A post is evidence for a finding, never the finding itself', 'Their beliefs are never asked: values are'].every(w => require('../lib/quizguide.js').spec.includes(w)) &&
       'about' in require('../lib/quizguide.js').schema.properties.questions.items.properties,
@@ -6207,7 +6384,7 @@ print(json.dumps({'planRevs': plan.get('revelations'), 'likedQ': likedQ, 'likedF
     Q && (Q.probs.noSource || []).some(p => /questions 4 of 12 .*source is where its answer stands/.test(p)) && (Q.probs.badPost || []).some(p => /there is no post or story of theirs on 2017-01-01/.test(p)) &&
       (Q.probs.wrongYear || []).some(p => /its source is a post from 2018, but the answer is 2020/.test(p)) && (Q.probs.fromPosts || []).some(p => /option 2 \("Portuguese lessons every single day"\): it comes from their own posts/.test(p)) &&
       (Q.probs.alike || []).some(p => /options 1 and 2 .* are too alike/.test(p)) && (Q.probs.hypo || []).some(p => /a drive question stands on a finding the report states/.test(p)) &&
-      (Q.probs.notCaption || []).some(p => /isn't the caption of their post on 2023-03-01/.test(p)) && Q.probs.ten == null && (Q.probs.tooFeed || []).some(p => /11 of 12 questions are straight from their posts \(about "feed"\); up to 6 may be/.test(p)) && Q.saved === true &&
+      (Q.probs.notCaption || []).some(p => /isn't the caption of their post on 2023-03-01/.test(p)) && Q.probs.ten == null && (Q.probs.tooFeed || []).some(p => /11 of 12 questions are straight from their posts \(about "feed"\); up to 8 may be/.test(p)) && Q.saved === true &&
       require('../lib/quizguide.js').spec.includes('## Half from their posts') && require('../lib/quizguide.js').schema.properties.questions.items.properties.about.enum.includes('feed') &&
       Q.opened.questions.every(x => !('source' in x) && !('src' in x)) &&
       ['## First principles', 'It is certainly true.', 'Exactly one option is right.', 'Invent them.', 'never "When the market crashes, what does Jared do?"', 'Fewer, better questions beat twelve weak ones'].every(w => require('../lib/quizguide.js').spec.includes(w)) &&
@@ -6215,8 +6392,8 @@ print(json.dumps({'planRevs': plan.get('revelations'), 'likedQ': likedQ, 'likedF
     qerr || JSON.stringify(Q && { p: ['noSource', 'badPost', 'wrongYear', 'fromPosts', 'alike', 'hypo', 'notCaption', 'ten'].map(k => [k, Q.probs[k]]) }).slice(0, 1500));
   check('a structure that holds (release 234): what drives them asks a finding straight out, its answer named in the report part its source gives and about a motivation or value, up to two; five findings across three parts replace the fixed motivation and value counts; six kinds always, the rest Muse\'s choice; the page labels it',
     Q && Q.probs.driveOk == null && (Q.probs.driveWrong || []).some(p => /"Being admired by a big crowd" isn't in the report's patterns/.test(p)) && (Q.probs.driveWrong || []).some(p => /a what-drives-them question is about a motivation or a value/.test(p)) &&
-      (Q.probs.twoFindings || []).some(p => /needs at least 5 questions about a finding \(this has 4\)/.test(p)) &&
-      require('../lib/quizguide.js').spec.includes('It builds plan.built: their most liked post against three of theirs, the hours they\'re most active when there\'s no saves slot') && require('../lib/quizguide.js').spec.includes('aim for about five straight from their posts, six about findings') &&
+      (Q.probs.twoFindings || []).some(p => /needs at least 3 questions about a finding \(this has \d\), across at least 2 .*\(this has 1\)/.test(p)) &&
+      require('../lib/quizguide.js').spec.includes('It builds plan.built: their most liked post against three of theirs, the emoji they use most, or else the hours they\'re most active when there\'s no saves slot') && require('../lib/quizguide.js').spec.includes('up to eight straight from their posts, three or more about findings') &&
       require('../lib/quizguide.js').schema.properties.questions.items.properties.kind.enum.includes('drive') && /'drive':\['🧭 What drives them',''\]/.test(require('../lib/quizpage.js').JS),
     qerr || JSON.stringify(Q && { driveOk: Q.probs.driveOk, driveWrong: Q.probs.driveWrong, twoFindings: Q.probs.twoFindings }).slice(0, 1500));
   check('most closely, never most likely (release 235; scenes retired in 241): a what-drives-them question is asked in plain words, never scenes; a question with "most likely" is refused; stands never reaches the published quiz; would they rather stays at two',
@@ -6251,18 +6428,18 @@ print(json.dumps({'planRevs': plan.get('revelations'), 'likedQ': likedQ, 'likedF
       (c => c && c.q === "Which of these is a caption from Jared's posts?" && c.o.every(y => /^\u201c.*\u201d$/.test(y)) && c.o[c.a] === '\u201cMile 20 and still smiling somehow\u201d')(Q.slotOpened && Q.slotOpened.questions.find(x => x.k === 'caption')) &&
       require('../lib/quizguide.js').spec.includes('The other three: never the two topics just below it; a lower one'),
     qerr || JSON.stringify(Q && { altTags: Q.altTags, alt2Tags: Q.alt2Tags, alt2Slots: Q.alt2Plan && Q.alt2Plan.slots.map(x => x.slot), counted: Q.counted, altTop: Q.altTop, bad: Q.altTopBad, low: Q.altTopLow, cap: Q.slotOpened && Q.slotOpened.questions.find(x => x.k === 'caption'), slotSaved: Q.slotSaved }).slice(0, 2000));
-  check('never a dates question (release 264): an option of spot the fake or never with a year or a month is refused, naming it, and the guide says a fake changes what, where or how, never when',
-    Q && (Q.probs.fakeYear || []).some(p => /"2023" makes it a question about dates/.test(p)) && (Q.probs.neverMonth || []).some(p => /"June" makes it a question about dates/.test(p)) &&
+  check('never a dates question (release 264): an option of spot the fake with a year or a month is refused, naming it (a never question is refused outright since release 292), and the guide says a fake changes what, where or how, never when',
+    Q && (Q.probs.fakeYear || []).some(p => /"2023" makes it a question about dates/.test(p)) && (Q.probs.neverMonth || []).some(p => /would-they-never is no longer asked/.test(p)) &&
       !(Q.probs.fakeYear || []).some(p => /"may"/.test(p)) && require('../lib/quizguide.js').spec.includes('(another place, thing or way; never a date)') && require('../lib/quizguide.js').spec.includes('No dates in any option.'),
     qerr || JSON.stringify(Q && { fakeYear: Q.probs.fakeYear, neverMonth: Q.probs.neverMonth }).slice(0, 1200));
   check('a fake that can\'t be true (release 248): spot the fake\'s invented option sharing a key word with their posts or the true options (a full marathon beside a half) is refused, since they may have done it without posting; the guide says its fact never claims it didn\'t happen',
     Q && (Q.probs.fakeNear || []).some(p => /the fake \("He ran a full marathon in Seoul"\) is close to something true of them \("marathon", in "He ran a half marathon in the rain"\)/.test(p)) &&
       Q.saved === true && require('../lib/quizguide.js').spec.includes("Its fact says what their posts show, never that it didn't happen."),
     qerr || JSON.stringify(Q && { fakeNear: Q.probs.fakeNear }).slice(0, 1200));
-  check('believable fakes, ordinary nevers (release 250): a fake may twist one of their posts when contradicts names that post with its words (checked), and then their posts don\'t count against it; a fake naming a post that doesn\'t say it, or not a twist of it, is refused; a never\'s answer with a loaded word ("no evidence") is refused',
+  check('believable fakes, ordinary nevers (release 250): a fake may twist one of their posts when contradicts names that post with its words (checked), and then their posts don\'t count against it; a fake naming a post that doesn\'t say it, or not a twist of it, is refused; a never question is refused since release 292 (it was refused before for a loaded word, "no evidence")',
     Q && Q.probs.fakeTwist == null && (Q.probs.fakeTwistBad || []).some(p => /contradicts names their post on 2021-04-12, which doesn't say "Day 10 of Swedish lessons"/.test(p)) &&
-      (Q.probs.neverLoaded || []).some(p => /the answer \("Back a cause with no evidence it works"\) says "no", which gives it away/.test(p)) &&
-      require('../lib/quizguide.js').spec.includes('best a twist of a post that the post rules out') && require('../lib/quizguide.js').spec.includes('one ordinary thing most people would happily do'),
+      (Q.probs.neverLoaded || []).some(p => /would-they-never is no longer asked: it is a matter of opinion/.test(p)) &&
+      require('../lib/quizguide.js').spec.includes('best a twist of a post that the post rules out') && !require('../lib/quizguide.js').spec.includes('one ordinary thing most people would happily do'),
     qerr || JSON.stringify(Q && { fakeTwist: Q.probs.fakeTwist, fakeTwistBad: Q.probs.fakeTwistBad, neverLoaded: Q.probs.neverLoaded }).slice(0, 1500));
   check('the quiz uses what lands (release 255): PsycheAI builds "Which of these got Jared the most likes?" from their most liked post with words (half as many likes again as their fifth) against three posts of theirs outside their top five, the caption slot never offering those captions; mostLiked, highlights and the collections they named are counts a question can stand on; the page labels it',
     Q && Q.likedQ && Q.likedQ.kind === 'liked' && Q.likedQ.q === 'Which of these got Jared the most likes?' && Q.likedQ.o[0] === 'Paddled into Benagil cave at dawn' && Q.likedQ.o.length === 4 &&
@@ -6276,7 +6453,7 @@ print(json.dumps({'planRevs': plan.get('revelations'), 'likedQ': likedQ, 'likedF
   check('a fresh quiz, varied on purpose (release 246): the plan calls the built questions\' words builtWords and carries the last quiz\'s right answers (lastQuiz), with a note on each; quiz-revelations takes 5 to 7 findings; a fact naming what a built question reveals (what drives them, any of its four) is refused; SKILL.md has Muse send the say before reading anything, even after a status check or an update',
     Q && Array.isArray(Q.lastQuiz) && Q.lastQuiz.includes('Speaking Portuguese') && !Q.lastQuiz.some(a => /Sherlock|^-$/.test(a)) && /builtWords: .*lastQuiz: /.test(Q.planNotes || '') &&
       (Q.revEight || []).some(p => /revelations has 5 to 7 findings/.test(p)) &&
-      Q.factBuilt.some(p => /questions \d+ of \d+ \("Which of these would Jared never do\?"\): its fact names "Conformity", which a question PsycheAI builds itself already reveals/.test(p)) &&
+      Q.factBuilt.some(p => /questions \d+ of \d+ \("Which of these does Jared put first\?"\): its fact names "Achievement", which a question PsycheAI builds itself already reveals/.test(p)) &&
       require('../lib/quizguide.js').spec.includes("plan.lastQuiz: the last quiz's answers") && require('../lib/quizguide.js').spec.includes('never what plan.built reveals') &&
       /reply first with its say, before reading anything, even after a status check or an update/.test(require('../lib/skill.js').skillMd()),
     qerr || JSON.stringify(Q && { lastQuiz: Q.lastQuiz, notes: Q.planNotes, revEight: Q.revEight, factBuilt: Q.factBuilt }).slice(0, 1500));
@@ -6308,14 +6485,14 @@ print(json.dumps({'planRevs': plan.get('revelations'), 'likedQ': likedQ, 'likedF
       require('../lib/quizguide.js').spec.includes('**No would-they-rather:**') && !require('../lib/quizguide.js').schema.properties.questions.items.properties.kind.enum.includes('rather') &&
       require('../lib/quizguide.js').spec.includes('never use one, or its places, topics or words, in a quiz') && !/Norwegian fjords/.test(require('../lib/quizguide.js').spec),
     qerr || JSON.stringify(Q && Q.probs.ratherNoStands));
-  check('fewer save rounds and sounder findings (release 241): mostMentioned skips the digest\'s [name] and [handle] and plain words, "caves" counts as "cave", the repeat check skips plain words ("its", "still", "self"), the finale takes any options, a long option or question is named with its length, would-never stays (asked by Jared), a finding proved only by posts shares a word with one of their quotes, and one post proves two findings at most',
+  check('fewer save rounds and sounder findings (release 241): mostMentioned skips the digest\'s [name] and [handle] and plain words, "caves" counts as "cave", the repeat check skips plain words ("its", "still", "self"), the finale takes any options, a long option or question is named with its length, would-never stayed (asked by Jared; retired in 291, asked by Jared again), a finding proved only by posts shares a word with one of their quotes, and one post proves two findings at most',
     Q && !Q.mentions.some(([t]) => /handle|name|though/.test(t)) && Q.mentions.some(([t, n]) => t === 'cave' && n === 2) &&
-      Q.opened.questions.some(x => x.k === 'never') &&
+      !Q.opened.questions.some(x => x.k === 'never') &&
       (Q.probs.longOpt || []).some(p => /questions 6 of 12, option 2 \("He once spent a whole long weekend resto…"\): it is 79 characters; each option is 70 at most/.test(p)) &&
       !(Q.probs.finaleOne || []).some(p => /questions 12 of 12: o is/.test(p)) &&
       (Q.revProof.problems || []).some(p => /none of its proof shows it: no word of the finding is in its quotes/.test(p)) &&
       (Q.revOnePost.problems || []).some(p => /their post on 2021-04-12 proves 3 findings; one post proves two at most/.test(p)) &&
-      require('../lib/quizguide.js').spec.includes('**Never (kind "never"), up to one:**') && require('../lib/quizguide.js').spec.includes('each 70 characters at most (the question 160); the finale takes any options'),
+      !require('../lib/quizguide.js').spec.includes('kind "never"') && require('../lib/quizguide.js').spec.includes('each 70 characters at most (the question 160); a caption 90; the finale takes any options'),
     qerr || JSON.stringify(Q && { mentions: Q.mentions, p: ['longOpt', 'finaleOne'].map(k => [k, Q.probs[k]]), revProof: Q.revProof, revOnePost: Q.revOnePost }).slice(0, 1800));
   check('the card\'s "Most in sync with" wraps a name wider than its third of the panel onto two lines, on the server and in the skill (release 242: "The Tin Man" and "Sherlock Holmes" ran into each other)',
     /names = syncs\.map\(n => wrapMeasured\(n, 21, 600, inner \/ 3 - 12\)\.slice\(0, 2\)\)/.test(fsq.readFileSync(pathq.join(process.cwd(), 'lib', 'cardimage.js'), 'utf8')) &&
@@ -6328,12 +6505,12 @@ print(json.dumps({'planRevs': plan.get('revelations'), 'likedQ': likedQ, 'likedF
       ['3. **It is hard for a stranger.**', 'each a 3 to 7 word phrase naming its tag', 'never in their report as theirs', '## A fact for every answer'].every(w => require('../lib/quizguide.js').spec.includes(w)) &&
       !/silent disco|chess match|karaoke|night market|busiestYear/.test(require('../lib/quizguide.js').spec),
     qerr || JSON.stringify(Q && { exampleCopy: Q.probs.exampleCopy, driveOwn: Q.probs.driveOwn, qlog: (Q.qlog || []).slice(-3) }).slice(0, 1500));
-  check('a quiz plan, built from the data (release 243): the task file carries a plan (the questions PsycheAI builds itself, and each slot\'s material: top terms, dated firsts, short captions, posts naming a place); Muse writes 7 to 9 questions as slots and findings, with its revelations in the same file, and one save makes the quiz, PsycheAI filling the year\'s four years, the caption\'s question, each slot\'s kind, source and quote, and adding what drives them (strongest against the three weakest), the numbers question and the finale',
+  check('a quiz plan, built from the data (release 243): the task file carries a plan (the questions PsycheAI builds itself, and each slot\'s material: top terms, dated firsts, short captions, posts naming a place); Muse writes 7 to 9 questions as slots and findings, with its revelations in the same file, and one save makes the quiz, PsycheAI filling the year\'s four years, the caption\'s question, each slot\'s kind, source and quote, and adding what drives them (strongest against three from the middle since release 292), the numbers question and the finale',
     Q && Q.plan && Q.plan.built.map(b => b.kind).join(',') === 'drive,numbers,finale' && Q.plan.slots.map(x => x.slot).join(',') === 'year,caption,place,findings' &&
       Q.slotSaved.saved === true && Q.slotSaved.n === 10 && Array.isArray(Q.slotKinds) &&
-      ['year', 'caption', 'place', 'niche', 'fake', 'never', 'drive', 'numbers', 'finale'].every(k => Q.slotKinds.includes(k)) &&
+      ['year', 'caption', 'place', 'niche', 'fake', 'free', 'drive', 'numbers', 'finale'].every(k => Q.slotKinds.includes(k)) &&
       (y => y && JSON.stringify(y.o) === '["2016","2017","2018","2019"]' && y.o[y.a] === '2018')(Q.slotOpened.questions.find(x => x.k === 'year')) &&
-      (d => d && d.o[d.a] === 'Freedom to make their own choices' && d.o.includes('Respecting custom and heritage') && d.o.includes('Fitting in and following the rules') && !d.o.includes('Self-direction') && /^Jared's strongest motivation of ten: freedom to make their own choices \(self-direction\)\. Weakest: respecting custom and heritage\.$/.test(d.f) && d.q === 'Which most closely describes what drives Jared?')(Q.slotOpened.questions.find(x => x.k === 'drive')) &&
+      (d => d && d.o[d.a] === 'Freedom to make their own choices' && ['Succeeding and being recognised for it', 'Enjoying life and its pleasures', 'Fairness and caring for the wider world'].every(o => d.o.includes(o)) && !d.o.includes('Self-direction') && /^Jared's strongest motivation of ten: freedom to make their own choices \(self-direction\)\.$/.test(d.f) && d.q === 'Which most closely describes what drives Jared?')(Q.slotOpened.questions.find(x => x.k === 'drive')) &&
       (c => c && c.o[c.a] === '\u201cMile 20 and still smiling somehow\u201d' && c.q === "Which of these is a caption from Jared's posts?")(Q.slotOpened.questions.find(x => x.k === 'caption')) &&
       require('../lib/quizguide.js').spec.length < 10000 && require('../lib/quizguide.js').spec.includes('Never read bin/psyche.py') && require('../lib/quizguide.js').spec.includes('## The slots'),
     qerr || JSON.stringify(Q && { plan: Q.plan && { built: Q.plan.built, slots: Q.plan.slots.map(x => [x.slot, (x.topics || x.choices || []).slice(0, 6)]) }, slotSaved: Q.slotSaved, slotKinds: Q.slotKinds }).slice(0, 1800));
