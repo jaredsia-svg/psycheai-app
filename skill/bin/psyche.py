@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 289
+RELEASE = 290
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -2615,8 +2615,12 @@ def account_choice():
     """The account question (README "Messages, then the account"): one button per personal account, with its
     IDs and whether its messages are connected. The question only with more than one account, and the one read
     last time first, marked "(last time)". Raises when a list can't be read."""
-    every = instagram_accounts(ig(IG_CLI, 'accounts'))
+    raw = ig(IG_CLI, 'accounts')
+    every = instagram_accounts(raw)
     ig_list = [a for a in every if not a['professional']]
+    consent = find_all(raw, 'consent_url')      # release 290: connected, but Meta wants their OK again
+    if not ig_list and consent and isinstance(consent[0], str):
+        return {'accounts': None, 'problem': 'Meta asked for consent first.', 'consentUrl': consent[0]}
     msg = {a['username']: a for a in instagram_accounts(ig(IGM_CLI, 'accounts'), True)}
     if not ig_list:      # release 280: only a business or creator account is a different answer from none at all
         return {'accounts': None, 'problem': 'Only a business or creator Instagram came back.' if every else 'No personal Instagram account came back.'}
@@ -2652,6 +2656,32 @@ REPLY_NO_ACCOUNT = ("I can't see an Instagram account connected to your Muse yet
                     "under Instagram, then tap below.")
 REPLY_BUSINESS_ONLY = ("The Instagram connected to your Muse is a business or creator account, which PsycheAI can't read. "
                        "Connect your personal Instagram in Muse's settings, under Instagram, then tap below.")
+# Release 290 (README "Connect Instagram, no password"): Meta's own connect link in the reply, from instagram-cli connect-url,
+# and how it goes when they're logged into the Instagram app: choose the account and confirm. The settings wording above
+# is kept for when the link can't be had.
+CONNECT_IG_SAY = "To make your Psyche, PsycheAI reads your Instagram here in Muse, and no Instagram is connected to your Muse yet."
+CONNECT_IG_BUSINESS = ("The Instagram connected to your Muse is a business or creator account, which PsycheAI can't read: "
+                       "connect your personal Instagram instead.")
+CONNECT_IG_CONSENT = "Your Instagram is connected to Muse, and Meta needs your OK once more before PsycheAI can read it."
+CONNECT_IG_HOW = ("If you're logged into the Instagram app on this phone, you just choose your account and confirm, with no password "
+                  "to type. PsycheAI never asks for your password. Once it's done, come back here.")
+CONNECT_IG_AGAIN = ("I still can't see it. If Meta asked for a password, the Instagram app on this phone isn't logged in: open it, "
+                    "check you're logged in, then use the link again here.")
+
+
+def connect_reply(kind, link=None):
+    """The no-Instagram reply with Meta's connect link (release 290), or None when there's no link to give."""
+    if link is None:
+        try:
+            link = (ig(IG_CLI, 'connect-url', timeout=20) or {}).get('connect_url')
+        except (RuntimeError, RateLimited):
+            link = None
+    if not (isinstance(link, str) and re.match(r'^https://[A-Za-z0-9.-]+(/[^\s()<>\[\]]*)?$', link)):
+        return None
+    first = {'business': CONNECT_IG_BUSINESS, 'consent': CONNECT_IG_CONSENT}.get(kind, CONNECT_IG_SAY)
+    return '%s\n\n[Connect Instagram](%s)\n\n%s' % (first, link, CONNECT_IG_HOW)
+
+
 REPLY_NO_LISTS = "I couldn't read your Instagram accounts just now. Please send the prompt again in a minute."
 REPLY_NO_SERVER = "PsycheAI can't be reached right now. Please send the prompt again in a few minutes."
 
@@ -2700,7 +2730,9 @@ def with_reply(out):
     elif out.get('accounts', 0) is None:
         problem_ = str(out.get('problem') or '')
         out['reply'] = REPLY_NO_LISTS if 'could not be read' in problem_ else REPLY_BUSINESS_ONLY if 'business' in problem_ else REPLY_NO_ACCOUNT
-        if out['reply'] != REPLY_NO_LISTS:      # release 280 (README "No Instagram yet"): no dead end; the tap runs first-run again
+        if out['reply'] != REPLY_NO_LISTS:
+            kind = 'consent' if out.get('consentUrl') else 'business' if 'business' in problem_ else 'none'
+            out['reply'] = connect_reply(kind, out.pop('consentUrl', None)) or out['reply']      # release 280 (README "No Instagram yet"): no dead end; the tap runs first-run again
             out['buttons'], out['asButtons'] = ["I've connected Instagram"], True
     return out
 
@@ -7427,7 +7459,10 @@ def menu_tap(label):
     if label == 'Instagram messages':
         return instagram_messages_tap()
     if label == "I've connected Instagram":      # release 280 (README "No Instagram yet"): first-run again, in this chat
-        return dict(first_run(), via='first-run')
+        again = dict(first_run(), via='first-run')
+        if again.get('reply') and again['reply'] != REPLY_NO_LISTS and again.get('buttons'):      # release 290: still none, and why
+            again['reply'] = CONNECT_IG_AGAIN + '\n\n' + again['reply']
+        return again
     # Release 219 (README "One command for every button"): a button that maps to one command runs it here, so Muse needs
     # nothing further down SKILL.md to answer it. The result is that command's own, with `via` naming it.
     routed = route_tap(label)

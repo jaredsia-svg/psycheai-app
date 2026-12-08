@@ -2926,6 +2926,39 @@ print(json.dumps([m.evidence_size(), m._no_photo('Hakuba (place: Hakuba Valley) 
         c[0].calls.filter(l => /^following --account-id ACC1/.test(l)).length === 2 && !/friend\.\d|collabs|spam\.example/.test(c[0].digest))(skillState.leaving && skillState.leaving.collect) &&
       JSON.stringify(own288) === '[[6,89],"Hakuba","Nozawa Onsen","",""]',
       JSON.stringify([own288, skillState.leaving && skillState.leaving.collect && skillState.leaving.collect[7] && [skillState.leaving.collect[7].r.notes, (skillState.leaving.collect[6].digest.match(/^(places|people) .*$/gm) || [])]]));
+    // Release 290 (README "Connect Instagram, no password").
+    const igConnect = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `
+import importlib.util, json, sys
+sys.argv = ['x']
+spec = importlib.util.spec_from_file_location('p', 'skill/bin/psyche.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+state = {'link': 'https://accountscenter.instagram.com/connect/?x=1', 'accounts': {'accounts': []}}
+def fake(cli, *a, timeout=120):
+    if a[0] == 'connect-url':
+        return {'connect_url': state['link']}
+    if a[0] == 'accounts':
+        return state['accounts']
+    return {}
+m.ig = fake
+m.call = lambda *a, **k: {'say': 'welcome'}
+m.get = lambda p: (_ for _ in ()).throw(ConnectionError())
+m.account = lambda: None
+out = [m.with_reply({'accounts': None, 'problem': 'No personal Instagram account came back.'}),
+       m.with_reply({'accounts': None, 'problem': 'Only a business or creator Instagram came back.'})]
+state['accounts'] = {'ok': False, 'consent_url': 'https://accountscenter.instagram.com/consent/?y=2'}
+out.append(m.with_reply(m.account_choice()))
+state['accounts'] = {'accounts': []}
+out.append(m.menu_tap("I've connected Instagram"))
+state['link'] = 'javascript:alert(1)'
+out.append(m.with_reply({'accounts': None, 'problem': 'No personal Instagram account came back.'}))
+print(json.dumps([o.get('reply') for o in out] + [out[0].get('buttons')]))
+`]).toString());
+    check('Connect Instagram, no password (release 290): with no Instagram connected, the reply carries Meta\'s own link from instagram-cli connect-url and says that, logged into the Instagram app on this phone, they choose the account and confirm with no password, and that PsycheAI never asks for one; a business account and a consent Meta asks for again say so with their own link; "I\'ve connected Instagram" with still none says why (a password asked means the app isn\'t logged in); a link that isn\'t https falls back to Muse\'s settings',
+      igConnect[0] === "To make your Psyche, PsycheAI reads your Instagram here in Muse, and no Instagram is connected to your Muse yet.\n\n[Connect Instagram](https://accountscenter.instagram.com/connect/?x=1)\n\nIf you're logged into the Instagram app on this phone, you just choose your account and confirm, with no password to type. PsycheAI never asks for your password. Once it's done, come back here." &&
+        /^The Instagram connected to your Muse is a business or creator account, which PsycheAI can't read: connect your personal Instagram instead\.\n\n\[Connect Instagram\]\(https:\/\/accountscenter/.test(igConnect[1]) &&
+        /^Your Instagram is connected to Muse, and Meta needs your OK once more before PsycheAI can read it\.\n\n\[Connect Instagram\]\(https:\/\/accountscenter\.instagram\.com\/consent\/\?y=2\)/.test(igConnect[2]) &&
+        /^I still can't see it\. If Meta asked for a password, the Instagram app on this phone isn't logged in: open it, check you're logged in, then use the link again here\.\n\nTo make your Psyche/.test(igConnect[3]) &&
+        /^I can't see an Instagram account connected to your Muse yet\. Connect your Instagram in Muse's settings/.test(igConnect[4]) && JSON.stringify(igConnect[5]) === '["I\'ve connected Instagram"]',
+      JSON.stringify(igConnect));
     check('the five most liked posts (release 267): each says so on its own line ([most liked 1] to [most liked 5]), stays when posts are thinned, a wordless one carries its description, the quiz never sees the marker, and their descriptions are asked for whatever the photo threshold',
       ((t) => Array.isArray(t) && (t[0].match(/\[most liked \d\]/g) || []).length === 5 && /\[post\] \[most liked 1\] post 19 about/.test(t[0]) &&
         /\[post\] \[most liked 4\] \(photo: A cat asleep on a windowsill\)$/m.test(t[0]) && /\[most liked 5\] post 3 about/.test(t[0]) &&
