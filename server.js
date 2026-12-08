@@ -43,6 +43,17 @@ const PORT = Number(process.env.PORT || 8787);
 const DEV = process.env.PSYCHE_DEV === '1';
 const BODY_LIMIT = 256 * 1024;
 
+// The address the edge saw, which a client can't set; the first X-Forwarded-For entry it can.
+// Through psycheai.io's Worker (tools/cloudflare-worker.js), every request comes from Cloudflare, so the
+// Worker passes the asker's address, trusted only with the shared secret (README "One name: psycheai.io").
+function clientIp(req) {
+  const edge = process.env.PSYCHE_EDGE_SECRET;
+  const viaEdge = edge && edge.length >= 32 && req.headers['x-psyche-edge'] === edge;
+  return (viaEdge && String(req.headers['x-psyche-client-ip'] || '').trim())
+    || String(req.headers['cf-connecting-ip'] || req.headers['true-client-ip'] || '').trim()
+    || String(req.headers['x-forwarded-for'] || '').split(',').pop().trim() || req.socket.remoteAddress;
+}
+
 function readBody(req, limit = BODY_LIMIT) {
   return new Promise((resolve, reject) => {
     let size = 0;
@@ -479,6 +490,24 @@ async function route(req, res) {
       const out = require('./lib/party').act(partyAct[1], body);
       return send(res, out.error ? 400 : 200, out, 'application/json', { 'Cache-Control': 'no-store' });
     }
+    // A party started on the website, and a room code typed (release 293, README "Psyche Party": "Start one on the website").
+    if (url.pathname === '/party/start' && req.method === 'POST') {
+      let body = {};
+      try { body = JSON.parse(await readBody(req, 4096)); } catch { body = {}; }
+      const out = require('./lib/party').webStart(body, clientIp(req));
+      return send(res, out.error ? 400 : 200, out, 'application/json', { 'Cache-Control': 'no-store' });
+    }
+    const partyKnock = /^\/party\/knock\/([A-Za-z0-9]{5})(?:\/([A-Za-z0-9_-]{22}))?$/.exec(url.pathname);
+    if (partyKnock && req.method === 'POST' && !partyKnock[2]) {
+      let body = {};
+      try { body = JSON.parse(await readBody(req, 1024)); } catch { body = {}; }
+      const out = require('./lib/party').knock(partyKnock[1], body, clientIp(req));
+      return send(res, out.error ? 400 : 200, out, 'application/json', { 'Cache-Control': 'no-store' });
+    }
+    if (partyKnock && req.method === 'GET' && partyKnock[2]) {
+      const out = require('./lib/party').knocked(partyKnock[1], partyKnock[2]);
+      return send(res, out.error ? 404 : 200, out, 'application/json', { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
+    }
     // A friend joining from the page, with no PsycheAI (release 281): their name locked in their browser, and no questions.
     const partyJoin = /^\/party\/join\/([0-9a-f]{64})$/.exec(url.pathname);
     if (partyJoin && req.method === 'POST') {
@@ -549,12 +578,7 @@ async function route(req, res) {
       // The address the edge saw, which a client can't set; the first X-Forwarded-For entry it can.
       // Through psycheai.io's Worker (tools/cloudflare-worker.js), every request comes from Cloudflare, so the
       // Worker passes the asker's address, trusted only with the shared secret (README "One name: psycheai.io").
-      const edge = process.env.PSYCHE_EDGE_SECRET;
-      const viaEdge = edge && edge.length >= 32 && req.headers['x-psyche-edge'] === edge;
-      const ip = (viaEdge && String(req.headers['x-psyche-client-ip'] || '').trim())
-        || String(req.headers['cf-connecting-ip'] || req.headers['true-client-ip'] || '').trim()
-        || String(req.headers['x-forwarded-for'] || '').split(',').pop().trim() || req.socket.remoteAddress;
-      const r = skill.account(ip);
+      const r = skill.account(clientIp(req));
       if (r.status === 200) usage.bump('installs');
       return send(res, r.status, r.body);
     }

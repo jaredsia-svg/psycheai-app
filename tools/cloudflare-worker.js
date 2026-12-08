@@ -9,6 +9,7 @@
 //   psycheai.io/skill/*      (bare psycheai.io/skill, the install address, is psycheai.io's own route: README "psycheai.io/skill")
 //   psycheai.io/sync/*
 //   psycheai.io/mcp
+//   psycheai.io/party, psycheai.io/party/* and psycheai.io/quiz/character/*   (Psyche Party, release 293: the page, its moves, room codes and players' pictures)
 //
 // Nothing is logged or kept here: no request or answer body is read, and
 // Cloudflare's Workers logs stay off (they would keep addresses, which for
