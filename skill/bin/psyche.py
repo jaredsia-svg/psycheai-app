@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 290
+RELEASE = 291
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -2669,13 +2669,50 @@ CONNECT_IG_AGAIN = ("I still can't see it. If Meta asked for a password, the Ins
                     "check you're logged in, then use the link again here.")
 
 
+OTHER_ACCOUNT = 'Read a different Instagram account'      # release 291 (README "A different account")
+OTHER_ACCOUNT_SAY = ("To read a different Instagram account, connect it to your Muse too: Muse can hold more than one, and you choose "
+                     "which one PsycheAI reads.")
+
+
+def connect_link():
+    """Meta's connect link from instagram-cli connect-url, or None (release 290)."""
+    try:
+        link = (ig(IG_CLI, 'connect-url', timeout=20) or {}).get('connect_url')
+    except (RuntimeError, RateLimited):
+        return None
+    return link if isinstance(link, str) and re.match(r'^https://[A-Za-z0-9.-]+(/[^\s()<>\[\]]*)?$', link) else None
+
+
+def other_account_tap():
+    """Read a different Instagram account (release 291): Meta's link to connect it, then "I've connected another account",
+    which reads both lists again and asks which account to read."""
+    link = connect_link()
+    say = OTHER_ACCOUNT_SAY + ('\n\n[Connect Instagram](%s)\n\n%s' % (link, CONNECT_IG_HOW) if link else
+                               " You can connect it in Muse's settings, under Instagram. Once it's done, come back here.")
+    after = 'Back to the menu' if read_first([REPORT, REPORT_KEPT]) else 'Make it anyway'
+    return {'say': say, 'buttons': ["I've connected another account", after], 'asButtons': True}
+
+
+def one_account():
+    """True when the last account lists had only one personal account (release 291)."""
+    kept = read_first([FIRST_RUN_KEPT]) or {}
+    return len([b for b in kept.get('buttons') or [] if isinstance(b, dict)]) <= 1
+
+
+def named_step(line, buttons):
+    """Step 1's line naming the account when there's only one, so a wrong account shows at once (release 291)."""
+    bs = [b for b in buttons or [] if isinstance(b, dict)]
+    if len(bs) != 1 or not str(bs[0].get('label') or '').startswith('@'):
+        return line
+    handle = re.sub(r'\s*\(.*\)$', '', bs[0]['label'])
+    return line.replace('Reading your Instagram', "Reading %s's Instagram" % handle, 1).replace(
+        'Writing your fresh Psyche', 'Writing your fresh Psyche from %s' % handle, 1)
+
+
 def connect_reply(kind, link=None):
     """The no-Instagram reply with Meta's connect link (release 290), or None when there's no link to give."""
     if link is None:
-        try:
-            link = (ig(IG_CLI, 'connect-url', timeout=20) or {}).get('connect_url')
-        except (RuntimeError, RateLimited):
-            link = None
+        link = connect_link()
     if not (isinstance(link, str) and re.match(r'^https://[A-Za-z0-9.-]+(/[^\s()<>\[\]]*)?$', link)):
         return None
     first = {'business': CONNECT_IG_BUSINESS, 'consent': CONNECT_IG_CONSENT}.get(kind, CONNECT_IG_SAY)
@@ -2766,7 +2803,7 @@ def first_run():
     if out.get('accounts', 0) is None:
         return with_reply(out)
     with_connect(out)
-    out['stepOne'] = STEP_ONE   # the reel is in the welcome now (README "The reel with the welcome")
+    out['stepOne'] = named_step(STEP_ONE, out.get('buttons'))   # the reel is in the welcome now (README "The reel with the welcome")
     # Kept here (release 219, README "The first-run taps"), so tap answers the messages and account taps from it.
     keep = {k: out[k] for k in ('question', 'buttons', 'stepOne', 'connectMessages') if k in out}
     write_private([FIRST_RUN_KEPT], dict(keep, at=int(time.time())))
@@ -7432,7 +7469,10 @@ def menu_tap(label):
     label = re.sub(r'\s+', ' ', str(label or '')).strip()
     if label == 'More':
         more = [b for b in kept_menu('more') or [] if isinstance(b, str)]
+        more = with_other_account(more)      # release 291 (README "A different account"): before My data and privacy
         return {'say': 'Here are the rest.', 'buttons': more + ['Back to the menu'], 'asButtons': True}
+    if label == OTHER_ACCOUNT:
+        return other_account_tap()
     if label == 'Ask PsycheAI questions about myself':
         asks = [b for b in kept_menu('ask') or [] if isinstance(b, str)]
         return {'say': ASK_SAY, 'buttons': asks if asks and asks[-1] == 'Back to the menu' else asks + ['Back to the menu'], 'asButtons': True}
@@ -7511,7 +7551,7 @@ def accounts_result():
         out = {'accounts': None, 'problem': 'The account lists could not be read here (%s).' % type(err).__name__}
     with_reply(with_connect(out))
     # A first Psyche gets the first line even after "I've connected them"; a fresh one, its own (README "Connect, ready-made").
-    out['stepOne'] = FRESH_STEP_ONE if read_first([REPORT, REPORT_KEPT]) else STEP_ONE
+    out['stepOne'] = named_step(FRESH_STEP_ONE if read_first([REPORT, REPORT_KEPT]) else STEP_ONE, out.get('buttons'))
     old = read_first([FIRST_RUN_KEPT]) or {}
     if old.get('messagesChoice') == 'include' and any(b.get('messages_connected') for b in out.get('buttons') or [] if isinstance(b, dict)):
         # Release 282: "connected" and step 1's line are one message, not two.
@@ -7743,7 +7783,7 @@ LABELS = frozenset([
     'Answer here instead', 'Looks right', 'Change something', 'Add a must-have', 'Add another', 'That\'s all', 'Not this week',
     'See who picked me', 'See my other matches', 'Yes, I\'d like to meet', 'Chat privately', 'Swap Instagram',
     'Sunday evening', 'Monday morning', 'Not yet', 'Change it', 'Stop check-ins', 'Try again', 'Save to PsycheAI',
-    'Explain why you said this', 'Correct something', 'More', 'Show our Psyche Together', 'Back to the menu', 'Ask something else', 'Install Psyche Together', 'Install and start Psyche Together', 'Install Psyche Together from https://app.psycheai.io/together and start it', TOGETHER_INSTALL, 'Fresh Psyche', 'Psyche Together with my partner', 'Continue Psyche Together', 'Add WhatsApp as data source', 'My data and privacy',
+    'Explain why you said this', 'Correct something', 'More', 'Show our Psyche Together', 'Back to the menu', 'Ask something else', 'Install Psyche Together', 'Install and start Psyche Together', 'Install Psyche Together from https://app.psycheai.io/together and start it', TOGETHER_INSTALL, 'Fresh Psyche', 'Psyche Together with my partner', 'Continue Psyche Together', 'Add WhatsApp as data source', 'My data and privacy', OTHER_ACCOUNT,
     'Delete everything', 'Yes, delete everything', 'Cancel', 'Make it anyway', "I've connected another account", "I've connected Instagram", 'Instagram messages', 'Add WhatsApp or Facebook and generate a Fresh Psyche', 'Privacy policy', 'Include my messages (Recommended)', 'Posts only',
     'Pop quiz my friends about me', 'Quiz my friends about me', 'Make a quiz for my friends', 'Make a new quiz', 'Show my quiz results', 'Generate fresh pop quiz', 'Show my friends\' scores for my pop quiz', 'Make my quiz', 'Write different questions', 'Start a Psyche Party'])
 LABEL_FORMS = [re.compile(r'^My Syncs \(\d{1,3} new\)$'), re.compile(r'^Show my Sync with [^\n@/:]{1,40}$'), re.compile(r'^Pick [^\n@/:]{1,30}$'),
@@ -7778,10 +7818,18 @@ def clean_result(value):
         if k in UNSIGNED:
             continue
         if k == 'buttons' and isinstance(v, list):
-            out[k] = [b for b in v if known_label(b)]
+            out[k] = with_other_account([b for b in v if known_label(b)])
             continue
         out[k] = clean_result(v)
     return out
+
+
+def with_other_account(buttons):
+    """A More list (the one with "My data and privacy") with "Read a different Instagram account" just before it (release 291)."""
+    if 'My data and privacy' not in buttons or OTHER_ACCOUNT in buttons:
+        return buttons
+    at = buttons.index('My data and privacy')
+    return buttons[:at] + [OTHER_ACCOUNT] + buttons[at:]
 
 
 # What's next after a Psyche, and the ideas to ask: the server's own (lib/next.js publish_psyche, lib/mcp.js
@@ -8011,6 +8059,9 @@ ANYWAY_LINE = "On it. Writing your Psyche takes about 5 minutes. I'll show it he
 NOTHING_SAY = ("There's nothing on %s for me to read yet: no posts, stories, comments or messages of your own. "
                "If your main Instagram is a different account, connect it in Muse and tell me when it's connected. "
                "Or add WhatsApp chats or Facebook instead.")
+NOTHING_SAY_LINK = ("There's nothing on %s for me to read yet: no posts, stories, comments or messages of your own. "
+                    "If your main Instagram is a different account, connect it to your Muse too, and I'll ask which to read:\n\n"
+                    "[Connect Instagram](%s)\n\n%s Or add WhatsApp chats or Facebook instead.")
 
 
 def username_of(account_id):
@@ -8574,13 +8625,16 @@ def main(argv):
         own, _ = evidence_size()
         if not out.get('ok') and any('Nothing came back' in str(p) for p in out.get('problems') or []):
             who = username_of(opts.get('--account-id'))
-            out['tooThin'] = {'ownWriting': 0, 'nothing': True, 'say': NOTHING_SAY % ('@' + who if who else 'your Instagram'),
+            link_ = connect_link()      # release 291: Meta's link to connect the right one, as for no Instagram at all
+            out['tooThin'] = {'ownWriting': 0, 'nothing': True, 'say': (NOTHING_SAY_LINK % ('@' + who if who else 'your Instagram', link_, CONNECT_IG_HOW)) if link_ else
+                              NOTHING_SAY % ('@' + who if who else 'your Instagram'),
                               'buttons': ['Add more data sources to raise my confidence score', "I've connected another account"]}
         elif out.get('ok') and own < MIN_OWN_WRITING and (party_pending() or {}).get('role') != 'guest':
             # A friend's party invite came with the install (release 282, README "Psyche Party"): they came to play, so a
             # thin read goes on with no question; the ready message's thinLine still offers more sources.
             # Too little to read well (README "A thin read, said and capped"): the read stops here, with the offer.
-            out['tooThin'] = {'ownWriting': own, 'say': THIN_SAY, 'buttons': ['Add more data sources to raise my confidence score', 'Make it anyway'], 'anyway': ANYWAY_LINE}
+            out['tooThin'] = {'ownWriting': own, 'say': THIN_SAY, 'buttons': ['Add more data sources to raise my confidence score', 'Make it anyway'] +
+                              ([OTHER_ACCOUNT] if one_account() else []), 'anyway': ANYWAY_LINE}      # release 291: only one account, a way to another
         print(json.dumps(out, ensure_ascii=False, indent=1))
         return
     if argv[0] == 'last-collect':

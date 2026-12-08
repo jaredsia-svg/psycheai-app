@@ -2257,7 +2257,7 @@ print(json.dumps({'sentHtml': sent[0]['arguments'].get('html'), 'keys': sorted(o
 import importlib.util, json, sys
 labels = json.loads(sys.argv[1]); sys.argv = ['x']
 spec = importlib.util.spec_from_file_location('p', 'skill/bin/psyche.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-own = {'More', 'Ask PsycheAI questions about myself', 'WhatsApp chats', 'WhatsApp, Facebook and Messenger', 'Delete everything', 'My data and privacy', "I've connected Instagram", 'Instagram messages'} | set(m.SOURCE_LABELS) | set(m.MESSAGE_CHOICES)
+own = {'More', 'Ask PsycheAI questions about myself', 'WhatsApp chats', 'WhatsApp, Facebook and Messenger', 'Delete everything', 'My data and privacy', "I've connected Instagram", 'Instagram messages', 'Read a different Instagram account'} | set(m.SOURCE_LABELS) | set(m.MESSAGE_CHOICES)
 left = sorted(l for l in m.LABELS if l not in m.TAP_ROUTES and l not in m.TAP_GUIDED and l not in own)
 print(json.dumps({'unknownButtons': [b for b in labels if not m.known_label(b)], 'unsorted': left,
                   'overlap': sorted((set(m.TAP_ROUTES) | own) & m.TAP_GUIDED)}))
@@ -2755,7 +2755,41 @@ print(json.dumps({'tiny': tiny, 'mid': mid, 'full': full, 'say': m.THIN_SAY, 'li
         /3\) When collect answers: if its result has tooThin and this brief doesn't say to write it even though it's thin, return only that tooThin as your result and write nothing\./.test(md) &&
         /On "Make it anyway": send its anyway line as its own message, then start ONE helper with the (?:same|one-helper) brief with its step 1 left out/.test(md) &&
         /and its thinLine, when it has one, right under it/.test(instructions.MUSE_PROCEDURE) &&
-        /if out\.get\('ok'\) and own < MIN_OWN_WRITING and \(party_pending\(\) or \{\}\)\.get\('role'\) != 'guest':\n[^\n]*\n[^\n]*\n            # Too little to read well[^\n]*\n            out\['tooThin'\] = \{'ownWriting': own, 'say': THIN_SAY, 'buttons': \['Add more data sources to raise my confidence score', 'Make it anyway'\], 'anyway': ANYWAY_LINE\}/.test(fsx.readFileSync(new URL('../skill/bin/psyche.py', import.meta.url), 'utf8')), JSON.stringify(T));
+        /if out\.get\('ok'\) and own < MIN_OWN_WRITING and \(party_pending\(\) or \{\}\)\.get\('role'\) != 'guest':\n[^\n]*\n[^\n]*\n            # Too little to read well[^\n]*\n            out\['tooThin'\] = \{'ownWriting': own, 'say': THIN_SAY, 'buttons': \['Add more data sources to raise my confidence score', 'Make it anyway'\] \+/.test(fsx.readFileSync(new URL('../skill/bin/psyche.py', import.meta.url), 'utf8')), JSON.stringify(T));
+    }
+    {
+      // Release 291 (README "A different account"): a wrong or empty Instagram is easy to see and to change.
+      const A = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, sys, json, os, tempfile, io, contextlib
+spec = importlib.util.spec_from_file_location('p', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+w = tempfile.mkdtemp(); m.FIRST_RUN_KEPT = os.path.join(w, 'fr.json'); m.REPORT = os.path.join(w, 'r.json'); m.REPORT_KEPT = os.path.join(w, 'rk.json'); m.LAST_COLLECT = os.path.join(w, 'lc.json')
+m.DIGEST = os.path.join(w, 'digest.md'); m.SOURCES = os.path.join(w, 'sources'); m.LAST = os.path.join(w, 'last.json'); m.write_private = lambda *a, **k: None
+one = [{'label': '@old.me (last time)', 'id': 'A1'}]; two = one + [{'label': '@new.me', 'id': 'A2'}]
+step = [m.named_step(m.STEP_ONE, one), m.named_step(m.FRESH_STEP_ONE, one), m.named_step(m.STEP_ONE, two), m.named_step(m.STEP_ONE, [])]
+m.ig = lambda cli, *a, **k: {'connect_url': 'https://www.instagram.com/oauth/connect?x=1'} if a and a[0] == 'connect-url' else {'accounts': [{'username': 'old.me', 'user_fbid': 'A1'}]}
+json.dump({'buttons': one}, open(m.FIRST_RUN_KEPT, 'w'))
+oneacc = m.one_account(); tap = m.other_account_tap()
+json.dump({'buttons': two}, open(m.FIRST_RUN_KEPT, 'w')); twoacc = m.one_account()
+m.collect = lambda *a, **k: {'ok': False, 'read': {'posts': 0, 'threads': 0}, 'notes': [], 'stopped': None, 'problems': ['Nothing came back from Instagram to build a digest from.']}
+buf = io.StringIO()
+with contextlib.redirect_stdout(buf):
+    m.main(['collect', '--account-id', 'A1'])
+nothing = json.loads(buf.getvalue()).get('tooThin')
+m.ig = lambda cli, *a, **k: (_ for _ in ()).throw(RuntimeError('no'))
+bare = m.other_account_tap()
+print(json.dumps({'step': step, 'one': oneacc, 'two': twoacc, 'tap': tap, 'bare': bare, 'nothing': nothing, 'known': m.known_label(m.OTHER_ACCOUNT)}))`, new URL('../skill/bin/psyche.py', import.meta.url).pathname]).toString());
+      const src = fsx.readFileSync(new URL('../skill/bin/psyche.py', import.meta.url), 'utf8');
+      check('A different account (release 291, README "A different account"): with one account, step 1 names it ("Reading @old.me\'s Instagram"), and with two or none it doesn\'t; "nothing to read" carries Meta\'s connect link and the no-password line; a thin read offers "Read a different Instagram account" only when one account is connected; that tap and More give the link, then "I\'ve connected another account"',
+        A.step[0] === "On it. Reading @old.me's Instagram and writing your Psyche takes about 5 minutes. I'll show it here when it's ready." &&
+        A.step[1] === "On it. Writing your fresh Psyche from @old.me takes about 5 minutes. I'll show it here when it's ready." &&
+        A.step[2] === A.step[3] && /Reading your Instagram/.test(A.step[2]) && A.one === true && A.two === false &&
+        A.tap.say.includes('[Connect Instagram](https://www.instagram.com/oauth/connect?x=1)') && /no password to type/.test(A.tap.say) &&
+        JSON.stringify(A.tap.buttons) === '["I\'ve connected another account","Make it anyway"]' && A.tap.asButtons === true &&
+        /Muse's settings, under Instagram/.test(A.bare.say) && !/\]\(/.test(A.bare.say) &&
+        A.nothing && A.nothing.nothing === true && A.nothing.say.startsWith("There's nothing on @old.me for me to read yet") &&
+        A.nothing.say.includes('[Connect Instagram](https://www.instagram.com/oauth/connect?x=1)') && /PsycheAI never asks for your password/.test(A.nothing.say) &&
+        !/\b(tap|button|below)\b/i.test(A.nothing.say) && A.known === true &&
+        /\(\[OTHER_ACCOUNT\] if one_account\(\) else \[\]\)/.test(src) && /more = with_other_account\(more\)/.test(src) && /out\[k\] = with_other_account\(/.test(src),
+        JSON.stringify(A).slice(0, 900));
     }
     check('Show our results (README "Show our results", "Sync, shared by them"): the link comes as one message (a line, then the link alone in a code block), what a Sync shares in the step after it, with "I\'ve shared it. Show our results" and "Back to the menu", no names and no send; sync-ready says the friend hasn\'t finished yet, with "Show our results" to tap again, then gives the Sync\'s page once it\'s written',
       ((E) => E && JSON.stringify(E.link.nextStep.buttons) === '["I\'ve shared it. Show our results","Back to the menu"]' && !('people' in E.link) && !/Who should I send it to/.test(E.link.nextStep.say) &&
@@ -3731,7 +3765,7 @@ print(json.dumps({'first': first, 'moreTap': moreTap, 'withTogether': withTogeth
           K.none.copy === K.none.message && K.calls.length === 0 && JSON.stringify(K.labels) === '[true,true,false]' &&
           /write_private\(\[SYNC_PENDING\], \{'link': BASE \+ '\/sync#' \+ code, 'name': name\}\)/.test(src) && /    if friend:[^\n]*\n        sync_first\(nxt, friend\)/.test(src) && JSON.stringify(K.first.buttons) === '["Sync with Kai","More"]' &&
           JSON.stringify(K.first.more.buttons) === '["Pop quiz my friends about me","Add more data sources to raise my confidence score","Psyche Together with my partner","Ask PsycheAI questions about myself","Start a Psyche Party","My data and privacy"]' &&
-          JSON.stringify(K.moreTap.buttons) === '["Pop quiz my friends about me","Add more data sources to raise my confidence score","Psyche Together with my partner","Ask PsycheAI questions about myself","Start a Psyche Party","My data and privacy","Back to the menu"]' &&
+          JSON.stringify(K.moreTap.buttons) === '["Pop quiz my friends about me","Add more data sources to raise my confidence score","Psyche Together with my partner","Ask PsycheAI questions about myself","Start a Psyche Party","Read a different Instagram account","My data and privacy","Back to the menu"]' &&
           JSON.stringify(K.withTogether.buttons) === '["Sync with Kai","Continue Psyche Together","More"]' &&
           /keep_e2e\(code, False\)\n    drop_pending_sync\(code\)/.test(src) && /told = \[\]      # release 199: no "Let <name> know"/.test(src) &&
           /link = argv\[1\] if len\(argv\) >= 2 else \(pending_sync\(\) or \{\}\)\.get\('link'\)/.test(src) && /out\['verified'\] = bool\(signed and same\)/.test(src) && /if raw in \('--help', '-h'\)/.test(src) &&
@@ -4403,7 +4437,7 @@ out = [m.menu_tap('More'), m.menu_tap('My data and privacy'), m.menu_tap('Add mo
 print(json.dumps(out))
 `]).toString());
       check('Every menu tap (releases 208, 209 and 217: every main-menu button carries news, Sync with a friend and Psyche Together included, and the guide runs tap for adding a source and My data): More, My data and privacy, adding a source, Ask, the WhatsApp choices and Delete everything come from tap, as data, each with news when it is due (the same five-minute limit); a button it doesn\'t know says unknown; SKILL.md says to run it',
-        JSON.stringify(taps[0].buttons) === '["Add more data sources to raise my confidence score","My Syncs (1 new)","My data and privacy","Back to the menu"]' &&
+        JSON.stringify(taps[0].buttons) === '["Add more data sources to raise my confidence score","My Syncs (1 new)","Read a different Instagram account","My data and privacy","Back to the menu"]' &&
           /^Your Instagram is read right here in your Muse account: nothing to export or upload\.\n\nLast read: 239 posts and stories, 30 comments and 15 conversations, de-identified first\.\n\nYour report and Psyche Card are made right here in Muse\./.test(taps[1].say) &&
           JSON.stringify(taps[1].buttons) === '["Delete everything","Privacy policy","Back to the menu"]' && taps[2].say === 'Each source you add makes your Psyche sharper and can raise its confidence score. Which would you like to add?' && JSON.stringify(taps[2].buttons) === '["WhatsApp, Facebook and Messenger","WhatsApp chats","Facebook and Messenger","Back to the menu"]' &&
           /MY DATA AND PRIVACY [^\n]*with the PsycheAI skill, run python3 bin\/psyche\.py tap "My data and privacy" and show its result, its news first/.test(instructions.MUSE_PROCEDURE) && !/with no tool first/.test(instructions.MUSE_PROCEDURE) &&
@@ -4580,7 +4614,7 @@ print(json.dumps({'out': out, 'more': more, 'plain': len(plain['options'])}))
 `]).toString());
       check('the read first (README "The read first", release 224): with the news that the Psyche Together read is ready, a menu shows only "Show our Psyche Together" and More, with the rest under More (which a tap gives); other news leaves the menu as it is',
         rf.out.readFirst === true && JSON.stringify(rf.out.newsButtons) === '["Show our Psyche Together"]' && JSON.stringify(rf.out.options.map(o => o.label)) === '["More"]' &&
-          JSON.stringify(rf.more.buttons) === '["Ask PsycheAI questions about myself","Sync with a friend","Psyche Together with my partner","Add more data sources to raise my confidence score","My data and privacy","Back to the menu"]' &&
+          JSON.stringify(rf.more.buttons) === '["Ask PsycheAI questions about myself","Sync with a friend","Psyche Together with my partner","Add more data sources to raise my confidence score","Read a different Instagram account","My data and privacy","Back to the menu"]' &&
           rf.plain === 5 && /with `readFirst` \(their Psyche Together read is ready\), the menu's only other button is More, which holds the rest\./.test(require('../lib/skill.js').skillMd()),
         JSON.stringify(rf).slice(0, 500));
       // Release 216 / Together 84 (README "Every reply has its buttons"): an error is never a dead end.
