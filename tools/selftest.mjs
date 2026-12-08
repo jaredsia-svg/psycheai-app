@@ -2364,16 +2364,18 @@ def collecting():
     fakes = ${JSON.stringify(pathx.join(pathx.dirname(new URL(import.meta.url).pathname), 'fakeig'))}
     m.IG_CLI, m.IGM_CLI = os.path.join(fakes, 'instagram-cli'), os.path.join(fakes, 'instagram-messages-cli')
     out = []
-    for how in ('all', 'limited', 'no-messages', 'bad', 'again', 'small', 'archive'):
+    for how in ('all', 'limited', 'no-messages', 'bad', 'again', 'small', 'archive', 'noarchive'):
         d = tempfile.mkdtemp(); os.environ['FAKEIG_LOG'] = d + '/calls.log'; open(d + '/calls.log', 'w').close()
         m.ITEMS, m.META, m.DIGEST = d + '/work/items.jsonl', d + '/work/meta.json', d + '/digest/digest.md'
         if how == 'limited': os.environ['FAKE_429'] = 'thread'
         if how == 'small': os.environ['FAKE_MAX_FIRST'] = '50'
-        if how == 'archive': os.environ['FAKE_ARCHIVE'] = '1'
+        if how in ('archive', 'noarchive'): os.environ['FAKE_ARCHIVE'] = '1'
+        if how == 'noarchive': os.environ['FAKE_NO_ARCHIVE'] = '1'
         r = m.collect('A1' if how == 'bad' else 'ACC1', with_messages=how != 'no-messages')
         os.environ.pop('FAKE_429', None)
         os.environ.pop('FAKE_MAX_FIRST', None)
         os.environ.pop('FAKE_ARCHIVE', None)
+        os.environ.pop('FAKE_NO_ARCHIVE', None)
         if how == 'again':
             os.remove(d + '/digest/.built'); r = m.collect('ACC1')
         out.append({'r': {k: r.get(k) for k in ('ok', 'problems', 'read', 'notes', 'stopped', 'rhythm')}, 'calls': open(d + '/calls.log').read().splitlines(),
@@ -2448,7 +2450,7 @@ print(json.dumps({'fine': m.answer_problems(fine),
      [m.photo_target(n) for n in (3000, 19999, 20000, 29999, 30000)], [m.no_words(x) for x in ('🔥🔥 @kai.ng #tbt', '', 'Sunday swim', 'ok')],
      m.read_photos(lambda *a: {'results': [{'narrative_summary': 'A beach at sunset'}]}, 'ACC1', [('s%d' % i, m.datetime(2020, 1, 1), 'story') for i in range(5)] + [('p%d' % i, m.datetime(2021, 1, 1), 'post') for i in range(5)], 3),
      (lambda calls: (m.read_photos(lambda *a: calls.append(a[-1]) or {}, 'ACC1', [('n1', m.datetime(2021, 1, 1), 'story'), ('n2', m.datetime(2021, 1, 1), 'post')], 6,
-                                   [(50, 'e1', m.datetime(2022, 1, 1)), (90, 'e2', m.datetime(2022, 1, 1)), (10, 'e3', m.datetime(2022, 1, 1))]), sorted(calls[:2]), calls[2:])[1:])([]),
+                                   [(50, 'e1', m.datetime(2022, 1, 1)), (90, 'e2', m.datetime(2022, 1, 1)), (10, 'e3', m.datetime(2022, 1, 1))]), calls[:1], calls[1:])[1:])([]),
      [m._no_photo('Sunday swim (photo: A pool at dawn.)'), m._no_photo('(photo: A pool at dawn.)'), bool(m.TASTE_CTA.search('A promotional graphic: tap the link in bio to install'))],
      # Release 261: an install line of theirs, a description naming PsycheAI and a photo the tool won't take.
      (lambda d, was: (setattr(m, 'DIGEST', d + '/digest/digest.md'), os.makedirs(d + '/digest'),
@@ -2827,7 +2829,7 @@ print(json.dumps({'tiny': tiny, 'mid': mid, 'full': full, 'say': m.THIN_SAY, 'li
       /`python3 bin\/psyche\.py build-digest` picks the sample, keeps what each reply answers, takes out names, handles, links and numbers/.test(skillMd) && /Fetch what doesn't depend on anything else together, at once where Muse allows it/.test(skillMd),
       JSON.stringify(skillState.leaving && skillState.leaving.build && [skillState.leaving.build[0].problems, skillState.leaving.build[1].slice(0, 400), skillState.leaving.build[4]]).slice(0, 700));
     check('collect: a first read in one command, through Muse\'s own Instagram tools: posts, stories, comments, saved, interests and the busiest conversations (15 by score as the site\'s 10 and 5 spares, three at a time and beside the posts, 100 messages a page or 50 if refused, each to an even share first, then the room left to the busiest with more, never a cursor reused), names and handles out, no message kept as it came, every call stopped at a 429 (a failed call, never their data that happens to say 429), no messages call when they said no; SKILL.md runs it before reading by hand; read timings start at the last collect',
-      ((c) => Array.isArray(c) && c.length === 7 && c[0].calls.filter(x => / thread /.test(x)).every(x => / --first 100( |$)/.test(x)) && !c[0].r.notes && /^\d+ pages, 6 messages a page on average, 100 asked$/.test(c[0].r.read['conversation pages'] || '') && / 50 asked$/.test(c[5].r.read['conversation pages'] || '') &&
+      ((c) => Array.isArray(c) && c.length === 8 && c[0].calls.filter(x => / thread /.test(x)).every(x => / --first 100( |$)/.test(x)) && !c[0].r.notes && /^\d+ pages, 6 messages a page on average, 100 asked$/.test(c[0].r.read['conversation pages'] || '') && / 50 asked$/.test(c[5].r.read['conversation pages'] || '') &&
         c[5].r.ok === true && c[5].r.read.threads === 3 && c[5].r.read['own messages'] === c[0].r.read['own messages'] && /^conversations: 100 messages a page refused \(exit 2\), read 50 a page$/.test((c[5].r.notes || []).join('|')) &&
         c[5].calls.filter(x => / --first 100( |$)/.test(x)).length <= 3 && c[5].calls.some(x => / --first 50( |$)/.test(x)) &&
         c[0].r.ok === true && c[0].r.read.threads === 3 && c[0].r.read.posts === 9 && c[0].r.read.stories === 6 && c[0].r.read.comments === 2 &&
@@ -2860,14 +2862,14 @@ print(json.dumps({'tiny': tiny, 'mid': mid, 'full': full, 'say': m.THIN_SAY, 'li
   check('one budget, 110,000 characters (release 258): the same on every read; a big read stays within 110,000 in all, their own messages within 44,000 and what they answer within 11,000, posts and stories taking what the rest leaves (never under 40,000), stories that disappeared thinned first while every post stays',
     ((b) => b && b.total <= 110000 && b.total > 100000 && b.posts >= 40000 && b.posts_n === 280 && b.stories < 1120 && b.ctx <= 11000 && b.msgs <= 44000 + 11000 + 2000)(skillState.leaving && skillState.leaving.budget),
     JSON.stringify(skillState.leaving && skillState.leaving.budget));
-  check('what lands, what they keep, what they set aside (release 254): collect keeps each post\'s likes, comments, media type and highlight (from its link, the ID never kept) and reads the collections they named in one call; the digest header gives the median likes, the most liked and most commented by date, media by year, the highlights by span and size, and named collections; photos are read on a sliding scale by how few words of their own they have (release 267: 30 under 20,000 characters, 15 under 30,000, then none), only posts with no words of their own (emoji and tags count as none), grid posts first, in parallel batches, as fixed labels with nothing about people',
+  check('what lands, what they keep, what they set aside (release 254): collect keeps each post\'s likes, comments, media type and highlight (from its link, the ID never kept) and reads the collections they named in one call; the digest header gives the median likes, the most liked and most commented by date, media by year, the highlights by span and size, and named collections; photos are read on a sliding scale by how few words of their own they have (release 285: 120 under 20,000 characters, 50 under 30,000, then none; ten IDs a call), only posts with no words of their own (emoji and tags count as none), grid posts first, in parallel batches, as fixed labels with nothing about people',
     ((c, ph) => c && /^likes: median \d+ a post \(\d+ with counts\) · most liked: \d{4}-\d\d-\d\d \d+/m.test(c[0].digest) && /^media of their posts: photos \d+ \(/m.test(c[0].digest) &&
       /^highlights they keep on their profile: 2, \d+ stories · /m.test(c[0].digest) && /^collections they named, for what they save: Lol \(11\) · Dream home \(24\)$/m.test(c[0].digest) &&
       !/1787843817874887|9000000|All posts/.test(c[0].digest) && /\] (?:post|stor) caption [^\n]* \(photo: A woman smiling on a mountain trail at sunrise\.\)$/m.test(c[0].digest) && c[0].calls.some(l => /^saved-collections /.test(l)) && c[0].calls.some(l => /^media-understanding/.test(l)) &&
       /^photos, as Instagram's image tool describes them \(labels only, \d+ of \d+ photos\): hiking \d+/m.test(c[0].digest) &&
       // Release 256: the story archive, each line tagged, a story in a highlight counted once, an archived story without words a photo to label.
-      c[6] && c[6].calls.some(l => /^own-stories-archive --account-id ACC1 --max-id 1/.test(l)) && /^2019-03-02 21:11 \[story\] archived story 0-1 at the night market$/m.test(c[6].digest) &&
-      !/archived story 0-0/.test(c[6].digest) && /\[highlight\] stor caption/.test(c[6].digest) && /\[post\] post caption/.test(c[6].digest) && c[6].calls.some(l => /^media-understanding .*--media-ids A12/.test(l)) && !c[6].calls.some(l => /^media-understanding .*--media-ids A02/.test(l)) &&
+      c[6] && c[6].calls.some(l => /^own-stories-archive --account-id ACC1 --max-id 1/.test(l)) && /^2019-03-02 21:11 \[story\] archived story 0-1 at the night market \(place: Shiga Kogen\) \(photo: A woman smiling on a mountain trail at sunrise\.\)$/m.test(c[6].digest) && !c[6].calls.some(l => /^media-understanding .*--media-ids [^,\s]+$/.test(l)) &&
+      !/archived story 0-0/.test(c[6].digest) && /\[highlight\] stor caption/.test(c[6].digest) && /\[post\] post caption/.test(c[6].digest) && c[6].calls.some(l => /^media-understanding .*--media-ids (?:\S*,)?A12\b/.test(l)) && !c[6].calls.some(l => /^media-understanding .*--media-ids (?:\S*,)?A02\b/.test(l)) &&
       /^photos, as Instagram's image tool describes them \(labels only, \d+ of \d+ photos, and 1 stories Instagram had described\): .*drinks and nightlife 1 \(2019 1\)/m.test(c[6].digest) && /^2019-03-03 21:12 \[story\] \(photo: A close-up of a cocktail on a bar counter, a woman smiling behind it\.\)$/m.test(c[6].digest) &&
       ph && JSON.stringify(ph[0]) === '["hiking","mountains","pets and animals"]' && JSON.stringify(ph[1]) === '[]' &&
       ph[2].tried === 25 && ph[2].labelled === 2 && JSON.stringify(Object.keys(ph[2].labels)) === '["beach"]' && JSON.stringify(ph[3]) === '[["Lol",11]]' &&
@@ -2877,18 +2879,58 @@ print(json.dumps({'tiny': tiny, 'mid': mid, 'full': full, 'say': m.THIN_SAY, 'li
       ph[4].some(l => l === "stood out for their year: 2021-05-07 60 (2.0× 2021's median), 2022-05-08 70 (1.8× 2022's median)") &&
       ph[4].some(l => l === 'read: likes on 8 of 8 posts · 2 highlights · 0 archived stories · 1 named collections · 6 photos labelled of 20 tried') &&
       c[6] && /^read: likes on \d+ of \d+ posts · 2 highlights · 5 archived stories · 2 named collections/m.test(c[6].digest) && /^read: .* · posts and stories [\d,]+ of [\d,]+ room, (\d+) of \1 lines$/m.test(c[6].digest) && ph[4].some(l => /^photos, as Instagram's image tool describes them \(labels only, 6 of 20 photos\): beach 6 \(2021 4, 2022 2\)$/.test(l)) &&
-      JSON.stringify(ph[8]) === '[["e1","e2"],["n2","n1"]]' && JSON.stringify(ph[9]) === '["Sunday swim","",true]' && !/Install|generate my Psyche|PsycheAI app/.test(ph[10]) && /^2026-10-02 10:00 \[story\] So proud of PsycheAI, my side project$/m.test(ph[10]) &&
-      /^2026-10-04 10:00 \[story\] \(photo: A bowl of laksa on a hawker table\.\)$/m.test(ph[10]) && ph[11].tried === 2 && ph[11].labelled === 1 && JSON.stringify(ph[5]) === '[30,30,15,15,0]' && JSON.stringify(ph[6]) === '[true,true,false,false]' && ph[7].tried === 10 && ph[7].labelled === 10)(skillState.leaving && skillState.leaving.collect, skillState.leaving && skillState.leaving.photos),
+      JSON.stringify(ph[8]) === '[["e2,e1,n2,n1"],[]]' && JSON.stringify(ph[9]) === '["Sunday swim","",true]' && !/Install|generate my Psyche|PsycheAI app/.test(ph[10]) && /^2026-10-02 10:00 \[story\] So proud of PsycheAI, my side project$/m.test(ph[10]) &&
+      /^2026-10-04 10:00 \[story\] \(photo: A bowl of laksa on a hawker table\.\)$/m.test(ph[10]) && ph[11].tried === 2 && ph[11].labelled === 1 && JSON.stringify(ph[5]) === '[120,120,50,50,0]' && JSON.stringify(ph[6]) === '[true,true,false,false]' && ph[7].tried === 10 && ph[7].labelled === 10)(skillState.leaving && skillState.leaving.collect, skillState.leaving && skillState.leaving.photos),
     JSON.stringify(((c) => c && { c0: [/^likes: median/m, /^media of their posts/m, /^highlights they keep/m, /^collections they named, for what they save: Lol \(11\) · Dream home \(24\)$/m, /\(photo: A woman smiling/m, /^photos, as Instagram/m].map(r => r.test(c[0].digest)),
       c0calls: [c[0].calls.some(l => /^saved-collections /.test(l)), c[0].calls.some(l => /^media-understanding/.test(l))],
-      c6: c[6] && [/^2019-03-02 21:11 \[story\] archived story 0-1 at the night market$/m, /archived story 0-0/m, /\[highlight\] stor caption/, /\[post\] post caption/, /^2019-03-03 21:12 \[story\] \(photo: A close-up/m, /^read: /m].map(r => r.test(c[6].digest)),
-      c6calls: c[6] && [c[6].calls.some(l => /^own-stories-archive --account-id ACC1 --max-id 1/.test(l)), c[6].calls.some(l => /^media-understanding .*--media-ids A12/.test(l)), c[6].calls.some(l => /^media-understanding .*--media-ids A02/.test(l))],
+      c6: c[6] && [/^2019-03-02 21:11 \[story\] archived story 0-1 at the night market \(place: [^)]*\) \(photo: /m, /archived story 0-0/m, /\[highlight\] stor caption/, /\[post\] post caption/, /^2019-03-03 21:12 \[story\] \(photo: A close-up/m, /^read: /m].map(r => r.test(c[6].digest)),
+      c6calls: c[6] && [c[6].calls.some(l => /^own-stories-archive --account-id ACC1 --max-id 1/.test(l)), c[6].calls.some(l => /^media-understanding .*--media-ids (?:\S*,)?A12\b/.test(l)), c[6].calls.some(l => /^media-understanding .*--media-ids (?:\S*,)?A02\b/.test(l))],
       c6read: c[6] && (c[6].digest.match(/^read: .*$/m) || [''])[0], c6photos: c[6] && (c[6].digest.match(/^photos, .*$/m) || [''])[0], c0photos: (c[0].digest.match(/^photos, .*$/m) || [''])[0] })(skillState.leaving && skillState.leaving.collect)).slice(0, 2500));
+    // Release 285 (README "Ten photos a call"): ten IDs a call, each result matched by its own ID, core_insight when there's no summary.
+    const tenACall = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `
+import importlib.util, json, sys, datetime
+sys.argv = ['x']
+spec = importlib.util.spec_from_file_location('p', 'skill/bin/psyche.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+calls = []
+def fake(cli, *a):
+    ids = a[-1].split(',')
+    calls.append(len(ids))
+    # The answer's real shape (Jared's account, 8 Dec 2026): media[], media_id on each, core_insight under unified_media.understanding.
+    return {'_meta': {'data': {'fbids': [1]}}, 'model_response_guidance': 'x', 'media': [{'error': None, 'media_id': i, 'narrative_summary': 'A ski slope at dusk' if int(i[1:]) % 2 else None,
+            'unified_media': {'media_id': i, 'author': {'id': 'AUTH', 'bio': 'a bio'}, 'caption': '', 'understanding': {'core_insight': 'A bowl of ramen', 'narrative': ''}}} for i in reversed(ids) if i != 'p7']}
+r = m.read_photos(fake, 'ACC1', [('p%d' % i, datetime.datetime(2025, 1, 1), 'post') for i in range(25)], 120)
+calls2 = []
+m.read_photos(lambda cli, *a: calls2.append(a[-1]) or {}, 'ACC1', [('n1', datetime.datetime(2024, 1, 1), 'post')], 120, (), (), [('s1', datetime.datetime(2025, 1, 1), 'post'), ('s2', datetime.datetime(2025, 1, 1), 'story')])
+print(json.dumps([calls, r['tried'], r['labelled'], r['said'].get('p3'), r['said'].get('p4'), 'p7' in r['said'], m.photo_target(5000), m.photo_target(25000), m.photo_target(40000),
+                  [m.short_words(x) for x in ('Hakuba ❄️ #snow @kai.ng', 'Day 3', '🌸🌸', 'Three days of powder, ramen every night and the best crew I could ask for')], calls2]))
+`]).toString());
+    check('Ten photos a call (release 285): media-understanding is asked ten IDs at a time, each description matched by its own ID whatever the order, core_insight used when there is no summary, a photo left out of the answer undescribed; release 286: a short caption (under 40 characters of words) asked after every one with none, a real caption never; 120 photos under 20,000 characters, 50 under 30,000, none past',
+      JSON.stringify(tenACall) === '[[10,10,5],25,24,"A ski slope at dusk","A bowl of ramen",false,120,50,0,[true,true,false,false],["n1,s1,s2"]]', JSON.stringify(tenACall));
+    // Release 288 (README "Places, people, all their comments").
+    const own288 = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `
+import importlib.util, json, sys, tempfile, os
+sys.argv = ['x']
+spec = importlib.util.spec_from_file_location('p', 'skill/bin/psyche.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+d = tempfile.mkdtemp(); m.DIGEST = d + '/digest.md'; m.SOURCES = d + '/sources'
+open(m.DIGEST, 'w').write('# Psyche digest\\n2025-01-01 10:00 [post] Hakuba (place: Hakuba Valley) (photo: A snowboarder on a slope.)\\n2025-01-02 10:00 [post] (photo: A bowl of ramen.)\\n')
+print(json.dumps([m.evidence_size(), m._no_photo('Hakuba (place: Hakuba Valley) (photo: A snowboarder (in red) on a slope.)'), m.place_name({'name': 'Nozawa Onsen', 'latitude': 36.9}), m.place_name('12 Orchard Road #05-123'), m.place_name('')]))
+`]).toString());
+    check('Places, people, all their comments, who they follow (release 288): the place they tagged goes on its line as "(place: …)" before Instagram\'s description, from the posts list (tagged_location_name), the archive or the image tool\'s answer, with a header of places by year; who is in their own posts is counted from the image tool\'s answers, never named; their comments are fetched on every post found; Instagram\'s description and place never count as their own writing; when own-stories-archive is missing, own-stories is read the same way',
+      ((c) => !!c && !!c[6] && !!c[7] && /^places they tagged \(\d+ posts and stories, 2 places\): Shiga Kogen \d+ \(/m.test(c[6].digest) && /Nozawa Onsen \d+ \(2023 \d\)/.test(c[6].digest) &&
+        /^people tagged in their own posts \(of \d+ photos described\): nobody \d+ · one other \d+$/m.test(c[6].digest) && !/kai\.ng|latitude|36\.7|138\.5/.test(c[6].digest) &&
+        /^2019-03-02 21:11 \[story\] archived story 0-1 at the night market \(place: Shiga Kogen\) \(photo: /m.test(c[6].digest) &&
+        c[7].calls.some(l => /^own-stories --account-id ACC1/.test(l)) && /archived story 1-1 at the night market/.test(c[7].digest) && (c[7].r.notes || []).some(n => /reading own-stories instead/.test(n)) &&
+        !c[6].calls.some(l => /^own-stories /.test(l)) &&
+        // Who they follow: counts only, pages by kind, never a name, handle, bio or a category that reads as a link.
+        /^who they follow \(accounts that may be years old; pages are business and creator accounts\): 10 people, 6 pages · pages by kind: Athlete 4 · Restaurant 2$/m.test(c[0].digest) &&
+        c[0].calls.filter(l => /^following --account-id ACC1/.test(l)).length === 2 && !/friend\.\d|collabs|spam\.example/.test(c[0].digest))(skillState.leaving && skillState.leaving.collect) &&
+      JSON.stringify(own288) === '[[6,89],"Hakuba","Nozawa Onsen","",""]',
+      JSON.stringify([own288, skillState.leaving && skillState.leaving.collect && skillState.leaving.collect[7] && [skillState.leaving.collect[7].r.notes, (skillState.leaving.collect[6].digest.match(/^(places|people) .*$/gm) || [])]]));
     check('the five most liked posts (release 267): each says so on its own line ([most liked 1] to [most liked 5]), stays when posts are thinned, a wordless one carries its description, the quiz never sees the marker, and their descriptions are asked for whatever the photo threshold',
       ((t) => Array.isArray(t) && (t[0].match(/\[most liked \d\]/g) || []).length === 5 && /\[post\] \[most liked 1\] post 19 about/.test(t[0]) &&
         /\[post\] \[most liked 4\] \(photo: A cat asleep on a windowsill\)$/m.test(t[0]) && /\[most liked 5\] post 3 about/.test(t[0]) &&
         /, (\d+) of (\d+) lines$/m.test(t[0]) && Number(t[0].match(/, (\d+) of (\d+) lines$/m)[1]) < Number(t[0].match(/, (\d+) of (\d+) lines$/m)[2]) && !/most liked/.test(t[1]) && /post 19 about/.test(t[1]) &&
-        JSON.stringify(t[2]) === '[2,["m1","m2"]]' && JSON.stringify(t[3]) === '[]' && t[4] === 'see [link] example.com/x and [link] foo.sg ok')(skillState.leaving && skillState.leaving.topliked),
+        JSON.stringify(t[2]) === '[2,["m1,m2","m1","m2"]]' && JSON.stringify(t[3]) === '[]' && t[4] === 'see [link] example.com/x and [link] foo.sg ok')(skillState.leaving && skillState.leaving.topliked),
       JSON.stringify(skillState.leaving && skillState.leaving.topliked && [skillState.leaving.topliked[0].match(/^read: .*$/m), (skillState.leaving.topliked[0].match(/^.*most liked.*$/gm) || []).map(l => l.slice(0, 90)), skillState.leaving.topliked.slice(2)]));
     check('tagged by others (release 267; release 268: every post read counted by year and by how many were tagged, groups included, no names; kept only when they alone are tagged or the caption names them by handle, full or first name, which becomes [you]): collect reads tagged-posts once (never a group that does not name them, never one without a tag list that does not), with the date, likes, the poster\'s words (no call to action) and Instagram\'s own description, never who posted it or anyone else; the section\'s lines never start with a date, and check-digest knows it',
       ((c) => !!c && c[0].calls.filter(l => /^tagged-posts --account-id ACC1/.test(l)).length === 1 &&
@@ -4298,6 +4340,20 @@ print(json.dumps(m.account_choice()['buttons']))
 `]).toString());
       check('The name, handed over (release 207): each account button has its name from the Instagram account list or profile, so the brief\'s full name is never looked for',
         named.length === 2 && named.find(b => b.label === '@jeffnixon').name === 'Jeff Nixon' && named.find(b => b.label === '@other').name === 'Jeff Tan', JSON.stringify(named));
+      // Release 284 (README "An empty account isn't last time"): Seow's first account read nothing, then was offered first as "(last time)".
+      const emptyAcc = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `
+import importlib.util, json, sys
+sys.argv = ['x']
+spec = importlib.util.spec_from_file_location('p', 'skill/bin/psyche.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+m.ig = lambda cli, *a, timeout=120: {'accounts': [{'username': 'seowzy', 'user_fbid': '111', 'connected': True}, {'username': 'zhiyiseow', 'user_fbid': '222'}]} if a[0] == 'accounts' else {}
+out = []
+for read in ({'posts and stories': 0, 'comments': 0, 'threads': 0}, {'posts and stories': 40, 'comments': 0, 'threads': 0}):
+    m.read_first = lambda p, read=read: {'account': m.account_tag('111'), 'read': read}
+    out.append([b['label'] for b in m.account_choice()['buttons']])
+print(json.dumps(out))
+`]).toString());
+      check('An empty account isn\'t last time (release 284): an account whose last read came back with nothing is never marked "(last time)" or recommended and goes last, with the other recommended; one that read something is still last time, first',
+        JSON.stringify(emptyAcc) === '[["@zhiyiseow (Recommended)","@seowzy"],["@seowzy (last time)","@zhiyiseow"]]', JSON.stringify(emptyAcc));
       // Release 208 (README "Every menu tap"): the taps Muse once answered alone come from tap, so they can carry news.
       const taps = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `
 import importlib.util, json, sys, tempfile, os

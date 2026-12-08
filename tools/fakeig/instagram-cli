@@ -17,6 +17,7 @@ elif cmd == 'posts':
     n = 3 if kind.startswith('POST') else 2
     posts = [{'rank': j, 'post_id': '%s%d%d' % (kind[:2], page, j), 'post_created_at': t(page * 10 + j), 'username': 'mei.t', 'post_caption': '%s caption %d-%d about the trail with @kai.ng' % (kind[:4].lower(), page, j),
               'like_count': 10 * (page + 1) + j, 'comment_count': j, 'media_type': 'VIDEO' if j == 1 else 'IMAGE',
+              **({'tagged_location_name': 'Nozawa Onsen'} if kind.startswith('POST') and j == 2 else {}),
               'post_url': 'https://www.instagram.com/stories/highlights/1787843817874887%d/?story_media_id=9000000%d' % (j % 2, j) if kind.startswith('STORY') else 'https://www.instagram.com/p/X%d/' % j} for j in range(n)]
     print(json.dumps({'format': 'social_posts_v1', 'count': n, 'posts': posts, 'next_cursor': str(page + 1), 'has_next_page': page < 2}))
 elif cmd == 'recently-commented-posts':
@@ -33,7 +34,9 @@ elif cmd in ('saved-posts', 'recently-liked-posts'):
                                                        'Adopted! Biscuit went home today after 40 days with us #dogrescue %d' % j),
                                  'author_info': {'username': 'psycheai.io' if s == 'L' and j == 3 else 'someone%d' % j, 'follower_count': 800 if j < 2 else 250000, 'is_verified': j == 4}} for j in range(5)],
                       'has_next_page': page < 1, 'end_cursor': str(page + 1), 'total_count': 86 if s == 'S' else 780}))
-elif cmd == 'own-stories-archive':
+elif cmd in ('own-stories-archive', 'own-stories'):
+    if cmd == 'own-stories-archive' and os.environ.get('FAKE_NO_ARCHIVE'):
+        print("error: unknown command 'own-stories-archive'", file=sys.stderr); sys.exit(2)
     page = int(opt.get('--max-id', '0'))
     if not os.environ.get('FAKE_ARCHIVE'):
         print(json.dumps({'stories': [], 'next_max_id': None})); sys.exit(0)
@@ -52,10 +55,19 @@ elif cmd == 'tagged-posts':
                                 tp(3, 17, 'Merry Christmas from all of us!', 'A family photo carousel.'), tp(4, None, 'No tags listed here'),
                                 tp(5, 17, '[May 29, 2025] Happy birthday MEI! with @mei.t and the whole crew' + ' and then we walked along the river for hours' * 5, 'A birthday cake with candles on a long table.')],
                       'end_cursor': None, 'has_next_page': False, 'error': None}))
+elif cmd == 'following':
+    page = int(opt.get('--after', '0'))
+    cats = [None, 'Athlete', None, 'Restaurant', 'Athlete', None, 'https://spam.example', None]
+    print(json.dumps({'users': [{'id': 'F%d%d' % (page, j), 'username': 'friend.%d.%d' % (page, j), 'full_name': 'Kai Ng', 'biography': 'DM me for collabs', 'category': c, 'profile_url': 'x'}
+                                for j, c in enumerate(cats)], 'page_info': {'has_next_page': page < 1, 'end_cursor': str(page + 1)}}))
 elif cmd == 'saved-collections':
     print(json.dumps({'collections': [{'name': 'All posts', 'count': 86}, {'name': 'Saved', 'count': 86}, {'name': 'Lol', 'count': 11}, {'name': 'Dream home', 'media_count': 24}]}))
 elif cmd == 'media-understanding':
-    print(json.dumps({'results': [{'media_id': opt['--media-ids'], 'description': 'A long description naming everyone in it.', 'narrative_summary': 'A woman smiling on a mountain trail at sunrise.'}]}))
+    # The real shape (checked 8 Dec 2026): media[], one result per ID sent, media_id on each.
+    print(json.dumps({'_meta': {'data': {'fbids': [1]}}, 'model_response_guidance': 'show them', 'media': [{'error': None, 'media_id': i, 'description': 'A long description naming everyone in it.',
+                      'narrative_summary': 'A woman smiling on a mountain trail at sunrise.', 'unified_media': {'media_id': i, 'author': {'id': 'AUTH', 'bio': 'a bio'}, 'understanding': {'core_insight': None},
+                      'location': {'name': 'Shiga Kogen', 'latitude': 36.7, 'longitude': 138.5} if i.endswith('1') else None, 'tagged_users': [{'username': 'kai.ng'}] if i.endswith('0') else [], 'coauthors': []}}
+                      for i in opt['--media-ids'].split(',')]}))
 elif cmd == 'current-interests':
     print(json.dumps({'interests': [{'text': 'Distance running', 'type': 'interested'}, {'text': 'Cooking', 'type': 'interested'}], 'sources': ['INTERESTED', 'INFERRED_INTERESTED'], 'model_response_guidance': 'show them'}))
 else:

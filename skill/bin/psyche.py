@@ -103,7 +103,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 283
+RELEASE = 289
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -2620,22 +2620,29 @@ def account_choice():
     msg = {a['username']: a for a in instagram_accounts(ig(IGM_CLI, 'accounts'), True)}
     if not ig_list:      # release 280: only a business or creator account is a different answer from none at all
         return {'accounts': None, 'problem': 'Only a business or creator Instagram came back.' if every else 'No personal Instagram account came back.'}
-    last = (read_first([LAST_COLLECT]) or {}).get('account')
+    lastc = read_first([LAST_COLLECT]) or {}
+    last = lastc.get('account')
+    # An account whose last read came back with nothing is never "(last time)" or recommended, and goes last
+    # (README "An empty account isn't last time"): Seow's empty first account was offered first, marked last time.
+    empty = last if last and isinstance(lastc.get('read'), dict) and not any(read_receipt(lastc['read'])[0].values()) else None
     buttons = []
     for a in ig_list:
         m = msg.get(a['username'])
-        was = len(ig_list) > 1 and last == account_tag(a['id'])
-        buttons.append(dict(label='@' + a['username'] + (' (last time)' if was else ''), last=was,
+        tag = account_tag(a['id'])
+        was = len(ig_list) > 1 and last == tag and tag != empty
+        buttons.append(dict(label='@' + a['username'] + (' (last time)' if was else ''), last=was, empty=tag == empty,
                             account_id=a['id'], messages_account_id=m['id'] if m and m['id'] != a['id'] else None,
                             messages_connected=bool(m and m['connected']), name=a['name'] or profile_name(a['id'])))
-    buttons.sort(key=lambda b: not b['last'])
+    buttons.sort(key=lambda b: (not b['last'], b['empty']))
     # No account read before and only one with messages connected: that one first, marked (README "The account to
-    # pick, said"): two buttons that looked alike once left someone asking which.
-    withm = [b for b in buttons if b['messages_connected']]
-    if len(buttons) > 1 and not any(b['last'] for b in buttons) and len(withm) == 1:
-        withm[0]['label'] += ' (Recommended)'
-        withm[0]['recommended'] = True
-        buttons.sort(key=lambda b: not b.get('recommended'))
+    # pick, said"): two buttons that looked alike once left someone asking which. After an empty read, the one other.
+    others = [b for b in buttons if not b['empty']]
+    withm = [b for b in others if b['messages_connected']]
+    pick = others[0] if len(others) == 1 else withm[0] if len(withm) == 1 else None
+    if len(buttons) > 1 and not any(b['last'] for b in buttons) and pick:
+        pick['label'] += ' (Recommended)'
+        pick['recommended'] = True
+        buttons.sort(key=lambda b: (not b.get('recommended'), b['empty']))
     return {'question': 'Which account should I read?' if len(buttons) > 1 else None, 'buttons': buttons}
 
 
@@ -3151,6 +3158,28 @@ def what_lands(items, meta):
     if media:
         out.append('media of their posts: ' + ' · '.join('%s %d (%s)' % ({'image': 'photos', 'video': 'videos', 'carousel': 'carousels'}[k], sum(v.values()),
                                                          ', '.join('%d %d' % (y, n) for y, n in sorted(v.items()))) for k, v in sorted(media.items(), key=lambda kv: -sum(kv[1].values()))))
+    # Release 288 (README "Places, people, all their comments"): the places they tagged, most first, by year.
+    places = {}
+    for x in items:
+        pl = place_name(x.get('place'))
+        if pl and x['kind'] in ('post', 'story'):
+            places.setdefault(pl, {}).setdefault(x['t'].year, 0)
+            places[pl][x['t'].year] += 1
+    if places:
+        top_ = sorted(places.items(), key=lambda kv: (-sum(kv[1].values()), kv[0]))[:15]
+        out.append('places they tagged (%d posts and stories, %d places): ' % (sum(sum(v.values()) for v in places.values()), len(places)) +
+                   ' · '.join('%s %d (%s)' % (k, sum(v.values()), ', '.join('%d %d' % (y, n) for y, n in sorted(v.items()))) for k, v in top_))
+    # Release 288 (README "Who they follow, by kind"): people and pages they follow, the pages by kind; never a name.
+    fl = meta.get('following') if isinstance(meta.get('following'), dict) else None
+    if fl and (fl.get('people') or fl.get('pages')):
+        kinds = sorted((fl.get('kinds') or {}).items(), key=lambda kv: (-kv[1], kv[0]))[:20]
+        out.append('who they follow (accounts that may be years old; pages are business and creator accounts): %d people, %d pages' % (fl.get('people') or 0, fl.get('pages') or 0) +
+                   (' · pages by kind: ' + ' · '.join('%s %d' % (k, n) for k, n in kinds) if kinds else ''))
+    # Release 288: who is in their own posts, counted from the answers the image tool gave (never a name).
+    ppl = (meta.get('photos') or {}).get('people') if isinstance(meta.get('photos'), dict) else None
+    if isinstance(ppl, dict) and sum(ppl.values()):
+        out.append('people tagged in their own posts (of %d photos described): ' % sum(ppl.values()) +
+                   ' · '.join('%s %d' % (k, ppl[k]) for k in ('nobody', 'one other', '2 to 9', '10 or more') if ppl.get(k)))
     hls = {}
     for x in items:
         if x['kind'] in ('post', 'story') and re.fullmatch(r'h\d{1,3}', str(x.get('highlight') or '')):
@@ -3224,10 +3253,14 @@ def build_digest(given=None, given_meta=None):
         # Release 260 (README "Instagram's descriptions, kept"): what Instagram's image tool says a picture shows is kept
         # as part of its line, "(photo: …)", names out and never one with a call to action; never their own words.
         said_ = re.sub(r'\s+', ' ', str(x.get('seen') or '')).strip()
+        # Release 288: the place they tagged, before the description, Instagram's words like it (never counted as theirs).
+        place_ = place_name(x.get('place'))
+        if place_:
+            text = (text + ' ' if own else '') + '(place: %s)' % place_
         if said_ and not TASTE_CTA.search(said_) and not re.search(r'psyche\s*ai', said_, re.I):
-            text = (text + ' ' if own else '') + '(photo: %s)' % scrub(said_)
+            text = (text + ' ' if (own or place_) else '') + '(photo: %s)' % scrub(said_)
         # Only tags ("[handle] [handle]") is a story without words: nothing of theirs to read.
-        if not own and not text.startswith('(photo: '):
+        if not own and not text.startswith(('(photo: ', '(place: ')):
             no_words[x['t'].year] = no_words.get(x['t'].year, 0) + 1
             continue
         key = norm_text(text) + stamp(x)[:10]
@@ -3629,7 +3662,7 @@ def archive_stories(page):
     """The stories in one page of their story archive, wherever the answer lists them."""
     out = []
     for v in (page.values() if isinstance(page, dict) else []):
-        if isinstance(v, list) and v and all(isinstance(x, dict) for x in v) and any('unified_media' in x or 'created_at' in x for x in v):
+        if isinstance(v, list) and v and all(isinstance(x, dict) for x in v) and any(k in x for k in ('unified_media', 'created_at', 'taken_at', 'media_id') for x in v):
             out += v
     return out
 
@@ -3673,7 +3706,9 @@ def collections_of(got):
 # characters of their posts, stories and comments; under 20,000, up to 30 photos are labelled; up to 30,000, 15; past
 # that, none (release 267; 10,000 and 20,000 before). Only posts and stories with no words of their own (a caption of only emoji or @tags counts as none),
 # grid posts and reels first, then stories. Release 256: a third are their most liked and commented posts instead.
-PHOTO_SCALE = ((20000, 30), (30000, 15))     # release 267: 10,000 higher throughout
+# Release 285 (README "Ten photos a call"): media-understanding takes ten IDs a call, so the same few calls describe
+# four times as many: 120 under 20,000 characters, 50 under 30,000 (release 267: 30 and 15, one ID a call).
+PHOTO_SCALE = ((20000, 120), (30000, 50))
 
 
 def photo_target(own_chars):
@@ -3762,6 +3797,40 @@ def tagged_line(counts):
     return out
 
 
+def place_name(v):
+    """A tagged place's name, short and scrubbed (release 288): never coordinates, never an address-like line."""
+    if isinstance(v, dict):
+        v = v.get('name') or v.get('location_name') or v.get('title')
+    v = re.sub(r'\s+', ' ', str(v or '')).strip()
+    if not v or len(v) > 60 or re.search(r'\d{3,}', v):      # a street number or postcode reads as an address
+        return ''
+    return scrub(v).replace('(', '').replace(')', '')
+
+
+FOLLOWING_PAGES = 10      # release 288: pages of who they follow at most (about 200 a page)
+
+
+def following_kind(v):
+    """A followed page's category, as a short kind ("Athlete", "Restaurant"), or '' for a person or anything unlike one."""
+    v = re.sub(r'\s+', ' ', str(v or '')).strip()
+    if not v or len(v) > 40 or re.search(r'\d|@|https?:|www\.|\.(com|net|org|io)\b', v, re.I):
+        return ''
+    return v[:1].upper() + v[1:]
+
+
+SHORT_CAPTION = 40      # release 286: fewer characters of words than this is a short caption ("Hakuba", "Day 3")
+
+
+def short_words(text):
+    """A caption with a few words of theirs but little to read (release 286, README "Short captions too"): under
+    SHORT_CAPTION characters once emoji, @tags, hashtags and links are out. Such a post is described after the ones
+    with no words, within the same scale; a caption of real length is their own evidence and never needs one."""
+    if no_words(text):
+        return False
+    t = re.sub(r'@[\w.]+|#\w+|https?://\S+', '', str(text or ''))
+    return len(re.sub(r'\s+', ' ', re.sub(r'[^\w\s.,!?\'-]', '', t)).strip()) < SHORT_CAPTION
+
+
 def no_words(text):
     """A caption with nothing of theirs to read: empty, or only emoji, @tags, hashtags, links and punctuation."""
     t = re.sub(r'@[\w.]+|#\w+|https?://\S+', '', str(text or ''))
@@ -3769,6 +3838,60 @@ def no_words(text):
 
 
 PHOTO_TARGET, PHOTO_BATCH, PHOTO_BATCHES = 30, 10, 6      # the most labelled, a batch run at once, batches at most
+PHOTO_PER_CALL, PHOTO_CALLS = 10, 4      # release 285: IDs in one media-understanding call, calls run at once
+PHOTO_ID_KEYS = ('media_id', 'id', 'media_fbid', 'ig_media_id', 'post_id')
+
+
+def _described(v, out=None):
+    """Every result in a media-understanding answer: (its ID or None, Instagram's description), the summary first,
+    else core_insight (release 285: Muse found core_insight where no summary was stored)."""
+    out = [] if out is None else out
+    if isinstance(v, dict):
+        if 'narrative_summary' in v or 'core_insight' in v or ('media_id' in v and 'unified_media' in v):
+            said = ' '.join(str(x) for x in find_all(v.get('narrative_summary'), 'narrative_summary') + [v.get('narrative_summary')] if isinstance(x, str))
+            if not said.strip():
+                # Release 285: under unified_media.understanding in a real answer (checked on Jared's account, 8 Dec 2026).
+                said = ' '.join(str(x) for x in find_all(v, 'core_insight') if isinstance(x, str))
+            mid = next((str(v[k]) for k in PHOTO_ID_KEYS if isinstance(v.get(k), (str, int)) and str(v[k])), None)
+            um = v.get('unified_media') if isinstance(v.get('unified_media'), dict) else {}
+            # Release 288: the place and how many were tagged with them, from the same answer (counts only, never a name).
+            loc = um.get('location') if isinstance(um.get('location'), dict) else {}
+            n = sum(len(um[k]) for k in ('tagged_users', 'coauthors') if isinstance(um.get(k), list)) if any(isinstance(um.get(k), list) for k in ('tagged_users', 'coauthors')) else None
+            out.append((mid, re.sub(r'\s+', ' ', said).strip(), {'place': str(loc.get('name') or '')[:80], 'people': n}))
+            return out
+        for x in v.values():
+            _described(x, out)
+    elif isinstance(v, list):
+        for x in v:
+            _described(x, out)
+    return out
+
+
+def describe_ids(igc, account, ids, with_extra=False):
+    """{id: description} for up to PHOTO_PER_CALL IDs in one call. When the answer can't be matched to its IDs (results
+    without an ID), or the call fails, each ID is asked alone, as before release 285, so one photo never takes another's words."""
+    try:
+        ans = igc(IG_CLI, 'media-understanding', '--account-id', account, '--media-ids', ','.join(ids))
+    except RuntimeError:
+        ans = None
+    got = _described(ans) if ans is not None else None
+    if len(ids) == 1:
+        if not got:
+            return {}
+        said = ' '.join(t for _, t, _x in got if t).strip()
+        return {ids[0]: said} if not with_extra else {ids[0]: (said, got[0][2])}
+    if got is not None and all(mid in ids for mid, _t, _x in got):
+        out = {}
+        for mid, t, x in got:
+            if with_extra:
+                out[mid] = ((out.get(mid, ('', x))[0] + ' ' + t).strip(), x)
+            elif t:
+                out[mid] = (out.get(mid, '') + ' ' + t).strip()
+        return out
+    out = {}
+    for i in ids:
+        out.update(describe_ids(igc, account, [i], with_extra))
+    return out
 PHOTO_LABELS = (
     ('hiking', r'\bhik\w*|\btrail\w*|\btrek\w*'), ('mountains', r'\bmountain\w*|\bsummit\w*|\bpeak\b|\bvolcano\w*'),
     ('beach', r'\bbeach\w*|\bshore\w*|\bcoast\w*'), ('sea and water sports', r'\bsurf\w*|\bkayak\w*|\bsnorkel\w*|\bdiving\b|\bscuba\b|\bsail\w*|\bswim\w*'),
@@ -3794,51 +3917,60 @@ def photo_labels(text):
     return [lab for lab, rx in PHOTO_LABELS if re.search(rx, t)][:3]
 
 
-def read_photos(igc, account, photos, target=PHOTO_TARGET, engaged=(), must=()):
+def read_photos(igc, account, photos, target=PHOTO_TARGET, engaged=(), must=(), short=()):
     """Labels for their own posts, read in parallel batches until there are enough (release 254). A third of them are
     their most liked and commented grid posts, words or not (release 256); the rest have no words of their own: grid
     posts and reels first, then stories (release 255), and within each a few from every year first, so older years count.
     Release 267: must, their most liked posts with no words of their own, are always read first, whatever the target."""
-    out = {'tried': 0, 'labelled': 0, 'labels': {}, 'said': {}}
+    out = {'tried': 0, 'labelled': 0, 'labels': {}, 'said': {}, 'places': {}, 'people': {}}
     must = [(pid, t) for pid, t in must]
     first = {pid for pid, _ in must}
     if not target:      # past the threshold: only the must-reads
         photos, engaged = [], ()
     top = [(pid, t) for _, pid, t in sorted(engaged, key=lambda e: -e[0])[:target // 3] if pid not in first]
     order = must + top
-    photos = [ph for ph in photos if ph[0] not in first | {pid for pid, _ in top}]
-    for kind in ('post', 'story'):
-        by_year = {}
-        for ph in photos:
-            pid, t = ph[0], ph[1]
-            if (ph[2] if len(ph) > 2 else 'post') == kind:
-                by_year.setdefault(t.year, []).append((pid, t))
-        while any(by_year.values()):
-            for y in sorted(by_year):
-                if by_year[y]:
-                    order.append(by_year[y].pop(0))
-    for b in range(PHOTO_BATCHES):
-        batch = order[b * PHOTO_BATCH:(b + 1) * PHOTO_BATCH]
+    taken = first | {pid for pid, _ in top}
+    # Release 286 (README "Short captions too"): posts with a short caption come after every one with none, spread the same way.
+    for group in (photos, short):
+        group = [ph for ph in group if ph[0] not in taken]
+        for kind in ('post', 'story'):
+            by_year = {}
+            for ph in group:
+                pid, t = ph[0], ph[1]
+                if (ph[2] if len(ph) > 2 else 'post') == kind:
+                    by_year.setdefault(t.year, []).append((pid, t))
+            while any(by_year.values()):
+                for y in sorted(by_year):
+                    if by_year[y]:
+                        order.append(by_year[y].pop(0))
+    # Release 285: ten IDs a call, four calls at once, until enough are described; at most twice the target tried
+    # (and every must-read), as a batch at most PHOTO_BATCHES rounds of single calls once allowed.
+    step = PHOTO_PER_CALL * PHOTO_CALLS
+    most = max(PHOTO_BATCH * PHOTO_BATCHES, 2 * target) + len(must)
+    for b in range(0, min(len(order), most), step):
+        batch = order[b:min(b + step, most)]
         if not batch or (out['labelled'] >= target and not any(pt[0] in first for pt in batch)):
             break
-        with ThreadPoolExecutor(max_workers=PHOTO_BATCH) as pool:
-            def one(pt):
-                # Release 261: a photo the tool won't describe is tried, never the end of the rest (a rate limit still stops it all).
-                try:
-                    return pt, igc(IG_CLI, 'media-understanding', '--account-id', account, '--media-ids', pt[0])
-                except RuntimeError:
-                    return pt, {}
-            got = list(pool.map(one, batch))
-        for (pid, t), ans in got:
-            out['tried'] += 1
-            said_ = re.sub(r'\s+', ' ', ' '.join(str(x) for x in find_all(ans, 'narrative_summary') if isinstance(x, str))).strip()
-            if not said_:
-                continue
-            out['labelled'] += 1
-            out['said'][pid] = said_      # release 260: kept as a line of the digest (README "Instagram's descriptions, kept")
-            for lab in photo_labels(said_):
-                out['labels'].setdefault(lab, {})
-                out['labels'][lab][str(t.year)] = out['labels'][lab].get(str(t.year), 0) + 1
+        groups = [batch[k:k + PHOTO_PER_CALL] for k in range(0, len(batch), PHOTO_PER_CALL)]
+        with ThreadPoolExecutor(max_workers=PHOTO_CALLS) as pool:
+            got = list(pool.map(lambda g: (g, describe_ids(igc, account, [pid for pid, _ in g], True)), groups))
+        for g, said in got:
+            for pid, t in g:
+                out['tried'] += 1
+                said_, extra = said.get(pid) or ('', {})
+                if extra.get('place'):
+                    out['places'][pid] = extra['place']
+                if isinstance(extra.get('people'), int) and said.get(pid) is not None:
+                    n_ = extra['people']
+                    k_ = 'nobody' if n_ == 0 else 'one other' if n_ == 1 else '2 to 9' if n_ < 10 else '10 or more'
+                    out['people'][k_] = out['people'].get(k_, 0) + 1
+                if not said_:
+                    continue
+                out['labelled'] += 1
+                out['said'][pid] = said_      # release 260: kept as a line of the digest (README "Instagram's descriptions, kept")
+                for lab in photo_labels(said_):
+                    out['labels'].setdefault(lab, {})
+                    out['labels'][lab][str(t.year)] = out['labels'][lab].get(str(t.year), 0) + 1
     return out
 
 
@@ -3852,7 +3984,7 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
         return {'ok': False, 'problems': ['--account-id must be their own user_fbid from instagram-cli accounts.']}
     m_account = str(messages_account or account).strip()
     items, notes, stopped = [], [], None
-    hl_ids, no_caption, engaged, described, liked_all = {}, [], [], [], []
+    hl_ids, no_caption, engaged, described, liked_all, short_cap = {}, [], [], [], [], []
     own_handle = ['']
     meta = {'me': me or '', 'messages': bool(with_messages), 'counts': {}, 'interests': [], 'complete': [], 'sources': 'instagram'}
     read = {'posts': 0, 'stories': 0, 'comments': 0, 'threads': 0, 'own messages': 0}
@@ -3910,6 +4042,8 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                                         continue
                                     seen.add(pid)
                                     it_ = {'kind': kind, 'date': t.strftime('%Y-%m-%d %H:%M'), 'text': caption_of(p), 'pid': pid}
+                                    if p.get('tagged_location_name') or isinstance(p.get('location'), dict):      # release 288
+                                        it_['place'] = str(p.get('tagged_location_name') or p['location'].get('name') or '')[:80]
                                     # Release 256 (README "The story archive, and what they kept"): which of the three it is.
                                     it_['src'] = 'post' if kind == 'post' else 'highlight' if post_highlight(p) else 'story'
                                     if highlight_story_id(p):
@@ -3928,6 +4062,8 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                                         it_['highlight'] = hl_ids[hl]
                                     if pid and no_words(caption_of(p)):
                                         no_caption.append((pid, t, kind))
+                                    elif pid and short_words(caption_of(p)):
+                                        short_cap.append((pid, t, kind))
                                     if pid and kind == 'post' and lk is not None:
                                         engaged.append((lk + (cm or 0), pid, t))
                                     if kind == 'post' and lk is not None:      # release 267: for the five most liked
@@ -3947,40 +4083,55 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                 # comments, saves and collections, since its pages can only come one after another; and a story without words
                 # that Instagram already describes (understanding.core_insight) is labelled from that, with no call.
                 def archive():
+                    # Release 288 (README "Places, people, all their comments"): own-stories-archive was missing from Muse's command
+                    # list on 8 Dec 2026, beside a new own-stories; when the archive can't be read at all, own-stories is read the same way.
                     try:
-                        for page in pages(lambda after: igc(IG_CLI, 'own-stories-archive', '--account-id', account, *(('--max-id', after) if after else ())),
-                                          lambda p: p.get('next_max_id') or None, limit=80):
-                            for st in archive_stories(page):
-                                um = st.get('unified_media') if isinstance(st.get('unified_media'), dict) else {}
-                                sid = str(st.get('id') or um.get('media_id') or '')
-                                if sid and (sid in seen or str(um.get('media_id') or '') in seen):
-                                    continue
-                                t = local_time(st.get('source_record_created_at') if isinstance(st.get('source_record_created_at'), dict) else None,
-                                               st.get('created_at') or um.get('created_at'))
-                                if not t:
-                                    continue
-                                if sid:
-                                    seen.add(sid)
-                                words = caption_of(um) or caption_of(st)
-                                it_ = {'kind': 'story', 'date': t.strftime('%Y-%m-%d %H:%M'), 'text': words, 'src': 'story', 'archive': True, 'pid': sid}
-                                md = post_media(um) or post_media((st.get('media') or [{}])[0] if isinstance(st.get('media'), list) and st.get('media') else {})
-                                if md:
-                                    it_['media'] = md
-                                if no_words(words):
-                                    seen_by_ig = re.sub(r'\s+', ' ', ' '.join(str(x) for x in find_all(um.get('understanding'), 'core_insight') if isinstance(x, str))).strip()
-                                    if seen_by_ig:
-                                        described.append((t, seen_by_ig))
-                                        it_['seen'] = seen_by_ig      # release 260: Instagram's own description, kept as the line
-                                    elif sid:
-                                        no_caption.append((sid, t, 'story'))
-                                items.append(it_)
-                                read['stories'] += 1
+                        before = read['stories']
+                        try:
+                            archive_pages('own-stories-archive')
+                        except RuntimeError as err:
+                            if read['stories'] > before:
+                                raise
+                            note('story archive', '%s; reading own-stories instead' % err)
+                            archive_pages('own-stories')
                     except RuntimeError as err:
                         note('story archive', err)
                     except RateLimited:
                         halt.set()
                     except Exception as err:       # release 261: never a silent end to the archive
                         note('story archive', 'stopped: ' + type(err).__name__)
+
+                def archive_pages(cmd):
+                        for page in pages(lambda after: igc(IG_CLI, cmd, '--account-id', account, *(('--max-id', after) if after else ())),
+                                          lambda p: p.get('next_max_id') or p.get('next_cursor') or p.get('end_cursor') or None, limit=80):
+                            for st in archive_stories(page):
+                                um = st.get('unified_media') if isinstance(st.get('unified_media'), dict) else st      # own-stories may list them flat
+                                sid = str(st.get('id') or um.get('media_id') or '')
+                                if sid and (sid in seen or str(um.get('media_id') or '') in seen):
+                                    continue
+                                t = local_time(st.get('source_record_created_at') if isinstance(st.get('source_record_created_at'), dict) else None,
+                                               st.get('created_at') or um.get('created_at') or st.get('taken_at'))
+                                if not t:
+                                    continue
+                                if sid:
+                                    seen.add(sid)
+                                words = caption_of(um) or caption_of(st)
+                                it_ = {'kind': 'story', 'date': t.strftime('%Y-%m-%d %H:%M'), 'text': words, 'src': 'story', 'archive': True, 'pid': sid}
+                                loc_ = um.get('location') if isinstance(um.get('location'), dict) else None
+                                if loc_ and loc_.get('name') or st.get('tagged_location_name'):      # release 288
+                                    it_['place'] = str((loc_ or {}).get('name') or st.get('tagged_location_name') or '')[:80]
+                                md = post_media(um) or post_media((st.get('media') or [{}])[0] if isinstance(st.get('media'), list) and st.get('media') else {})
+                                if md:
+                                    it_['media'] = md
+                                if no_words(words) or short_words(words):      # release 286: a short caption too
+                                    seen_by_ig = re.sub(r'\s+', ' ', ' '.join(str(x) for x in find_all(um.get('understanding'), 'core_insight') if isinstance(x, str))).strip()
+                                    if seen_by_ig:
+                                        described.append((t, seen_by_ig))
+                                        it_['seen'] = seen_by_ig      # release 260: Instagram's own description, kept as the line
+                                    elif sid:
+                                        (no_caption if no_words(words) else short_cap).append((sid, t, 'story'))
+                                items.append(it_)
+                                read['stories'] += 1
 
                 arch = threading.Thread(target=archive)
                 arch.start()
@@ -3994,7 +4145,7 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                             pid = str(p.get('post_id') or p.get('media_id') or p.get('id') or '')
                             if pid and pid not in commented:
                                 commented.append(pid)
-                    for i in range(0, min(len(commented), 100), 10):
+                    for i in range(0, len(commented), 10):      # release 288: every post found (was the first 100)
                         got = igc(IG_CLI, 'fetch-post-comments', '--account-id', account, '--post-ids', ','.join(commented[i:i + 10]), '--author-ids', account)
                         for group in got.get('post_groups') or []:
                             for c in group.get('comments') or []:
@@ -4064,22 +4215,45 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                     meta['collections'] = collections_of(igc(IG_CLI, 'saved-collections', '--account-id', account))
                 except RuntimeError as err:
                     note('collections', err)
+                # Who they follow (release 288, README "Who they follow, by kind"): counts only. An account with a category is a
+                # business or creator page; one without is a person, never looked at further. No name, handle or bio is kept.
+                try:
+                    fl = {'people': 0, 'pages': 0, 'kinds': {}}
+                    for page in pages(lambda after: igc(IG_CLI, 'following', '--account-id', account, *(('--after', after) if after else ())),
+                                      lambda p: ((p.get('page_info') or {}).get('end_cursor') or p.get('end_cursor') or p.get('next_cursor'))
+                                      if ((p.get('page_info') or {}).get('has_next_page') or p.get('has_next_page')) else None, limit=FOLLOWING_PAGES):
+                        for u in (page.get('users') or page.get('following') or page.get('accounts') or page.get('items') or []) if isinstance(page, dict) else []:
+                            if not isinstance(u, dict):
+                                continue
+                            kind = following_kind(u.get('category'))
+                            if kind:
+                                fl['pages'] += 1
+                                fl['kinds'][kind] = fl['kinds'].get(kind, 0) + 1
+                            else:
+                                fl['people'] += 1
+                    if fl['people'] or fl['pages']:
+                        meta['following'] = fl
+                except RuntimeError as err:
+                    note('following', err)
                 arch.join()
                 # Photos on a sliding scale (release 255): more where their own words are fewer.
                 want = photo_target(sum(len(str(x.get('text') or '')) for x in items if x['kind'] in ('post', 'story', 'comment') and not no_words(x.get('text'))))
                 # Release 267 (README "The five most liked, marked"): their most liked posts with no words of their own are
                 # always described, whatever their own words come to, so each one's line says what it shows.
                 must = [(pid, t_) for _, pid, t_, wordless in top_liked(liked_all) if wordless]
-                if (no_caption or engaged or described) and want or must:
+                if (no_caption or short_cap or engaged or described) and want or must:
                     try:
-                        meta['photos'] = read_photos(igc, account, no_caption if want else [], want, engaged if want else (), must)
+                        meta['photos'] = read_photos(igc, account, no_caption if want else [], want, engaged if want else (), must, short_cap if want else ())
                     except RuntimeError as err:
                         note('photos', err)
                     # Release 260: each description read is kept with its post or story, as its line.
                     said_by = (meta.get('photos') or {}).pop('said', None) or {}
+                    placed_by = (meta.get('photos') or {}).pop('places', None) or {}
                     for x in items:
                         if x.get('pid') in said_by:
                             x['seen'] = said_by[x['pid']]
+                        if x.get('pid') in placed_by and not x.get('place'):      # release 288
+                            x['place'] = placed_by[x['pid']]
                     # Free labels (release 257): stories Instagram already described, on top of the photos read above.
                     ph_ = meta.setdefault('photos', {'tried': 0, 'labelled': 0, 'labels': {}})
                     ph_['described'] = 0
@@ -7830,7 +8004,10 @@ def evidence_size():
                 continue
             m = OWN_LINE.match(line.strip())
             if m:
-                own += len(m.group(2).strip())
+                # Release 288 (README "Places, people, all their comments"): Instagram's description and place on a line are
+                # evidence, never their own writing, so a thin read with many photos described is still said to be thin.
+                mine = _no_photo(m.group(2))
+                own += len(mine)
                 total += len(m.group(2).strip())
     return own, total
 
@@ -7860,7 +8037,7 @@ def own_chars(path):
             for line in f.read().splitlines():
                 m = None if line.startswith('>') else OWN_LINE.match(line.strip())
                 if m:
-                    own += len(m.group(2).strip())
+                    own += len(_no_photo(m.group(2)))
     except OSError:
         pass
     return own
@@ -8568,9 +8745,10 @@ def _digest_header(prefix):
 
 
 def _no_photo(text):
-    """A digest line's words without Instagram's description of its picture (release 260): never their words, so never
-    a caption, a quote or a topic in the quiz."""
-    return re.sub(r'\s*\(photo: .*\)\s*$', '', str(text or '')).strip()
+    """A digest line's words without Instagram's description of its picture (release 260) or its tagged place (release
+    288): never their words, so never a caption, a quote or a topic in the quiz, and never counted as their writing."""
+    t = re.sub(r'\s*\(photo: .*\)\s*$', '', str(text or ''))
+    return re.sub(r'\s*\(place: [^()]*\)\s*$', '', t).strip()
 
 
 def _quiz_kept():
