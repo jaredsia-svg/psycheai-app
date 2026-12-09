@@ -7303,7 +7303,7 @@ print(json.dumps(out))`, dirF], { timeout: 30000 }).toString());
     check('Psyche Party says what is private: the lobby has "🔒 Only this party can read your questions", opening "How it\'s private" (locked on the phone, the key in the link never sent to PsycheAI, no Instagram posts or messages, deleted about 12 hours after it starts, matching KEEP_MS)',
       /'🔒 Only this party can read your questions'\);lk\.onclick=privPop;/.test(js) && /'🔒 How it\\'s private'/.test(js) &&
         /locked on your phone before they\\'re sent/.test(js) && /never sent to PsycheAI/.test(js) && /never sees your Instagram posts or messages/.test(js) &&
-        /deleted about 12 hours after it starts/.test(js) && /const KEEP_MS = 12 \* 3600 \* 1000;/.test(require('node:fs').readFileSync('lib/party.js', 'utf8')),
+        /deleted about 12 hours after it starts/.test(js) && /sk=\/\\\/\\\/\(app\\\.\)\?psycheai\\\.io\$\/\.test\(o\)\?'https:\/\/psycheai\.io\/skill'/.test(js) && /const KEEP_MS = 12 \* 3600 \* 1000;/.test(require('node:fs').readFileSync('lib/party.js', 'utf8')),
       'privPop');
   }
   {
