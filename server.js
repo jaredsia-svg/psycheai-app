@@ -482,7 +482,7 @@ async function route(req, res) {
     // Psyche Party (lib/party.js, lib/partypage.js): the page, the party by id, and a player's move.
     if (/^\/party\/?$/.test(url.pathname) && (req.method === 'GET' || req.method === 'HEAD')) return send(res, 200, require('./lib/partypage').page(), 'text/html', { 'X-Robots-Tag': 'noindex' });
     const partyData = /^\/party\/data\/([0-9a-f]{64})$/.exec(url.pathname);
-    if (partyData && req.method === 'GET') { const pq = url.searchParams.get('p'); const out = require('./lib/party').data(partyData[1], Date.now(), /^p\d{1,2}$/.test(pq || '') ? pq : null); return send(res, out.error ? 404 : 200, out, 'application/json', { 'X-Robots-Tag': 'noindex', 'Cache-Control': 'no-store' }); }
+    if (partyData && req.method === 'GET') { const pq = url.searchParams.get('p'); const out = require('./lib/party').data(partyData[1], Date.now(), /^p\d{1,4}$/.test(pq || '') ? pq : null); return send(res, out.error ? 404 : 200, out, 'application/json', { 'X-Robots-Tag': 'noindex', 'Cache-Control': 'no-store' }); }
     const partyAct = /^\/party\/act\/([0-9a-f]{64})$/.exec(url.pathname);
     if (partyAct && req.method === 'POST') {
       let body = {};

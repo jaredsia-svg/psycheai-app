@@ -57,6 +57,7 @@ What it does, in full:
   python3 bin/psyche.py quiz                   "Pop quiz my friends about me": work/quiz-task.json, from their
                                        report and their posts and stories, to write the quiz from
   python3 bin/psyche.py party-quiz             after a party read's collect: the task files for their party questions
+  python3 bin/psyche.py party-friends "<handles>"  the host's friends to write questions about (then party-friends-plan, party-friends-save @<file>)
   python3 bin/psyche.py quiz-revelations @work/revelations.json  the findings the quiz asks about, each
                                        with the posts that prove it, checked before any question
   python3 bin/psyche.py quiz-save @work/quiz.json  the quiz written, checked and kept here; its widget
@@ -104,7 +105,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 293
+RELEASE = 294
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -7529,7 +7530,7 @@ TAP_ROUTES = {
     'My Syncs': 'get_syncs', 'Show my Syncs': 'get_syncs',
     "I've shared it. Show our results": 'sync-ready', 'Show our results': 'sync-ready', 'My friend has synced': 'sync-ready',
     'Psyche Together with my partner': 'together-intro',
-    'Start a Psyche Party': 'party',
+    'Start a Psyche Party': 'party', 'Add questions about friends': 'party-friends',
     'Pop quiz my friends about me': 'quiz', 'Quiz my friends about me': 'quiz', 'Make a quiz for my friends': 'quiz', 'Make a new quiz': 'quiz', 'Generate fresh pop quiz': 'quiz', 'Show my friends\' scores for my pop quiz': 'quiz-results', 'Write different questions': 'quiz', 'Show my quiz results': 'quiz-results',
 }
 # The buttons the guide answers, each because Muse itself does the next step: the first-run choices (first-run's result
@@ -7677,6 +7678,8 @@ def route_tap(label):
         return dict(quiz_task(), via='quiz')
     if cmd == 'party':
         return dict(party_start(), via='party')
+    if cmd == 'party-friends':
+        return dict(party_friends_ask(), via='party-friends')
     if cmd == 'quiz-results':
         return dict(quiz_results(), via='quiz-results')
     if cmd == 'together-intro':
@@ -7814,7 +7817,7 @@ LABELS = frozenset([
     'Sunday evening', 'Monday morning', 'Not yet', 'Change it', 'Stop check-ins', 'Try again', 'Save to PsycheAI',
     'Explain why you said this', 'Correct something', 'More', 'Show our Psyche Together', 'Back to the menu', 'Ask something else', 'Install Psyche Together', 'Install and start Psyche Together', 'Install Psyche Together from https://app.psycheai.io/together and start it', TOGETHER_INSTALL, 'Fresh Psyche', 'Psyche Together with my partner', 'Continue Psyche Together', 'Add WhatsApp as data source', 'My data and privacy', OTHER_ACCOUNT,
     'Delete everything', 'Yes, delete everything', 'Cancel', 'Make it anyway', "I've connected another account", "I've connected Instagram", 'Instagram messages', 'Add WhatsApp or Facebook and generate a Fresh Psyche', 'Privacy policy', 'Include my messages (Recommended)', 'Posts only', 'Make my Psyche (with messages)', 'Make my Psyche (posts only)',
-    'Pop quiz my friends about me', 'Quiz my friends about me', 'Make a quiz for my friends', 'Make a new quiz', 'Show my quiz results', 'Generate fresh pop quiz', 'Show my friends\' scores for my pop quiz', 'Make my quiz', 'Write different questions', 'Start a Psyche Party'])
+    'Pop quiz my friends about me', 'Quiz my friends about me', 'Make a quiz for my friends', 'Make a new quiz', 'Show my quiz results', 'Generate fresh pop quiz', 'Show my friends\' scores for my pop quiz', 'Make my quiz', 'Write different questions', 'Start a Psyche Party', 'Add questions about friends'])
 LABEL_FORMS = [re.compile(r'^My Syncs \(\d{1,3} new\)$'), re.compile(r'^Show my Sync with [^\n@/:]{1,40}$'), re.compile(r'^Pick [^\n@/:]{1,30}$'),
               re.compile(r'^Let [^\n@/:]{1,30} know$'), re.compile(r'^Sync with [^\n@/:]{1,30}$'),
               re.compile(r'^Make my quiz for [^\n@/:]{1,30}$'), re.compile(r"^See what I missed on [^\n@/:]{1,30}'s quiz$"),
@@ -8476,6 +8479,15 @@ def main(argv):
     if argv[0] == 'party-quiz':
         print(json.dumps(party_quiz(), ensure_ascii=False, indent=1))
         return
+    if argv[0] == 'party-friends' and len(argv) >= 2:
+        print(json.dumps(party_friends(' '.join(argv[1:])), ensure_ascii=False, indent=1))
+        return
+    if argv[0] == 'party-friends-plan':
+        print(json.dumps(party_friends_plan(), ensure_ascii=False, indent=1))
+        return
+    if argv[0] == 'party-friends-save' and len(argv) >= 2:
+        print(json.dumps(party_friends_save(argv[1]), ensure_ascii=False, indent=1))
+        return
     if argv[0] == 'quiz-revelations' and len(argv) >= 2:
         print(json.dumps(quiz_revelations(argv[1]), ensure_ascii=False, indent=1))
         return
@@ -8623,7 +8635,7 @@ def main(argv):
             shutil.rmtree(d, ignore_errors=True)
         if everything:
             # Without its keys, what PsycheAI keeps locked for them can't be opened by anyone.
-            for f in (REPORT, REPORT_KEPT, KEYS, KEYS_KEPT, COACH, COACH_KEPT, CORRECTIONS, CORRECTIONS_KEPT, TAG_KEPT, SYNC_STORE, SYNC_STORE_KEPT, SYNC_PENDING, NEWS, FIRST_RUN_KEPT, QUIZ_KEPT, QUIZ_KEPT_SPARE, QUIZ_DRAFT, QUIZ_REVS, QUIZ_LOG, QUIZ_PENDING, PARTY_PENDING, PARTY_KEPT, PARTY_READ):     # NEWS: which Syncs news has said (release 198)
+            for f in (REPORT, REPORT_KEPT, KEYS, KEYS_KEPT, COACH, COACH_KEPT, CORRECTIONS, CORRECTIONS_KEPT, TAG_KEPT, SYNC_STORE, SYNC_STORE_KEPT, SYNC_PENDING, NEWS, FIRST_RUN_KEPT, QUIZ_KEPT, QUIZ_KEPT_SPARE, QUIZ_DRAFT, QUIZ_REVS, QUIZ_LOG, QUIZ_PENDING, PARTY_PENDING, PARTY_KEPT, PARTY_READ, PARTY_FRIENDS):     # NEWS: which Syncs news has said (release 198)
                 if os.path.exists(f):
                     os.remove(f)
         print(json.dumps({'ok': True, 'deleted': ['work/', 'sources/', 'notes/'] + (['digest/', 'report.json', 'keys', 'check-ins', 'corrections'] if everything else [])}))
@@ -11719,7 +11731,7 @@ def quiz_publish(raw):
 # character are locked under the party's code (in the links after the #, which browsers never send) and kept on the
 # server with the game's turns; the game is played on the party page, on each phone. The quiz link is never shown.
 # The invite, or (from the party page, release 281) the invite with the place a guest already has: .<pid>.<claim>.
-PARTY_E2E = re.compile(r'/sync/?#party\.([A-Za-z0-9_-]{22})(?:\.(p\d{1,2})\.([A-Za-z0-9_-]{22}))?(?![A-Za-z0-9_-]|\.[A-Za-z0-9_-])')
+PARTY_E2E = re.compile(r'/sync/?#party\.([A-Za-z0-9_-]{22})(?:\.(p\d{1,4})\.([A-Za-z0-9_-]{22}))?(?![A-Za-z0-9_-]|\.[A-Za-z0-9_-])')
 PARTY_PENDING = os.path.join(KEEP, 'party-pending.json')
 PARTY_KEPT = os.path.join(KEEP, 'party.json')
 PARTY_START = 'Start a Psyche Party'
@@ -11727,6 +11739,7 @@ PARTY_HOURS = 12
 PARTY_MIN_Q, PARTY_MAX_Q = 3, 15
 PARTY_SHARES = ('Shared with this party\'s players only: your quiz questions, first name and character, locked so PsycheAI can\'t read them.')
 PARTY_QUIZ_SAY = 'Getting your Psyche Party questions ready: a few minutes.'
+PARTY_FRIENDS_OFFER = 'Before you start: add questions about the friends who are coming.'
 
 
 PARTY_READ = os.path.join(KEEP, 'party-read.json')
@@ -11825,7 +11838,7 @@ def party_result(kept):
         # stopped by Muse's safety check (releases 212 and 213), and SKILL.md's install read has no room for a rule.
         return {'party': {'play': play, 'host': True},
                 'say': 'Your Psyche Party is open 🎉 [Open Psyche Party](%s). Invite friends from its lobby.' % play,
-                'nextStep': _step(PARTY_SHARES, ['Back to the menu'])}
+                'nextStep': _step(PARTY_SHARES + '\n\n' + PARTY_FRIENDS_OFFER, [PARTY_FRIENDS_ADD, 'Back to the menu'])}
     host = kept.get('host') or 'your friend'
     after_ = _step(PARTY_SHARES + '\n\n' + PARTY_AFTER[0], PARTY_AFTER[1]) if party_read() else _step(PARTY_SHARES, ['Back to the menu'])
     if kept.get('claimed'):
@@ -11872,6 +11885,389 @@ def party_start():
     write_private([PARTY_KEPT], kept)
     write_private([PARTY_PENDING], dict(kept, role='host'))
     return party_go()
+
+
+# Questions about friends (release 294, README "Questions about friends", asked by Jared): the host of a party started in
+# Muse types the Instagram handles of up to eight friends coming; their Muse reads each one's posts and writes two
+# questions: one of their captions among three they never wrote (the pop quiz's caption rules), or with no caption that
+# fits, the end of a longer one to finish; and the year of their first post. Locked with the party's code like every
+# box; each friend picks their handle on the party page and keeps or removes them. Kept here only for the party.
+PARTY_FRIENDS = os.path.join(KEEP, 'party-friends.json')
+PARTY_FRIENDS_ADD = 'Add questions about friends'
+PARTY_FRIENDS_MOST, PARTY_FRIEND_QS = 8, 2
+FRIENDS_TASK = os.path.join(WORK, 'friends-task.json')
+FRIENDS_POSTS = os.path.join(WORK, 'friends-posts.json')
+FRIENDS_PLAN = os.path.join(WORK, 'friends-plan.json')
+FRIEND_HANDLE = re.compile(r'@?([A-Za-z0-9._]{1,30})')
+FRIEND_FINISH_MAX = 160      # a longer caption, for its end to finish
+FRIEND_END_MAX = 40          # the words to finish it with
+FRIENDS_ASK_SAY = 'Who\'s coming? Type up to %d Instagram handles, like @mia.tan @kai.lim.\n\n2 questions about each. You play too, so you won\'t see them.'
+
+
+def party_friends_kept():
+    got = read_first([PARTY_FRIENDS]) or {}
+    kept = read_first([PARTY_KEPT]) or {}
+    return got if got.get('code') and got.get('code') == kept.get('code') and isinstance(got.get('friends'), list) else {'code': kept.get('code'), 'friends': []}
+
+
+def party_friends_host():
+    """The host's live party in Muse, or an error: friends' questions are only for a party they started here."""
+    live = party_kept_live()
+    if not live or live.get('role') != 'host':
+        return None, {'error': 'Questions about friends are for a Psyche Party you start here. Tap Start a Psyche Party first.', 'buttons': [PARTY_START, 'Back to the menu'], 'asButtons': True}
+    return live, None
+
+
+def party_friends_ask():
+    """The tap "Add questions about friends": which handles."""
+    live, err = party_friends_host()
+    if err:
+        return err
+    left = PARTY_FRIENDS_MOST - len(party_friends_kept()['friends'])
+    if left <= 0:
+        return _step('Your party already has questions about %d friends, the most it takes.' % PARTY_FRIENDS_MOST, ['Back to the menu'])
+    return {'say': FRIENDS_ASK_SAY % left, 'askHandles': True, 'buttons': ['Back to the menu'], 'asButtons': True}
+
+
+def party_friends(raw):
+    """python3 bin/psyche.py party-friends "<handles>": the task file for reading those friends (README "Questions about
+    friends"). Only the handles the host typed, up to eight in all."""
+    live, err = party_friends_host()
+    if err:
+        return err
+    have = {f['h'] for f in party_friends_kept()['friends']}
+    hs = []
+    for m in FRIEND_HANDLE.finditer(str(raw or '')):
+        h = m.group(1).strip('.').lower()
+        if h and h not in hs and h not in have:
+            hs.append(h)
+    left = PARTY_FRIENDS_MOST - len(have)
+    if not hs:
+        return {'error': 'No new Instagram handles there. Type them like @mia.tan @kai.lim.'}
+    over = hs[left:]
+    hs = hs[:left]
+    os.makedirs(WORK, exist_ok=True)
+    for f in (FRIENDS_POSTS, FRIENDS_PLAN):
+        try:
+            os.remove(f)
+        except OSError:
+            pass
+    task = {'handles': hs,
+            'read': ('With instagram-cli, as the host\'s account, read each handle\'s profile (their full name) and their own posts '
+                     '(posts and reels): the date and caption of the latest 60, then keep paging to their oldest post for its date. '
+                     'Nothing else: no messages, comments, tags or other people\'s posts.'),
+            'write': ('work/friends-posts.json: [{"handle": "...", "name": "<full name>", "posts": [{"date": "YYYY-MM-DD", "caption": "...", "place": "..."}], '
+                      '"oldest": "YYYY-MM-DD", "allRead": true}] (allRead false when the paging stopped before their oldest post; "place": the post\'s tagged location name, when it has one). '
+                      'A handle the tool can\'t read: {"handle": "...", "error": "<why>"}.'),
+            'then': 'python3 bin/psyche.py party-friends-plan'}
+    write_private([FRIENDS_TASK], task)
+    out = {'task': 'work/friends-task.json', 'handles': ['@' + h for h in hs],
+           'say': 'Writing questions about %s for your Psyche Party: a few minutes.' % _and(['@' + h for h in hs])}
+    if over:
+        out['over'] = 'Up to %d friends: left out %s.' % (PARTY_FRIENDS_MOST, _and(['@' + h for h in over]))
+    return out
+
+
+def _friend_caps(posts):
+    """Their captions as the pop quiz takes them (QUIZ_CAPTION_MIN to QUIZ_CAPTION_MAX characters, five words or more,
+    no one else's name, handle, link, quote marks or call to action, and nothing a quiz never asks about), newest first;
+    and longer ones (to FRIEND_FINISH_MAX) for a caption to finish."""
+    caps, longer = [], []
+    for p in posts:
+        if not isinstance(p, dict):
+            continue
+        t = re.sub(r'\s+', ' ', _no_photo(str(p.get('caption') or ''))).strip()
+        d = str(p.get('date') or '')[:10]
+        if not re.match(r'^\d{4}-\d{2}-\d{2}$', d) or not t or TASTE_CTA.search(t):
+            continue
+        if QUIZ_IDENT.search(t) or QUIZ_PLACEHOLDER.search(scrub(t)) or not _quiz_text_ok(t, FRIEND_FINISH_MAX) or len(t.split()) < 5:
+            continue
+        (caps if QUIZ_CAPTION_MIN <= len(t) <= QUIZ_CAPTION_MAX else longer if QUIZ_CAPTION_MAX < len(t) else []).append({'post': d, 'quote': t})
+    by_new = lambda xs: sorted(xs, key=lambda c: c['post'], reverse=True)
+    return by_new(caps), by_new(longer)
+
+
+def _friend_first(full, handle):
+    nm = re.sub(r'\s+', ' ', _letters(str(full or ''))).strip().split(' ')[0][:20]
+    return nm if len(nm) >= 2 else '@' + handle
+
+
+FRIEND_MONTH_YEARS = 4      # a month question asks about a post from the last four years
+FRIEND_MONTH_HOW = ('right: what they did there, as "<activity> in <place>", 3 to 7 words: the activity from caption, the place as given. '
+                    'wrong: three more in the same shape that look just as real: an everyday activity people like them post, each in one of decoys, '
+                    'none of them anything they posted that month. All four about as long.')
+
+
+def _friend_place(p):
+    """A post's place: its tagged location (a place name only: never with three digits in a row, which reads as an
+    address), else a place of QUIZ_REGIONS its caption names."""
+    pl = re.sub(r'\s+', ' ', str(p.get('place') or '')).strip()
+    if pl and len(pl) <= 40 and not re.search(r'\d{3}', pl) and not QUIZ_IDENT.search(pl) and scrub(pl) == pl:
+        return pl
+    named = quiz_place_named(p.get('caption'))
+    return named[0] if named else None
+
+
+def _friend_qs_wanted(f):
+    """How many questions a friend's plan gives, the month first, then the caption, then the year (two at most)."""
+    return min(PARTY_FRIEND_QS, int(bool(f.get('month'))) + int(bool(f.get('caption') or f.get('finish'))) + int(bool(f.get('firstYear'))))
+
+
+def _friend_month(posts, now):
+    """Release 294 (asked by Jared: "what did Jared post about in August 2024? … add in a location and an activity"): one
+    post of theirs with a place and a caption, in a month they posted once or twice, never at their home (the place most of
+    their posts name), from the last few years, newest first."""
+    dated = [p for p in posts if isinstance(p, dict) and re.match(r'^\d{4}-\d{2}-\d{2}$', str(p.get('date') or '')[:10])]
+    per = {}
+    for p in dated:
+        per[str(p['date'])[:7]] = per.get(str(p['date'])[:7], 0) + 1
+    places = {}
+    for p in dated:
+        pl = _friend_place(p)
+        if pl:
+            places[pl.lower()] = places.get(pl.lower(), 0) + 1
+    home = max(places, key=places.get) if places and max(places.values()) >= 3 else None
+    for p in sorted(dated, key=lambda x: str(x['date']), reverse=True):
+        d, t = str(p['date'])[:10], re.sub(r'\s+', ' ', _no_photo(str(p.get('caption') or ''))).strip()
+        pl = _friend_place(p)
+        if not pl or (home and pl.lower() == home) or int(d[:4]) < now - FRIEND_MONTH_YEARS or per[d[:7]] > 2:
+            continue
+        if not t or len(t.split()) < 3 or TASTE_CTA.search(t) or QUIZ_IDENT.search(t) or QUIZ_PLACEHOLDER.search(scrub(t)) or not _quiz_text_ok(t, FRIEND_FINISH_MAX):
+            continue
+        if not (_quiz_key(t) - _quiz_key(pl)):
+            continue      # nothing in the caption says what they did
+        texts = [str(x.get('caption') or '') + ' ' + str(x.get('place') or '') for x in dated]
+        near_ = quiz_place_named(pl) or quiz_place_named(t)      # decoys from the same part of the world, only when it's known
+        out = {'post': d, 'month': time.strftime('%B %Y', time.strptime(d, '%Y-%m-%d')), 'caption': t, 'place': pl, 'how': FRIEND_MONTH_HOW}
+        if near_:
+            out['decoys'] = quiz_decoys('', texts, {}, 6, near=near_[0])
+        else:
+            out['how'] = FRIEND_MONTH_HOW.replace('each in one of decoys', 'each in another real place in the same part of the world as %s' % pl)
+        return out
+    return None
+
+
+def _friend_month_probs(f, mo, got):
+    """The month question's checks: the answer is what the caption says they did, at the post's place; the others in the
+    same shape, at other places, nothing they posted that month; nothing marks the answer out."""
+    label = '@%s, month' % f['handle']
+    m = f['month']
+    right, wrong = mo.get('right'), mo.get('wrong')
+    if not isinstance(right, str) or not isinstance(wrong, list) or len(wrong) != 3 or not all(isinstance(w, str) for w in wrong):
+        return ['%s: month is {"right": "<activity> in <place>", "wrong": three more}' % label]
+    shape = re.compile(r'^\S.{2,} (?:in|at|on) \S.*$')
+    cw = lambda t: {w_ for w_ in re.findall(r"[a-z0-9']+", t.lower()) if w_ not in QUIZ_STOP}
+    pw = cw(m['place'])
+    probs = []
+    r = re.sub(r'\s+', ' ', right).strip()
+    if not shape.match(r) or len(r) > 60 or len(r.split()) > 9:
+        probs.append('%s: right ("%s") is "<activity> in <place>", 60 characters at most' % (label, r))
+    elif m['place'].lower() not in r.lower():
+        probs.append('%s: right ("%s") names the post\'s place as given: %s' % (label, r, m['place']))
+    elif not ((cw(r) - pw) & cw(m['caption'])) and not ({_quiz_fold(x)[:5] for x in cw(r) - pw} & {_quiz_fold(x)[:5] for x in cw(m['caption'])}):
+        probs.append('%s: right ("%s"): its activity is in the caption\'s own words ("%s")' % (label, r, m['caption']))
+    month_ = [str(p.get('caption') or '') + ' ' + str(p.get('place') or '') for p in got.get('posts') or [] if isinstance(p, dict) and str(p.get('date') or '')[:7] == m['post'][:7]]
+    for i, w in enumerate(wrong):
+        t = re.sub(r'\s+', ' ', w).strip()
+        if not shape.match(t) or len(t) > 60:
+            probs.append('%s, wrong %d ("%s"): "<activity> in <place>", 60 characters at most' % (label, i + 1, t))
+        elif QUIZ_IDENT.search(t) or TASTE_CTA.search(t) or not _quiz_text_ok(t, 60):
+            probs.append('%s, wrong %d ("%s"): no names, handles, links or numbers, and nothing a quiz never asks about' % (label, i + 1, t))
+        elif pw & cw(t) or any(len((cw(t) - pw) & cw(x)) >= 2 for x in month_):
+            probs.append('%s, wrong %d ("%s") is too close to what they posted that month: another place and activity' % (label, i + 1, t))
+    if len({re.sub(r'\s+', ' ', x).strip().lower() for x in [right] + wrong}) != 4:
+        probs.append('%s: the four options are all different' % label)
+    if not probs:
+        probs += quiz_style({'kind': 'place', 'o': [r] + [re.sub(r'\s+', ' ', w).strip() for w in wrong], 'a': 0}, label)
+    return probs
+
+
+def party_friends_plan():
+    """python3 bin/psyche.py party-friends-plan: from work/friends-posts.json, each friend's caption and first year
+    picked here, and what Muse writes (work/friends.json): three captions they never wrote, or three endings."""
+    live, err = party_friends_host()
+    if err:
+        return err
+    task = read_first([FRIENDS_TASK]) or {}
+    got = read_first([FRIENDS_POSTS])
+    if isinstance(got, dict):
+        got = got.get('friends')
+    if not isinstance(got, list):
+        return {'error': 'work/friends-posts.json isn\'t there or isn\'t a list: write it as work/friends-task.json says.'}
+    want = set(task.get('handles') or [])
+    plan, skipped = [], []
+    now = int(time.strftime('%Y'))
+    for f in got:
+        if not isinstance(f, dict):
+            continue
+        h = str(f.get('handle') or '').lstrip('@').lower()
+        if h not in want or any(p['handle'] == h for p in plan):
+            continue
+        if f.get('error'):
+            skipped.append({'handle': '@' + h, 'why': str(f.get('error'))[:120]})
+            continue
+        posts = f.get('posts') if isinstance(f.get('posts'), list) else []
+        caps, longer = _friend_caps(posts)
+        one = {'handle': h, 'name': _friend_first(f.get('name'), h)}
+        mo_ = _friend_month(posts, now)
+        if mo_:
+            one['month'] = mo_
+            caps = [c for c in caps if c['quote'] != mo_['caption']] or caps      # another post for the caption question
+            longer = [c for c in longer if c['quote'] != mo_['caption']]
+        if caps:
+            # The most distinctive of their recent captions: the most words of its own.
+            pick = max(caps[:20], key=lambda c: (len(_quiz_key(c['quote'])), c['post']))
+            tw_ = quiz_twists(pick, caps)
+            one['caption'] = pick
+            one['how'] = QUIZ_TWIST_HOW if len(tw_) == 3 else ('wrong: three captions they never wrote, about everyday things people like them post, '
+                                                                'so each reads as theirs (their slang, emoji, case and punctuation) and is about as long as the real one; never a post of theirs.')
+            if len(tw_) == 3:
+                one['twists'] = tw_
+        elif longer:
+            pick = longer[0]
+            words = pick['quote'].split()
+            start_ = words[:-3]      # the last dozen words before the gap, so the question stays short
+            one['finish'] = {'post': pick['post'], 'shown': ('…' if len(start_) > 12 else '') + ' '.join(start_[-12:]), 'blank': ' '.join(words[-3:])}
+            one['how'] = ('wrong: three other endings (%d characters at most each) that fit the start just as well and read as theirs, '
+                          'about as long as blank; never what the caption says.' % FRIEND_END_MAX)
+        dates = sorted(str(p.get('date') or '')[:10] for p in posts if isinstance(p, dict) and re.match(r'^\d{4}-\d{2}-\d{2}$', str(p.get('date') or '')[:10]))
+        oldest = str(f.get('oldest') or '')[:10]
+        if f.get('allRead') is True and re.match(r'^\d{4}-\d{2}-\d{2}$', oldest) and 2010 <= int(oldest[:4]) <= now and (not dates or oldest <= dates[0]):
+            one['firstYear'] = int(oldest[:4])
+        if not one.get('month') and not one.get('caption') and not one.get('finish') and not one.get('firstYear'):
+            skipped.append({'handle': '@' + h, 'why': 'nothing to ask: no caption that fits a question, and their first post wasn\'t reached'})
+            continue
+        plan.append(one)
+    for h in want - {p['handle'] for p in plan} - {s['handle'][1:] for s in skipped}:
+        skipped.append({'handle': '@' + h, 'why': 'not in work/friends-posts.json'})
+    write_private([FRIENDS_PLAN], {'friends': plan, 'skipped': skipped})
+    ask = []
+    for p in plan:
+        a_ = {'handle': p['handle']}
+        if p.get('month'):
+            a_['month'] = {k: p['month'][k] for k in ('month', 'caption', 'place', 'decoys', 'how') if k in p['month']}
+        if p.get('how') and _friend_qs_wanted(p) > (1 if p.get('month') else 0):
+            a_.update({**({'caption': p['caption']['quote']} if p.get('caption') else {}), **({'twists': p['twists']} if p.get('twists') else {}),
+                       **({'start': p['finish']['shown'], 'blank': p['finish']['blank']} if p.get('finish') else {}), 'how': p['how']})
+        if len(a_) > 1:
+            ask.append(a_)
+    return {'friends': ask, 'skipped': skipped,
+            'write': 'work/friends.json: {"friends": [{"handle": "...", "month": {"right": "...", "wrong": ["...", "...", "..."]}, "wrong": ["...", "...", "..."]}]}, '
+                     'one for each of friends: month when it has month, as month.how says; wrong when it has how, as its how says. '
+                     'PsycheAI words the questions and adds the year of their first post itself.',
+            'then': 'python3 bin/psyche.py party-friends-save @work/friends.json'}
+
+
+def _friend_wrong_probs(f, wrong, texts):
+    """The pop quiz's checks on wrong captions (or endings), for one friend."""
+    label = '@' + f['handle']
+    probs = []
+    cap = f.get('caption')
+    most = QUIZ_CAPTION_MAX if cap else FRIEND_END_MAX
+    right = cap['quote'] if cap else f['finish']['blank']
+    if len(wrong) != 3 or not all(isinstance(w, str) for w in wrong):
+        return ['%s: wrong is three %s' % (label, 'captions' if cap else 'endings')]
+    cw = lambda t: {w_ for w_ in re.findall(r"[a-z0-9']+", t.lower()) if w_ not in QUIZ_STOP}
+    for i, w in enumerate(wrong):
+        t = re.sub(r'\s+', ' ', w).strip()
+        if not t or len(t) > most:
+            probs.append('%s, wrong %d: 1 to %d characters' % (label, i + 1, most))
+        elif QUIZ_IDENT.search(t) or QUIZ_PLACEHOLDER.search(scrub(t)) or not _quiz_text_ok(t, most) or TASTE_CTA.search(t):
+            probs.append('%s, wrong %d ("%s"): no names, handles, links, numbers, quote marks or calls to action, and nothing a quiz never asks about' % (label, i + 1, t))
+        elif t.lower() == right.lower() or any(len(cw(t)) >= 2 and len(cw(t) & cw(x)) >= 0.7 * len(cw(t)) for x in texts):
+            probs.append('%s, wrong %d ("%s") is too close to a post of theirs: write one they never posted' % (label, i + 1, t))
+        elif cap and any(cw(t) and len(cw(t) & cw(x)) > 0.5 * len(cw(t)) for x in f.get('twists') or []):
+            probs.append('%s, wrong %d ("%s"): change at least half the words of the caption it twists' % (label, i + 1, t))
+    if len({re.sub(r'\s+', ' ', w).strip().lower() for w in wrong} | {right.lower()}) != 4:
+        probs.append('%s: the four options are all different' % label)
+    if not probs:
+        probs += quiz_style({'kind': 'caption', 'o': [right] + [re.sub(r'\s+', ' ', w).strip() for w in wrong], 'a': 0}, label)
+    return probs
+
+
+def _shuffled(right, wrong):
+    o = [right] + list(wrong)
+    secrets.SystemRandom().shuffle(o)
+    return o, o.index(right)
+
+
+def party_friends_save(raw):
+    """python3 bin/psyche.py party-friends-save @work/friends.json: checked as the pop quiz checks its captions, the
+    two questions made for each friend, locked with the party's code and added to the party (party_friends)."""
+    live, err = party_friends_host()
+    if err:
+        return err
+    plan = read_first([FRIENDS_PLAN]) or {}
+    got_ = read_first([FRIENDS_POSTS])
+    posts = {str(f.get('handle') or '').lstrip('@').lower(): f for f in ((got_.get('friends') if isinstance(got_, dict) else got_) or []) if isinstance(f, dict)}
+    if not plan.get('friends'):
+        return {'error': 'There\'s no plan for friends\' questions here: run party-friends-plan first.'}
+    try:
+        got = json.loads(open(raw[1:], encoding='utf-8').read() if str(raw).startswith('@') else raw)
+    except Exception as e:
+        return {'saved': False, 'problems': ['work/friends.json isn\'t JSON (%s)' % type(e).__name__]}
+    by = {str(x.get('handle') or '').lstrip('@').lower(): x for x in (got.get('friends') if isinstance(got, dict) else got) or [] if isinstance(x, dict)}
+    probs, made = [], []
+    for f in plan['friends']:
+        qs = []
+        nm = f['name']
+        mine_ = by.get(f['handle']) or {}
+        if f.get('month'):
+            mo = mine_.get('month') if isinstance(mine_.get('month'), dict) else {}
+            p_ = _friend_month_probs(f, mo, posts.get(f['handle']) or {})
+            probs += p_
+        if f.get('month') and not p_:
+            o, a = _shuffled(re.sub(r'\s+', ' ', mo['right']).strip(), [re.sub(r'\s+', ' ', w).strip() for w in mo['wrong']])
+            qs.append({'q': 'What did %s post about in %s?' % (nm, f['month']['month']), 'o': o, 'a': a, 'k': 'month',
+                       'f': '%s posted from %s in %s.' % (nm, f['month']['place'], f['month']['month'])})
+        if (f.get('caption') or f.get('finish')) and len(qs) < PARTY_FRIEND_QS:
+            wrong = mine_.get('wrong') or []
+            texts = [re.sub(r'\s+', ' ', str(p.get('caption') or '')).strip() for p in (posts.get(f['handle']) or {}).get('posts') or [] if isinstance(p, dict)]
+            p_ = _friend_wrong_probs(f, wrong if isinstance(wrong, list) else [], texts)
+            if p_:
+                probs += p_
+                continue
+            wrong = [re.sub(r'\s+', ' ', w).strip() for w in wrong]
+            if f.get('caption'):
+                o, a = _shuffled(f['caption']['quote'], wrong)
+                qs.append({'q': 'Which of these is a caption from %s\'s posts?' % nm, 'o': ['“%s”' % y.strip('"“”') for y in o], 'a': a,
+                           'k': 'caption', 'f': '%s posted it in %s.' % (nm, time.strftime('%B %Y', time.strptime(f['caption']['post'], '%Y-%m-%d')))})
+            else:
+                o, a = _shuffled(f['finish']['blank'], wrong)
+                qs.append({'q': 'Finish %s\'s caption: “%s ___”' % (nm, f['finish']['shown']), 'o': o, 'a': a, 'k': 'caption',
+                           'f': '%s posted it in %s.' % (nm, time.strftime('%B %Y', time.strptime(f['finish']['post'], '%Y-%m-%d')))})
+        if f.get('firstYear') and len(qs) < PARTY_FRIEND_QS:
+            ys = _quiz_years(f['firstYear'], int(time.strftime('%Y')))
+            qs.append({'q': 'What year did %s start posting on Instagram?' % nm, 'o': [str(y) for y in ys], 'a': ys.index(f['firstYear']), 'k': 'year',
+                       'f': '%s\'s first post is from %d.' % (nm, f['firstYear'])})
+        if qs:
+            made.append({'h': f['handle'], 'nm': nm, 'qs': qs[:PARTY_FRIEND_QS]})
+    if probs:
+        return {'saved': False, 'problems': probs, 'fix': 'Fix these in work/friends.json and run party-friends-save again.'}
+    kept = party_friends_kept()
+    have = kept['friends'] + [m for m in made if m['h'] not in {k['h'] for k in kept['friends']}]
+    have = have[:PARTY_FRIENDS_MOST]
+    if len(have) == len(kept['friends']):
+        return {'error': 'No questions could be made for these friends.', 'skipped': plan.get('skipped') or []}
+    code = live['code']
+    out = post_tool('party_friends', {'e2e': {'id': e2e_key('party-id', code).hex(), 'box': e2e_seal({'v': 1, 'friends': have}, e2e_key('party', code)),
+                                              'n': [len(x['qs']) for x in have]}, 'tok': hashlib.sha256(live['tok'].encode()).hexdigest()})
+    if not isinstance(out, dict) or out.get('error'):
+        return out if isinstance(out, dict) else {'error': 'PsycheAI could not add them to the party. Try again.'}
+    write_private([PARTY_FRIENDS], {'code': code, 'friends': have, 'at': int(time.time())})
+    for f_ in (FRIENDS_POSTS, FRIENDS_PLAN, FRIENDS_TASK):      # their posts were read for this only
+        try:
+            os.remove(f_)
+        except OSError:
+            pass
+    added = ['@' + m['h'] for m in made]
+    skipped = plan.get('skipped') or []
+    say = 'Questions about %s are in 🎉 They pick their handle when they join.' % _and(added)
+    if skipped:
+        say += '\n\nLeft out: ' + '; '.join('%s (%s)' % (s['handle'], s['why']) for s in skipped) + '.'
+    play = BASE + '/party#%s.%s.%s' % (code, live['pid'], live['tok'])
+    return {'saved': True, 'say': say, 'party': {'play': play, 'host': True},
+            'nextStep': _step('[Open Psyche Party](%s)' % play, ([PARTY_FRIENDS_ADD] if len(have) < PARTY_FRIENDS_MOST else []) + ['Back to the menu'])}
 
 
 def party_seat():

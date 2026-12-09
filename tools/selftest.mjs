@@ -1132,7 +1132,7 @@ print(json.dumps({'after': m.AFTER_PUBLISH, 'ideas': m.ASK_IDEAS, 'own': m.ask_i
       /as buttons, one each: its questions, then "Back to the menu"/.test(instructions.MUSE_PROCEDURE) && /askButtons: \[\.\.\.ideas, 'Back to the menu'\]/.test(require('node:fs').readFileSync(require('node:path').join(process.cwd(), 'lib', 'mcp.js'), 'utf8')) && (require('node:fs').readFileSync(require('node:path').join(process.cwd(), 'lib', 'mcp.js'), 'utf8').match(/withAskButtons\(askIdeas\(/g) || []).length === 4 && /then "Ask something else" and "Back to the menu"/.test(instructions.MUSE_PROCEDURE) &&
         /"Ask something else": a few more questions they haven't seen[^.]*, then "Back to the menu"\./.test(instructions.MUSE_PROCEDURE) && /"Back to the menu", and "Done" where it ends a path: "What would you like to do\?" with the five buttons someone with a read gets/.test(instructions.MUSE_PROCEDURE) && /No path ends in a dead end: wherever one ends[^.]*, its last button is "Back to the menu"\./.test(instructions.MUSE_PROCEDURE));
     check('forget --everything also deletes news.json, which Syncs news has already said (release 198), the kept first-run result (release 219) and the links to a Psyche Party (release 281)',
-      /SYNC_STORE, SYNC_STORE_KEPT, SYNC_PENDING, NEWS, FIRST_RUN_KEPT, QUIZ_KEPT, QUIZ_KEPT_SPARE, QUIZ_DRAFT, QUIZ_REVS, QUIZ_LOG, QUIZ_PENDING, PARTY_PENDING, PARTY_KEPT, PARTY_READ\):/.test(require('node:fs').readFileSync(require('node:path').join(process.cwd(), 'skill', 'bin', 'psyche.py'), 'utf8')));
+      /SYNC_STORE, SYNC_STORE_KEPT, SYNC_PENDING, NEWS, FIRST_RUN_KEPT, QUIZ_KEPT, QUIZ_KEPT_SPARE, QUIZ_DRAFT, QUIZ_REVS, QUIZ_LOG, QUIZ_PENDING, PARTY_PENDING, PARTY_KEPT, PARTY_READ, PARTY_FRIENDS\):/.test(require('node:fs').readFileSync(require('node:path').join(process.cwd(), 'skill', 'bin', 'psyche.py'), 'utf8')));
     {
       // Release 201 (README "The install read, as it was"): Muse reads about the first 50 KB of SKILL.md when it installs. With the
       // menu, Ask, Sync, adding a source and their data in it (198 to 200), that read failed Muse's safety check on both devices;
@@ -6061,7 +6061,7 @@ print(json.dumps({'chars': sum(len(x) + 1 for x in out), 'n': len(out), 'years':
       news1.answers === 2 && news1.new === 2 && got.answers.length === 2 && got.answers.every(a => a.box && !('name' in a)) && news2.new === 0 &&
       queued.length === 1 && queued[0].count === 2 && notifyq.line(queued[0]) === '2 friends took your quiz. Ask Muse to "show my quiz results".' &&
       put2.ok && oldGone && keptThree && taken.error && forgotten && quiz.KEEP_QUIZZES === 3 &&
-      /quiz\.forget\(user\.id\);/.test(mcpSrc) && /'quiz_put', 'quiz_get', 'quiz_end', 'party_put', 'party_join'\]\);/.test(mcpSrc) && /quiz: quiz\.news\(user\)/.test(mcpSrc) && /require\('\.\/lib\/quiz'\)\.sweep\(\);/.test(srvSrc),
+      /quiz\.forget\(user\.id\);/.test(mcpSrc) && /'quiz_put', 'quiz_get', 'quiz_end', 'party_put', 'party_join', 'party_friends'\]\);/.test(mcpSrc) && /quiz: quiz\.news\(user\)/.test(mcpSrc) && /require\('\.\/lib\/quiz'\)\.sweep\(\);/.test(srvSrc),
     JSON.stringify({ oldGone, keptThree, news3, forgotten, put2, taken, bad, a1, a2, data, news1, news2, queued, oldGone, taken, forgotten }).slice(0, 700));
   check('the quiz page opens everything in the friend\'s browser from the code after the #, which is never sent: it is noindex, shows right or wrong after each answer and, on a miss, the right one with its fact (release 240), sends only a score and locked boxes, and gives the front page\'s line with the score (only after it): "Install psycheai.io/skill and generate my Psyche", with no link and no picks, and the front page\'s steps ending in Always allow this site (release 274)',
     /<meta name="robots" content="noindex">/.test(html) && /X-Robots-Tag': 'noindex'/.test(srvSrc) && (() => { try { new Function(page.JS); return true; } catch { return false; } })() &&
@@ -6771,6 +6771,73 @@ print(json.dumps(out))`, dirL], { timeout: 30000 }).toString());
       lerr || JSON.stringify(L).slice(0, 1500));
   }
 
+  // README "Questions about friends" (release 294): the host's Muse writes two questions about each friend coming.
+  {
+    const fsF = require('node:fs'), pathF = require('node:path'), osF = require('node:os');
+    const dirF = fsF.mkdtempSync(pathF.join(osF.tmpdir(), 'partyfriends-'));
+    fsF.mkdirSync(pathF.join(dirF, 'bin'));
+    fsF.copyFileSync(pathF.join(process.cwd(), 'skill', 'bin', 'psyche.py'), pathF.join(dirF, 'bin', 'psyche.py'));
+    fsF.copyFileSync(pathF.join(process.cwd(), 'skill', 'guide.json'), pathF.join(dirF, 'guide.json'));
+    let F = null, ferr = '';
+    try {
+      F = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', String.raw`
+import importlib.util, json, sys, os
+d = sys.argv[1]
+os.environ['PSYCHEAI_HOME'] = os.path.join(d, 'home')
+spec = importlib.util.spec_from_file_location('p', os.path.join(d, 'bin', 'psyche.py')); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+calls = []
+m.post_tool = lambda t, a: (calls.append([t, a]), {'ok': True, 'friends': len(a['e2e']['n'])})[1]
+m.get = lambda p: json.dumps({'players': [{'pid': 'p1'}], 'state': {'phase': 'lobby'}}).encode()
+code = 'PaRtYcOdE_0123456789-x'
+out = {}
+out['noParty'] = m.party_friends_ask()
+m.write_private([m.PARTY_KEPT], {'code': code, 'pid': 'p1', 'tok': 'T' * 22, 'role': 'host', 'host': 'Jared', 'at': int(m.time.time())})
+out['hostResult'] = m.party_result(m.read_first([m.PARTY_KEPT]))
+out['ask'] = m.menu_tap('Add questions about friends')
+out['task'] = m.party_friends('@mia.tan, @kai.lim @Mia.Tan @zed ' + ' '.join('@f%d' % i for i in range(8)))
+out['taskFile'] = m.read_first([m.FRIENDS_TASK])
+posts = [{'date': '2024-0%d-1%d' % (1 + i % 9, i % 9), 'caption': c} for i, c in enumerate([
+  'Sunday long run along the river, legs are done for the week',
+  'Finally tried the hawker stall everyone keeps raving about, worth the queue',
+  'Rainy afternoons are made for jigsaw puzzles and hot chocolate',
+  'Link in bio for my giveaway!! follow and tag 3 friends to win big prizes',
+  'Happy birthday @someone love you lots and lots always',
+  'Dinner with Sarah and the gang at our usual spot tonight', 'ok'])] + [{'date': '2024-08-14', 'caption': 'Surfing lessons all week, finally stood up on the board!', 'place': 'Canggu'}]
+json.dump([{'handle': 'mia.tan', 'name': 'Mia Tan', 'posts': posts, 'oldest': '2016-05-02', 'allRead': True},
+           {'handle': '@kai.lim', 'name': 'Kai', 'posts': [{'date': '2023-01-01', 'caption': 'A very long caption about the weekend trip up north with too much food and not enough sleep but honestly the best time'}], 'oldest': '2019-01-01', 'allRead': False},
+           {'handle': 'zed', 'error': 'not found'}], open(m.FRIENDS_POSTS, 'w'))
+out['plan'] = m.party_friends_plan()
+out['bad'] = m.party_friends_save(json.dumps({'friends': [{'handle': 'mia.tan', 'month': {'right': 'Surfing lessons in Bali', 'wrong': ['Surfing in Canggu', 'Rock climbing in Krabi', 'Scuba diving in Cebu']}, 'wrong': ['Sunday long run along the river, legs are done', 'Follow me and tag a friend for the big win', 'Sunset walks are made for long chats and iced tea, always']}, {'handle': 'kai.lim', 'wrong': ['the worst hangover', 'the longest drive', 'the best time']}]}))
+out['good'] = m.party_friends_save(json.dumps({'friends': [{'handle': 'mia.tan', 'month': {'right': 'Surfing lessons in Canggu', 'wrong': ['Rock climbing in Krabi', 'Scuba diving in Cebu', 'Night market eating in Hanoi']}, 'wrong': ['Sunrise swim at the beach, arms are jelly for the week', 'Finally booked the ramen place everyone loves, worth every slurp', 'Rainy mornings are made for crosswords and a big pot of tea']},
+  {'handle': 'kai.lim', 'wrong': ['the worst hangover', 'the longest drive', 'the slowest service']}]}))
+out['sent'] = [calls[-1][0], calls[-1][1]['e2e']['n'], calls[-1][1]['tok'] == m.hashlib.sha256(('T' * 22).encode()).hexdigest()]
+out['box'] = m.e2e_open(calls[-1][1]['e2e']['box'], m.e2e_key('party', code))
+out['gone'] = [os.path.exists(f) for f in (m.FRIENDS_POSTS, m.FRIENDS_PLAN, m.FRIENDS_TASK)]
+out['label'] = m.known_label('Add questions about friends')
+print(json.dumps(out))`, dirF], { timeout: 30000 }).toString());
+    } catch (e) { ferr = String(e.stderr || e.message).slice(-800); }
+    fsF.rmSync(dirF, { recursive: true, force: true });
+    const mdF = require('../lib/skill.js').skillMd();
+    const qs = F ? [].concat(...F.box.friends.map(f => f.qs)) : [];
+    check('Questions about friends in the skill (release 294): only for a party the host started here; its result offers "Add questions about friends", which asks for the handles (eight at most, the ones already added and repeats left out); the task reads only each handle\'s profile and own posts; captions are taken by the pop quiz\'s rules (no names, handles, links or calls to action, 30 to 90 characters, five words or more), else a longer one\'s end to finish; the year of their first post only when the read reached it; wrong captions are checked as the pop quiz checks them; the two questions per friend are locked with the party\'s code and sent with the host\'s token; their posts are deleted once saved; FRIENDS HELPER in SKILL.md, past the install read, states its own condition',
+      F && /start here/.test(F.noParty.error || '') && JSON.stringify(F.hostResult.nextStep.buttons) === '["Add questions about friends","Back to the menu"]' && F.ask.askHandles === true && /up to 8 Instagram handles/.test(F.ask.say) && /You play too, so you won't see them\./.test(F.ask.say) &&
+        JSON.stringify(F.task.handles) === '["@mia.tan","@kai.lim","@zed","@f0","@f1","@f2","@f3","@f4"]' && /left out @f5, @f6 and @f7/.test(F.task.over || '') && /own posts/.test(F.taskFile.read) && /no messages, comments, tags or other people's posts/.test(F.taskFile.read) && /"place": the post's tagged location name/.test(F.taskFile.write) &&
+        F.plan.friends[0].month && F.plan.friends[0].month.month === 'August 2024' && F.plan.friends[0].month.place === 'Canggu' && /"<activity> in <place>"/.test(F.plan.friends[0].month.how) &&
+        F.plan.friends.length === 2 && F.plan.friends[0].caption === 'Rainy afternoons are made for jigsaw puzzles and hot chocolate' && F.plan.friends[1].blank === 'the best time' && /^…/.test(F.plan.friends[1].start) &&
+        F.plan.skipped.some(s => s.handle === '@zed') && F.plan.skipped.some(s => s.handle === '@f0') &&
+        F.bad.saved === false && F.bad.problems.some(p => /@mia\.tan, wrong 1 .*too close to a post of theirs/.test(p)) && F.bad.problems.some(p => /@mia\.tan, month: right \("Surfing lessons in Bali"\) names the post's place as given: Canggu/.test(p)) && F.bad.problems.some(p => /@mia\.tan, month, wrong 1 .*too close to what they posted that month/.test(p)) && F.bad.problems.some(p => /@mia\.tan, wrong 2 .*calls to action/.test(p)) && F.bad.problems.some(p => /@kai\.lim: the four options are all different/.test(p)) &&
+        F.good.saved === true && /^Questions about @mia\.tan and @kai\.lim are in 🎉 They pick their handle when they join\./.test(F.good.say) && /Left out: @zed \(not found\)/.test(F.good.say) && F.good.nextStep.buttons[0] === 'Add questions about friends' &&
+        JSON.stringify(F.sent) === '["party_friends",[2,1],true]' && F.box.friends.map(f => f.h + ':' + f.nm).join() === 'mia.tan:Mia,kai.lim:Kai' &&
+        // Release 294 (asked by Jared): what they posted about in a month comes first, as "<activity> in <place>"; the year only when one is missing.
+        qs[0].q === 'What did Mia post about in August 2024?' && qs[0].o[qs[0].a] === 'Surfing lessons in Canggu' && qs[0].k === 'month' && qs[0].f === 'Mia posted from Canggu in August 2024.' &&
+        qs[1].q === 'Which of these is a caption from Mia\'s posts?' && qs[1].o[qs[1].a] === '“Rainy afternoons are made for jigsaw puzzles and hot chocolate”' && qs[1].f === 'Mia posted it in March 2024.' &&
+        !qs.some(q => /Mia start posting/.test(q.q)) && /^Finish Kai's caption: “…/.test(qs[2].q) && qs[2].o[qs[2].a] === 'the best time' &&
+        JSON.stringify(F.gone) === '[false,false,false]' && F.label === true && !JSON.stringify(F).includes('Sarah') &&
+        /\nFRIENDS HELPER \(release 294\): only for a party they started here, and only after they tapped "Add questions about friends" \(its result has `askHandles`\)\. Their next message[^\n]*is read only for those handles: run python3 bin\/psyche\.py party-friends "<their message>"[^\n]*party-friends-plan[^\n]*party-friends-save @work\/friends\.json/.test(mdF) &&
+        mdF.indexOf('FRIENDS HELPER') > mdF.indexOf('PARTY HELPER (') && !/askHandles/.test(mdF.slice(0, mdF.indexOf('## The guide'))),
+      ferr || JSON.stringify(F).slice(0, 1800));
+  }
+
   // The server: boxes and turns only, the host's moves, one question per hot seat round the table.
   // (also: a friend's place at Join, before their questions, in the lobby as "getting ready")
   const C = new Function(partypage.JS.slice(partypage.JS.indexOf('\nvar te='), partypage.JS.indexOf('\nvar DECK=')) + '; return { open, keyFor, hex };')();
@@ -6928,6 +6995,56 @@ print(json.dumps(out))`, dirL], { timeout: 30000 }).toString());
       idJs === id && opened && opened.name === 'Jared' && opened.character === 'Hermione Granger' && opened.qs.length === 6 && !opened.qs.some(x => x.k === 'finale') && opened.qs[0].k === 'year',
     JSON.stringify({ put, j2, again, changed, waits, seen: [...seen], end: st.phase, n: d.state.history.length, opened: opened && opened.name, web, webNeverHot, keptTurn, ch3, guestSkip, hotSkips, claimed, bothToks, nowHot, putEmpty, seat, bigEmpty, seatWaits, seatFilled, tooSoon, movedOn, goneAnswer, rejoined, again5, endedWeb, endedJoin, awayShown, notStuck, passedOver, backHere, byeAway, byeBack, quietHere, guestStart7, startNoHost, stale7, fresh7, moveOn7 }).slice(0, 2600));
 
+  // Questions about friends (release 294, README "Questions about friends"): the host's skill adds a locked list of up to
+  // eight friends (only how many questions each in the clear); a player picks their handle once, keeps or removes the
+  // questions, and gets them in the hot seat; the host can undo a wrong pick before any is asked, and take one out.
+  {
+    const idF = 'cf'.repeat(32), tf = { p1: 'f-one', p2: 'F2'.repeat(11), p3: 'F3'.repeat(11) };
+    party.put(skillU(21), { e2e: { id: idF, box, n: 6 }, tok: party.hash(tf.p1) });
+    const fA = (pid, act, k) => party.act(idF, { pid, tok: tf[pid], act, k });
+    const fAdd = (u, n, tok = party.hash(tf.p1)) => party.friends(u, { e2e: { id: idF, box, n }, tok });
+    const notHost = fAdd(skillU(22), [2, 2]), notSkill = fAdd({ id: 'party-user-21', via: 'muse' }, [2, 2]), badTokF = fAdd(skillU(21), [2, 2], party.hash('nope'));
+    const nine = fAdd(skillU(21), [2, 2, 2, 2, 2, 2, 2, 2, 2]), three = fAdd(skillU(21), [2, 3]);
+    const added = fAdd(skillU(21), [2, 1]), shrunk = fAdd(skillU(21), [2]), changedN = fAdd(skillU(21), [1, 1, 2]), more = fAdd(skillU(21), [2, 1, 2]);
+    const w2 = party.webJoin(idF, { box: { v: 'e2e1', n: 'N'.repeat(22), c: 'abc', t: 'T'.repeat(43) }, tok: tf.p2, claim: 'C'.repeat(22) });
+    const w3 = party.webJoin(idF, { box: { v: 'e2e1', n: 'N'.repeat(22), c: 'abd', t: 'T'.repeat(43) }, tok: tf.p3, claim: 'D'.repeat(22) });
+    const hostPick = fA('p1', 'friend', 0);
+    const pick2 = fA('p2', 'friend', 0), taken = fA('p3', 'friend', 0), second = fA('p2', 'friend', 1);
+    const pick3 = fA('p3', 'friend', 1);
+    const undo = fA('p1', 'unfriend', 1), repick = fA('p3', 'friend', 1);
+    const removed = fA('p3', 'fkeep', 0), twice = fA('p3', 'fkeep', 1), kept = fA('p2', 'fkeep', 1);
+    const dF = party.data(idF);
+    let sF = fA('p1', 'start').state, guardF = 0, p2Hot = [], p3Hot = 0;
+    while (sF.phase !== 'end' && guardF++ < 40) {
+      if (sF.phase === 'question') {
+        if (sF.hot === 'p2') p2Hot.push(sF.q);
+        if (sF.hot === 'p3') p3Hot++;
+        for (const p of ['p1', 'p2', 'p3']) if (p !== sF.hot) sF = fA(p, 'answer', 0).state;
+      } else if (sF.phase === 'vote') sF = fA('p1', 'skip').state;
+      else sF = fA('p1', 'next').state;
+      if (p2Hot.length >= 2 && sF.phase === 'vote') break;
+    }
+    const undoLate = fA('p1', 'unfriend', 0);
+    // No upper limit on players (release 294, asked by Jared): a dozen join one party.
+    const idM = 'bf'.repeat(32);
+    party.put(skillU(40), { e2e: { id: idM, box, n: 6 }, tok: party.hash('m1') });
+    const many = Array.from({ length: 12 }, (_, i) => party.webJoin(idM, { box: { v: 'e2e1', n: 'N'.repeat(22), c: 'm' + i, t: 'T'.repeat(43) }, tok: ('M' + i).padEnd(22, 'x'), claim: ('K' + i).padEnd(22, 'y') }));
+    const pf = require('node:fs').readFileSync('lib/party.js', 'utf8');
+    check('Questions about friends on the server (release 294): only the host\'s skill, with the host\'s token, adds the locked list (eight friends at most, two questions each, added to only); a player picks one handle, once, and nobody else can pick it; the questions wait for Keep and are asked only in that player\'s hot seat; Remove means never asked; the host can undo a pick before any is asked; only counts and who picked which are in the clear; no upper limit on players',
+      !!notHost.error && !!notSkill.error && !!badTokF.error && !!nine.error && !!three.error && added.ok && added.friends === 2 && !!shrunk.error && !!changedN.error && more.ok &&
+        w2.pid === 'p2' && w3.pid === 'p3' && !!hostPick.error && pick2.ok && !!taken.error && !!second.error && pick3.ok && undo.ok && repick.ok &&
+        removed.ok && !!twice.error && kept.ok && JSON.stringify(dF.friends.n) === '[2,1,2]' && JSON.stringify(dF.friends.by) === '{"0":"p2","1":"p3"}' && JSON.stringify(dF.friends.keep) === '{"0":true,"1":false}' &&
+        dF.friends.box && !JSON.stringify(dF).includes('party-user-') &&
+        JSON.stringify(p2Hot.slice(0, 2).sort()) === JSON.stringify([deck.FRIEND_AT, deck.FRIEND_AT + 1]) && p3Hot === 0 && !!undoLate.error &&
+        many.every(x => x.ok) && !/MAX_PLAYERS|party is full/.test(pf) && deck.FRIENDS_MOST === 8 && deck.FRIEND_QS === 2 &&
+        // The page: "Which one is you?" for everyone but the host, then Keep or Remove; the host's list with undo, never the questions.
+        /el\('b',null,'👋 Which one is you\?'\)/.test(partypage.JS) && /btn\('None of these'/.test(partypage.JS) && /act\('friend',k\)/.test(partypage.JS) &&
+        /questions'\)\+' about you '\+\(n===1\?'is':'are'\)\+' ready'/.test(partypage.JS) && /act\('fkeep',0\)/.test(partypage.JS) && /act\('fkeep',1\)/.test(partypage.JS) &&
+        /if\(!f\|\|isHost\(\)\|\|mine_\(\)\.gone/.test(partypage.JS) && /You play too, so their questions stay hidden\./.test(partypage.JS) && /act\('unfriend',s\)/.test(partypage.JS) &&
+        /k>=FRIEND_AT\?friendQ\(pid,k-FRIEND_AT\)/.test(partypage.JS) && /a==='friend'\|\|a==='fkeep'\|\|a==='unfriend'\)shownVer=-1/.test(partypage.JS) && /\(p\\d\{1,4\}\)/.test(partypage.JS),
+      JSON.stringify({ notHost, nine, three, added, shrunk, more, hostPick, pick2, taken, second, pick3, undo, repick, removed, twice, kept, f: dF.friends && { n: dF.friends.n, by: dF.friends.by, keep: dF.friends.keep }, p2Hot, p3Hot, undoLate, many: many.filter(x => !x.ok).slice(0, 2) }).slice(0, 1500));
+  }
+
   const html = partypage.page();
   const skillMd281 = require('../lib/skill.js').skillMd();
   let parses = true; try { new Function(partypage.JS); } catch (e) { parses = false; }
@@ -6939,7 +7056,7 @@ print(json.dumps(out))`, dirL], { timeout: 30000 }).toString());
       !/\bPlus\b|price|upgrade/i.test(html) && cards.every(c => ['truth', 'dare', 'task', 'rule'].includes(c[0]) && typeof c[1] === 'string') &&
       !cards.some(c => /\b(sex|sexual|naked|nude|kiss|drug|weed|drive|driving|vomit|weight|fat|ugly|sexy|body|religio)/i.test(c[1])) &&
       /var pm=\/\^#party\\\\\.\(\[A-Za-z0-9_-\]\{22\}\)/.test(require('node:fs').readFileSync(require('node:path').join(process.cwd(), 'server.js'), 'utf8')) &&
-      !/hot seat drinks/.test(partypage.JS) && /Want a turn in the hot seat\?/.test(partypage.JS) && /function later\(box,label\)\{var v=drawN;setTimeout\(function\(\)\{if\(drawN!==v\)return;/.test(partypage.JS) && /id="p-more"/.test(require('node:fs').readFileSync('lib/partypage.js', 'utf8')) && /more\.appendChild\(g\)/.test(partypage.JS) && !/st\.phase==='lobby'\)\)invite\(box\);/.test(partypage.JS) && /\.p-help \.p-line\{font-weight:400;font-size:\.8rem/.test(partypage.CSS) && /Paste it into Muse\./.test(partypage.JS) && /'⏳ getting ready'/.test(partypage.JS) && /'Rejoin 🎉'/.test(partypage.JS) && /'\/party\/data\/'\+id\+'\?p='\+me/.test(partypage.JS) && /sendBeacon\('\/party\/act\/'\+id,JSON\.stringify\(\{pid:me,tok:tok,act:'bye'\}\)\)/.test(partypage.JS) && /function scoreboard\(st\)/.test(partypage.JS) && /scoreboard\(st\);\n \/\/ Last, small/.test(partypage.JS) && /return !p\.gone&&!p\.away;/.test(partypage.JS) && !/👀 guessing/.test(partypage.JS) && /if\(isHost\(\)\)invite\(box\)/.test(partypage.JS) && /links\.appendChild\(l\)/.test(partypage.JS) && /The game is on: join and guess straight away\./.test(partypage.JS) && /later\(box,'Move on ▶'\)/.test(partypage.JS) && /if\(d\.state\.phase==='end'\)\{fail\(/.test(partypage.JS) &&
+      !/hot seat drinks/.test(partypage.JS) && /Want a turn in the hot seat\?/.test(partypage.JS) && /function later\(box,label\)\{var v=drawN;setTimeout\(function\(\)\{if\(drawN!==v\)return;/.test(partypage.JS) && /id="p-more"/.test(require('node:fs').readFileSync('lib/partypage.js', 'utf8')) && /more\.appendChild\(g\)/.test(partypage.JS) && !/st\.phase==='lobby'\)\)invite\(box\);/.test(partypage.JS) && /\.p-help \.p-line\{font-weight:400;font-size:\.8rem/.test(partypage.CSS) && /Paste it into Muse\./.test(partypage.JS) && /'⏳ getting ready'/.test(partypage.JS) && /'Rejoin 🎉'/.test(partypage.JS) && /'\/party\/data\/'\+id\+'\?p='\+me/.test(partypage.JS) && /sendBeacon\('\/party\/act\/'\+id,JSON\.stringify\(\{pid:me,tok:tok,act:'bye'\}\)\)/.test(partypage.JS) && /function scoreboard\(st\)/.test(partypage.JS) && /scoreboard\(st\);\n \/\/ Last, small/.test(partypage.JS) && /return !p\.gone&&!p\.away;/.test(partypage.JS) && !/👀 guessing/.test(partypage.JS) && /if\(isHost\(\)\)invite\(box\)/.test(partypage.JS) && /links\.appendChild\(l\)/.test(partypage.JS) && /Game on: join and guess\./.test(partypage.JS) && /later\(box,'Move on ▶'\)/.test(partypage.JS) && /if\(d\.state\.phase==='end'\)\{fail\(/.test(partypage.JS) &&
       (partypage.JS.match(/people_\(/g) || []).length === 2 && /fetch\('\/party\/join\/'/.test(partypage.JS) &&
       /line=inviteLine\(seat\.pid===me&&seat\.claim\?'\.'\+me\+'\.'\+seat\.claim:''\)/.test(partypage.JS) &&
       /PARTY INVITE \(release 282\), for step 4: only when show ready's nextStep has `partyWith`[^\n]*before the ready message, in that same turn and with no tap, run python3 bin\/psyche\.py tap "<nextStep's first button>"; the ready message ends with that result's say in place of "What's next\?" and its buttons/.test(skillMd281) && /and \(party_pending\(\) or \{\}\)\.get\('role'\) != 'guest':/.test(require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8')) && /out\['stepOne'\] = 'Your messages are connected\. ' \+ out\['stepOne'\]/.test(require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8')) &&
@@ -7014,7 +7131,7 @@ print(json.dumps(out))`, dirL], { timeout: 30000 }).toString());
         JSON.stringify(gd({ g: gR, d: 'a', by: { p1: 'a', p2: 'a', p3: 'b' } })) === '["p1","p2"]' && JSON.stringify(gd({ g: gR, d: 'b', by: { p1: 'a', p2: 'a', p3: 'b' } })) === '["p3"]' &&
         JSON.stringify(gd({ g: gR, d: 'small', by: { p1: 'a', p2: 'b' } })) === '["p1","p2"]' && JSON.stringify(gd({ g: gR, d: 'small', by: { p1: 'a', p2: 'a' } })) === '[]' && JSON.stringify(gd({ g: gR, d: 'big', by: { p1: 'a', p2: 'a' } })) === '["p1","p2"]' &&
         JSON.stringify(gd({ g: gR, by: { p1: 'a', p2: 'a', p3: 'b' } })) === '["p3"]' &&
-        /Which side scores is revealed once everyone answers\./.test(partypage.JS) && /'🐑 Twist: the bigger side scores\.'/.test(partypage.JS) && /var hb=\$\('p-helpbox'\);hb\.innerHTML='';help\(hb\);/.test(partypage.JS) && /el\('div','p-help q-glass'\)/.test(partypage.JS) &&
+        /Which side scores is revealed once everyone answers\./.test(partypage.JS) && /'🐑 Twist: the bigger side scores\.'/.test(partypage.JS) && /var hb=\$\('p-helpbox'\);hb\.innerHTML='';if\(!friendCard\(hb\)\)help\(hb\);/.test(partypage.JS) && /el\('div','p-help q-glass'\)/.test(partypage.JS) &&
         JSON.stringify(party.topVoted({ p1: 2, p2: 2, p3: 1 })) === '["p1","p2"]' &&
         deck.KINDS.every(k => deck.ROUNDS.filter(r => r[0] === k).length >= { who: 14, rather: 14, crowd: 25, guess: 6 }[k]) &&
         all.every(r => ({ who: 2, rather: 3, crowd: 3, guess: 4 })[r[0]] === r.length) && all.every(r => r[0] !== 'crowd' || r[2].length === 6) &&
@@ -7067,7 +7184,7 @@ print(json.dumps(out))`, dirL], { timeout: 30000 }).toString());
         !!notYours.error && done.ok && passed.ok && !!ruleDone.error && JSON.stringify(cards.map(c => [c.who, c.ok])) === '[["p2",true],["p2",false]]' &&
         /if\(!h\|\|h==='#'\)\{landing\(\);return;\}/.test(js) && /post\('\/party\/start',\{id:kid,box:bx,tok:t,claim:cl\}\)/.test(js) && /post\('\/party\/knock\/'\+c,\{pub:pair\.pub\}\)/.test(js) &&
         /name:'ECDH',namedCurve:'P-256'/.test(js) && /seal\(\{code:code\},sk\)/.test(js) && /act:'letin'/.test(js) && /letIn\(d\)/.test(js) &&
-        js.indexOf("'🔗 Send the party link'") < js.indexOf("qrBox(w,link)") && js.indexOf("qrBox(w,link)") < js.indexOf("'Or type the room code at '") &&
+        js.indexOf("'🔗 Send the party link'") < js.indexOf("qrBox(w,link)") && js.indexOf("qrBox(w,link)") < js.indexOf("'Room code at '") &&
         /act\('done'\)/.test(js) && /act\('pass'\)/.test(js) && /add\(pts,c\.who,-1\)/.test(js) && /add\(pts,r\.hot,wrong\)/.test(js) && /'⭐ '\+n\+/.test(js) &&
         /url\.pathname === '\/party\/start'/.test(srv) && /webStart\(body, clientIp\(req\)\)/.test(srv) && /\\\/party\\\/knock\\\//.test(srv) &&
         !deck.NORMAL.concat(deck.SPICY).some(c => /drink|sip\b|never have i ever|waterfall|question master/i.test(c[1])) && deck.NORMAL.filter(c => c[0] === 'rule').length === 1 && !deck.NORMAL.some(c => c[0] === 'task'),
@@ -7146,7 +7263,7 @@ print(json.dumps(out))`, dirL], { timeout: 30000 }).toString());
         /function handQ\(pid,j\)/.test(js) && /k<HAND_AT\?/.test(js) && /p\.at\|\|0\)<=at/.test(js) && /\(p\.hs\[i\]\|\|0\)<at/.test(js) && /inp\.maxLength=HAND_MAX/.test(js) &&
         /btn\('✍️ Add questions yourself',handPop,'ghost'\)/.test(js) && /'✍️ Add questions'\);ad\.onclick=handPop/.test(js) && /🚫 Remove this question/.test(js) &&
         /others\.length>=3&&hash32/.test(js) && /function secret\(st\)/.test(js) && /'🕵️ Who among us\?'/.test(js) && /'Waiting for '\+waiting\.length\+' more…'/.test(js) && /p\.pid===st\.hot&&!secret\(st\)\?' 🔥'/.test(js) &&
-        /function hasQs\(\)/.test(js) && /if\(hasQs\(\)\|\|data\.state\.phase==='end'/.test(js) && /'🔥 No questions about you yet'/.test(js) && /\(hasQs\(\)\|\|!mine_\(\)\.web\)/.test(js) && /a truth or dare done is \+1, skipped is −1/.test(js),
+        /function hasQs\(\)/.test(js) && /if\(hasQs\(\)\|\|data\.state\.phase==='end'/.test(js) && /'🔥 Get your turn in the hot seat'/.test(js) && /\(hasQs\(\)\|\|!mine_\(\)\.web\)/.test(js) && /btn\('✅ Done \(\+1\)'/.test(js) && /btn\('Skip \(−1\)'/.test(js) && !/Guess right \+1/.test(js),      // release 294 (asked by Jared): no rules up front; the points show as they're won
       JSON.stringify({ added, fewer, tooMany, tooBig, notYet, P2, s1, hostDrop, s2, ownDrop, badDrop, s3: s3.state }));
   }
   // The lobby's QR code, read back by a reader written apart from lib/qr.js: its own alignment table and GF(256) tables;
