@@ -1695,6 +1695,10 @@ The formula is `fit = 100 − 20·√((1 − p) / 0.05)`, capped at 99.
 
 **After launch,** tune `WEIGHTS`, the similarity tables and `RAW_FLOOR` against outcomes: picked, accepted, and "did you meet?". Re-run `tools/calibrate.mjs` only to refresh the cold-start reference.
 
+## Marketing
+
+- `marketing/psyche-party-reel.mp4` (9 Dec 2026): the 30-second Psyche Party reel, 1080×1920 with narration and music. Emily, Jake, Leo and Maya are made up, as are their posts; the characters are from the website's sample cards, and the music is generated in code, so nothing in it needs a licence. Not served by the app.
+
 ## Running it
 
 Production is one Render web service (`render.yaml`) at **app.psycheai.io**: a CNAME from the psycheai.io DNS to the Render service, with Render issuing the certificate.
