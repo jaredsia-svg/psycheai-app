@@ -105,7 +105,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 307
+RELEASE = 308
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -6646,6 +6646,9 @@ def local_publish(args):
         party_first(nxt, party_pending())
     elif quiz_pending():     # a friend's quiz came with the install (README "A friend's quiz"): their quiz first, only on a tap
         quiz_first(nxt, quiz_pending())
+    moved_ = party_char_moved(answer)
+    if moved_:
+        nxt['say'] = moved_ + '\n\n' + str(nxt.get('say') or '')
     ideas = ask_ideas(card.get('patterns'))      # release 198: askButtons ends with "Back to the menu"
     return {'ok': True, 'full': full, 'card': card, 'nextStep': nxt, 'askIdeas': ideas, 'askButtons': ideas + ['Back to the menu']}
 
@@ -7654,6 +7657,8 @@ def first_run_tap(label):
             say = 'Your first questions arrive in about 2 minutes, the rest a few minutes later. Keep playing meanwhile.'
         party_coming(True)      # their place on the party page says Muse is writing them, and the game waits for them
         out.update(messagesChoice='posts', partyRead={'say': say})
+        if pend.get('own'):      # 9 Dec 2026 (asked by Jared): the host can add friends now, not after their own questions
+            out['partyRead'] = {'say': say + ' Meanwhile, you can add questions about friends who are coming.', 'buttons': [PARTY_FRIENDS_ADD]}
         return out
     if choice == 'include' and b.get('messages_connected') is False and kept.get('connectMessages'):
         out['connectMessages'] = kept['connectMessages']
@@ -8009,6 +8014,8 @@ def call(tool, args, first=False):
         back = out.pop('returning', None)
         if isinstance(back, dict) and not first and read_first([REPORT, REPORT_KEPT]):
             out = back
+        elif not first and not read_first([REPORT, REPORT_KEPT]):
+            party_menu(out)
         keep_menu(out)          # releases 208-209: what More, Ask and the WhatsApp choices show, from this menu
     content = out.pop('content', None) if isinstance(out, dict) else None
     out = clean_result(with_pinned_guide(tool, args, out))
@@ -12055,9 +12062,26 @@ def party_friends_kept():
     return got if got.get('code') and got.get('code') == kept.get('code') and isinstance(got.get('friends'), list) else {'code': kept.get('code'), 'friends': []}
 
 
-def party_friends_host():
-    """The host's live party in Muse, or an error: friends' questions are only for a party they started here."""
+PARTY_FRIENDS_WAIT = 150      # seconds a save waits for the host's own first questions to be in (their place)
+
+
+def party_friends_host(save=False):
+    """The host's live party in Muse, or an error: friends' questions are only for a party they started here. A host
+    whose own questions are still being written (9 Dec 2026) can start now: the save waits for their place."""
     live = party_kept_live()
+    pend_ = party_pending() or {}
+    hosting_ = pend_.get('own') or pend_.get('role') == 'host'
+    if (not live or live.get('role') != 'host') and hosting_ and pend_.get('code'):
+        if not save:
+            return {'code': pend_['code'], 'role': 'host'}, None
+        end_ = time.time() + PARTY_FRIENDS_WAIT
+        while time.time() < end_:
+            time.sleep(5)
+            live = party_kept_live()
+            if live and live.get('role') == 'host':
+                break
+        if not live or live.get('role') != 'host':
+            return None, {'error': 'Your own questions aren\'t in your party yet. Run party-friends-save again in a minute.'}
     if not live or live.get('role') != 'host':
         return None, {'error': 'Questions about friends are for a party you host. Tap Start a Psyche Party, or paste the line from your party page first.', 'buttons': [PARTY_START, 'Back to the menu'], 'asButtons': True}
     return live, None
@@ -12412,7 +12436,7 @@ def _shuffled(right, wrong):
 def party_friends_save(raw):
     """python3 bin/psyche.py party-friends-save @work/friends.json: checked as the pop quiz checks its captions, the
     two questions made for each friend, locked with the party's code and added to the party (party_friends)."""
-    live, err = party_friends_host()
+    live, err = party_friends_host(save=True)
     if err:
         return err
     plan = read_first([FRIENDS_PLAN]) or {}
@@ -12696,6 +12720,39 @@ def party_character(raw):
     return {'ok': True, 'character': ch}
 
 
+def party_menu(out):
+    """9 Dec 2026 (asked by Jared): "Back to the menu" during a party, with no Psyche yet, shows their party first and
+    the full Psyche as what comes next, not the whole introduction again."""
+    try:
+        kept = party_kept_live()
+    except Exception:
+        kept = None
+    if not kept:
+        return out
+    play = BASE + '/party#%s.%s.%s' % (kept['code'], kept['pid'], kept['tok'])
+    out['say'] = ('Your Psyche Party 🎉 [Open Psyche Party](%s)\n\n'
+                  'When you\'re ready, your full Psyche: a personality study from your Instagram, '
+                  'with your messages if you like. It takes about 5 minutes.') % play
+    out.pop('reel', None)
+    out['party'] = {'play': play, 'host': kept.get('role') == 'host'}
+    return out
+
+
+def party_char_moved(answer):
+    """9 Dec 2026 (asked by Jared): a full read after a party read may pick another character (it reads much more);
+    said once, in plain words, so the change doesn't look like a mistake. None when it's the same, or there was none."""
+    got = read_first([PARTY_CHAR]) or {}
+    was = got.get('character') if got.get('character') in CHAR_SIDES and not got.get('told') else None
+    now_ = str(((answer or {}).get('essence') or {}).get('character') or '').strip() if isinstance(answer, dict) else ''
+    if not was or not now_:
+        return None
+    write_private([PARTY_CHAR], dict(got, told=True))
+    if now_ == was:
+        return 'Your full read agrees with the party: you\'re %s.' % now_
+    return ('Your full read moved you from %s to %s. The party\'s was a first look from your posts; '
+            'this one reads much more.') % (was, now_)
+
+
 def party_char_for(code):
     got = read_first([PARTY_CHAR]) or {}
     return got if code and got.get('code') == code and got.get('character') in CHAR_SIDES else None
@@ -12725,6 +12782,10 @@ def party_finish(box=None, quick=False):
     role = 'host' if pend['role'] == 'host' or out.get('host') is True else 'guest'
     if quick:      # their first questions are in; the written ones follow, to the same place
         write_private([PARTY_PENDING], dict(pend, tok=tok, quick=True))
+        # 9 Dec 2026 (asked by Jared): their place is kept now (early), so the menu shows the party, and a host can add
+        # questions about friends while the rest of theirs are written.
+        write_private([PARTY_KEPT], {'code': code, 'pid': out['pid'], 'tok': tok, 'role': role, 'host': box['name'] if role == 'host' else pend.get('name'),
+                                     'at': int(time.time()), 'early': True, 'claimed': True, **({'seatName': pend['seatName']} if pend.get('seatName') else {})})
         return {'ok': True}
     kept = {'code': code, 'pid': out['pid'], 'tok': tok, 'role': role, 'host': box['name'] if role == 'host' else pend.get('name'), 'at': int(time.time()),
             **({'seatName': pend['seatName']} if pend.get('seatName') else {}),
@@ -12754,7 +12815,7 @@ def party_preview(code, pid=None, claim=None):
     name = re.sub(r'\s+', ' ', _letters(str((host or {}).get('name') or ''))).strip()[:30] or 'Your friend'
     has = bool(read_first([REPORT, REPORT_KEPT]))
     mine = read_first([PARTY_KEPT]) or {}
-    if mine.get('code') == code and mine.get('pid'):
+    if mine.get('code') == code and mine.get('pid') and not mine.get('early'):
         return dict(party_result(mine), partyWith=name, hasPsyche=has, already='You\'re already in this party.')
     if not (pid and claim):
         # Release 293 (stage 5, asked by Jared): everyone joins on the party page; Muse only adds questions, from the line
@@ -12767,7 +12828,9 @@ def party_preview(code, pid=None, claim=None):
     seat_ = next((p_ for p_ in got['players'] if isinstance(p_, dict) and p_.get('pid') == pid), None)
     seat_box = (e2e_open(seat_.get('box'), e2e_key('party', code)) if seat_ and seat_.get('box') else None) or {}
     seat_name = re.sub(r'\s+', ' ', _letters(str(seat_box.get('name') or '') if isinstance(seat_box, dict) else '')).strip()[:30]
+    own_ = bool(pid) and pid == (got['players'][0] or {}).get('pid')      # the host's own line, from a party they started on the website
     write_private([PARTY_PENDING], dict({'role': 'guest', 'code': code, 'name': name, 'at': int(time.time())},
+                                        **({'own': True} if own_ else {}),
                                         **({'claim': {'pid': pid, 'key': claim}} if pid and claim else {}),
                                         **({'seatName': seat_name} if seat_name else {})))
     out = {'partyWith': name, 'own': False, 'hasPsyche': has}

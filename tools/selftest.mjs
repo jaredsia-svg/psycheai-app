@@ -3077,6 +3077,53 @@ print(json.dumps(out))
           pj.includes("'Before you guess: meet yours'") && pj.includes("btn('Guess the others →',close)") && /else\{o\.appendChild\(el\('div','p-fin-s'/.test(pj) &&
           !pj.includes('Same friends, new scores'), '');
     }
+    {
+      // 9 Dec 2026 (asked by Jared: "Do 1,2,3,4"): characters named in the privacy line; a full read that moves the party's
+      // character says so once; a host adds friends while their own questions are written; the menu shows the party first.
+      const gaps = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, json, sys, tempfile, os, time
+sys.argv = ['x']
+spec = importlib.util.spec_from_file_location('p', 'skill/bin/psyche.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+d = tempfile.mkdtemp()
+for k in ('PARTY_PENDING', 'PARTY_KEPT', 'PARTY_CHAR', 'PARTY_READ', 'PARTY_QUICK'):
+    setattr(m, k, d + '/' + k.lower() + '.json')
+out = {}
+# 2: a full read that moves the party's character says so, once
+json.dump({'code': 'c', 'character': 'Odysseus', 'why': 'x'}, open(m.PARTY_CHAR, 'w'))
+out['moved'] = m.party_char_moved({'essence': {'character': 'Sherlock Holmes'}})
+out['moved_once'] = m.party_char_moved({'essence': {'character': 'Sherlock Holmes'}})
+json.dump({'code': 'c', 'character': 'Odysseus', 'why': 'x'}, open(m.PARTY_CHAR, 'w'))
+out['same'] = m.party_char_moved({'essence': {'character': 'Odysseus'}})
+os.remove(m.PARTY_CHAR)
+out['none'] = m.party_char_moved({'essence': {'character': 'Odysseus'}})
+# 3: a host whose own questions are still being written can start adding friends; the save waits for their place
+json.dump({'role': 'guest', 'own': True, 'code': 'abc', 'name': 'Jared', 'at': int(time.time())}, open(m.PARTY_PENDING, 'w'))
+m.party_kept_live = lambda: None
+live, err = m.party_friends_host()
+out['ask_early'] = [live, err]
+m.PARTY_FRIENDS_WAIT = 0
+live, err = m.party_friends_host(save=True)
+out['save_early'] = [live, (err or {}).get('error')]
+json.dump({'role': 'guest', 'code': 'abc', 'name': 'Jared', 'at': int(time.time())}, open(m.PARTY_PENDING, 'w'))
+out['guest'] = m.party_friends_host()[0]
+# 4: the menu, during a party, with no Psyche yet
+m.party_kept_live = lambda: {'code': 'abc', 'pid': 'p2', 'tok': 't', 'role': 'guest'}
+mn = m.party_menu({'say': 'intro text', 'reel': 'r', 'options': [{'id': 'messages'}, {'id': 'posts'}]})
+out['menu'] = [mn['say'].startswith('Your Psyche Party 🎉 [Open Psyche Party](') and '/party#abc.p2.t' in mn['say'], 'reel' in mn, len(mn['options'])]
+m.party_kept_live = lambda: None
+out['menu_none'] = m.party_menu({'say': 'intro'})['say']
+print(json.dumps(out))
+`]).toString());
+      const py_ = require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8'), md_ = require('../lib/skill.js').skillMd(), pj_ = require('../lib/partypage.js').JS;
+      check('Party gaps: characters in "How it\'s private"; "Your full read moved you from Odysseus to Sherlock Holmes" once; a host\'s friends start before their own questions are in (the save waits for their place, kept early); "Back to the menu" shows the party first',
+        gaps.moved === "Your full read moved you from Odysseus to Sherlock Holmes. The party's was a first look from your posts; this one reads much more." && gaps.moved_once === null &&
+          gaps.same === "Your full read agrees with the party: you're Odysseus." && gaps.none === null &&
+          JSON.stringify(gaps.ask_early) === '[{"code":"abc","role":"host"},null]' && /^Your own questions aren't in your party yet/.test(gaps.save_early[1]) && gaps.guest === null &&
+          JSON.stringify(gaps.menu) === '[true,false,2]' && gaps.menu_none === 'intro' &&
+          pj_.includes("Names, questions, options and characters are locked on your phone") && /'early': True, 'claimed': True/.test(py_) &&
+          py_.includes("mine.get('pid') and not mine.get('early')") && py_.includes("'buttons': [PARTY_FRIENDS_ADD]}") &&
+          md_.includes("(their link to play now, when it has one), with its buttons when it has some"),
+        JSON.stringify(gaps).slice(0, 600));
+    }
     const helperMd = require('../lib/skill.js').skillMd();
     check('A party read that stops sooner: 6 questions, not 10; a thin account (under 5 posts with words) skips the slots half, needs 3 and is told to type more; the first helper fixes only its own half, and the other\'s only for a problem in it alone',
       JSON.stringify(thinRead) === '{"one":[true,3],"six":[false,6],"full":[false,10],"empty_thin":true,"empty_full":false,"note":true,"no_note":true,"publish_thin":true,"publish_full":true,"moved":true,"thin_same":true,"full_same":true,"early":true,"early_once":true}' &&
