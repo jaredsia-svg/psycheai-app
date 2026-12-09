@@ -105,7 +105,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 296
+RELEASE = 297
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -2816,7 +2816,7 @@ def first_run():
         keep.pop('connectMessages', None)
         out['partyRead'] = True
         host_ = (party_pending() or {}).get('name') or ''
-        out['say'] = PARTY_READ_SAY % (host_ if host_ and host_ != 'Your friend' else 'A friend')
+        out['say'] = PARTY_READ_SAY % ((host_ + '\'s') if host_ and host_ != 'Your friend' else 'your friend\'s')
     write_private([FIRST_RUN_KEPT], dict(keep, at=int(time.time()), **({'messagesChoice': 'posts'} if party_ else {})))
     return out
 
@@ -7646,12 +7646,13 @@ def first_run_tap(label):
         host_ = pend.get('name') if pend.get('name') and pend.get('name') != 'Your friend' else 'your friend'
         if seat:
             play = BASE + '/party#%s.%s.%s' % (seat['code'], seat['pid'], seat['tok'])
-            say = ('You\'re in %s\'s Psyche Party 🎉 [Open Psyche Party](%s) to start guessing. '
-                   'Your first questions join you there in about 2 minutes, the rest a few minutes later.') % (host_, play)
+            say = ('[Open Psyche Party](%s) to start guessing. Your first questions join you there in about 2 minutes, '
+                   'the rest a few minutes later.') % play
             out['party'] = {'play': play, 'host': False}
         else:
             # Release 296: the first questions as soon as collect is done (party_quick), the written ones a few minutes later.
-            say = 'Getting your questions ready for %s\'s Psyche Party: the first in about 2 minutes, the rest a few minutes later. Keep playing on your open page.' % host_
+            say = 'The first join your place in about 2 minutes, the rest a few minutes later. Keep playing meanwhile.'
+        party_coming(True)      # their place on the party page says Muse is writing them, and the game waits for them
         out.update(messagesChoice='posts', partyRead={'say': say})
         return out
     if choice == 'include' and b.get('messages_connected') is False and kept.get('connectMessages'):
@@ -11775,8 +11776,8 @@ PARTY_FRIENDS_OFFER = 'Before you start: add questions about the friends who are
 
 PARTY_READ = os.path.join(KEEP, 'party-read.json')
 PARTY_QUICK = os.path.join(KEEP, 'party-quick.json')      # release 296: the questions a party read put in first
-PARTY_READ_SAY = ('%s invited you to a Psyche Party 🎉 a game about how well you know each other.\n\n'
-                  'PsycheAI reads your Instagram posts, stories, saves and likes (not your messages) and makes questions about you for the game.')
+# 9 Dec 2026 (asked by Jared): short, and not "invited you": they pasted the line from the party they're already in.
+PARTY_READ_SAY = ('Questions about you for %s Psyche Party 🎉 From your Instagram posts, stories, saves and likes, never your messages.')
 
 
 def party_read():
@@ -11887,7 +11888,7 @@ def party_result(kept):
     after_ = _step(PARTY_SHARES_READ + '\n\n' + PARTY_AFTER[0], PARTY_AFTER[1]) if party_read() else _step(PARTY_SHARES, ['Back to the menu'])
     if kept.get('claimed'):
         return {'party': {'play': play, 'host': False},
-                'say': 'Your questions are in %s\'s Psyche Party 🎉 Keep playing on your open page, or [open it here](%s).' % (host, play),
+                'say': 'Your questions are in %s\'s Psyche Party 🎉 [Back to the party](%s)' % (host, play),
                 'nextStep': after_}
     return {'party': {'play': play, 'host': False},
             'say': 'You\'re in %s\'s Psyche Party! 🎉 [Open Psyche Party](%s)' % (host, play),
@@ -12434,6 +12435,21 @@ def party_seat():
     return pend
 
 
+def party_coming(on):
+    """9 Dec 2026 (asked by Jared): tell the party that Muse is writing their questions (on) or has stopped (off), so
+    their place on the party page says so and the game doesn't end without them. Best effort: the read goes on either way."""
+    pend = party_pending()
+    if not pend or pend.get('role') != 'guest' or not pend.get('code'):
+        return None
+    args = {'e2e': {'id': e2e_key('party-id', pend['code']).hex()}, 'coming': bool(on)}
+    if isinstance(pend.get('claim'), dict):
+        args['claim'] = pend['claim']
+    try:
+        return post_tool('party_join', args)
+    except Exception:
+        return None
+
+
 def party_go():
     """With their questions ready, the party; without, the quiz to write first (quiz-save comes back here). A friend
     joining gets their place and link first, so they show in the lobby and can guess while it's written."""
@@ -12498,6 +12514,8 @@ def party_finish(box=None, quick=False):
             'tok': hashlib.sha256(tok.encode()).hexdigest()}
     if pend['role'] == 'guest' and isinstance(pend.get('claim'), dict):
         args['claim'] = pend['claim']      # their place from the party page: their questions go there
+    if quick:
+        args['quick'] = True      # 9 Dec 2026: more are on the way, so their place stays marked as coming
     out = post_tool('party_put' if pend['role'] == 'host' and not opened else 'party_join', args)
     if not isinstance(out, dict) or out.get('error') or not out.get('pid'):
         return out if isinstance(out, dict) and out.get('error') else {'error': 'PsycheAI could not open the party. Try again.'}
