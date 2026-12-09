@@ -123,6 +123,8 @@ const togetherSample = () => (togetherSampleHtml = togetherSampleHtml || require
 const ICONS = Object.fromEntries([['/favicon.ico', 'favicon.ico', 'image/x-icon'], ['/icon.png', 'icon-512.png', 'image/png'],
   ['/icon-192.png', 'icon-192.png', 'image/png'], ['/apple-touch-icon.png', 'apple-touch-icon.png', 'image/png']]
   .map(([path, file, type]) => [path, { type, body: require('node:fs').readFileSync(require('node:path').join(__dirname, 'assets', file)) }]));
+const REEL = { '/party/reel.mp4': { file: require('node:path').join(__dirname, 'marketing', 'psyche-party-reel.mp4'), type: 'video/mp4' },
+  '/party/reel.jpg': { file: require('node:path').join(__dirname, 'marketing', 'psyche-party-reel.jpg'), type: 'image/jpeg' } };
 const page = (title, text) => theme.page(title, `<h1>${theme.esc(title)}</h1><p>${text}</p>`);
 
 function bearer(req) {
@@ -292,6 +294,20 @@ async function route(req, res) {
       return res.end(usage.page());
     }
     if (url.pathname === '/health') return send(res, 200, { ok: true, commit: String(process.env.RENDER_GIT_COMMIT || '').slice(0, 7) || null, readGuide: psyche.guideInfo(), pairWaitlist: require('./lib/waitlist').counts(), readTimings: require('./lib/timing').latest() });
+    // 9 Dec 2026 (asked by Jared): the Psyche Party reel, on the party's start screen. Ranges, so phones can play it.
+    const reel = req.method === 'GET' && REEL[url.pathname];
+    if (reel) {
+      const fs_ = require('node:fs'), size = fs_.statSync(reel.file).size, m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+      const head = { 'Content-Type': reel.type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=86400' };
+      if (m && (m[1] || m[2])) {
+        const a = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2])), b = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+        if (!(a <= b && a < size)) { res.writeHead(416, { 'Content-Range': `bytes */${size}` }); return res.end(); }
+        res.writeHead(206, { ...head, 'Content-Range': `bytes ${a}-${b}/${size}`, 'Content-Length': b - a + 1 });
+        return fs_.createReadStream(reel.file, { start: a, end: b }).pipe(res);
+      }
+      res.writeHead(200, { ...head, 'Content-Length': size });
+      return fs_.createReadStream(reel.file).pipe(res);
+    }
     const icon = req.method === 'GET' && ICONS[url.pathname];
     if (icon) {
       res.writeHead(200, { 'Content-Type': icon.type, 'Content-Length': icon.body.length, 'Cache-Control': 'public, max-age=86400' });

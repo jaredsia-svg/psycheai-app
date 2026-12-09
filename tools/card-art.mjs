@@ -38,7 +38,7 @@ for (const [name, art] of Object.entries(P.art).sort()) {
   index[name] = f;
 }
 const b = P.brand;
-writeFileSync(join(dir, 'brand.png'), png(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${b.viewBox} ${b.viewBox}" width="${b.viewBox * 2}" height="${b.viewBox * 2}"><g fill="none" stroke="${P.tokens.accent}" stroke-width="${b.strokeWidth}">${b.paths.map(d => `<path d="${d}"/>`).join('')}</g></svg>`, b.viewBox * 2));
+writeFileSync(join(dir, 'brand.png'), png(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${b.viewBox} ${b.viewBox}" width="${b.viewBox * 2}" height="${b.viewBox * 2}"><g fill="none" stroke="${P.tokens.accent}" stroke-width="${b.strokeWidth}">${b.paths.map(d => `<path d="${d}"/>`).join('')}<circle cx="${b.dot.cx}" cy="${b.dot.cy}" r="${b.dot.r}" fill="${P.tokens.accent}" stroke="none"/></g></svg>`, b.viewBox * 2));
 for (const f of readdirSync(join(app, 'assets', 'emoji'))) if (/\.png$|LICENSE/.test(f)) copyFileSync(join(app, 'assets', 'emoji', f), join(dir, 'emoji', f));
 for (const f of readdirSync(join(app, 'assets', 'fonts'))) copyFileSync(join(app, 'assets', 'fonts', f), join(dir, 'fonts', f));
 // Each round crop ("Most in sync with") is cut from its scene by the skill, with the server's own crop boxes.

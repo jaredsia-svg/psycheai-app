@@ -105,7 +105,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 308
+RELEASE = 309
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -5540,7 +5540,7 @@ def card_summary(answer, name):
 # sent to draw it. The fonts and every character's picture come in one pack, card-art.zip, fetched
 # once from PsycheAI and checked against CARD_ART_SHA256 (tools/card-art.mjs prints it): the whole
 # pack, so the fetch says nothing about which character they got.
-CARD_ART_SHA256 = '452386aafd67b59feaa9b03b3268bb7bfa96933c13719fc2e4140c2e0f434624'
+CARD_ART_SHA256 = '8f326eebe40e165136255869ee78deb853a09be4f23aff72db5f7fcc416c1ce2'
 CARD_ART = os.path.join(KEEP, 'card-art-' + CARD_ART_SHA256[:12])
 
 

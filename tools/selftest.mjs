@@ -3124,6 +3124,18 @@ print(json.dumps(out))
           md_.includes("(their link to play now, when it has one), with its buttons when it has some"),
         JSON.stringify(gaps).slice(0, 600));
     }
+    check('The PsycheAI mark has its centre dot everywhere the app draws it: every page\'s header (the party page too), the card image, and the skill\'s card art',
+      /<circle cx="70" cy="70" r="11" fill="currentColor" stroke="none"\/><\/svg>$/.test(require('../lib/theme.js').BRAND_SVG) &&
+        /P\.brand\.paths[^\n]*<circle cx="\$\{P\.brand\.dot\.cx\}"/.test(require('node:fs').readFileSync('lib/cardimage.js', 'utf8')) &&
+        /b\.paths[^\n]*<circle cx="\$\{b\.dot\.cx\}"/.test(require('node:fs').readFileSync('tools/card-art.mjs', 'utf8')), '');
+    {
+      const pj = require('../lib/partypage.js').JS, sv = require('node:fs').readFileSync('server.js', 'utf8');
+      check('The party\'s start screen has the reel and how it works, in its own white card below (only there: a join link or a party never shows it), and the reel is served with ranges',
+        /aboutParty\(m0\);\}/.test(pj) && pj.includes("v.src='/party/reel.mp4'") && pj.includes('No generic cards: every question is about someone in the room. Free.') &&
+          (pj.match(/aboutParty\(/g) || []).length === 2 && pj.includes("el('div','q-glass p-about')") && pj.includes('m0.parentNode.insertBefore(a,m0.nextSibling)') && /function joinView\(c\)\{noAbout\(\);/.test(pj) && /function fail\(msg\)\{noAbout\(\);/.test(pj) && /if\(!h\|\|h==='#'\)\{landing\(\);return;\}/.test(pj) &&
+          sv.includes("'/party/reel.mp4'") && sv.includes("'Accept-Ranges': 'bytes'") && /res\.writeHead\(206/.test(sv) &&
+          require('node:fs').existsSync('marketing/psyche-party-reel.mp4') && require('node:fs').existsSync('marketing/psyche-party-reel.jpg'), '');
+    }
     const helperMd = require('../lib/skill.js').skillMd();
     check('A party read that stops sooner: 6 questions, not 10; a thin account (under 5 posts with words) skips the slots half, needs 3 and is told to type more; the first helper fixes only its own half, and the other\'s only for a problem in it alone',
       JSON.stringify(thinRead) === '{"one":[true,3],"six":[false,6],"full":[false,10],"empty_thin":true,"empty_full":false,"note":true,"no_note":true,"publish_thin":true,"publish_full":true,"moved":true,"thin_same":true,"full_same":true,"early":true,"early_once":true}' &&
