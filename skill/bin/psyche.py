@@ -105,7 +105,7 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 303
+RELEASE = 307
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
@@ -8518,7 +8518,13 @@ def main(argv):
         print(json.dumps(quiz_revelations(argv[1]), ensure_ascii=False, indent=1))
         return
     if argv[0] == 'quiz-part-check' and len(argv) >= 2:
-        print(json.dumps(quiz_half_check(argv[1]), ensure_ascii=False, indent=1))
+        got_ = quiz_half_check(argv[1])
+        if argv[1] == 'findings' and got_.get('ok') and party_read():
+            try:      # 9 Dec 2026 (asked by Jared): a party read's second half joins their place as soon as it passes
+                party_early(HALF_ITEMS.get('findings') or [])
+            except Exception:
+                pass
+        print(json.dumps(got_, ensure_ascii=False, indent=1))
         return
     if argv[0] == 'quiz-merge':
         print(json.dumps(quiz_merge(), ensure_ascii=False, indent=1))
@@ -9315,10 +9321,11 @@ def quiz_task(ahead=False):
     # their posts and the counts; the findings the report, the revelations, the posts the slots took, and the posts.
     pl_ = data['plan']
     keep_plan = lambda *ks: {k: pl_[k] for k in ks if k in pl_}
+    moved_ = PARTY_MOVED if quiz_halves() is not QUIZ_HALVES else ()      # 9 Dec 2026: a party read's second helper writes these too
     halves_ = {'slots': dict({k: data[k] for k in ('name', 'character', 'postsAndStories', 'instagramInNumbers', 'about', 'howMany') if k in data},
-                             plan=dict(keep_plan('built', 'builtWords', 'notes', 'lastQuiz'), slots=[x for x in pl_['slots'] if x['slot'] != 'findings'])),
+                             plan=dict(keep_plan('built', 'builtWords', 'notes', 'lastQuiz'), slots=[x for x in pl_['slots'] if x['slot'] != 'findings' and x['slot'] not in moved_])),
                'findings': dict({k: data[k] for k in ('name', 'character', 'report', 'postsAndStories', 'whatTheySaveAndLike', 'about', 'howMany') if k in data},
-                                plan=dict(keep_plan('builtWords', 'revelations', 'taken', 'notes', 'lastQuiz'), slots=[x for x in pl_['slots'] if x['slot'] in ('findings', 'top', 'saves')]))}
+                                plan=dict(keep_plan('builtWords', 'revelations', 'taken', 'notes', 'lastQuiz'), slots=[x for x in pl_['slots'] if x['slot'] in ('findings', 'top', 'saves') + moved_]))}
     for n_, d_ in halves_.items():
         with open(os.path.join(WORK, 'quiz-task-%s.json' % n_), 'w', encoding='utf-8') as f:
             json.dump(d_, f, ensure_ascii=False, indent=1)
@@ -11102,6 +11109,23 @@ QUIZ_BY_TYPE_HOW = ('No report and no revelations here (a party read): write eac
                     'show it, then write the question and options: reveals is what it shows about who they are, about its part (never feed), '
                     'source the dated post the answer stands on and quote its words as written; no revelation. ')
 QUIZ_HALF_SIZE = {'slots': (1, 8), 'findings': (1, 6)}      # release 292: more from their posts, findings from three
+# 9 Dec 2026 (asked by Jared: "split the job between the helpers more equally"): in a party read the second helper also
+# writes the favourite, the best ever and their own words (in a gap), so each helper writes about half; Jared's first
+# helper took 5.5 minutes, his second 2. A full quiz keeps its halves; a thin party read skips the slots half anyway.
+PARTY_MOVED = ('fave', 'best', 'wisdom')
+HALF_ITEMS = {}      # the last checked half's questions, in their final form (party_early sends the findings half's)
+
+
+def quiz_halves():
+    if party_read() and not party_thin():
+        return {'slots': tuple(k for k in QUIZ_HALVES['slots'] if k not in PARTY_MOVED), 'findings': QUIZ_HALVES['findings'] + PARTY_MOVED}
+    return QUIZ_HALVES
+
+
+def quiz_half_size(name):
+    lo, hi = QUIZ_HALF_SIZE[name]
+    return (lo, hi + 4) if name == 'findings' and quiz_halves() is not QUIZ_HALVES else (lo, hi)
+
 # 9 Dec 2026 (README "A party read that stops sooner", from Jeff's read: 9 minutes for one post): a party asks anyone 6
 # questions at most, so a party read needs 6, not 10; with fewer than 5 posts of their own words, the slots half (built
 # from dated posts) is skipped, and 3 will do: the quick questions and the findings half.
@@ -11137,7 +11161,8 @@ def quiz_half_check(name):
     if xs is None:
         return {'ok': False, 'problems': ['work/quiz-%s.json is one JSON object: {"questions": [...]}' % name]}
     probs = []
-    lo, hi = QUIZ_HALF_SIZE[name]
+    halves_ = quiz_halves()
+    lo, hi = quiz_half_size(name)
     thin_ = name == 'slots' and party_thin()
     if thin_:
         lo = 0      # a thin party read: the slots half is skipped
@@ -11145,14 +11170,15 @@ def quiz_half_check(name):
         probs.append('work/quiz-%s.json has %d to %d questions, not %d' % (name, lo, hi, len(xs)))
     for i, x in enumerate(xs, 1):
         what = (x.get('slot') or x.get('kind')) if isinstance(x, dict) else None
-        if what not in QUIZ_HALVES[name]:
-            probs.append('question %d of work/quiz-%s.json: this half has only %s' % (i, name, ', '.join(QUIZ_HALVES[name])))
+        if what not in halves_[name]:
+            probs.append('question %d of work/quiz-%s.json: this half has only %s' % (i, name, ', '.join(halves_[name])))
     first_ = (str((kept_me() or {}).get('name') or '').split(' ') or [''])[0][:30] or 'they'
-    if name == 'slots' and not probs:      # release 274: each slot the plan offers, here, not only at the save
+    if not probs and (name == 'slots' or halves_ is not QUIZ_HALVES):      # release 274: each slot the plan offers, here, not only at the save
         have = [x.get('slot') for x in xs if isinstance(x, dict)]
-        gone = [sl['slot'] for sl in quiz_plan(first_)['slots'] if sl['slot'] in QUIZ_HALVES['slots'] and sl['slot'] not in have and not sl.get('optional')] if not thin_ else []      # a thin party read: none
+        gone = [sl['slot'] for sl in quiz_plan(first_)['slots'] if sl['slot'] in halves_[name] and sl['slot'] in QUIZ_HALVES['slots']
+                and sl['slot'] not in have and not sl.get('optional')] if not thin_ else []      # a thin party read: none
         if gone:
-            probs.append('work/quiz-slots.json needs one question for each slot the plan offers; missing: %s' % ', '.join(gone))
+            probs.append('work/quiz-%s.json needs one question for each slot the plan offers it; missing: %s' % (name, ', '.join(gone)))
     if probs:
         return {'ok': False, 'problems': probs}
     if not (read_first([QUIZ_REVS]) or {}).get('revelations'):
@@ -11184,6 +11210,7 @@ def quiz_half_check(name):
     if not probs:      # release 271: where each answer stands and how its options differ, here too, so the half fixes its own
         probs += quiz_grounded(items, len(items), quiz_facts(), lambda t: set())
         probs += quiz_linked(items, len(items))      # release 273: a finding's source, too (it only came up at quiz-save)
+    HALF_ITEMS[name] = items if not probs else []
     return {'ok': not probs, 'problems': probs, **({'saved': 'part saved'} if not probs else {})}
 
 
@@ -11747,8 +11774,9 @@ def quiz_publish(raw):
         chosen.append(dict(it, a=v if 0 <= v < len(it['o']) else it['a']))
     finale = [x for x in chosen if x.get('kind') == 'finale']
     chosen = [x for x in chosen if x.get('kind') != 'finale'] + finale
-    if not QUIZ_MIN <= len(chosen) <= QUIZ_MAX:
-        return {'saved': False, 'problems': ['That leaves %d questions, and a quiz needs at least %d. Tap Write different questions.' % (len(chosen), QUIZ_MIN)],
+    min_q = quiz_min()      # 9 Dec 2026 (Jeff's read): a party read saves with its own least, as quiz-save checked
+    if not min_q <= len(chosen) <= QUIZ_MAX:
+        return {'saved': False, 'problems': ['That leaves %d questions, and a quiz needs at least %d. Tap Write different questions.' % (len(chosen), min_q)],
                 'buttons': [QUIZ_MAKE_BTN, 'Back to the menu'], 'asButtons': True}
     code = secrets.token_urlsafe(16)
     while len(code) != 22:
@@ -11906,6 +11934,13 @@ def party_box():
         qk_ = [x.get('q') for x in quick_]
         qs = quick_ + [x for x in qs if x.get('q') not in qk_]
     name = (str(kept.get('name') or quiz_.get('name') or '').split(' ') or [''])[0][:30]
+    # 9 Dec 2026 (asked by Jared): the name they joined the party page with, kept, and in their questions too.
+    seat_name = (party_pending() or read_first([PARTY_KEPT]) or {}).get('seatName')
+    if seat_name and seat_name != name:
+        if name:
+            swap_ = lambda t: re.sub(r'(?<![\w])%s(?![\w])' % re.escape(name), seat_name, t)
+            qs = [dict(x, q=swap_(str(x.get('q') or ''))) for x in qs]
+        name = seat_name
     out = {'v': 1, 'name': name, 'character': ((report.get('essence') or {}).get('character') or '')[:40], 'qs': qs[:PARTY_MAX_Q]}
     # 9 Dec 2026: no Psyche yet: the character this party read picked, with its line (party_character).
     pc_ = None if out['character'] else party_char_for((party_pending() or {}).get('code') or (read_first([PARTY_KEPT]) or {}).get('code'))
@@ -12550,11 +12585,40 @@ def party_quick():
     if len(qs) < PARTY_MIN_Q:
         return None
     write_private([PARTY_QUICK], {'qs': qs, 'code': pend_['code'], 'at': int(time.time())})
+    first_ = name.split(' ')[0]
+    if pend_.get('seatName') and pend_['seatName'] != first_:      # 9 Dec 2026: the name they joined the party page with
+        qs = [dict(x, q=re.sub(r'(?<![\w])%s(?![\w])' % re.escape(first_), pend_['seatName'], x['q'])) for x in qs]
+        name = pend_['seatName']
     got = party_finish({'v': 1, 'name': name[:30], 'character': '', 'qs': qs}, quick=True)
     return {'quick': len(qs)} if isinstance(got, dict) and not got.get('error') else None
 
 
 PARTY_QUICK_MOST = 4
+
+
+def party_early(items):
+    """9 Dec 2026 (asked by Jared): a party read's second half, once it passes, joins their place with the first questions,
+    before the first half is done; kept in PARTY_QUICK, so party_box keeps them first and in order (a number never moves)."""
+    pr_, pend_ = party_read(), party_pending()
+    if not pr_ or not pend_ or not pend_.get('code'):
+        return None
+    qf_ = read_first([PARTY_QUICK]) or {}
+    quick_ = qf_.get('qs') if qf_.get('code') == pend_['code'] else []
+    have_ = {x.get('q') for x in quick_ or []}
+    more_ = [dict({'q': x['q'], 'o': x['o'], 'a': x['a'], 'k': x.get('kind')}, **({'f': x['fact']} if x.get('fact') else {}))
+             for x in items if isinstance(x, dict) and x.get('kind') != 'finale' and x.get('q') not in have_ and isinstance(x.get('o'), list)
+             and 2 <= len(x['o']) <= 4 and isinstance(x.get('a'), int) and 0 <= x['a'] < len(x['o'])]
+    qs = list(quick_ or []) + more_
+    if not more_ or len(qs) < PARTY_MIN_Q:
+        return None
+    write_private([PARTY_QUICK], {'qs': qs, 'code': pend_['code'], 'at': int(time.time())})
+    name = pr_.get('name') or 'they'
+    first_ = name.split(' ')[0]
+    if pend_.get('seatName') and pend_['seatName'] != first_:
+        qs = [dict(x, q=re.sub(r'(?<![\w])%s(?![\w])' % re.escape(first_), pend_['seatName'], x['q'])) for x in qs]
+        name = pend_['seatName']
+    got = party_finish({'v': 1, 'name': name[:30], 'character': '', 'qs': qs}, quick=True)
+    return {'early': len(more_)} if isinstance(got, dict) and not got.get('error') else None
 
 # 9 Dec 2026 (asked by Jared): a party read also picks their Psyche character, with one short line why, from the same
 # posts, stories, saves and likes (never their messages), for the party's finale ("Who's who?"). Only for a party read:
@@ -12663,6 +12727,7 @@ def party_finish(box=None, quick=False):
         write_private([PARTY_PENDING], dict(pend, tok=tok, quick=True))
         return {'ok': True}
     kept = {'code': code, 'pid': out['pid'], 'tok': tok, 'role': role, 'host': box['name'] if role == 'host' else pend.get('name'), 'at': int(time.time()),
+            **({'seatName': pend['seatName']} if pend.get('seatName') else {}),
             **({'claimed': True} if out.get('claimed') or (pend.get('tok') and pend['role'] == 'guest') else {})}
     write_private([PARTY_KEPT], kept)
     drop_party_pending()
@@ -12698,8 +12763,13 @@ def party_preview(code, pid=None, claim=None):
         return {'partyWith': name, 'own': False, 'hasPsyche': has, 'party': {'join': web},
                 'nextStep': _step('%s invited you to a Psyche Party 🎉 [Join on the party page](%s). It gives you a line to paste here for questions about you.'
                                   % (name if name != 'Your friend' else 'A friend', web), ['Back to the menu'])}
+    # 9 Dec 2026 (asked by Jared): the name they joined the party page with stays theirs, not their Muse account's.
+    seat_ = next((p_ for p_ in got['players'] if isinstance(p_, dict) and p_.get('pid') == pid), None)
+    seat_box = (e2e_open(seat_.get('box'), e2e_key('party', code)) if seat_ and seat_.get('box') else None) or {}
+    seat_name = re.sub(r'\s+', ' ', _letters(str(seat_box.get('name') or '') if isinstance(seat_box, dict) else '')).strip()[:30]
     write_private([PARTY_PENDING], dict({'role': 'guest', 'code': code, 'name': name, 'at': int(time.time())},
-                                        **({'claim': {'pid': pid, 'key': claim}} if pid and claim else {})))
+                                        **({'claim': {'pid': pid, 'key': claim}} if pid and claim else {}),
+                                        **({'seatName': seat_name} if seat_name else {})))
     out = {'partyWith': name, 'own': False, 'hasPsyche': has}
     if has:
         # Their Psyche is made: nothing to read, and their questions are added when they tap Join (partyAdd; PARTY HELPER in SKILL.md).
