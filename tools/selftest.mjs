@@ -7003,10 +7003,14 @@ print(json.dumps(out))`, dirF], { timeout: 30000 }).toString());
   const nowHot = hotNext.phase === 'question' && hotNext.hot === 'p2';
   const opened = P ? await C.open(d.players[0].box, await C.keyFor('party', P.hostKept.code)) : null;
   const idJs = P ? C.hex(await C.keyFor('party-id', P.hostKept.code)) : '';
+  const R295 = new Set(deck.ROUNDS.concat(deck.ROUNDS_SPICY).map(r => r[1]).concat(deck.NORMAL.concat(deck.SPICY).map(c => c[1])));
   check('the Psyche Party server keeps only locked boxes and the turns (release 281): started in the skill only, the id is the code\'s hash as the page makes it, a box opens in the browser with the party\'s code; a move needs the player\'s own token, only the host starts, skips and moves on, only the hot seat changes their question, the round waits for everyone unless the host skips, every player takes the hot seat, every question is asked once and the game ends when none is left; a player who left can come back; a new party ends the host\'s last one; a friend joins from the page with a name only and guesses, never in the hot seat, until their Psyche\'s questions claim that same place (their page keeps working); the hot seat skips waiting and moves on from their own round; changing a question never costs the hot seat their turn; "Delete everything" ends the parties they started and takes them out of the rest; nothing polled carries a user id or a token',
     put.ok && put.pid === 'p1' && museOnly.error && j2.pid === 'p2' && j3.pid === 'p3' && again.pid === 'p3' && d.players.length === 3 &&
       badTok.error && guestStart.error && notHotChange.error && changed && hotAnswer.error && waits && revealed.phase === 'reveal' && revealed.answers !== null &&
-      seen.size === 3 && st.phase === 'vote' && d.state.history.filter(r => r.g === undefined).length === 13 && d.state.history.filter(r => r.g !== undefined).length === 6 && back.pid === 'p2' && backIn && forgotGuest && onePerHost && forgotHost &&
+      seen.size === 3 && st.phase === 'vote' && d.state.history.filter(r => r.g === undefined).length === 13 && d.state.history.filter(r => r.g !== undefined).length === 6 &&
+      // Release 295 (asked by Jared): no two rounds of one party share an idea (lib/partydeck.js ALIKE), and every ALIKE text is in the deck.
+      (() => { const R = deck.ROUNDS.concat(deck.ROUNDS_SPICY), ideas = d.state.history.filter(r => r.g !== undefined).flatMap(r => deck.alike(R[r.g][1])); return ideas.length === new Set(ideas).size; })() &&
+      Object.values(deck.ALIKE).every(g => g.length >= 2 && g.every(t => R295.has(t))) && /fresh\(seen, ROUNDS\[i\]\[1\]\)/.test(require('node:fs').readFileSync('lib/party.js', 'utf8')) && /fresh\(seen, CARDS\[k\]\[1\]\)/.test(require('node:fs').readFileSync('lib/party.js', 'utf8')) && back.pid === 'p2' && backIn && forgotGuest && onePerHost && forgotHost &&
       web.pid === 'p2' && webBad.error && webNeverHot && keptTurn && guestSkip.error && hotSkips && wrongClaim.error && claimedOk && bothToks && nowHot &&
       noHiccups && awayOk && putEmpty.ok && seat.pid === 'p2' && !!bigEmpty.error && seatWaits && seatFilled &&
       !text.includes('party-user-') && !text.includes(party.hash(toks.p1)) && !text.includes('tok-one') &&
@@ -7164,7 +7168,7 @@ print(json.dumps(out))`, dirF], { timeout: 30000 }).toString());
         JSON.stringify(gd({ g: gR, by: { p1: 'a', p2: 'a', p3: 'b' } })) === '["p3"]' &&
         /Which side scores is revealed once everyone answers\./.test(partypage.JS) && /'🐑 Twist: the bigger side scores\.'/.test(partypage.JS) && /var hb=\$\('p-helpbox'\);hb\.innerHTML='';if\(!friendCard\(hb\)\)help\(hb\);/.test(partypage.JS) && /el\('div','p-help q-glass'\)/.test(partypage.JS) &&
         JSON.stringify(party.topVoted({ p1: 2, p2: 2, p3: 1 })) === '["p1","p2"]' &&
-        deck.KINDS.every(k => deck.ROUNDS.filter(r => r[0] === k).length >= { who: 14, rather: 14, crowd: 25, guess: 6 }[k]) &&
+        deck.KINDS.every(k => deck.ROUNDS.filter(r => r[0] === k).length >= { who: 18, rather: 14, crowd: 15, guess: 6 }[k]) &&
         all.every(r => ({ who: 2, rather: 3, crowd: 3, guess: 4 })[r[0]] === r.length) && all.every(r => r[0] !== 'crowd' || r[2].length === 6) &&
         text.every(q => typeof q === 'string' && q.length < 260) && new Set(text).size === text.length &&
         !text.some(q => /\b(sex|sexual|naked|nude|kiss|drug|weed|drunk|drive|driving|vomit|weight|fat|ugly|sexy|body|religio|god|pray)/i.test(q)) &&
@@ -7290,7 +7294,7 @@ print(json.dumps(out))`, dirF], { timeout: 30000 }).toString());
         s1.phase === 'question' && s1.hot === 'p2' && s1.q >= A && hostDrop === 'ok' && s2.phase === 'question' && s2.q >= A && s2.q !== s1.q &&
         ownDrop === 'ok' && /can't be done/.test(badDrop || '') && JSON.stringify(P2b.drop.slice().sort()) === JSON.stringify([s1.q, ownLeft].sort()) &&
         s3.state.phase === 'vote' &&
-        deck.PROMPTS.length === 12 && deck.HAND_MAX === 40 && deck.PROMPTS.every(r => r.length === 5 && /\{name\}/.test(r[2]) && /\{a\}/.test(r[3]) && Array.isArray(r[4]) && r[4].length >= 3) &&
+        deck.PROMPTS.length === 18 && deck.HAND_MAX === 40 && deck.PROMPTS.every(r => r.length === 5 && /\{name\}/.test(r[2]) && /\{a\}/.test(r[3]) && Array.isArray(r[4]) && r[4].length >= 3) &&
         /function handQ\(pid,j\)/.test(js) && /k<HAND_AT\?/.test(js) && /p\.at\|\|0\)<=at/.test(js) && /\(p\.hs\[i\]\|\|0\)<at/.test(js) && /inp\.maxLength=HAND_MAX/.test(js) &&
         /btn\('✍️ Add questions yourself',handPop,'ghost'\)/.test(js) && /'✍️ Add questions'\);ad\.onclick=handPop/.test(js) && /🚫 Remove this question/.test(js) &&
         /others\.length>=3&&hash32/.test(js) && /function secret\(st\)/.test(js) && /'🕵️ Who among us\?'/.test(js) && /'Waiting for '\+waiting\.length\+' more…'/.test(js) && /p\.pid===st\.hot&&!secret\(st\)\?' 🔥'/.test(js) &&
