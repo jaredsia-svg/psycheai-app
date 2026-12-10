@@ -12,14 +12,14 @@ import numpy as np
 
 HERE = Path(__file__).parent
 SR = 48000
-LENGTH = 56.5
+LENGTH = 57.4
 N = int(SR * LENGTH)
 
-NARRATION = [0.3, 2.7, 11.2, 17.7, 20.2, 28.8, 38.3, 47.7, 51.0]     # start of vo1..vo9, in seconds
+NARRATION = [0.3, 2.7, 11.2, 17.7, 19.55, 27.45, 36.95, 45.45, 51.9]     # start of vo1..vo9, in seconds
 POPS = [0.6, 1.6, 3.6, 4.8, 6.8, 7.9]                                # chat bubbles arrive
-TICKS, CROSS, STAMP = [2.2, 5.4], 8.5, 36.2                          # responded, missed, blind spot
-WHOOSH = [10.9, 17.4, 20.0, 38.0, 47.5, 50.6]                        # scene changes
-LIST_ITEMS = [22.4, 23.7, 24.8, 31.8, 33.9, 35.1, 41.8, 42.6, 43.5, 44.5, 45.3, 48.3, 48.9, 49.5]      # sources, then chapters, slide in
+TICKS, CROSS, STAMP = [2.2, 5.4], 8.5, 34.85                          # responded, missed, blind spot
+WHOOSH = [10.9, 17.4, 19.35, 36.65, 45.25, 51.5]                        # scene changes
+LIST_ITEMS = [21.75, 23.05, 24.15, 30.45, 32.55, 33.75, 40.45, 41.25, 42.15, 43.15, 43.95, 46.2, 47.3, 48.4]      # sources, then chapters, slide in
 
 t_all = np.arange(N) / SR
 
@@ -106,7 +106,7 @@ def music():
             for k in (0, 2):
                 place(drums, kick(), start + k * beat, 0.5)
     # keys drop back under the triangle, return for the chapters and the end
-    keys_gain = np.interp(t_all, [0, 19.9, 20.9, 37.5, 38.5, LENGTH], [0.8, 0.8, 0.45, 0.45, 1.0, 1.0])
+    keys_gain = np.interp(t_all, [0, 19.25, 20.25, 36.15, 37.15, LENGTH], [0.8, 0.8, 0.45, 0.45, 1.0, 1.0])
     mix = 0.55 * padbus + 0.30 * keys * keys_gain + 0.35 * bass + 0.30 * drums
     mix = reverb(mix)
     fade = np.interp(t_all, [0, 0.6, LENGTH - 2.2, LENGTH], [0, 1, 1, 0])

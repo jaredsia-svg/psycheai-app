@@ -114,8 +114,8 @@ body{font-family:"Inter Display",Inter,system-ui,sans-serif;color:#fff;-webkit-f
 
 /* ---------- 4. triangle with its sources ---------- */
 svg.tri{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:visible}
-svg.tri .edge{fill:url(#fill);stroke:url(#edge);stroke-width:5;stroke-linejoin:round;stroke-dasharray:2200;animation:draw 1.8s ease 20.3s both;filter:drop-shadow(0 0 22px rgba(255,150,175,.9))}
-svg.tri .pulse{fill:none;stroke:#fff;stroke-width:7;stroke-linecap:round;stroke-dasharray:60 1600;opacity:0;animation:fin .4s 22s forwards,run 3.2s linear 22s infinite;filter:drop-shadow(0 0 12px #fff)}
+svg.tri .edge{fill:url(#fill);stroke:url(#edge);stroke-width:5;stroke-linejoin:round;stroke-dasharray:2200;animation:draw 1.8s ease 19.65s both;filter:drop-shadow(0 0 22px rgba(255,150,175,.9))}
+svg.tri .pulse{fill:none;stroke:#fff;stroke-width:7;stroke-linecap:round;stroke-dasharray:60 1600;opacity:0;animation:fin .4s 21.35s forwards,run 3.2s linear 21.35s infinite;filter:drop-shadow(0 0 12px #fff)}
 svg.tri .p2{animation-delay:22s,23.6s}
 @keyframes run{from{stroke-dashoffset:0}to{stroke-dashoffset:-1660}}
 .core{left:540px;top:1020px;width:0;height:0}
@@ -157,7 +157,7 @@ svg.tri .p2{animation-delay:22s,23.6s}
 .ex span{display:block;font-size:40px;font-weight:800;letter-spacing:-.02em;line-height:1.12}
 .ex small{display:block;font-size:26px;font-weight:600;opacity:.55;margin-top:8px}
 .blind{left:540px;top:1000px;transform:translate(-50%,-50%) rotate(-6deg);font-size:70px;font-weight:900;padding:24px 52px 26px;border-radius:44px;letter-spacing:-.02em;text-align:center;line-height:1;
-  background:linear-gradient(135deg,#ffe08a,#ffb65c);color:#4d0c22;box-shadow:0 0 0 10px rgba(255,224,138,.25),0 24px 50px rgba(30,0,12,.55);white-space:nowrap;animation:stamp .6s cubic-bezier(.2,1.2,.4,1) 36.2s both}
+  background:linear-gradient(135deg,#ffe08a,#ffb65c);color:#4d0c22;box-shadow:0 0 0 10px rgba(255,224,138,.25),0 24px 50px rgba(30,0,12,.55);white-space:nowrap;animation:stamp .6s cubic-bezier(.2,1.2,.4,1) 34.85s both}
 .blind small{display:block;font-size:34px;font-weight:800;margin-top:10px;opacity:.85}
 
 /* ---------- 5. chapters with their science ---------- */
@@ -220,9 +220,9 @@ svg.tri .p2{animation-delay:22s,23.6s}
 
 <!-- ============ 1. BIDS 0–11 ============ -->
 <div class="scene" style="--in:0s;--out:10.8s">
-  <div class="headline pop" style="--d:.2s">Do you respond to each other’s <span class="serif">bids?</span></div>
+  <div class="headline pop" style="--d:0.2s">Do you respond to each other’s <span class="serif">bids?</span></div>
   <div class="abs chat">
-    <div class="row pop" style="--d:.6s"><span class="av e">E</span><div class="b">Worst day at work 😩<span class="mark ok popc" style="--d:2.2s">✓</span></div></div>
+    <div class="row pop" style="--d:0.6s"><span class="av e">E</span><div class="b">Worst day at work 😩<span class="mark ok popc" style="--d:2.2s">✓</span></div></div>
     <div class="row me pop" style="--d:1.6s"><span class="av l">L</span><div class="b">Oh no. Call you in 5? ❤️</div></div>
     <div class="row me pop" style="--d:3.6s"><span class="av l">L</span><div class="b photo">
       <div class="sunset"><div class="sun"></div><div class="city"></div><div class="sea"><i style="top:14px;width:160px;margin-left:-80px"></i><i style="top:34px;width:110px;margin-left:-55px"></i><i style="top:54px;width:70px;margin-left:-35px"></i></div></div>
@@ -238,13 +238,13 @@ svg.tri .p2{animation-delay:22s,23.6s}
   <div class="headline fin" style="--d:11s">Bids answered, <span class="serif">out of 100</span></div>
   <div class="stat abs">
     <div class="sbox glass popc" style="--d:11.4s"><div class="sico">💞</div><div class="num n86"></div><div class="slab">stayed<br>together</div></div>
-    <div class="sbox glass popc" style="--d:15.0s"><div class="sico">💔</div><div class="num n33"></div><div class="slab">broke<br>up</div></div>
+    <div class="sbox glass popc" style="--d:15s"><div class="sico">💔</div><div class="num n33"></div><div class="slab">broke<br>up</div></div>
   </div>
   <div class="abs c src fin" style="--d:12.4s">Gottman study</div>
 </div>
 
 <!-- ============ 3. BRAND 17.4–20 ============ -->
-<div class="scene" style="--in:17.4s;--out:19.9s">
+<div class="scene" style="--in:17.4s;--out:19.25s">
   <div class="abs c brand pop" style="--d:17.5s"><span class="kicker">New in Muse</span><h1>Psyche <span class="serif">Together</span></h1><p>Your AI relationship coach</p></div>
   <div class="abs fan">
     <div class="lean l sl" style="--d:17.7s"><img src="together-card-emily.jpg" alt=""></div>
@@ -254,81 +254,81 @@ svg.tri .p2{animation-delay:22s,23.6s}
 </div>
 
 <!-- ============ 4. TRIANGLE 20–38 ============ -->
-<div class="scene" style="--in:20s;--out:37.8s">
-  <div class="fin" style="--d:20.2s"><svg class="tri" viewBox="0 0 1080 1920">
+<div class="scene" style="--in:19.35s;--out:36.45s">
+  <div class="fin" style="--d:19.55s"><svg class="tri" viewBox="0 0 1080 1920">
     <defs><linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe9e2"/><stop offset=".5" stop-color="#ff8fa6"/><stop offset="1" stop-color="#ffc38a"/></linearGradient>
     <radialGradient id="fill" cx=".5" cy=".62" r=".6"><stop offset="0" stop-color="#ff9fb4" stop-opacity=".30"/><stop offset="1" stop-color="#ff9fb4" stop-opacity=".02"/></radialGradient></defs>
     <polygon class="edge" points="540,700 230,1180 850,1180"/>
     <polygon class="pulse" points="540,700 230,1180 850,1180"/>
     <polygon class="pulse p2" points="540,700 230,1180 850,1180"/></svg></div>
   <!-- the PsycheAI mark at the centre -->
-  <div class="abs core popc" style="--d:21.2s"><div class="halo"></div><div class="spin"><svg viewBox="-110 -110 220 220" class="atom"><g fill="none" stroke="#fff" stroke-width="11"><ellipse rx="96" ry="38"/><ellipse rx="96" ry="38" transform="rotate(60)"/><ellipse rx="96" ry="38" transform="rotate(120)"/></g><circle r="20" fill="#ffd36b"/></svg></div></div>
+  <div class="abs core popc" style="--d:20.55s"><div class="halo"></div><div class="spin"><svg viewBox="-110 -110 220 220" class="atom"><g fill="none" stroke="#fff" stroke-width="11"><ellipse rx="96" ry="38"/><ellipse rx="96" ry="38" transform="rotate(60)"/><ellipse rx="96" ry="38" transform="rotate(120)"/></g><circle r="20" fill="#ffd36b"/></svg></div></div>
   <!-- the three sources -->
-  <div class="abs orb popc" style="--d:22.4s;left:540px;top:700px;--g:#ff7a9a"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></div>
-  <div class="abs orb popc" style="--d:23.7s;left:230px;top:1180px;--g:#ffb36b"><svg viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-10.9 6.7L4 19.5l1.3-4.6A7.5 7.5 0 1 1 20 11.5z"/><path d="M9 10.5h6M9 13.5h4"/></svg></div>
-  <div class="abs orb popc" style="--d:24.8s;left:850px;top:1180px;--g:#b98cff"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.5h6v2.5H9zM8.5 12l1.6 1.6L13 10.7M8.5 17h7"/></svg></div>
-  <div class="abs srcbox gone" style="--d:22.5s;--o:30.9s;left:540px;top:300px;width:800px;margin-left:-400px">
+  <div class="abs orb popc" style="--d:21.75s;left:540px;top:700px;--g:#ff7a9a"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></div>
+  <div class="abs orb popc" style="--d:23.05s;left:230px;top:1180px;--g:#ffb36b"><svg viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-10.9 6.7L4 19.5l1.3-4.6A7.5 7.5 0 1 1 20 11.5z"/><path d="M9 10.5h6M9 13.5h4"/></svg></div>
+  <div class="abs orb popc" style="--d:24.15s;left:850px;top:1180px;--g:#b98cff"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.5h6v2.5H9zM8.5 12l1.6 1.6L13 10.7M8.5 17h7"/></svg></div>
+  <div class="abs srcbox gone" style="--d:21.85s;--o:29.55s;left:540px;top:300px;width:800px;margin-left:-400px">
     <div class="sh">Your two <span class="serif">Psyche reports</span></div>
     <div class="pills"><span>Who you are</span><span>What drives you</span><span>How you connect</span><span>How you work</span><span>Putting it together</span></div>
   </div>
-  <div class="abs srcbox gone" style="--d:23.8s;--o:30.9s;left:265px;top:1300px;width:470px;margin-left:-235px">
+  <div class="abs srcbox gone" style="--d:23.15s;--o:29.55s;left:265px;top:1300px;width:470px;margin-left:-235px">
     <div class="sh">Your <span class="serif">chats</span></div>
     <div class="apps"><span class="ig"><i><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.8"/><circle cx="16.8" cy="7.2" r=".9" fill="#fff" stroke="none"/></svg></i>Instagram</span><span class="wa"><i><svg viewBox="0 0 24 24"><path d="M20 11.6a8 8 0 0 1-11.8 7L4 20l1.4-4.1A8 8 0 1 1 20 11.6z"/><path d="M9.2 8.6c.3 2.8 2.6 5.2 5.4 5.6l1-1.2-1.6-.9-.8.8c-1-.4-2-1.4-2.4-2.4l.8-.8-.9-1.6z" fill="#fff" stroke="none"/></svg></i>WhatsApp</span></div>
   </div>
-  <div class="abs srcbox gone" style="--d:24.9s;--o:30.9s;left:815px;top:1300px;width:470px;margin-left:-235px">
+  <div class="abs srcbox gone" style="--d:24.25s;--o:29.55s;left:815px;top:1300px;width:470px;margin-left:-235px">
     <div class="sh">A private <span class="serif">questionnaire</span></div>
     <div class="sub2">for each of you</div>
   </div>
   <!-- one blind spot, all three sources disagreeing -->
-  <div class="abs ex cream pop" style="--d:31.8s;left:815px;top:1300px"><b><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.5h6v2.5H9zM8.5 12l1.6 1.6L13 10.7M8.5 17h7"/></svg> Questionnaire</b><span>“We always make up”</span><small>you both said</small></div>
-  <div class="abs ex cream pop" style="--d:33.9s;left:265px;top:1300px"><b><svg viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-10.9 6.7L4 19.5l1.3-4.6A7.5 7.5 0 1 1 20 11.5z"/><path d="M9 10.5h6M9 13.5h4"/></svg> Your chats</b><span>The same fight, 9 times</span><small>since 2023</small></div>
-  <div class="abs ex wide cream pop" style="--d:35.1s;left:540px;top:330px"><b><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg> Your Psyche reports</b><span>She stays quiet to keep the peace. He needs to talk it out.</span></div>
+  <div class="abs ex cream pop" style="--d:30.45s;left:815px;top:1300px"><b><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.5h6v2.5H9zM8.5 12l1.6 1.6L13 10.7M8.5 17h7"/></svg> Questionnaire</b><span>“We always make up”</span><small>you both said</small></div>
+  <div class="abs ex cream pop" style="--d:32.55s;left:265px;top:1300px"><b><svg viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-10.9 6.7L4 19.5l1.3-4.6A7.5 7.5 0 1 1 20 11.5z"/><path d="M9 10.5h6M9 13.5h4"/></svg> Your chats</b><span>The same fight, 9 times</span><small>since 2023</small></div>
+  <div class="abs ex wide cream pop" style="--d:33.75s;left:540px;top:330px"><b><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg> Your Psyche reports</b><span>She stays quiet to keep the peace. He needs to talk it out.</span></div>
   <div class="abs blind"><div>Blind spot 👀</div><small>“It’s fine” isn’t fine</small></div>
 </div>
 
 <!-- ============ 5. CHAPTERS 38–47.6 ============ -->
-<div class="scene" style="--in:38s;--out:47.4s">
+<div class="scene" style="--in:36.65s;--out:45.15s">
   <div class="abs toc">
-    <h2 class="pop" style="--d:38.1s">One report, <span class="serif">5 chapters</span></h2>
-    <div class="sub fin" style="--d:38.6s">each backed by relationship science</div>
-    <div class="item cream sl" style="--d:41.8s"><span class="ic" style="background:#fde3ea">💞</span><div><b>Care &amp; Connection</b><span class="sci" style="color:#c2244f">📚 Turning toward bids · <i>Gottman</i></span></div></div>
-    <div class="item cream sl" style="--d:42.6s"><span class="ic" style="background:#e2ecfa">🏡</span><div><b>Living together</b><span class="sci" style="color:#24498a">📚 Fairness, coping as a team · <i>Bodenmann</i></span></div></div>
-    <div class="item cream sl" style="--d:43.5s"><span class="ic" style="background:#ece6fb">🧭</span><div><b>Shared meaning</b><span class="sci" style="color:#5a3aa8">📚 Deciding, not sliding · <i>Stanley &amp; Rhoades</i></span></div></div>
-    <div class="item cream sl" style="--d:44.5s"><span class="ic" style="background:#e1f2eb">🤝</span><div><b>Feeling secure</b><span class="sci" style="color:#21644f">📚 #1 predictor in 11,196 couples · <i>Joel et al.</i></span></div></div>
-    <div class="item cream sl" style="--d:45.3s"><span class="ic" style="background:#fde8dc">🔁</span><div><b>Conflict &amp; Repair</b><span class="sci" style="color:#b94a1c">📚 Repair matters more than rows · <i>Gottman</i></span></div></div>
+    <h2 class="pop" style="--d:36.75s">One report, <span class="serif">5 chapters</span></h2>
+    <div class="sub fin" style="--d:37.25s">each backed by relationship science</div>
+    <div class="item cream sl" style="--d:40.45s"><span class="ic" style="background:#fde3ea">💞</span><div><b>Care &amp; Connection</b><span class="sci" style="color:#c2244f">📚 Turning toward bids · <i>Gottman</i></span></div></div>
+    <div class="item cream sl" style="--d:41.25s"><span class="ic" style="background:#e2ecfa">🏡</span><div><b>Living together</b><span class="sci" style="color:#24498a">📚 Fairness, coping as a team · <i>Bodenmann</i></span></div></div>
+    <div class="item cream sl" style="--d:42.15s"><span class="ic" style="background:#ece6fb">🧭</span><div><b>Shared meaning</b><span class="sci" style="color:#5a3aa8">📚 Deciding, not sliding · <i>Stanley &amp; Rhoades</i></span></div></div>
+    <div class="item cream sl" style="--d:43.15s"><span class="ic" style="background:#e1f2eb">🤝</span><div><b>Feeling secure</b><span class="sci" style="color:#21644f">📚 #1 predictor in 11,196 couples · <i>Joel et al.</i></span></div></div>
+    <div class="item cream sl" style="--d:43.95s"><span class="ic" style="background:#fde8dc">🔁</span><div><b>Conflict &amp; Repair</b><span class="sci" style="color:#b94a1c">📚 Repair matters more than rows · <i>Gottman</i></span></div></div>
   </div>
 </div>
 
 <!-- ============ 6. PLAN 47.5–50.6 ============ -->
-<div class="scene" style="--in:47.5s;--out:50.5s">
-  <div class="abs cal cream popc" style="--d:47.6s">
+<div class="scene" style="--in:45.25s;--out:51.4s">
+  <div class="abs cal cream popc" style="--d:45.35s">
     <h3>4 weeks to <span class="serif">grow together</span></h3>
     <div class="days" id="days"></div>
     <div class="steps">
-      <div class="sl" style="--d:48.3s"><b>Week 1</b>A 10-minute walk after dinner, phones left at home</div>
-      <div class="sl" style="--d:48.9s"><b>Week 2</b>Good news? Drop everything and ask “tell me everything!”</div>
-      <div class="sl" style="--d:49.5s"><b>Week 3</b>Mid-fight, say “pause, back in 20”, then come back</div>
+      <div class="sl" style="--d:46.2s"><b>Week 1</b>A 10-minute walk after dinner, phones left at home</div>
+      <div class="sl" style="--d:47.3s"><b>Week 2</b>Good news? Drop everything and ask “tell me everything!”</div>
+      <div class="sl" style="--d:48.4s"><b>Week 3</b>Mid-fight, say “pause, back in 20”, then come back</div>
     </div>
   </div>
 </div>
 
 <!-- ============ 7. END 50.6– ============ -->
-<div class="scene" style="--in:50.6s;--out:99s">
-  <div class="abs cover popc" style="--d:50.7s">
+<div class="scene" style="--in:51.5s;--out:99s">
+  <div class="abs cover popc" style="--d:51.6s">
     <div class="wm"><svg viewBox="-110 -110 220 220" class="atom"><g fill="none" stroke="#fff" stroke-width="11"><ellipse rx="96" ry="38"/><ellipse rx="96" ry="38" transform="rotate(60)"/><ellipse rx="96" ry="38" transform="rotate(120)"/></g><circle r="20" fill="#ffd36b"/></svg></div>
     <div class="tag">Psyche Together · Emily &amp; Lucas</div>
     <div class="pair">
-      <div class="frame l sl" style="--d:50.9s"><div class="tilt"><img src="together-card-emily.jpg" alt=""></div></div>
-      <div class="frame r sr" style="--d:51.0s"><div class="tilt"><img src="together-card-lucas.jpg" alt=""></div></div>
-      <div class="medal popc" style="--d:51.3s">♥</div>
+      <div class="frame l sl" style="--d:51.8s"><div class="tilt"><img src="together-card-emily.jpg" alt=""></div></div>
+      <div class="frame r sr" style="--d:51.9s"><div class="tilt"><img src="together-card-lucas.jpg" alt=""></div></div>
+      <div class="medal popc" style="--d:52.2s">♥</div>
     </div>
-    <div class="names fin" style="--d:51.4s"><b>Emily</b><b>Lucas</b></div>
+    <div class="names fin" style="--d:52.3s"><b>Emily</b><b>Lucas</b></div>
   </div>
   <div class="abs c cta">
-    <h2 class="pop" style="--d:51.0s">Psyche <span class="serif">Together</span></h2>
-    <div class="coach pop" style="--d:52.0s">Your AI relationship coach</div>
-    <div class="link popc" style="--d:52.9s">psycheai.io/psyche-together</div>
-    <div class="send fin" style="--d:53.3s">Send this to your person 💌</div>
+    <h2 class="pop" style="--d:51.9s">Psyche <span class="serif">Together</span></h2>
+    <div class="coach pop" style="--d:52.9s">Your AI relationship coach</div>
+    <div class="link popc" style="--d:53.8s">psycheai.io/psyche-together</div>
+    <div class="send fin" style="--d:54.2s">Send this to your person 💌</div>
   </div>
 </div>
 </div>
@@ -339,7 +339,7 @@ const days = document.getElementById('days');
 for (let i = 0; i < 28; i++) {
   const d = document.createElement('div');
   d.className = 'day';
-  d.style.setProperty('--d', (48.0 + i * 0.072).toFixed(2) + 's');
+  d.style.setProperty('--d', (45.75 + i * 0.05).toFixed(2) + 's');
   days.appendChild(d);
 }
 // hearts drifting up, staggered (seekable like everything else)
@@ -349,7 +349,7 @@ const hearts = document.getElementById('hearts');
   h.className = 'heart'; h.textContent = '♥'; h.style.cssText = `left:${x}px;top:${y}px;color:#ffb3c2;animation-delay:${d}s`;
   hearts.appendChild(h);
 });
-const DURATION = 56.5;
+const DURATION = 57.4;
 window.seek = t => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = t * 1000; } };
 window.DURATION = DURATION;
 if (!/render/.test(location.search)) {
