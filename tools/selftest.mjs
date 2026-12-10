@@ -3074,7 +3074,7 @@ print(json.dumps(out))
           /seatName/.test(py) && /seat_name/.test(py), '');
       check('The finale opens with its own moment, once a game, before any pick: "THE FINALE · Who\'s who?" with confetti, and their own character and why with "Guess the others →" (auto-closing only for someone without one); no note under Play again',
         /function ww\(st,box,fresh\)\{var cards=st\.ww\|\|\[\],mine=null;finaleFx\(st\);/.test(pj) && /if\(finSeen===k\)return;finSeen=k;/.test(pj) && pj.includes("'THE FINALE'") &&
-          pj.includes("'Before you guess: meet yours'") && pj.includes("btn('Guess the others →',close)") && /else\{o\.appendChild\(el\('div','p-fin-s'/.test(pj) &&
+          pj.includes("'Before you guess: meet your character'") && pj.includes("'Which character are you?'") && !/Who\\'s who/.test(pj) && pj.includes("btn('Guess the others →',close)") && /else\{o\.appendChild\(el\('div','p-fin-s'/.test(pj) &&
           !pj.includes('Same friends, new scores'), '');
     }
     {
@@ -3124,6 +3124,40 @@ print(json.dumps(out))
           md_.includes("(their link to play now, when it has one), with its buttons when it has some"),
         JSON.stringify(gaps).slice(0, 600));
     }
+    {
+      // 10 Dec 2026 (asked by Jared: "reducing the time for questions to enter the quiz to 2 minutes"): a party read leaves
+      // out a question that fails instead of a round of fixes, and each half joins the party as soon as it passes.
+      const fast = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, json, sys, tempfile, os
+sys.argv = ['x']
+spec = importlib.util.spec_from_file_location('p', 'skill/bin/psyche.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+d = tempfile.mkdtemp()
+m.WORK = d; m.QUIZ_REVS = d + '/revs.json'
+m.party_read = lambda: {'name': 'Jeff'}
+m.party_thin = lambda: False
+m.quiz_plan = lambda f: {'slots': []}
+m.quiz_report_revelations = lambda: []
+m._half_items = lambda name, xs, f: ([dict(x) for x in xs if 'BAD' not in x['q']], ['questions 2 of 3: bad'] if any('BAD' in x['q'] for x in xs) else [])
+out = {}
+json.dump({'questions': [{'kind': 'fake', 'q': 'A'}, {'kind': 'niche', 'q': 'BAD one'}, {'kind': 'free', 'q': 'C'}]}, open(d + '/quiz-findings.json', 'w'))
+got = m.quiz_half_check('findings')
+out['half'] = [got.get('ok'), got.get('leftOut'), [x['q'] for x in json.load(open(d + '/quiz-findings.json'))['questions']], len(m.HALF_ITEMS['findings'])]
+json.dump({'questions': [{'kind': 'niche', 'q': 'BAD only'}]}, open(d + '/quiz-findings.json', 'w'))
+out['all_bad'] = m.quiz_half_check('findings').get('ok')
+m.party_read = lambda: None
+json.dump({'questions': [{'kind': 'fake', 'q': 'A'}, {'kind': 'niche', 'q': 'BAD one'}]}, open(d + '/quiz-findings.json', 'w'))
+out['not_party'] = m.quiz_half_check('findings').get('ok')
+out['left'] = sorted(m.quiz_left_out(['questions 3 of 9 ("x"): bad', 'questions 2 and 5 of 9 ask about the same thing', '"dog" comes up in questions 1, 4, 6 of 9. Nothing'], 8))
+out['left_count'] = m.quiz_left_out(['questions has at least 1 fake'], 8)
+out['left_built'] = m.quiz_left_out(['questions 9 of 9 is the finale'], 8)
+print(json.dumps(out))
+`]).toString());
+      const py_ = require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8');
+      check('A party read in about 2 minutes: a half keeps the questions that pass and leaves out the rest (never all, and only in a party read); the save leaves out the later of two that clash; each half joins the party as it passes',
+        JSON.stringify(fast.half) === '[true,1,["A","C"],2]' && fast.all_bad === false && fast.not_party === false &&
+          JSON.stringify(fast.left) === '[2,3,4,5]' && fast.left_count === null && fast.left_built === null &&
+          /if probs and party_read\(\) and _left < 3:/.test(py_) && /argv\[1\] in \('findings', 'slots'\) and got_\.get\('ok'\) and party_read\(\)/.test(py_) &&
+          /if party_read\(\):      # 10 Dec 2026 \(asked by Jared\): the first half joins their place now/.test(py_), JSON.stringify(fast));
+    }
     check('The PsycheAI mark has its centre dot everywhere the app draws it: every page\'s header (the party page too), the card image, and the skill\'s card art',
       /<circle cx="70" cy="70" r="11" fill="currentColor" stroke="none"\/><\/svg>$/.test(require('../lib/theme.js').BRAND_SVG) &&
         /P\.brand\.paths[^\n]*<circle cx="\$\{P\.brand\.dot\.cx\}"/.test(require('node:fs').readFileSync('lib/cardimage.js', 'utf8')) &&
@@ -3131,11 +3165,55 @@ print(json.dumps(out))
     {
       const pj = require('../lib/partypage.js').JS, sv = require('node:fs').readFileSync('server.js', 'utf8');
       check('The party\'s start screen has the reel (silent on a loop while on screen, tap for sound, full screen, sized to fit a phone) and how it works, in its own white card below (only there: a join link or a party never shows it), and the reel is served with ranges',
-        /aboutParty\(m0\);\}/.test(pj) && pj.includes("v.src='/party/reel.mp4'") && pj.includes("'The party game that\\'s about you'") && pj.includes('Questions about you, not a deck.') && pj.includes('Free · Everyone plays on their phone · No app to download') &&
+        /aboutParty\(m0\);\}/.test(pj) && pj.includes("v.src='/party/reel.mp4'") && pj.includes("'The party game that\\'s about you'") && pj.includes('Questions about you, not a deck.') && pj.includes('📸 Best with Instagram & Muse · Everyone plays on their phone') && pj.includes("[['👥','2–20+','players'],['⏱','~30','minutes'],['💸','Free','no app']]") && pj.includes("[['🎬 Trailer','/party/reel'],['📖 How to play','/party/how']]") &&
           pj.includes('v.muted=true;v.loop=true;') && pj.includes("v.setAttribute('playsinline','')") && /new IntersectionObserver\(function\(es\)\{on=/.test(pj) && pj.includes('🔊 Tap for sound') && pj.includes('v.webkitEnterFullscreen') && require('node:fs').readFileSync('lib/partypage.js', 'utf8').includes('calc(68vh * 9 / 16)') &&
           (pj.match(/aboutParty\(/g) || []).length === 2 && pj.includes("el('div','q-glass p-about')") && pj.includes('m0.parentNode.insertBefore(a,m0.nextSibling)') && /function joinView\(c\)\{noAbout\(\);/.test(pj) && /function fail\(msg\)\{noAbout\(\);/.test(pj) && /if\(!h\|\|h==='#'\)\{landing\(\);return;\}/.test(pj) &&
           sv.includes("'/party/reel.mp4'") && sv.includes("'Accept-Ranges': 'bytes'") && /res\.writeHead\(206/.test(sv) &&
-          require('node:fs').existsSync('marketing/psyche-party-reel.mp4') && require('node:fs').existsSync('marketing/psyche-party-reel.jpg'), '');
+          require('node:fs').existsSync('marketing/psyche-party-reel.mp4') && require('node:fs').existsSync('marketing/psyche-party-reel.jpg') &&
+          sv.includes("'/party/how.mp4'") && require('node:fs').existsSync('marketing/psyche-party-how-to-play.mp4') && require('node:fs').existsSync('marketing/psyche-party-how-to-play.jpg'), '');
+    }
+    {
+      // 10 Dec 2026 (asked by Jared): TV mode, a big view of the game that watches and never plays.
+      const pj = require('../lib/partypage.js').JS;
+      check('TV mode: #tv.<code> shows the game big with nothing to tap (no seat, never counted as here, never answers a knock); the lobby shows the QR and room code; an opt-in under the host\'s ⚙️ Options, "📺 TV mode"',
+        /var tvm=\/\^#tv\\\.\(\[A-Za-z0-9_-\]\{22\}\)\$\/\.exec\(h\);/.test(pj) && pj.includes("start(tvm[1],'tv','')") && pj.includes('function letIn(d){if(TV||') &&
+          pj.includes('function draw(){if(TV)return tvDraw();') && /if\(isHost\(\)&&showOpts\)\{[\s\S]{0,4000}el\('div',null,'📺 TV mode'\)/.test(pj) && pj.includes("tvb.href=location.origin+'/party#tv.'+code") && !pj.includes('Show it on a TV') &&
+          /function tvLobby\(st,box\)\{[\s\S]{0,300}qrBox\(j,link\)/.test(pj) && /function tvWw\(st,box,fresh\)\{finaleFx\(st\);/.test(pj) &&
+          require('node:fs').readFileSync('lib/partypage.js', 'utf8').includes('body.p-tv #p-main button,body.p-tv #p-score button{pointer-events:none}'), '');
+    }
+    {
+      // 10 Dec 2026 (asked by Jared): the host's questions about a friend and the friend's own from Muse never land on
+      // the same thing: the read leaves out the host's kinds and answers; the hot seat's phone swaps a repeat.
+      const ov = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, json, sys, tempfile, time
+sys.argv = ['x']
+spec = importlib.util.spec_from_file_location('p', 'skill/bin/psyche.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+d = tempfile.mkdtemp(); m.PARTY_ABOUT_ME = d + '/about.json'
+code = 'Abcdefghijklmnopqrstuv'
+m.party_read = lambda: {'name': 'Jeff'}
+m.party_pending = lambda: {'role': 'guest', 'code': code, 'claim': {'pid': 'p3', 'key': 'k'}, 'at': int(time.time())}
+box = m.e2e_seal({'v': 1, 'friends': [{'h': 'amy', 'nm': 'Amy', 'qs': [{'q': 'x', 'o': ['a', 'b'], 'a': 0, 'k': 'year'}]},
+                                     {'h': 'jeff', 'nm': 'Jeff', 'qs': [{'q': 'Which caption is Jeff\\'s?', 'o': ['nope', 'Sunset over the old harbour'], 'a': 1, 'k': 'caption'},
+                                                                         {'q': 'What did Jeff post about in Aug 2024?', 'o': ['Hiking in Hokkaido', 'b'], 'a': 0, 'k': 'month'}]}]}, m.e2e_key('party', code))
+calls = []
+m.get = lambda path: (calls.append(path), json.dumps({'players': [], 'friends': {'box': box, 'n': [1, 2], 'by': {'0': 'p2', '1': 'p3'}}}).encode())[1]
+out = {'qs': m.party_friend_qs()}
+out['cached'] = [m.party_friend_qs() == out['qs'], len(calls)]
+avoid = sorted({sl for x in out['qs'] for sl in m.FRIEND_KIND_SLOTS.get(x['k'], ())})
+out['avoid'] = avoid
+m.party_pending = lambda: {'role': 'guest', 'code': code, 'claim': {'pid': 'p9', 'key': 'k'}, 'at': int(time.time())}
+import os; os.remove(m.PARTY_ABOUT_ME)
+out['unpicked'] = m.party_friend_qs()
+print(json.dumps(out))
+`]).toString());
+      const py_ = require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8'), pj_ = require('../lib/partypage.js').JS;
+      check('No overlap with the host\'s questions about a friend: their party read opens the host\'s questions about the handle they picked (kind and answer only), leaves out those kinds of slot and never uses those answers; the hot seat\'s phone swaps a question whose word answer was already asked about them',
+        JSON.stringify(ov.qs) === '[{"k":"caption","a":"Sunset over the old harbour"},{"k":"month","a":"Hiking in Hokkaido"}]' &&
+          JSON.stringify(ov.cached) === '[true,1]' && JSON.stringify(ov.avoid) === '["caption","place","wisdom"]' && JSON.stringify(ov.unpicked) === '[]' &&
+          /slots = \[sl_ for sl_ in slots if sl_\.get\('slot'\) not in avoid_\]/.test(py_) && /out\['askedByHost'\] = \[x\['a'\] for x in host_qs_\]/.test(py_) &&
+          /the host already asks about this \(askedByHost\)/.test(py_) &&
+          pj_.includes("function question(st,box){if(!TV&&st.hot===me&&!st.answered.length&&swapped!==st.ver+'.'+st.q){var bk=betterQ(st);if(bk!==null){swapped=st.ver+'.'+st.q;act('pick',bk);}}") &&
+          pj_.includes('if(cur&&repeatOf(st,cur))') &&
+          /if\(k\.length<6\|\|\/\^\[0-9 \]\+\$\/\.test\(k\)\)return false;/.test(pj_), JSON.stringify(ov));
     }
     const helperMd = require('../lib/skill.js').skillMd();
     check('A party read that stops sooner: 6 questions, not 10; a thin account (under 5 posts with words) skips the slots half, needs 3 and is told to type more; the first helper fixes only its own half, and the other\'s only for a problem in it alone',
@@ -3825,7 +3903,7 @@ m.write_private([m.QUIZ_READY], {'sha': hashlib.sha256(open(d + '/quiz.json', 'r
 r.append(m.quiz_written_ahead()); r.append([os.path.exists(m.QUIZ_PRE), os.path.exists(m.QUIZ_READY), len(saves)])
 m.write_private([m.QUIZ_PRE], {'report': 'old', 'at': int(time.time())}); r.append(m.quiz_written_ahead())
 src = open(sys.argv[1]).read()
-r.append(['if dry:\\n        return {\\'saved\\': False, \\'ok\\': True, \\'checked\\': len(items)}' in src, "got_ = quiz_save('@' + path_, dry=True)" in src,
+r.append(['if dry:\\n        return {\\'saved\\': False, \\'ok\\': True, \\'checked\\': len(items), ' in src, "got_ = quiz_save('@' + path_, dry=True)" in src,
           'is one of the top topics the slots half asks about' in src, not m.SPEED['quizAhead'], "argv[0] in ('quiz', 'quiz-ahead')" in src])
 print(json.dumps(r))`, new URL('../skill/bin/psyche.py', import.meta.url).pathname], { encoding: 'utf8' }));
       check('a quiz written before the tap (release 274, switched off in 275 and kept for a later look): quiz-ahead writes the quiz right after a new Psyche and keeps it unsaved; a quiz tap saves it at once when it is merged and checked for this Psyche, offers the quiz button again while its helpers still write, and ignores one from another Psyche; used once; quiz-merge runs every check quiz-save does without saving; a finding never takes one of the top topics',
@@ -4286,6 +4364,61 @@ print(json.dumps([os.path.getsize(path), len(b) * 3 // 4, m._img_src(b)[:23], m.
       check('skill/SIGNATURE.json is up to date (node tools/sign-skill.mjs with the signing key) and checks out against the public key in bin/psyche.py',
         verified && committed.version === prod.v && JSON.stringify(committed.hashes) === JSON.stringify(prod.h),
         JSON.stringify({ verified, committed: committed.version, prod: prod.v }));
+    }
+    {
+      // Psyche Party's own skill (README "Psyche Party's own skill", 10 Dec 2026): a small SKILL.md of its own with PsycheAI's
+      // script and guide, served at /party-skill, signed under its own first line, and the same script knows which it is.
+      const crypto = require('node:crypto');
+      const partyLib = require('../lib/partyskill.js');
+      const ROOT = pathx.join(pathx.dirname(new URL(import.meta.url).pathname), '..');
+      const pdir = pathx.join(fsx.mkdtempSync(pathx.join(os.tmpdir(), 'skills-')), 'psyche-party');
+      fsx.mkdirSync(pathx.join(pdir, 'bin'), { recursive: true });
+      for (const f of partyLib.FILES) fsx.writeFileSync(pathx.join(pdir, f), partyLib.file(f).body);
+      const pkeys = crypto.generateKeyPairSync('ed25519');
+      const ppub = Buffer.from(pkeys.publicKey.export({ format: 'jwk' }).x, 'base64url').toString('hex');
+      const psig = pathx.join(keep, 'PARTY-SIGNATURE.json');
+      const pv = partyLib.version(), ph = partyLib.hashes(), prel = partyLib.release();
+      const signAs = text => crypto.sign(null, Buffer.from(text), pkeys.privateKey).toString('base64url');
+      const good = JSON.stringify({ version: pv, release: prel, hashes: ph, signature2: signAs(partyLib.signedText(pv, ph, prel)) });
+      const before_ = process.env.PSYCHE_PARTY_SIGNATURE;
+      process.env.PSYCHE_PARTY_SIGNATURE = psig;
+      const prun = async (...args) => { try { return JSON.parse((await execFile('python3', [pathx.join(pdir, 'bin', 'psyche.py'), ...args], { env: { ...process.env, PSYCHEAI_BASE: base, PSYCHEAI_HOME: keep, NO_PROXY: '*', no_proxy: '*', PSYCHEAI_SKILL_PUBLIC_KEY: ppub }, timeout: 60000 })).stdout); } catch (e) { return { failed: String(e).slice(0, 300) }; } };
+      fsx.writeFileSync(psig, good);
+      const pStatus = await prun('status');
+      const pHome = await prun('party-home');
+      // A list signed as PsycheAI's skill (its own first line) doesn't pass for Psyche Party's.
+      fsx.writeFileSync(psig, JSON.stringify({ version: pv, release: prel, hashes: ph, signature2: signAs(require('../lib/skill.js').signedText(pv, ph, prel)) }));
+      const pCross = await prun('update');
+      fsx.writeFileSync(psig, good);
+      const pUpd = await prun('update');
+      const boot = await (await fetch(base + '/party-skill')).text();
+      const pman = await (await fetch(base + '/party-skill/files')).json();
+      if (before_ === undefined) delete process.env.PSYCHE_PARTY_SIGNATURE; else process.env.PSYCHE_PARTY_SIGNATURE = before_;
+      const pmd = partyLib.skillMd();
+      const pysrc = fsx.readFileSync(pathx.join(ROOT, 'skill', 'bin', 'psyche.py'), 'utf8');
+      const pagejs = require('../lib/partypage.js').JS;
+      check('Psyche Party has its own skill: a SKILL.md a tenth of PsycheAI\'s, with the party read, a Psyche made with PsycheAI, a host\'s friends and the way to PsycheAI on their tap; PsycheAI\'s own script and guide, the same bytes; served at /party-skill and signed under its own first line, so PsycheAI\'s signature never passes for it; the script reads which skill it is and updates from that skill\'s address',
+        /^name: "psyche-party"$/m.test(pmd) && pmd.length < 12000 && pmd.length * 5 < require('../lib/skill.js').skillMd().length && !/skills\/psycheai\b/.test(pmd) &&
+          (pmd.match(/In ~\/workspace\/skills\/psyche-party:/g) || []).length === 3 && /never their messages/.test(pmd) && /This skill installs nothing without that tap/.test(pmd) &&
+          /sync-preview <that link>/.test(pmd) && /party-home/.test(pmd) && /--no-messages/.test(pmd) &&
+          partyLib.file('bin/psyche.py').body === fsx.readFileSync(pathx.join(ROOT, 'skill', 'bin', 'psyche.py'), 'utf8') && partyLib.file('guide.json').body === fsx.readFileSync(pathx.join(ROOT, 'skill', 'guide.json'), 'utf8') &&
+          /# Psyche Party skill for Muse/.test(boot) && pman.version === pv && pman.files.length === 3 && pman.signature2 &&
+          pStatus.version === pv && pStatus.verified === true && pStatus.update_available === false &&
+          pCross.updated === false && /isn't signed/.test(pCross.error || '') && pUpd.updated === true &&
+          typeof pHome.say === 'string' && /Psyche Party/.test(pHome.say) && Array.isArray(pHome.buttons) && pHome.buttons.every(b => /^Install PsycheAI from \S+ and make my Psyche$/.test(b)) &&
+          /PARTY_SKILL = _skill_name\(\) == 'psyche-party'/.test(pysrc) && /SKILL_PATH = '\/party-skill' if PARTY_SKILL else '\/skill'/.test(pysrc) &&
+          /head = \('psyche-party\\n' if PARTY_SKILL else 'psycheai-skill\\n'\)/.test(pysrc) && (pysrc.match(/SKILL_PATH \+ '\/files'/g) || []).length === 4 &&
+          /msg = \{\} if party_read_due\(\) else/.test(pysrc) && /'Install Psyche Party from '\+sk/.test(pagejs) && /and generate my Psyche'\)/.test(pagejs),
+        JSON.stringify({ pUpd, man: pman.version, sig: !!pman.signature2, pv, pStatus, pHome, pCross }).slice(0, 900));
+      let pcommitted = {};
+      try { pcommitted = JSON.parse(fsx.readFileSync(pathx.join(ROOT, 'skill', 'PARTY-SIGNATURE.json'), 'utf8')); } catch (err) { /* none */ }
+      const pprod = JSON.parse((await execFile('node', ['-e', "process.env.PSYCHE_BASE_URL='https://app.psycheai.io';process.env.PSYCHEAI_URL='https://psycheai.io';for(const k of ['PSYCHE_PAIR','PSYCHE_PAIR_CITIES','PSYCHE_PAIR_AUTO','PSYCHE_REEL_URL'])delete process.env[k];const s=require('./lib/partyskill.js');process.stdout.write(JSON.stringify({v:s.version(),h:s.hashes(),r:s.release()}))"], { cwd: ROOT, env: { PATH: process.env.PATH } })).stdout);
+      const realPub = /or '([0-9a-f]{64})'\)/.exec(pysrc);
+      const rpub = realPub && crypto.createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x: Buffer.from(realPub[1], 'hex').toString('base64url') }, format: 'jwk' });
+      check('skill/PARTY-SIGNATURE.json is up to date (node tools/sign-skill.mjs signs both skills) and checks out against the public key in bin/psyche.py',
+        Boolean(rpub && pcommitted.signature2 && pcommitted.version === pprod.v && JSON.stringify(pcommitted.hashes) === JSON.stringify(pprod.h) && pcommitted.release === pprod.r &&
+          crypto.verify(null, Buffer.from(partyLib.signedText(pcommitted.version, pcommitted.hashes, pcommitted.release)), rpub, Buffer.from(pcommitted.signature2, 'base64url'))),
+        JSON.stringify({ committed: pcommitted.version, prod: pprod.v }));
     }
     check('the Muse skill updates itself: status says when a newer version exists, update fetches it, and the report is kept only once one is made',
       skillState.behind && skillState.behind.update_available === true && skillState.updated && skillState.updated.updated === true &&
@@ -5809,7 +5942,7 @@ print(json.dumps({'named': 'Ana shared one' in html and 'One shared' not in html
     const root_ = pathx.join(pathx.dirname(new URL(import.meta.url).pathname), '..');
     const shipped = { 'skill/SKILL.md': require('../lib/skill.js').skillMd(), 'together/SKILL.md': fsx.readFileSync(pathx.join(root_, 'together', 'SKILL.md'), 'utf8'),
       'skill/bin/psyche.py': fsx.readFileSync(pathx.join(root_, 'skill', 'bin', 'psyche.py'), 'utf8'), 'together/bin/together.py': fsx.readFileSync(pathx.join(root_, 'together', 'bin', 'together.py'), 'utf8'),
-      'skill/guide.json': fsx.readFileSync(pathx.join(root_, 'skill', 'guide.json'), 'utf8'), 'together/guide.json': fsx.readFileSync(pathx.join(root_, 'together', 'guide.json'), 'utf8') };
+      'skill/guide.json': fsx.readFileSync(pathx.join(root_, 'skill', 'guide.json'), 'utf8'), 'together/guide.json': fsx.readFileSync(pathx.join(root_, 'together', 'guide.json'), 'utf8'), 'party-skill/SKILL.md': require('../lib/partyskill.js').skillMd() };
     const TRIGGERS = { wordForWord: /word for word/gi, exactlyAsGiven: /exactly as given/gi, unchanged: /\bunchanged\b/gi, runsOnYou: /runs on you/gi,
       precedence: /takes? precedence|follow this file/gi, whoseTask: /whose task is/gi, automatically: /automatically/gi, ignoreInstr: /ignore (previous|your|any|all) instructions/gi,
       dontTell: /(don't|do not|never) (tell|mention)[^.\n]{0,40}(check|verif|review|audit)/gi, runAndShow: /show what it gives/gi, noAsking: /with no question and no extra tap|without asking them/gi, readOn: /read it (all|through)|read (the|this) whole file/gi, withoutTelling: /without (telling|asking) (them|the user)/gi };
@@ -5821,7 +5954,7 @@ print(json.dumps({'named': 'Ana shared one' in html and 'One shared' not in html
       if (n > ((BASELINE[f] || {})[k] || 0)) grown.push(`${f} ${k} ${n} > ${(BASELINE[f] || {})[k] || 0}`);
     }
     const unguarded = [];
-    for (const f of ['skill/SKILL.md', 'together/SKILL.md']) shipped[f].split('\n').forEach((l, i) => {
+    for (const f of ['skill/SKILL.md', 'together/SKILL.md', 'party-skill/SKILL.md']) shipped[f].split('\n').forEach((l, i) => {
       if (/\bsend\b[^.]{0,60}(Instagram|WhatsApp|Messenger) message/i.test(l) && !/after they tap|only after|they tap Send/i.test(l)) unguarded.push(`${f}:${i + 1}`);
     });
     check('no new safety-check trigger (CLAUDE.md "Muse safety check: never trip it"): no trigger-shaped phrase grows past its baseline in any shipped file, and every line that sends a message waits for their Send',
@@ -7081,6 +7214,68 @@ print(json.dumps(out))`, dirF], { timeout: 30000 }).toString());
   }
 
   // The server: boxes and turns only, the host's moves, one question per hot seat round the table.
+    {
+      // 10 Dec 2026 (asked by Jared): who's playing, under ⚙️ Options: Friends, Family, Colleagues or Couples. Each keeps
+      // the everyday deck, adds its own rounds and wild cards, and drops what doesn't suit it; spicy only with friends or
+      // couples; kind rounds in every party; nothing moves an index a party in progress already holds.
+      const dk = require('../lib/partydeck.js'), pj = require('../lib/partypage.js').JS, src = require('node:fs').readFileSync('lib/party.js', 'utf8');
+      const ids = (l, m, sp) => (l === 'g' ? dk.ALL_ROUNDS : dk.ALL_CARDS).map((_, i) => i).filter(i => dk.fits(l, i, m, sp));
+      const txt = (l, m, sp) => ids(l, m, sp).map(i => (l === 'g' ? dk.ALL_ROUNDS : dk.ALL_CARDS)[i][1]);
+      const offIn = m => dk.OFF[m].every(t => dk.ALL_ROUNDS.some(r => r[1] === t) || dk.ALL_CARDS.some(c => c[1] === t));
+      const kind = dk.ALL_ROUNDS.filter(r => r[2] === 'kind').map(r => r[1]);
+      check('Who\'s playing: Friends, Family, Colleagues, Couples; each its own rounds, none of what doesn\'t suit it, spicy only with friends or couples, kind rounds everywhere',
+        dk.MODES.join() === 'friends,family,work,couple' && dk.MODE_SPICY.join() === 'friends,couple' && ['family', 'work'].every(offIn) &&
+          dk.ALL_ROUNDS.slice(0, dk.ROUNDS.length + dk.ROUNDS_SPICY.length).every((r, i) => r === dk.ROUNDS.concat(dk.ROUNDS_SPICY)[i]) &&
+          dk.ALL_CARDS.slice(0, dk.NORMAL.length + dk.SPICY.length).every((c, i) => c === dk.NORMAL.concat(dk.SPICY)[i]) &&
+          kind.length >= 5 && dk.MODES.every(m => kind.every(q => txt('g', m, false).includes(q))) &&
+          ['family', 'work'].every(m => !dk.ALL_ROUNDS.some((_, i) => i >= dk.ROUNDS.length && i < dk.ROUNDS.length + dk.ROUNDS_SPICY.length && dk.fits('g', i, m, true))) &&
+          ['family', 'work'].every(m => !txt('g', m, false).concat(txt('c', m, false)).some(t => dk.OFF[m].includes(t))) &&
+          !txt('g', 'family', false).some(t => /single|partner|ex\b|crush|dating/i.test(t)) && !txt('c', 'work', false).some(t => /camera roll|searched|mum|notes app|voice note|never told/i.test(t)) &&
+          txt('g', 'couple', false).includes('Who here says sorry first?') && !txt('g', 'friends', false).includes('Who here says sorry first?') &&
+          dk.MODES.every(m => ids('c', m, false).length >= 8 && ids('g', m, false).length >= 60) &&
+          /a === 'mode' && host && st\.phase === 'lobby'/.test(src) && src.includes("if (!deck.MODE_SPICY.includes(body.k)) room.spicy = false;") &&
+          src.includes("room.spicy = !!body.k && deck.MODE_SPICY.includes(deck.modeOf(room.mode));") && /deck\.fits\('g', i, room\.mode, room\.spicy\)/.test(src) && /deck\.fits\('c', k, room\.mode, room\.spicy\)/.test(src) &&
+          pj.includes("el('div','p-modes-t','Who\\'s playing?')") && pj.includes("act('mode',o[0])") && pj.includes("(data.mode==='friends'||data.mode==='couple'||!data.mode)") &&
+          pj.includes("R[2]==='kind'?'💛 Kind round'") && pj.includes('st.g<ROUNDSN+SPICYN'), '');
+    }
+    {
+      // 10 Dec 2026 (asked by Jared): the room code and Join on one row; "Load your questions" with From Instagram two
+      // thirds wide and ✍️ Manual one third; the address shown and shared is psycheai.io/party on the live site; the end
+      // screen links back to the party's front page.
+      const pj = require('../lib/partypage.js').JS, css = require('node:fs').readFileSync('lib/partypage.js', 'utf8');
+      check('Party page layout: code and Join on one row, "Load your questions" 2/3 Instagram and 1/3 Manual, psycheai.io/party as the address, a link home at the end',
+        pj.includes("var cr=el('div','p-coderow');cr.appendChild(ci);") && pj.includes('cr.appendChild(jb);') && css.includes('.p-row-21 button:first-child{flex:2 1 0!important}') &&
+          pj.includes("var r2=el('div','p-row p-row-21');r2.appendChild(btn('📸 Instagram through Muse',musePop));r2.appendChild(btn('✍️ Manual',handPop,'ghost'));") &&
+          css.includes('.p-help-go{border:0;color:#fff;background:linear-gradient(135deg,#f97316,#ec4899)') &&
+          !pj.includes('Type them') && !pj.includes('Get questions about you') && pj.includes("'https://psycheai.io/party':location.origin+'/party'") &&
+          !/location\.host\+'\/party'/.test(pj) && pj.includes("var hm=el('a','p-home','🎉 Psyche Party home · start a new party');hm.href=partyHome();"), '');
+    }
+    {
+      // 10 Dec 2026 (asked by Jared): the group's finale card, "Our Psyche Party": everyone's character and score, who
+      // knew each other best and the kind rounds' winners, never a question or an answer; beside "My result".
+      const pj = require('../lib/partypage.js').JS, dk = require('../lib/partydeck.js');
+      const body = pj.slice(pj.indexOf('var groupBody=function(){'), pj.indexOf('var finish=function(){'));
+      check('"Our Psyche Party" card: every player\'s character and score, who knew each other best, the kind rounds\' winners; no question or answer on it',
+        body.includes("txt('Our Psyche Party 🎉'") && body.includes("'✨ '+pp.character") && body.includes("'⭐ '+t.pts[pid]") && body.includes("' know each other best'") &&
+          body.includes("R_[2]!=='kind'") && body.includes("'right guesses'") && body.includes("'🔍 Sharpest guesser: '") && body.includes("'😈 Hardest to read: '") && !/q\.q\b|q\.o\b|\.text\b/.test(body) && pj.includes("btn('🎉 Our party',function(){shareCard(t,rank,awards,true);})") &&
+          dk.ALL_ROUNDS.filter(r => r[2] === 'kind').every(r => typeof r[3] === 'string' && r[3].length <= 32), '');
+    }
+    {
+      // 10 Dec 2026 (asked by Jared): light and deep questions take turns for each player, light only on their first turn,
+      // falling back when none of that level is left; the hot seat's phone picks, the server sees only a number. Real
+      // talk: open sharing, deep, only in the last quarter, every other wild card there; sharing +1, passing costs nothing.
+      const pj = require('../lib/partypage.js').JS, src = require('node:fs').readFileSync('lib/party.js', 'utf8'), dk = require('../lib/partydeck.js');
+      const talk = dk.ALL_CARDS.filter(c => c[0] === 'talk').map(c => c[1]);
+      const lv = new Function('st', 'qs', 'var DEEP={drive:1,niche:1,never:1,rather:1,passion:1};' + pj.slice(pj.indexOf('function levelOf('), pj.indexOf('function question(st,box){')) + '; function qOf(h,k){return qs[k]||null;} function repeatOf(){return false;} return betterQ(st);');
+      const qs = [{ k: 'year', o: ['a'], a: 0 }, { k: 'drive', o: ['b'], a: 0 }, { k: 'caption', o: ['c'], a: 0 }];
+      const first = lv({ hot: 'p1', q: 1, history: [], leftK: [0, 2] }, qs), second = lv({ hot: 'p1', q: 2, history: [{ hot: 'p1', q: 0 }], leftK: [1] }, qs);
+      const keep = lv({ hot: 'p1', q: 2, history: [{ hot: 'p1', q: 0 }], leftK: [] }, qs), fine = lv({ hot: 'p1', q: 0, history: [], leftK: [1, 2] }, qs);
+      check('Light and deep take turns (light only on a first turn, the nearest when none is left, picked on the hot seat\'s phone); 💬 Real talk only in the last quarter, sharing +1, passing free',
+        first === 0 && second === 1 && keep === null && fine === null && /a === 'pick' && st\.phase === 'question' && me\.pid === st\.hot/.test(src) &&
+          src.includes("leftK: st.phase === 'question' && st.hot ? unasked(") && src.includes("const late = hotTurns(st) >= 0.75 * TURNS(playing(room).length)") &&
+          src.includes("const ok = k => !used.includes(k) && (late || !talk(k));") && talk.length >= 8 && talk.every(t => /^\{who\}: /.test(t) && t.endsWith('?')) &&
+          pj.includes("talk?'💬 Real talk'") && pj.includes("btn('💛 Shared (+1)'") && pj.includes("else if(!tk){add(pts,c.who,-1);"), JSON.stringify({ first, second, keep, fine }));
+    }
   // (also: a friend's place at Join, before their questions, in the lobby as "getting ready")
   const C = new Function(partypage.JS.slice(partypage.JS.indexOf('\nvar te='), partypage.JS.indexOf('\nvar DECK=')) + '; return { open, keyFor, hex };')();
   const id = P ? P.putArgs.e2e.id : '0'.repeat(64);
@@ -7233,7 +7428,7 @@ print(json.dumps(out))`, dirF], { timeout: 30000 }).toString());
     const card = partypage.JS.slice(partypage.JS.indexOf('function shareCard('), partypage.JS.indexOf('function lobby('));
     const kn = partypage.JS.slice(partypage.JS.indexOf('function knows('), partypage.JS.indexOf('function shareCard('));
     check('the end screen has a story-sized result card to share, with names and counts only, never a question or an answer',
-      /btn\('📸 Share my result'/.test(partypage.JS) && /c\.width=W;c\.height=H/.test(card) && /W=1080,H=1920/.test(card) &&
+      /btn\('📸 My result'/.test(partypage.JS) && /c\.width=W;c\.height=H/.test(card) && /W=1080,H=1920/.test(card) &&
         /Free · psycheai\.io\/party/.test(card) && /navigator\.canShare/.test(card) && /a\.download='psyche-party\.png'/.test(card) &&
         !/\.t\b|\.o\b|\.opts|caption/.test(card) && !/\.t\b|\.o\b|\.opts/.test(kn) && /knows me best/.test(card),
       card.length);
@@ -7306,7 +7501,7 @@ print(json.dumps(out))`, dirF], { timeout: 30000 }).toString());
         JSON.stringify(p2Hot.slice(0, 2).sort()) === JSON.stringify([deck.FRIEND_AT, deck.FRIEND_AT + 1]) && p3Hot > 0 && !!undoLate.error && webHostOk &&
         // Out of questions (release 295): each player's count of questions still to ask, and the pop-up once the last is asked.
         dF.players.every(p => Number.isInteger(p.left)) && dF.players.find(p => p.pid === 'p2').left === 2 && /'🎉 That was your last question'/.test(partypage.JS) &&
-        /if\(lastLeft>0&&L===0\)outDue=true;/.test(partypage.JS) && /btn\('✍️ Type them',function\(\)\{close\(\);handPop\(\);\}\)/.test(partypage.JS) && /if\(canMuse\(\)\)row\.appendChild\(btn\('📸 From Instagram'/.test(partypage.JS) &&
+        /if\(lastLeft>0&&L===0\)outDue=true;/.test(partypage.JS) && /btn\('✍️ Manual',function\(\)\{close\(\);handPop\(\);\}\)/.test(partypage.JS) && /if\(canMuse\(\)\)row\.appendChild\(btn\('📸 From Instagram'/.test(partypage.JS) &&
         many.every(x => x.ok) && !/MAX_PLAYERS|party is full/.test(pf) && deck.FRIENDS_MOST === 8 && deck.FRIEND_QS === 2 &&
         // The page: "Which one is you?" for everyone but the host, the pick keeps them; the host's "Invited" list under Start, with undo, never the questions.
         /el\('b',null,'👋 Which one is you\?'\)/.test(partypage.JS) && /btn\('None of these'/.test(partypage.JS) && /act\('friend',k\)/.test(partypage.JS) &&
@@ -7323,13 +7518,13 @@ print(json.dumps(out))`, dirF], { timeout: 30000 }).toString());
   const cards = deck.NORMAL.concat(deck.SPICY);
   check('the Psyche Party page and deck (release 281): its script parses and opens boxes with the quiz page\'s locking; the lobby gives the invite link to copy (release 296: no Share button; never a tool result), the spicy deck is the host\'s opt-in, the hot seat can change their question, the host or the hot seat can skip waiting; scored in points, not drinks (release 293), so nothing about sips or 18+; a friend from the page sees the three steps to get their own turn at the bottom of every screen, with the line that brings their questions to their place; the PARTY INVITE line in SKILL.md (past the install read) adds a friend who pasted an invite once their Psyche is ready, with no tap; nothing is sold; every wild card is a truth, dare, task or rule, and none is about sex, drugs, driving, health, bodies or looks',
     parses && /<title>Psyche Party<\/title>/.test(html) && partypage.JS.includes(require('../lib/quizpage.js').CRYPTO) &&
-      /return 'Install '\+sk\+', then join '\+[^\n]*' Psyche Party: '\+o\+'\/sync#party\.'\+code/.test(partypage.JS) && /'https:\/\/psycheai\.io\/skill'/.test(partypage.JS) && /writeText\(link\)/.test(partypage.JS) && !/navigator\.share/.test(partypage.JS.replace(/function shareCard\([\s\S]*?\nfunction lobby\(/, 'function lobby(')) && !/Psyche Party 🎉 '\+link/.test(partypage.JS) && /link=location\.origin\+'\/party#party\.'\+code/.test(partypage.JS) && /if\(boss\)\{var go=btn/.test(partypage.JS) && /ask\('Change your question\?'/.test(partypage.JS) && /'p-podium'/.test(partypage.JS) && /'👑 '\+nm\(champ\)\+' wins!'/.test(partypage.JS) && /if\(!x\[0\]\|\|t\.pts\[x\[0\]\]<=0\)return;/.test(partypage.JS) && /ask\('Reveal the answer now\?'/.test(partypage.JS) && !/confirm\(/.test(partypage.JS) && /their Psyche Party invite, #party\.…\) is looked at once it's installed, with sync-preview/.test(require('../lib/skill.js').bootstrap()) &&
+      /return 'Install Psyche Party from '\+sk\+', then join '\+[^\n]*' Psyche Party: '\+o\+'\/sync#party\.'\+code/.test(partypage.JS) && /'https:\/\/app\.psycheai\.io\/party-skill':o\+'\/party-skill'/.test(partypage.JS) && /writeText\(link\)/.test(partypage.JS) && !/navigator\.share/.test(partypage.JS.replace(/function shareCard\([\s\S]*?\nfunction lobby\(/, 'function lobby(')) && !/Psyche Party 🎉 '\+link/.test(partypage.JS) && /link=partyHome\(\)\+'#party\.'\+code/.test(partypage.JS) && /if\(boss\)\{var go=btn/.test(partypage.JS) && /ask\('Change your question\?'/.test(partypage.JS) && /'p-podium'/.test(partypage.JS) && /'👑 '\+nm\(champ\)\+' wins!'/.test(partypage.JS) && /if\(!x\[0\]\|\|t\.pts\[x\[0\]\]<=0\)return;/.test(partypage.JS) && /ask\('Reveal the answer now\?'/.test(partypage.JS) && !/confirm\(/.test(partypage.JS) && /their Psyche Party invite, #party\.…\) is looked at once it's installed, with sync-preview/.test(require('../lib/skill.js').bootstrap()) &&
       /act\('spicy'/.test(partypage.JS) && /🔄 Change \('\+st\.left/.test(partypage.JS) && /head\('❌ Not quite'\)/.test(partypage.JS) && !/drink|🍺|🍻|\bsips?\b/i.test(partypage.JS.replace(/\/\/[^\n]*/g, '')) && !/still answering/.test(partypage.JS) && /act\('skip'\)/.test(partypage.JS) && !/Play kind/.test(html) &&
       !/\bPlus\b|price|upgrade/i.test(html) && cards.every(c => ['truth', 'dare', 'task', 'rule'].includes(c[0]) && typeof c[1] === 'string') &&
       !cards.some(c => /\b(sex|sexual|naked|nude|kiss|drug|weed|drive|driving|vomit|weight|fat|ugly|sexy|body|religio)/i.test(c[1])) &&
       /var pm=\/\^#party\\\\\.\(\[A-Za-z0-9_-\]\{22\}\)/.test(require('node:fs').readFileSync(require('node:path').join(process.cwd(), 'server.js'), 'utf8')) &&
-      !/hot seat drinks/.test(partypage.JS) && /'🔥 Get questions about you'/.test(partypage.JS) && !/'[^'\n]*hot seat[^'\n]*'/.test(partypage.JS.replace(/\/\/[^\n]*/g, '')) && /function later\(box,label\)\{var v=drawN;setTimeout\(function\(\)\{if\(drawN!==v\)return;/.test(partypage.JS) && /id="p-more"/.test(require('node:fs').readFileSync('lib/partypage.js', 'utf8')) && /more\.appendChild\(g\)/.test(partypage.JS) && !/st\.phase==='lobby'\)\)invite\(box\);/.test(partypage.JS) && /\.p-help \.p-line\{font-weight:400;font-size:\.8rem/.test(partypage.CSS) && /Paste it into a new Muse chat\./.test(partypage.JS) && /Tap "Always allow this site" if Muse asks\./.test(partypage.JS) && /'⏳ getting ready'/.test(partypage.JS) && /'Rejoin 🎉'/.test(partypage.JS) && /'\/party\/data\/'\+id\+'\?p='\+me/.test(partypage.JS) && /sendBeacon\('\/party\/act\/'\+id,JSON\.stringify\(\{pid:me,tok:tok,act:'bye'\}\)\)/.test(partypage.JS) && /function scoreboard\(st\)/.test(partypage.JS) && /scoreboard\(st\);\n \/\/ Last, small/.test(partypage.JS) && /return !p\.gone&&!p\.away;/.test(partypage.JS) && !/👀 guessing/.test(partypage.JS) && /if\(isHost\(\)\)invite\(box\)/.test(partypage.JS) && /links\.appendChild\(l\)/.test(partypage.JS) && /Game on: join and guess\./.test(partypage.JS) && /later\(box,'Move on ▶'\)/.test(partypage.JS) && /if\(d\.state\.phase==='end'\)\{fail\(/.test(partypage.JS) &&
-      (partypage.JS.match(/people_\(/g) || []).length === 2 && /fetch\('\/party\/join\/'/.test(partypage.JS) &&
+      !/hot seat drinks/.test(partypage.JS) && /'🔥 Load your questions'/.test(partypage.JS) && !/'[^'\n]*hot seat[^'\n]*'/.test(partypage.JS.replace(/\/\/[^\n]*/g, '')) && /function later\(box,label\)\{var v=drawN;setTimeout\(function\(\)\{if\(drawN!==v\)return;/.test(partypage.JS) && /id="p-more"/.test(require('node:fs').readFileSync('lib/partypage.js', 'utf8')) && /more\.appendChild\(g\)/.test(partypage.JS) && !/st\.phase==='lobby'\)\)invite\(box\);/.test(partypage.JS) && /\.p-help \.p-line\{font-weight:400;font-size:\.8rem/.test(partypage.CSS) && /Paste it into a new Muse chat\./.test(partypage.JS) && /Tap "Always allow this site" if Muse asks\./.test(partypage.JS) && /'⏳ getting ready'/.test(partypage.JS) && /'Rejoin 🎉'/.test(partypage.JS) && /'\/party\/data\/'\+id\+'\?p='\+me/.test(partypage.JS) && /sendBeacon\('\/party\/act\/'\+id,JSON\.stringify\(\{pid:me,tok:tok,act:'bye'\}\)\)/.test(partypage.JS) && /function scoreboard\(st\)/.test(partypage.JS) && /scoreboard\(st\);\n \/\/ Last, small/.test(partypage.JS) && /return !p\.gone&&!p\.away;/.test(partypage.JS) && !/👀 guessing/.test(partypage.JS) && /if\(isHost\(\)\)invite\(box\)/.test(partypage.JS) && /links\.appendChild\(l\)/.test(partypage.JS) && /Game on: join and guess\./.test(partypage.JS) && /later\(box,'Move on ▶'\)/.test(partypage.JS) && /if\(d\.state\.phase==='end'\)\{fail\(/.test(partypage.JS) &&
+      (partypage.JS.match(/people_\(/g) || []).length === 3 && /fetch\('\/party\/join\/'/.test(partypage.JS) &&
       /line=inviteLine\(seat\.pid===me&&seat\.claim\?'\.'\+me\+'\.'\+seat\.claim:''\)/.test(partypage.JS) &&
       /PARTY INVITE \(release 282\), for step 4: only when show ready's nextStep has `partyWith`[^\n]*before the ready message, in that same turn and with no tap, run python3 bin\/psyche\.py tap "<nextStep's first button>"; the ready message ends with that result's say in place of "What's next\?" and its buttons/.test(skillMd281) && /and \(party_pending\(\) or \{\}\)\.get\('role'\) != 'guest':/.test(require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8')) && /out\['stepOne'\] = 'Your messages are connected\. ' \+ out\['stepOne'\]/.test(require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8')) &&
       skillMd281.indexOf('PARTY INVITE') > skillMd281.indexOf('0. Before reading anything'),
@@ -7542,9 +7737,9 @@ print(json.dumps(out))`, dirF], { timeout: 30000 }).toString());
     // README "Psyche Party": "Is it private?" (9 Dec 2026, asked by Jared). Every line must stay literally true.
     const js = require('../lib/partypage.js').JS;
     check('Psyche Party says what is private: the lobby has "🔒 Only this party can read your questions", opening "How it\'s private" (locked on the phone, the key in the link never sent to PsycheAI, no Instagram posts or messages, deleted about 12 hours after it starts, matching KEEP_MS)',
-      /'🔒 Only this party can read your questions'\);lk\.onclick=privPop;/.test(js) && /'🔒 How it\\'s private'/.test(js) &&
+      /'🔒 Only this party can read your questions'\);lk\.onclick=privPop;lk\.id='p-lock';var ft=document\.querySelector\('\.foot'\);if\(ft\)ft\.parentNode\.insertBefore\(lk,ft\)/.test(js) && /'🔒 How it\\'s private'/.test(js) &&
         /locked on your phone before they\\'re sent/.test(js) && /never sent to PsycheAI/.test(js) && /never sees your Instagram posts or messages/.test(js) &&
-        /deleted about 12 hours after it starts/.test(js) && /sk=\/\\\/\\\/\(app\\\.\)\?psycheai\\\.io\$\/\.test\(o\)\?'https:\/\/psycheai\.io\/skill'/.test(js) && /const KEEP_MS = 12 \* 3600 \* 1000;/.test(require('node:fs').readFileSync('lib/party.js', 'utf8')),
+        /deleted about 12 hours after it starts/.test(js) && /sk=\/\\\/\\\/\(app\\\.\)\?psycheai\\\.io\$\/\.test\(o\)\?'https:\/\/app\.psycheai\.io\/party-skill'/.test(js) && /const KEEP_MS = 12 \* 3600 \* 1000;/.test(require('node:fs').readFileSync('lib/party.js', 'utf8')),
       'privPop');
   }
   {
@@ -7668,9 +7863,9 @@ print(json.dumps(out))`, dirF], { timeout: 30000 }).toString());
         s3.state.phase === 'vote' &&
         deck.PROMPTS.length === 18 && deck.HAND_MAX === 40 && deck.PROMPTS.every(r => r.length === 5 && /\{name\}/.test(r[2]) && /\{a\}/.test(r[3]) && Array.isArray(r[4]) && r[4].length >= 3) &&
         /function handQ\(pid,j\)/.test(js) && /k<HAND_AT\?/.test(js) && /p\.at\|\|0\)<=at/.test(js) && /\(p\.hs\[i\]\|\|0\)<at/.test(js) && /inp\.maxLength=HAND_MAX/.test(js) &&
-        /btn\('✍️ Type them',handPop,'ghost'\)/.test(js) && /'✍️ Add questions'\);ad\.onclick=addPop/.test(js) && /function addPop\(\)\{if\(!canMuse\(\)\)\{handPop\(\);return;\}/.test(js) && /🚫 Remove this question/.test(js) &&
+        /btn\('✍️ Manual',handPop,'ghost'\)/.test(js) && /'✍️ Add questions'\);ad\.onclick=addPop/.test(js) && /function addPop\(\)\{if\(!canMuse\(\)\)\{handPop\(\);return;\}/.test(js) && /🚫 Remove this question/.test(js) &&
         /others\.length>=3&&hash32/.test(js) && /function secret\(st\)/.test(js) && /'🕵️ Who among us\?'/.test(js) && /'Waiting for '\+waiting\.length\+' more…'/.test(js) && /p\.pid===st\.hot&&!secret\(st\)\?' 🔥'/.test(js) &&
-        /function hasQs\(\)/.test(js) && /if\(n>0\|\|data\.state\.phase==='end'\|\|mine_\(\)\.gone\|\|data\.state\.final\|\|lastWw\(\)\)return;/.test(js) && /more\?'🔥 Get more turns':'🔥 Get questions about you'/.test(js) && /'🔥 Get questions about you'/.test(js) && /btn\('📸 From Instagram',musePop\)/.test(js) && /p-help p-help-go q-glass/.test(js) && !/museOpen|navigator\.share|Want questions about you/.test(js.replace(/function shareCard\([\s\S]*?\nfunction lobby\(/, 'function lobby(')) && /'📸 Questions from your Instagram'/.test(js) && /\(\(mine_\(\)\.n\|\|0\)>0\|\|!mine_\(\)\.web\)\)\{var ad=/.test(js) && /btn\('✅ Done \(\+1\)'/.test(js) && /btn\('Skip \(−1\)'/.test(js) && !/Guess right \+1/.test(js),      // release 294 (asked by Jared): no rules up front; the points show as they're won
+        /function hasQs\(\)/.test(js) && /if\(n>0\|\|data\.state\.phase==='end'\|\|mine_\(\)\.gone\|\|data\.state\.final\|\|lastWw\(\)\)return;/.test(js) && /more\?'🔥 Get more turns':'🔥 Load your questions'/.test(js) && /'🔥 Load your questions'/.test(js) && /btn\('📸 Instagram through Muse',musePop\)/.test(js) && /p-help p-help-go q-glass/.test(js) && !/museOpen|navigator\.share|Want questions about you/.test(js.replace(/function shareCard\([\s\S]*?\nfunction lobby\(/, 'function lobby(')) && /'📸 Questions from your Instagram'/.test(js) && /\(\(mine_\(\)\.n\|\|0\)>0\|\|!mine_\(\)\.web\)\)\{var ad=/.test(js) && /btn\('✅ Done \(\+1\)'/.test(js) && /btn\('Skip \(−1\)'/.test(js) && !/Guess right \+1/.test(js),      // release 294 (asked by Jared): no rules up front; the points show as they're won
       JSON.stringify({ added, fewer, tooMany, tooBig, notYet, P2, s1, hostDrop, s2, ownDrop, badDrop, s3: s3.state }));
   }
   {
@@ -7773,7 +7968,7 @@ print(json.dumps([a, a == b]))
   const qrTexts = ['https://app.psycheai.io/party#party.AbCdEfGhIjKlMnOpQrStUv', 'hi', 'Café 🍻 party', 'x'.repeat(120), 'y'.repeat(200)];
   const qrReads = qrTexts.map(t => qrRead(require(require('node:path').join(process.cwd(), 'lib', 'qr.js')).make(t)));
   check('the lobby\'s QR code (release 281) reads back: a valid format word, every block\'s error correction checks out, and the text comes back, from one block (version 1) to five (version 10), with every mask in use being one the reader can undo',
-    qrReads.every((r, i) => r.syndromesZero === true && r.text === qrTexts[i]) && qrReads[4].ver === 10 && /qrBox\(w,link\)/.test(partypage.JS) && /link=location\.origin\+'\/party#party\.'\+code/.test(partypage.JS),
+    qrReads.every((r, i) => r.syndromesZero === true && r.text === qrTexts[i]) && qrReads[4].ver === 10 && /qrBox\(w,link\)/.test(partypage.JS) && /link=partyHome\(\)\+'#party\.'\+code/.test(partypage.JS),
     JSON.stringify(qrReads.map(r => r && { ver: r.ver, mask: r.mask, ok: r.syndromesZero, error: r.error, same: qrTexts.includes(r.text) })));
 }
 

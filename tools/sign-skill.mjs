@@ -17,6 +17,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const skill = require('../lib/skill.js');
+const party = require('../lib/partyskill.js');
 
 const raw = process.env.PSYCHE_SKILL_SIGNING_KEY || (process.env.PSYCHE_SKILL_SIGNING_KEY_FILE && fs.readFileSync(process.env.PSYCHE_SKILL_SIGNING_KEY_FILE, 'utf8'));
 if (!raw) {
@@ -27,9 +28,14 @@ const key = crypto.createPrivateKey({ key: Buffer.from(raw.trim(), 'base64'), fo
 const out = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'skill', 'SIGNATURE.json');
 let before = {};
 try { before = JSON.parse(fs.readFileSync(out, 'utf8')); } catch (err) { /* the first */ }
+// Psyche Party's own skill (README "Psyche Party's own skill"): its SKILL.md with PsycheAI's script and guide, signed
+// beside PsycheAI's with the same key, under its own first line. A change to either gets the next release.
+const partyOut = path.join(path.dirname(out), 'PARTY-SIGNATURE.json');
+let partyBefore = {};
+try { partyBefore = JSON.parse(fs.readFileSync(partyOut, 'utf8')); } catch (err) { /* the first */ }
 // A changed release gets the next number, written into bin/psyche.py before it's hashed,
 // so installed copies can refuse anything older (README "Releases are numbered").
-if (skill.version() !== before.version) {
+if (skill.version() !== before.version || party.version() !== partyBefore.version) {
   const script = path.join(path.dirname(out), 'bin', 'psyche.py');
   const next = Math.max(Number(before.release) || 0, skill.release()) + 1;
   fs.writeFileSync(script, fs.readFileSync(script, 'utf8').replace(/^RELEASE = \d+$/m, 'RELEASE = ' + next));
@@ -67,4 +73,26 @@ Releases are signed with Ed25519. The public key, built into bin/psyche.py as \`
 |---|---|---|---|---|
 ${rows.join('\n')}
 `);
-console.log('Signed skill', version, 'release', release, Object.keys(hashes).join(', '));
+const pv = party.version(), ph = party.hashes();
+fs.writeFileSync(partyOut, JSON.stringify({ version: pv, release, hashes: ph, signature2: crypto.sign(null, Buffer.from(party.signedText(pv, ph, release)), key).toString('base64url') }, null, 2) + '\n');
+const partyList = path.join(path.dirname(out), 'PARTY-RELEASES.md');
+let prow = [];
+try { prow = fs.readFileSync(partyList, 'utf8').split('\n').filter(l => /^\| \d+ \|/.test(l)); } catch (err) { /* the first */ }
+prow = ['| ' + release + ' | ' + new Date().toISOString().slice(0, 10) + ' | ' + party.FILES.map(f => '`' + ph[f] + '`').join(' | ') + ' |'].concat(prow.filter(l => !l.startsWith('| ' + release + ' |')));
+fs.writeFileSync(partyList, `# Psyche Party skill releases
+
+Every release of the Psyche Party skill for Muse, newest first, with the SHA-256 of each of its three files.
+An installed copy lives in \`~/workspace/skills/psyche-party/\`. Its bin/psyche.py and guide.json are PsycheAI's own
+(RELEASES.md), the same bytes; its SKILL.md is its own. To check yours, ask Muse:
+
+> Run sha256sum on SKILL.md, bin/psyche.py and guide.json in ~/workspace/skills/psyche-party, and compare them with github.com/jaredsia-svg/psycheai-app/blob/main/skill/PARTY-RELEASES.md
+
+All three must match one row. Signed with the same Ed25519 key as PsycheAI's skill:
+
+\`${pub}\`
+
+| Release | Date | SKILL.md | bin/psyche.py | guide.json |
+|---|---|---|---|---|
+${prow.join('\n')}
+`);
+console.log('Signed skill', version, 'release', release, Object.keys(hashes).join(', '), '· Psyche Party', pv);

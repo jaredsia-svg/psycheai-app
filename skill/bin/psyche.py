@@ -105,8 +105,25 @@ import urllib.request
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 309
+RELEASE = 314
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _skill_name():
+    """10 Dec 2026 (asked by Jared, README "Psyche Party's own skill"): this script is the same file in PsycheAI's skill and in
+    Psyche Party's; the SKILL.md beside it says which one this copy is, so updates and checks use that skill's own signed files."""
+    try:
+        with open(os.path.join(HERE, 'SKILL.md'), encoding='utf-8') as f:
+            for line in f.read(4000).splitlines():
+                if line.startswith('name:'):
+                    return line.split(':', 1)[1].strip().strip('"')
+    except OSError:
+        pass
+    return 'psycheai'
+
+
+PARTY_SKILL = _skill_name() == 'psyche-party'
+SKILL_PATH = '/party-skill' if PARTY_SKILL else '/skill'      # where this skill's files and signed list are served
 ACCOUNT = os.path.join(HERE, '.account.json')
 CLIENT_ID = 'psycheai-skill'
 REPORT = os.path.join(HERE, 'report.json')
@@ -138,6 +155,11 @@ SOURCES = os.path.join(HERE, 'sources')
 NOTES = os.path.join(HERE, 'notes')
 WORK = os.path.join(HERE, 'work')        # what was pulled from Instagram for a read; deleted once it's published
 DIGEST = os.path.join(HERE, 'digest', 'digest.md')
+if PARTY_SKILL and not os.path.exists(DIGEST) and os.path.exists(REPORT_KEPT):
+    # Psyche Party's skill for someone whose Psyche PsycheAI made: their quiz is written from that read's digest, read in place.
+    _made_in = os.path.join(os.path.dirname(HERE), 'psycheai', 'digest', 'digest.md')
+    if os.path.exists(_made_in):
+        DIGEST = _made_in
 LAST_COLLECT = os.path.join(os.path.dirname(DIGEST), 'last-collect.json')
 LAST = os.path.join(HERE, 'last-psyche.json')   # what the latest publish gave back, shown a part at a time
 TAG_KEPT = os.path.join(KEEP, 'file-tag.json')  # the last publish's file tag, kept past a reinstall (README "A new name after a reinstall")
@@ -2623,7 +2645,9 @@ def account_choice():
     consent = find_all(raw, 'consent_url')      # release 290: connected, but Meta wants their OK again
     if not ig_list and consent and isinstance(consent[0], str):
         return {'accounts': None, 'problem': 'Meta asked for consent first.', 'consentUrl': consent[0]}
-    msg = {a['username']: a for a in instagram_accounts(ig(IGM_CLI, 'accounts'), True)}
+    # 10 Dec 2026 (README "Psyche Party's own skill"): a party read never reads messages, so its account question doesn't
+    # wait on the messages account list: one Instagram call fewer.
+    msg = {} if party_read_due() else {a['username']: a for a in instagram_accounts(ig(IGM_CLI, 'accounts'), True)}
     if not ig_list:      # release 280: only a business or creator account is a different answer from none at all
         return {'accounts': None, 'problem': 'Only a business or creator Instagram came back.' if every else 'No personal Instagram account came back.'}
     lastc = read_first([LAST_COLLECT]) or {}
@@ -2785,7 +2809,7 @@ def first_run():
     # hasPsyche), so a first run needs no py_compile, status or verify of its own before it: three calls, about 14 seconds.
     out = {'version': local_version(), 'connected': True, 'hasPsyche': bool(read_first([REPORT, REPORT_KEPT]))}
     try:
-        man = json.loads(get('/skill/files').decode())
+        man = json.loads(get(SKILL_PATH + '/files').decode())
         out['update_available'] = bool(man.get('version') and man.get('version') != out['version'])
         signed, same = release_check(man)
         out['verified'] = bool(signed and same)
@@ -2838,7 +2862,7 @@ def local_version():
 # what runs here. Ed25519 verification as in RFC 8032, standard library only.
 
 # Every release's SHA-256 per file, on GitHub rather than PsycheAI's server (README "Check it yourself").
-RELEASES_URL = 'https://github.com/jaredsia-svg/psycheai-app/blob/main/skill/RELEASES.md'
+RELEASES_URL = 'https://github.com/jaredsia-svg/psycheai-app/blob/main/skill/%s' % ('PARTY-RELEASES.md' if PARTY_SKILL else 'RELEASES.md')
 SKILL_PUBLIC_KEY = bytes.fromhex(os.environ.get('PSYCHEAI_SKILL_PUBLIC_KEY')
                                  or 'ff295f50202afe5313924d4ed60e397996164ad8db9aa8079d937c17d0bcbb8d')
 _P = 2 ** 255 - 19
@@ -2906,7 +2930,7 @@ def ed25519_verify(public, message, sig):
 
 
 def signed_text(version, hashes, release=None):
-    head = 'psycheai-skill\n' + ('release: %d\n' % release if release is not None else '') + 'version: %s\n' % version
+    head = ('psyche-party\n' if PARTY_SKILL else 'psycheai-skill\n') + ('release: %d\n' % release if release is not None else '') + 'version: %s\n' % version
     return (head + ''.join('%s %s\n' % (n, hashes[n]) for n in sorted(hashes))).encode()
 
 
@@ -2924,7 +2948,7 @@ def healthcheck():
     try:
         # 1. This copy against the signed release PsycheAI serves.
         try:
-            man = json.loads(fetch_file('/skill/files').decode())
+            man = json.loads(fetch_file(SKILL_PATH + '/files').decode())
             signed, same = release_check(man)
             tick(signed, 'PsycheAI\'s release %s is signed' % man.get('release'))
             tick(same and man.get('release') == RELEASE, 'This copy is release %d%s' % (RELEASE, '' if same and man.get('release') == RELEASE
@@ -3000,7 +3024,7 @@ def release_check(man):
 
 
 def update():
-    manifest = json.loads(fetch_file('/skill/files').decode())
+    manifest = json.loads(fetch_file(SKILL_PATH + '/files').decode())
     # The signature that covers the release number too (signature2): one without it could be an old release served again.
     hashes, sig, release = manifest.get('hashes') or {}, manifest.get('signature2') or '', manifest.get('release')
     try:
@@ -3015,7 +3039,7 @@ def update():
     # Every file fetched and checked before any is written: all of a release, or none of it.
     bodies = {}
     for name in names:
-        body = fetch_file('/skill/' + name)
+        body = fetch_file(SKILL_PATH + '/' + name)
         if hashlib.sha256(body).hexdigest() != hashes[name]:
             return {'updated': False, 'error': NOT_SIGNED}
         if name.endswith('.py'):
@@ -7675,6 +7699,10 @@ def route_tap(label):
         cmd = 'get_syncs'
     if cmd is None and label.startswith('Install Psyche Together from '):
         return None
+    if cmd is None and label.startswith('Install PsycheAI from '):      # Psyche Party's skill: SKILL.md says what this tap is
+        return None
+    if PARTY_SKILL and label == 'Back to the menu':
+        return dict(party_home(), via='party-home')
     m_ = re.match(r'^Show my Sync with ([^\n@/:]{1,40})$', label)
     if cmd is None and m_:
         listed = call('get_syncs', {})
@@ -8016,6 +8044,8 @@ def call(tool, args, first=False):
             out = back
         elif not first and not read_first([REPORT, REPORT_KEPT]):
             party_menu(out)
+        if PARTY_SKILL and not first:      # Psyche Party's own menu, not PsycheAI's
+            out = party_home()
         keep_menu(out)          # releases 208-209: what More, Ask and the WhatsApp choices show, from this menu
     content = out.pop('content', None) if isinstance(out, dict) else None
     out = clean_result(with_pinned_guide(tool, args, out))
@@ -8461,7 +8491,7 @@ def main(argv):
         # the Sync rather than a welcome and a new read (README "Already have a Psyche"). Read here, sent nowhere.
         out = {'ok': True, 'connected': True, 'version': local_version(), 'hasPsyche': bool(read_first([REPORT, REPORT_KEPT]))}
         try:
-            man = json.loads(get('/skill/files').decode())
+            man = json.loads(get(SKILL_PATH + '/files').decode())
             latest = man.get('version')
             out['update_available'] = bool(latest and latest != out['version'])
             # verified (README "Verified in status"): this copy's three files are, byte for byte, the release PsycheAI
@@ -8503,6 +8533,9 @@ def main(argv):
     if argv[0] in ('quiz', 'quiz-ahead'):
         print(json.dumps(quiz_task(ahead=argv[0] == 'quiz-ahead'), ensure_ascii=False, indent=1))
         return
+    if argv[0] == 'party-home':
+        print(json.dumps(party_home(), ensure_ascii=False, indent=1))
+        return
     if argv[0] == 'party-quiz':
         print(json.dumps(party_quiz(), ensure_ascii=False, indent=1))
         return
@@ -8526,9 +8559,9 @@ def main(argv):
         return
     if argv[0] == 'quiz-part-check' and len(argv) >= 2:
         got_ = quiz_half_check(argv[1])
-        if argv[1] == 'findings' and got_.get('ok') and party_read():
-            try:      # 9 Dec 2026 (asked by Jared): a party read's second half joins their place as soon as it passes
-                party_early(HALF_ITEMS.get('findings') or [])
+        if argv[1] in ('findings', 'slots') and got_.get('ok') and party_read():
+            try:      # 9 Dec 2026 (asked by Jared): a party read's half joins their place as soon as it passes (10 Dec: either)
+                party_early(HALF_ITEMS.get(argv[1]) or [])
             except Exception:
                 pass
         print(json.dumps(got_, ensure_ascii=False, indent=1))
@@ -10530,6 +10563,10 @@ def quiz_plan(name, fresh=False):
             used_ += 1
     keep_ = keep_[:max(1, room_)]
     slots = [sl_ for sl_ in slots if sl_ in keep_]
+    host_qs_ = party_friend_qs() if party_read() else []
+    if host_qs_:      # 10 Dec 2026: what the host already asks about them isn't asked again (its kinds, and its answers below)
+        avoid_ = {sl_ for x in host_qs_ for sl_ in FRIEND_KIND_SLOTS.get(x['k'], ())}
+        slots = [sl_ for sl_ in slots if sl_.get('slot') not in avoid_]
     texts_, rep_ = [t for ts in _quiz_posts().values() for t in ts], (kept_me() or {}).get('report')
     # Release 292 (README "Nothing marks the answer"): no list of words to avoid (it left only things unlike them, so the
     # answer was the one that sounded like them); everyday ideas instead, none true of them.
@@ -10550,6 +10587,9 @@ def quiz_plan(name, fresh=False):
            'notes': 'builtWords: words the questions PsycheAI builds itself use; keep them out of yours. lastQuiz: the right answers of the quiz they made last; ask about other things this time.'}
     if last:
         out['lastQuiz'] = last
+    if host_qs_:
+        out['askedByHost'] = [x['a'] for x in host_qs_]
+        out['notes'] += ' askedByHost: right answers the host\'s questions about them already use; never one of these.'
     return out
 
 
@@ -11182,14 +11222,34 @@ def quiz_half_check(name):
     first_ = (str((kept_me() or {}).get('name') or '').split(' ') or [''])[0][:30] or 'they'
     if not probs and (name == 'slots' or halves_ is not QUIZ_HALVES):      # release 274: each slot the plan offers, here, not only at the save
         have = [x.get('slot') for x in xs if isinstance(x, dict)]
+        dropped_ = got.get('dropped') if party_read() and isinstance(got.get('dropped'), list) else []
         gone = [sl['slot'] for sl in quiz_plan(first_)['slots'] if sl['slot'] in halves_[name] and sl['slot'] in QUIZ_HALVES['slots']
-                and sl['slot'] not in have and not sl.get('optional')] if not thin_ else []      # a thin party read: none
+                and sl['slot'] not in have and sl['slot'] not in dropped_ and not sl.get('optional')] if not thin_ else []      # a thin party read: none
         if gone:
             probs.append('work/quiz-%s.json needs one question for each slot the plan offers it; missing: %s' % (name, ', '.join(gone)))
     if probs:
         return {'ok': False, 'problems': probs}
     if not (read_first([QUIZ_REVS]) or {}).get('revelations'):
         write_private([QUIZ_REVS], {'revelations': [dict(r, proof=[]) for r in quiz_report_revelations()], 'at': int(time.time())})
+    items, probs = _half_items(name, xs, first_)
+    dropped_n = 0
+    # 10 Dec 2026 (asked by Jared: questions in about 2 minutes): a party read keeps the questions that pass and leaves out
+    # the ones that don't, instead of a round of fixes, while at least one is left; each is checked alone, then together.
+    if probs and party_read() and len(xs) > 1:
+        keep_ = [x for x in xs if not _half_items(name, [x], first_)[1]]
+        if 1 <= len(keep_) < len(xs):
+            items2, probs2 = _half_items(name, keep_, first_)
+            if not probs2:
+                gone_ = [x.get('slot') for x in xs if x not in keep_ and isinstance(x, dict) and x.get('slot')]
+                write_private([quiz_half_path(name)], {'questions': keep_, 'dropped': list(got.get('dropped') or []) + gone_})
+                items, probs, dropped_n = items2, [], len(xs) - len(keep_)
+    HALF_ITEMS[name] = items if not probs else []
+    return {'ok': not probs, 'problems': probs, **({'saved': 'part saved'} if not probs else {}),
+            **({'leftOut': dropped_n} if dropped_n else {})}
+
+
+def _half_items(name, xs, first_):
+    """One half's questions checked one by one and together, as quiz-save checks them: (items, problems)."""
     revs_ = {r['id']: r for r in ((read_first([QUIZ_REVS]) or {}).get('revelations') or []) if isinstance(r, dict) and r.get('id')}
     xs = [dict(x) for x in xs]
     for x in xs:
@@ -11214,11 +11274,14 @@ def quiz_half_check(name):
             hit_ = next((t for t in tops_ if t and stem_(t) and stem_(t) <= said_), None)
             if hit_:
                 probs.append('question %d of work/quiz-findings.json: "%s" is one of the top topics the slots half asks about: ask about something else' % (i_, hit_))
+    host_a_ = {_ans_key(x['a']) for x in party_friend_qs()} - {''} if party_read() else set()
+    for i_, it in enumerate(items, 1):      # 10 Dec 2026: never an answer the host's questions about them already use
+        if host_a_ and isinstance(it.get('o'), list) and isinstance(it.get('a'), int) and 0 <= it['a'] < len(it['o']) and _ans_key(it['o'][it['a']]) in host_a_:
+            probs.append('questions %d of %d ("%s"): the host already asks about this (askedByHost): ask about something else' % (i_, len(items), it.get('q')))
     if not probs:      # release 271: where each answer stands and how its options differ, here too, so the half fixes its own
         probs += quiz_grounded(items, len(items), quiz_facts(), lambda t: set())
         probs += quiz_linked(items, len(items))      # release 273: a finding's source, too (it only came up at quiz-save)
-    HALF_ITEMS[name] = items if not probs else []
-    return {'ok': not probs, 'problems': probs, **({'saved': 'part saved'} if not probs else {})}
+    return items, probs
 
 
 def quiz_merge():
@@ -11229,6 +11292,11 @@ def quiz_merge():
         own = quiz_half_check('slots')
         if not own.get('ok'):
             return {'ok': False, 'problems': own.get('problems') or []}
+        if party_read():      # 10 Dec 2026 (asked by Jared): the first half joins their place now, not after the merge
+            try:
+                party_early(HALF_ITEMS.get('slots') or [])
+            except Exception:
+                pass
     stop_ = lambda: os.path.exists(os.path.join(WORK, 'quiz-stop.json'))
     end = time.time() + PART_STEP
     while time.time() < end and not stop_() and (_load(quiz_half_path('findings')) is None or not quiz_half_check('findings').get('ok')):
@@ -11538,7 +11606,7 @@ def _quiz_finish(items):
     return got_
 
 
-def quiz_save(raw, dry=False):
+def quiz_save(raw, dry=False, _left=0):
     """python3 bin/psyche.py quiz-save @work/quiz.json: the ten questions Muse wrote, checked, and made into their quiz at
     once (release 230: every answer stands on the data, so nothing is put to them). dry (release 274, quiz-merge): every
     check, nothing saved."""
@@ -11587,6 +11655,7 @@ def quiz_save(raw, dry=False):
         if r_:      # what it reveals and what it is about come with the finding it asks
             x.setdefault('reveals', r_['finding'])
             x.setdefault('about', r_['about'])
+    orig_ = list(xs)
     xs = quiz_expand(xs, first_)
     probs, items = [p_ for x in xs if isinstance(x, dict) for p_ in (x.pop('_probs', None) or [])], []
     min_ = quiz_min()
@@ -11612,8 +11681,8 @@ def quiz_save(raw, dry=False):
         best_n = next((sl['count'] for sl in quiz_plan(first_)['slots'] if sl['slot'] == 'best' and isinstance(sl.get('count'), int)), 0) if QUIZ_ONE_PICK else 0
         need = {'year': 1 if posted and 'year' in planned else 0, 'numbers': 1 if facts.get('peakHours') or facts.get('howTheyChanged') else 0, 'fake': 1, 'best': best_n,
                 'favourite': 1 if quiz_top_ok() and ('top' in planned or not QUIZ_ONE_PICK) else 0, 'finale': 1}     # release 247: when the plan offers its slot (292: and keeps it)
-        if party_thin():
-            need = {'finale': 1}      # 9 Dec 2026: a thin party read asks only what its few posts answer
+        if party_thin() or (party_read() and _left):
+            need = {'finale': 1}      # 9 Dec 2026: a thin party read asks only what its few posts answer (10 Dec: or one with some left out)
         over = ['%s (%d)' % (w_, kinds.count(w_)) for w_, most in (('rather', 1), ('year', 1), ('numbers', 1), ('niche', 2), ('place', 1), ('free', 2), ('drive', 2), ('caption', 1), ('never', 1), ('fake', 1), ('favourite', 2), ('liked', 1), ('fave', 1), ('best', 2), ('wisdom', 1), ('count', 1), ('spelling', 1), ('likes', 1), ('habit', 1), ('passion', 1)) if kinds.count(w_) > most]
         if over:
             probs.append('questions has at most one rather, year, place, numbers, caption, never, spot-the-fake, fave, wisdom, count, spelling, likes, habit and passion question, and two each of deep cuts, wildcards, favourites, bests and what-drives-them; this has %s' % ', '.join(over))
@@ -11703,14 +11772,14 @@ def quiz_save(raw, dry=False):
         # count of any one (a fixed count made Muse stretch a question to fit).
         abouts = [x.get('about') for x in items if x['kind'] != 'finale']
         found_ = [w_ for w_ in abouts if w_ and w_ != 'feed']
-        if len(found_) < QUIZ_FOUND_LEAST or len(set(found_)) < 2:
+        if not (party_read() and _left) and (len(found_) < QUIZ_FOUND_LEAST or len(set(found_)) < 2):
             probs.append('the quiz shows too little of who they are: it needs at least %d questions about a finding (this has %d), across at least 2 of motivation, value, passion, pattern, contradiction and turning point (this has %d). Start from the report\'s findings, as guide.json\'s quiz says.' % (QUIZ_FOUND_LEAST, len(found_), len(set(found_))))
         many_ = ['%s (%d)' % (w_, abouts.count(w_)) for w_ in QUIZ_ABOUT if w_ != 'feed' and abouts.count(w_) > 4]
         if many_:
             probs.append('no more than four questions are about any one part of them; this has %s' % ', '.join(many_))
         # Balanced (release 234): up to half straight from their posts, the rest from what the report finds.
         feed_most = total - QUIZ_FEED_LEAVE      # release 292: seven of twelve (was half)
-        if abouts.count('feed') > feed_most:
+        if abouts.count('feed') > feed_most and not (party_read() and _left):
             probs.append('%d of %d questions are straight from their posts (about "feed"); up to %d may be. Make the rest about who they are, from the report\'s findings.' % (abouts.count('feed'), total, feed_most))
         # A portrait, not a scatter (release 232): no two questions reveal the same thing about them.
         for i, x in enumerate(items):
@@ -11735,11 +11804,47 @@ def quiz_save(raw, dry=False):
         if sum(1 for x in items if QUIZ_ALL.match(x['o'][-1])) > 2:
             probs.append('at most 2 questions end with "All of the above" (or "None of these", "Both")')
     quiz_log('quiz', probs)
+    if probs and party_read() and _left < 3:
+        # 10 Dec 2026 (asked by Jared: questions in about 2 minutes): a party read leaves out the questions a problem names
+        # (the later one of two that clash) instead of a round of fixes, while at least its least are left.
+        bad_ = quiz_left_out(probs, len(orig_))
+        keep_ = [x for i, x in enumerate(orig_) if i not in (bad_ or set())]
+        if bad_ and len(keep_) + 1 >= min_:
+            again_ = quiz_save(json.dumps({'questions': keep_}, ensure_ascii=False), dry=dry, _left=_left + len(bad_))
+            if again_.get('ok') or again_.get('saved') or again_.get('invite') or again_.get('party'):
+                return dict(again_, leftOut=_left + len(bad_)) if dry else again_
     if probs:
         return {'saved': False, 'problems': probs[:20]}
     if dry:
-        return {'saved': False, 'ok': True, 'checked': len(items)}
+        return {'saved': False, 'ok': True, 'checked': len(items), **({'leftOut': _left} if _left else {})}
+    if _left:      # what quiz-merge's dry run left out, the saved file leaves out too
+        try:
+            with open(os.path.join(WORK, 'quiz.json'), 'w', encoding='utf-8') as f:
+                json.dump({'questions': orig_}, f, ensure_ascii=False, indent=1)
+        except OSError:
+            pass
     return _quiz_finish(items)
+
+
+def quiz_left_out(probs, n_written):
+    """10 Dec 2026: the questions (0-based, of those written) a party read leaves out for these problems: each problem
+    names its questions; of two that clash, the later goes; a topic in several keeps its first. None when a problem
+    names no written question (a count, a missing kind): those still come back to be fixed."""
+    bad = set()
+    for p_ in probs:
+        m_ = re.match(r'questions? (\d+) of \d+', p_) or re.match(r'questions (\d+) and (\d+) of', p_)
+        many_ = re.search(r'in questions ([\d, ]+) of \d+', p_)
+        if many_:
+            ns_ = sorted(int(n_) for n_ in re.findall(r'\d+', many_.group(1)))[1:]
+        elif m_:
+            ns_ = [int(m_.groups()[-1])]
+        else:
+            return None
+        ns_ = [n_ - 1 for n_ in ns_ if 1 <= n_ <= n_written]
+        if not ns_:
+            return None
+        bad.update(ns_)
+    return bad
 
 
 def _quiz_card_data():
@@ -11980,7 +12085,7 @@ def party_result(kept):
                 'say': 'Your Psyche Party is open 🎉 [Open Psyche Party](%s). Invite friends from its lobby.' % play + _thin_note(),
                 'nextStep': _step(PARTY_SHARES + '\n\n' + PARTY_FRIENDS_OFFER, [PARTY_FRIENDS_ADD, 'Back to the menu'])}
     host = kept.get('host') or 'your friend'
-    after_ = _step(PARTY_SHARES_READ + '\n\n' + PARTY_AFTER[0], PARTY_AFTER[1]) if party_read() else _step(PARTY_SHARES, ['Back to the menu'])
+    after_ = _step(PARTY_SHARES_READ + '\n\n' + PARTY_AFTER[0], party_after_buttons()) if party_read() else _step(PARTY_SHARES, ['Back to the menu'])
     if kept.get('claimed'):
         return {'party': {'play': play, 'host': False},
                 'say': 'Your questions are in %s\'s Psyche Party 🎉 [Back to the party](%s)' % (host, play) + _thin_note(),
@@ -12619,6 +12724,49 @@ def party_quick():
 
 PARTY_QUICK_MOST = 4
 
+# 10 Dec 2026 (asked by Jared: "will the instagram handle questions by the host for a player overlap with the questions
+# later generated by the player's muse?"): a party read first opens the questions the host's Muse wrote about the handle
+# this player picked on the party page (the party's own key, as their phone has it), so their own plan leaves out those
+# kinds and their answers. Only the kind and the right answer are kept, in work/, for this read.
+PARTY_ABOUT_ME = os.path.join(WORK, 'party-about-me.json')
+FRIEND_KIND_SLOTS = {'caption': ('caption', 'wisdom'), 'year': ('year',), 'month': ('place',)}
+
+
+def party_friend_qs():
+    """[{'k', 'a'}]: the host's questions about this player in the party they are reading for, or [] (none, or not picked)."""
+    pend = party_pending()
+    if not party_read() or not pend or not pend.get('code'):
+        return []
+    pid = (pend.get('claim') or {}).get('pid') if isinstance(pend.get('claim'), dict) else None
+    pid = pid or pend.get('pid')
+    if not pid:
+        return []
+    kept_ = _load(PARTY_ABOUT_ME)
+    if (isinstance(kept_, dict) and kept_.get('code') == pend['code'] and kept_.get('pid') == pid and isinstance(kept_.get('qs'), list)
+            and (kept_['qs'] or time.time() - int(kept_.get('at') or 0) < 60)):      # none yet: looked again after a minute
+        return kept_['qs']
+    try:
+        got = json.loads(get('/party/data/' + e2e_key('party-id', pend['code']).hex()).decode())
+    except Exception:
+        return []
+    fr, qs = (got.get('friends') if isinstance(got, dict) else None), []
+    if isinstance(fr, dict) and isinstance(fr.get('by'), dict) and fr.get('box'):
+        slot = next((int(k_) for k_, v_ in fr['by'].items() if v_ == pid and str(k_).isdigit()), None)
+        try:
+            box = e2e_open(fr['box'], e2e_key('party', pend['code'])) if slot is not None else None
+        except Exception:
+            box = None
+        fs = box.get('friends') if isinstance(box, dict) else None
+        if isinstance(fs, list) and 0 <= slot < len(fs) and isinstance(fs[slot], dict):
+            qs = [{'k': str(x.get('k') or ''), 'a': str(x['o'][x['a']])[:160]} for x in fs[slot].get('qs') or []
+                  if isinstance(x, dict) and isinstance(x.get('o'), list) and isinstance(x.get('a'), int) and 0 <= x['a'] < len(x['o'])]
+    write_private([PARTY_ABOUT_ME], {'code': pend['code'], 'pid': pid, 'qs': qs, 'at': int(time.time())})
+    return qs
+
+
+def _ans_key(t):
+    return re.sub(r'[^a-z0-9]+', ' ', str(t or '').lower()).strip()
+
 
 def party_early(items):
     """9 Dec 2026 (asked by Jared): a party read's second half, once it passes, joins their place with the first questions,
@@ -12645,7 +12793,7 @@ def party_early(items):
     return {'early': len(more_)} if isinstance(got, dict) and not got.get('error') else None
 
 # 9 Dec 2026 (asked by Jared): a party read also picks their Psyche character, with one short line why, from the same
-# posts, stories, saves and likes (never their messages), for the party's finale ("Who's who?"). Only for a party read:
+# posts, stories, saves and likes (never their messages), for the party's finale ("Which character are you?"). Only for a party read:
 # someone with a Psyche brings the character it gave them. A full read later picks its own, from far more.
 PARTY_CHAR = os.path.join(KEEP, 'party-character.json')
 # The 28 and their sides, as lib/characters.js has them (the selftest keeps them in step): 'w' for someone who states
@@ -12718,6 +12866,42 @@ def party_character(raw):
             if not isinstance(out, dict) or out.get('error'):
                 return {'ok': True, 'added': False}
     return {'ok': True, 'character': ch}
+
+
+def psyche_install_label():
+    """10 Dec 2026 (README "Psyche Party's own skill"): in Psyche Party's skill, the full Psyche is PsycheAI's, a separate
+    skill: this button is their request to install it, and nothing is installed without their tap."""
+    link = 'https://psycheai.io/skill' if urllib.parse.urlparse(BASE).netloc == 'app.psycheai.io' else BASE.rstrip('/') + '/install'
+    return 'Install PsycheAI from %s and make my Psyche' % link
+
+
+def party_after_buttons():
+    return [psyche_install_label()] if PARTY_SKILL else PARTY_AFTER[1]
+
+
+def party_home():
+    """python3 bin/psyche.py party-home: Psyche Party's menu ("Back to the menu" in its skill): their party first, then
+    their Psyche: made (it's PsycheAI's), or how to make one."""
+    has = bool(read_first([REPORT, REPORT_KEPT]))
+    try:
+        kept = party_kept_live()
+    except Exception:
+        kept = None
+    site = 'psycheai.io' if urllib.parse.urlparse(BASE).netloc == 'app.psycheai.io' else urllib.parse.urlparse(BASE).netloc
+    out = {'buttons': []}
+    if kept:
+        play = BASE + '/party#%s.%s.%s' % (kept['code'], kept['pid'], kept['tok'])
+        out['say'] = 'Your Psyche Party 🎉 [Open Psyche Party](%s)' % play
+        out['party'] = {'play': play, 'host': kept.get('role') == 'host'}
+    else:
+        out['say'] = ('No Psyche Party on this phone right now. Start one at %s/party, or paste the line a party page gives you here.' % site)
+    if has:
+        out['say'] += '\n\nYour Psyche, Syncs and pop quiz are in PsycheAI: say "PsycheAI menu".'
+    else:
+        out['say'] += ('\n\nWhen you\'re ready, your full Psyche: a personality study from your Instagram, with your messages if you '
+                       'like, made by PsycheAI. It takes about 5 minutes.')
+        out['buttons'] = [psyche_install_label()]
+    return out
 
 
 def party_menu(out):

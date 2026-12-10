@@ -124,7 +124,9 @@ const ICONS = Object.fromEntries([['/favicon.ico', 'favicon.ico', 'image/x-icon'
   ['/icon-192.png', 'icon-192.png', 'image/png'], ['/apple-touch-icon.png', 'apple-touch-icon.png', 'image/png']]
   .map(([path, file, type]) => [path, { type, body: require('node:fs').readFileSync(require('node:path').join(__dirname, 'assets', file)) }]));
 const REEL = { '/party/reel.mp4': { file: require('node:path').join(__dirname, 'marketing', 'psyche-party-reel.mp4'), type: 'video/mp4' },
-  '/party/reel.jpg': { file: require('node:path').join(__dirname, 'marketing', 'psyche-party-reel.jpg'), type: 'image/jpeg' } };
+  '/party/reel.jpg': { file: require('node:path').join(__dirname, 'marketing', 'psyche-party-reel.jpg'), type: 'image/jpeg' },
+  '/party/how.mp4': { file: require('node:path').join(__dirname, 'marketing', 'psyche-party-how-to-play.mp4'), type: 'video/mp4' },
+  '/party/how.jpg': { file: require('node:path').join(__dirname, 'marketing', 'psyche-party-how-to-play.jpg'), type: 'image/jpeg' } };
 const page = (title, text) => theme.page(title, `<h1>${theme.esc(title)}</h1><p>${text}</p>`);
 
 function bearer(req) {
@@ -564,6 +566,9 @@ async function route(req, res) {
     // Psyche Together's own skill (lib/togetherskill.js): its files and signed manifest, off unless PSYCHE_TOGETHER=1.
     const tg = require('./lib/togetherskill').route(url.pathname, req.method);
     if (tg) return send(res, tg.status, Buffer.isBuffer(tg.body) ? tg.body.toString('utf8') : tg.body, (tg.type || 'application/json').split(';')[0]);
+    // Psyche Party's own skill (lib/partyskill.js, README "Psyche Party's own skill"): its files and signed manifest.
+    const ps = require('./lib/partyskill').route(url.pathname, req.method);
+    if (ps) return send(res, ps.status, ps.body, (ps.type || 'application/json').split(';')[0]);
     // PsycheAI as a Muse skill (lib/skill.js): its files, and its account.
     const skillPath = /^\/skill\/(SKILL\.md|bin\/psyche\.py|guide\.json)$/.exec(url.pathname);
     if (skillPath && req.method === 'GET') {
