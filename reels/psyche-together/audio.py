@@ -12,14 +12,14 @@ import numpy as np
 
 HERE = Path(__file__).parent
 SR = 48000
-LENGTH = 50.55
+LENGTH = 51.03
 N = int(SR * LENGTH)
 
-NARRATION = [0.24, 2.45, 8.64, 15.14, 16.99, 23.99, 35.94, 42.49, 46.34]     # start of vo1..vo9, in seconds
+NARRATION = [0.24, 2.45, 8.64, 15.14, 16.99, 23.99, 35.94, 42.49, 46.82]     # start of vo1..vo9, in seconds
 POPS = [0.48, 1.28, 2.88, 3.84, 5.44, 6.32]                                # chat bubbles arrive
 TICKS, CROSS, STAMP = [1.76, 4.32], 6.8, 33.84                          # responded, missed, blind spot
-WHOOSH = [8.34, 14.84, 16.79, 35.64, 42.29, 45.94]                        # scene changes
-LIST_ITEMS = [19.19, 20.49, 21.59, 26.99, 29.1, 32.89, 37.54, 38.38, 39.21, 40.05, 40.89, 43.09, 43.69, 44.29]      # sources, then chapters, slide in
+WHOOSH = [8.34, 14.84, 16.79, 35.64, 42.29, 46.42]                        # scene changes
+LIST_ITEMS = [19.19, 20.49, 21.59, 26.99, 29.1, 32.89, 37.54, 38.38, 39.21, 40.05, 40.89, 43.09, 43.93, 44.77]      # sources, then chapters, slide in
 
 t_all = np.arange(N) / SR
 
