@@ -1,4 +1,4 @@
-# Psyche Together reel (57.4 s, 9:16, with narration and music)
+# Psyche Together reel (55.7 s, 9:16, with narration and music)
 
 For couples who want to know themselves better, see how compatible they are, grow closer and grow together. It positions Psyche Together as *your AI relationship coach* and ends on psycheai.io/psyche-together.
 
@@ -14,23 +14,23 @@ The music is original, made in code by `audio.py` from no samples, so it carries
 
 | Time | Narration | On screen |
 |---|---|---|
-| 0–11 s | "Do you respond to each other's bids? A bid is any little reach for attention." | **Do you respond to each other's *bids?*** Then three bids, each with its answer: |
+| 0–8.7 s | "Do you respond to each other's bids? A bid is any little reach for attention." | **Do you respond to each other's *bids?*** Then three bids, each with its answer: |
 | | | 1. Emily: "Worst day at work 😩". Lucas: "Oh no. Call you in 5? ❤️" (✓) |
 | | | 2. Lucas sends a sunset photo, "Look at this sky 🌅". Emily: "Wow 😍 wish I was there" (✓) |
 | | | 3. Lucas: "My presentation went really well!! 🙌". Emily: "nice. can you get the groceries today?" (✗) |
-| 11–17.4 | "Couples who stay together respond to eighty six out of a hundred. Couples who split? Just thirty three." | Bids answered, *out of 100*: 86 💞 stayed together · 33 💔 broke up · Gottman study. The 86 counts up from the moment its box lands, reaching 86 as it's said. |
-| 17.4–19.4 | "Meet Psyche Together." | Psyche *Together* · Your AI relationship coach · both Psyche Cards, leaning in towards each other |
-| 19.4–27.5 | "It reads you both three ways: your two Psyche reports, your chats, and a private questionnaire for each of you." | A glowing triangle with a soft PsycheAI mark at its centre, and three sources: |
+| 8.7–15.2 | "Couples who stay together respond to eighty six out of a hundred. Couples who split? Just thirty three." | Bids answered, *out of 100*: 86 💞 stayed together · 33 💔 broke up · Gottman study. The 86 counts up from the moment its box lands, reaching 86 as it's said. |
+| 15.2–17.2 | "Meet Psyche Together." | Psyche *Together* · Your AI relationship coach · both Psyche Cards, leaning in towards each other |
+| 17.2–24.4 | "It reads you both three ways: your two Psyche reports, your chats, and a private questionnaire for each of you." | A glowing triangle with a soft PsycheAI mark at its centre, and three sources: |
 | | | 📄 Your two *Psyche reports*: the report's five sections as pills (Who you are · What drives you · How you connect · How you work · Putting it together) |
 | | | 💬 Your *chats*: Instagram and WhatsApp |
 | | | 📋 A private *questionnaire*, for each of you |
-| 27.5–36.6 | "Where they don't match, there's a blind spot. You both say you always make up. But your chats show the same fight, again and again." | All three sources disagree, then a **Blind spot 👀 · "It's fine" isn't fine** stamp: |
+| 24.4–39.5 | "Where they don't match, there's a blind spot. You both say you always make up. But your chats show the same fight, again and again. And your Psyche reports show why: she goes quiet to keep the peace, he needs to talk it out." | All three sources disagree, then a **Blind spot 👀 · "It's fine" isn't fine** stamp: |
 | | | Questionnaire: "We always make up" (you both said) |
 | | | Your chats: the same fight, 9 times since 2023 |
-| | | Your Psyche reports: she stays quiet to keep the peace, he needs to talk it out |
-| 36.6–45.2 | "Then you get one report, backed by relationship science, on how you love, share a home, plan your future, feel safe, and fight." | One report, *5 chapters*, each backed by relationship science (below this table). On screen, only the chapter titles and their science (Care & Connection · Living together · Shared meaning · Feeling secure · Conflict & Repair); each slides in as the narrator names it. |
-| 45.2–51.4 | "Plus four weeks of small steps, to grow together." | 4 weeks to *grow together*: 28 days fill with hearts, then three example steps, held on screen for about 5 seconds so they can be read: Week 1 A 10-minute walk after dinner, phones left at home · Week 2 Good news? Drop everything and ask “tell me everything!” · Week 3 Mid-fight, say “pause, back in 20”, then come back |
-| 51.4–57.4 | "Psyche Together. Your AI relationship coach. Send this to your person." | A report cover (both cards leaning in towards each other, a heart medal between them, and their names) · Psyche *Together* · Your AI relationship coach · **psycheai.io/psyche-together** · Send this to your person 💌 |
+| | | Your Psyche reports: she goes quiet to keep the peace, he needs to talk it out |
+| 39.5–46.1 | "Then you get one report on how you love, share a home, plan your future, feel safe, and fight." | One report, *5 chapters*, each backed by relationship science (below this table). On screen, only the chapter titles and their science (Care & Connection · Living together · Shared meaning · Feeling secure · Conflict & Repair); each slides in as the narrator names it. |
+| 46.1–49.8 | "Plus four weeks of small steps, to grow together." | 4 weeks to *grow together*: 28 days fill with hearts, then three example steps, the last one held for a second: Week 1 A 10-minute walk after dinner, phones left at home · Week 2 Good news? Drop everything and ask “tell me everything!” · Week 3 Mid-fight, say “pause, back in 20”, then come back |
+| 49.8–55.7 | "Psyche Together. Your AI relationship coach. Send this to your person." | A report cover (both cards leaning in towards each other, a heart medal between them, and their names) · Psyche *Together* · Your AI relationship coach · **psycheai.io/psyche-together** · Send this to your person 💌 |
 
 **The science behind each chapter** (from the report's own research table, `RESEARCH` in `together/bin/together.py`)
 - 💞 How you love (Care & Connection): turning toward bids, Gottman.

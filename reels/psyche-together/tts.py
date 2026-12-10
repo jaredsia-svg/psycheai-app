@@ -23,8 +23,8 @@ LINES = [
     "Meet Psyche Together.",
     # "Psyche reports", not "Psyches": the plural is mispronounced
     "It reads you both three ways: your two Psyche reports, your chats, and a private questionnaire for each of you.",
-    "Where they don't match, there's a blind spot. You both say you always make up. But your chats show the same fight, again and again.",
-    "Then you get one report, backed by relationship science, on how you love, share a home, plan your future, feel safe, and fight.",
+    "Where they don't match, there's a blind spot. You both say you always make up. But your chats show the same fight, again and again. And your Psyche reports show why: she goes quiet to keep the peace, he needs to talk it out.",
+    "Then you get one report on how you love, share a home, plan your future, feel safe, and fight.",
     "Plus four weeks of small steps, to grow together.",
     "Psyche Together. Your AI relationship coach. Send this to your person.",
 ]
