@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Psyche Together reel</title>
+<!--
+  Psyche Together reel, 1080 x 1920, 29.5 s. Every animation is a CSS animation with an absolute delay,
+  so the whole reel can be seeked to any moment: render.mjs calls seek(t) and screenshots each frame.
+  Open in a browser to watch it play (silent; the voiceover script is in SCRIPT.md).
+-->
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#16050d}
+body{font-family:"Inter Display",Inter,system-ui,sans-serif;color:#fff;-webkit-font-smoothing:antialiased}
+.serif{font-family:Caladea,"Bitstream Charter",Georgia,serif;font-style:italic;font-weight:700;letter-spacing:0;color:#ffd0c2}
+
+/* ---------- background: wine to rose, a slow glow and grain ---------- */
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden;
+  background:radial-gradient(90% 55% at 50% 30%,#c23a5c 0%,#8c1d3d 38%,#4d0c22 72%,#22060f 100%)}
+.glow{position:absolute;border-radius:50%;filter:blur(90px);opacity:.55}
+.g1{width:760px;height:760px;left:-220px;top:180px;background:#ff7a8f;animation:drift1 14s ease-in-out infinite alternate}
+.g2{width:680px;height:680px;right:-240px;top:900px;background:#ff9e7a;opacity:.35;animation:drift2 17s ease-in-out infinite alternate}
+.g3{width:900px;height:500px;left:90px;bottom:-200px;background:#5e0b2a;opacity:.8}
+@keyframes drift1{to{transform:translate(160px,220px)}}
+@keyframes drift2{to{transform:translate(-200px,-260px)}}
+.grain{position:absolute;inset:0;opacity:.09;mix-blend-mode:overlay;pointer-events:none}
+.heart{position:absolute;font-size:34px;opacity:0;animation:float 9s linear infinite}
+@keyframes float{0%{opacity:0;transform:translateY(0) scale(.8)}15%{opacity:.35}85%{opacity:.25}100%{opacity:0;transform:translateY(-900px) scale(1.1)}}
+.vig{position:absolute;inset:0;background:linear-gradient(180deg,rgba(22,5,13,0) 60%,rgba(22,5,13,.75) 100%)}
+
+.scene{position:absolute;inset:0}
+.abs{position:absolute}
+.c{left:0;right:0;text-align:center}
+
+/* ---------- timing primitives ---------- */
+@keyframes fin{from{opacity:0}to{opacity:1}}
+@keyframes fout{from{opacity:1}to{opacity:0}}
+@keyframes pop{0%{opacity:0;transform:translateY(36px) scale(.94)}100%{opacity:1;transform:none}}
+@keyframes popc{0%{opacity:0;transform:scale(.5)}70%{opacity:1;transform:scale(1.06)}100%{opacity:1;transform:scale(1)}}
+@keyframes slideL{from{opacity:0;transform:translateX(-70px)}to{opacity:1;transform:none}}
+@keyframes slideR{from{opacity:0;transform:translateX(70px)}to{opacity:1;transform:none}}
+@keyframes stamp{0%{opacity:0;transform:translate(-50%,-50%) rotate(-10deg) scale(2.2)}60%{opacity:1;transform:translate(-50%,-50%) rotate(-6deg) scale(.95)}100%{opacity:1;transform:translate(-50%,-50%) rotate(-6deg) scale(1)}}
+@keyframes draw{from{stroke-dashoffset:2200}to{stroke-dashoffset:0}}
+.scene{animation:fin .35s var(--in) both,fout .35s var(--out) forwards}
+.pop{animation:pop .55s cubic-bezier(.2,1.25,.4,1) var(--d) both}
+.popc{animation:popc .5s cubic-bezier(.2,1.25,.4,1) var(--d) both}
+.fin{animation:fin .45s ease var(--d) both}
+.sl{animation:slideL .5s cubic-bezier(.2,1.15,.4,1) var(--d) both}
+.sr{animation:slideR .5s cubic-bezier(.2,1.15,.4,1) var(--d) both}
+.gone{animation-name:pop,fout;animation-duration:.55s,.3s;animation-delay:var(--d),var(--o);animation-fill-mode:both,forwards;animation-timing-function:cubic-bezier(.2,1.25,.4,1),ease}
+
+/* ---------- shared pieces ---------- */
+.cap{position:absolute;left:80px;right:80px;top:1410px;text-align:center;font-size:58px;font-weight:800;line-height:1.16;letter-spacing:-.015em;
+  text-shadow:0 6px 24px rgba(30,0,12,.55);animation:fin .2s var(--in) both,fout .15s var(--out) forwards}
+.cap em{font-style:normal;color:#ffc2b0}
+.top{position:absolute;left:70px;right:70px;top:190px;text-align:center;font-size:64px;font-weight:800;line-height:1.1;letter-spacing:-.02em}
+.top .serif{font-size:1.08em}
+.kicker{display:inline-block;font-size:26px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:#ffd9cf;
+  padding:12px 26px;border-radius:999px;background:rgba(255,255,255,.12);border:1.5px solid rgba(255,255,255,.25)}
+.sample{position:absolute;right:48px;top:76px;font-size:22px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+  padding:10px 20px;border-radius:999px;background:rgba(255,255,255,.12);border:1.5px solid rgba(255,255,255,.22);color:#ffe3dc;
+  animation:fin .3s var(--in) both,fout .3s var(--out) forwards}
+.glass{background:rgba(255,255,255,.10);border:1.5px solid rgba(255,255,255,.24);backdrop-filter:blur(18px);box-shadow:0 30px 70px rgba(30,0,12,.35)}
+.cream{background:#fff8f4;color:#2b1019;box-shadow:0 40px 90px rgba(40,0,15,.45),0 0 0 1px rgba(255,255,255,.5)}
+
+/* ---------- 1. chat ---------- */
+.chat{left:60px;right:60px;top:420px;display:flex;flex-direction:column;gap:26px}
+.row{display:flex;align-items:flex-end;gap:16px}
+.row.me{flex-direction:row-reverse}
+.av{flex:0 0 72px;height:72px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:30px;color:#fff;border:3px solid rgba(255,255,255,.7)}
+.av.e{background:linear-gradient(135deg,#ff8aa0,#d63a62)}.av.l{background:linear-gradient(135deg,#ffb48a,#e2604a)}
+.b{max-width:760px;font-size:43px;line-height:1.24;font-weight:500;padding:22px 32px;border-radius:40px;position:relative;letter-spacing:-.005em}
+.row .b{background:#fff8f4;color:#2b1019;border-bottom-left-radius:12px;box-shadow:0 14px 34px rgba(40,0,15,.3)}
+.row.me .b{background:linear-gradient(135deg,#ff6f8e,#e0365f);color:#fff;border-bottom-right-radius:12px;box-shadow:0 14px 34px rgba(120,0,40,.35)}
+.badge{position:absolute;bottom:-24px;font-size:24px;font-weight:800;padding:8px 18px;border-radius:999px;white-space:nowrap;letter-spacing:.02em}
+.row .badge{right:-14px}.row.me .badge{left:-14px}
+.ok{background:#fff;color:#1f8a5b;box-shadow:0 8px 20px rgba(0,0,0,.25)}
+.miss{background:#3a1220;color:#ffb3c2;border:2px solid #ff8fa6;box-shadow:0 8px 20px rgba(0,0,0,.25)}
+@keyframes dim{to{opacity:.55;filter:saturate(.3)}}
+.dimmed{animation:pop .55s cubic-bezier(.2,1.25,.4,1) var(--d) both,dim .4s ease var(--x) forwards}
+
+/* ---------- 2. stat ---------- */
+@property --n{syntax:'<integer>';inherits:false;initial-value:0}
+@keyframes count86{from{--n:0}to{--n:86}}
+@keyframes count33{from{--n:0}to{--n:33}}
+.stat{display:flex;justify-content:center;gap:40px;top:470px;left:0;right:0}
+.sbox{width:440px;text-align:center;padding:50px 20px 44px;border-radius:48px}
+.num{font-size:210px;font-weight:900;line-height:1;letter-spacing:-.05em;counter-reset:n var(--n)}
+.num:after{content:counter(n)}
+.n86{animation:count86 1.1s cubic-bezier(.2,.8,.3,1) 5.4s both;color:#fff}
+.n33{animation:count33 1.1s cubic-bezier(.2,.8,.3,1) 5.6s both;color:#ffb3c2;opacity:.75}
+.slab{font-size:36px;font-weight:600;margin-top:16px;line-height:1.25;color:#ffe3dc}
+.sico{font-size:64px;margin-bottom:6px}
+.ssub{top:1010px;font-size:36px;font-weight:500;color:#ffe3dc;line-height:1.35}
+.src{display:inline-block;font-size:24px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#ffc2b0;margin-top:18px}
+
+/* ---------- 3. triangle ---------- */
+.brand{top:170px}
+.brand h1{font-size:118px;font-weight:900;letter-spacing:-.04em;line-height:.95;margin-top:28px}
+.brand h1 .serif{font-size:1.12em;display:block;margin-top:4px;color:#ffd0c2;font-weight:700}
+.fan{left:0;right:0;top:620px;height:760px}
+.fan img{position:absolute;top:30px;width:380px;border-radius:30px;box-shadow:0 34px 80px rgba(30,0,12,.6);border:3px solid rgba(255,255,255,.55)}
+.fan .l{left:120px;transform:rotate(-8deg)}.fan .r{right:120px;transform:rotate(8deg)}
+.hz{position:absolute;left:50%;top:300px;margin-left:-72px;width:144px;height:144px;border-radius:50%;background:#fff8f4;display:grid;place-items:center;font-size:76px;box-shadow:0 20px 50px rgba(30,0,12,.55)}
+svg.tri{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:visible}
+svg.tri polygon{fill:url(#fill);stroke:url(#edge);stroke-width:6;stroke-linejoin:round;stroke-dasharray:2200;animation:draw 1.4s ease 8.4s both;filter:drop-shadow(0 0 18px rgba(255,180,190,.6))}
+.node{width:420px;margin-left:-210px;text-align:center}
+.dot{width:164px;height:164px;border-radius:50%;margin:0 auto;display:grid;place-items:center;font-size:78px;
+  background:radial-gradient(circle at 35% 30%,#fffaf7,#ffe1d8);box-shadow:0 0 0 10px rgba(255,255,255,.14),0 20px 50px rgba(30,0,12,.5)}
+.nt{font-size:46px;font-weight:800;margin-top:16px;line-height:1.05;letter-spacing:-.02em}
+.ns{font-size:28px;font-weight:500;color:#ffd9cf;margin-top:8px}
+.ex{width:440px;margin-left:-220px;border-radius:30px;padding:22px 28px;font-size:33px;line-height:1.25;font-weight:600;text-align:left}
+.ex b{display:block;font-size:21px;letter-spacing:.16em;text-transform:uppercase;color:#d63a62;margin-bottom:8px}
+.blind{left:540px;top:880px;transform:translate(-50%,-50%) rotate(-6deg);font-size:60px;font-weight:900;padding:20px 40px;border-radius:999px;letter-spacing:-.02em;
+  background:linear-gradient(135deg,#ffe08a,#ffb65c);color:#4d0c22;box-shadow:0 0 0 8px rgba(255,224,138,.25),0 24px 50px rgba(30,0,12,.55);white-space:nowrap;animation:stamp .55s cubic-bezier(.2,1.2,.4,1) 13.2s both}
+.yours{top:975px;font-size:44px;font-weight:800}
+
+/* ---------- 4. report ---------- */
+.stack{left:170px;right:170px;top:440px;height:860px}
+.ghost{position:absolute;left:30px;right:30px;height:700px;border-radius:44px;background:rgba(255,248,244,.25)}
+.sheet{position:absolute;left:0;right:0;border-radius:44px;overflow:hidden}
+.sheet .bar{padding:44px 48px 40px;background:linear-gradient(135deg,#e0365f,#a3214a);color:#fff}
+.sheet .bar small{display:block;font-size:22px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.85;margin-bottom:12px}
+.sheet .bar div{font-size:58px;font-weight:800;letter-spacing:-.02em;line-height:1.05}
+.tabs{padding:34px 40px 40px;display:flex;flex-direction:column;gap:14px}
+.tab{display:flex;align-items:center;gap:22px;font-size:38px;font-weight:700;color:#2b1019;padding:14px 16px;border-radius:24px;background:#fff}
+.tab i{font-style:normal;width:68px;height:68px;border-radius:20px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:28px}
+
+/* ---------- 5. chapters ---------- */
+.ch{left:80px;right:80px;top:300px;height:1020px;border-radius:52px;overflow:hidden;display:flex;flex-direction:column}
+.chh{position:relative;padding:50px 54px 46px;color:#fff;overflow:hidden}
+.chh .big{position:absolute;right:-14px;bottom:-62px;font-size:230px;font-weight:900;letter-spacing:-.06em;opacity:.12;line-height:1}
+.chn{font-size:24px;font-weight:700;letter-spacing:.2em;opacity:.9;text-transform:uppercase}
+.cht{font-size:76px;font-weight:900;letter-spacing:-.03em;line-height:1;margin-top:12px}
+.chl{font-family:Caladea,Georgia,serif;font-style:italic;font-size:44px;margin-top:14px;opacity:.97}
+.chb{flex:1;padding:44px 50px;display:flex;flex-direction:column;justify-content:center}
+.dots{position:absolute;left:0;right:0;top:1352px;display:flex;justify-content:center;gap:16px}
+.dots i{width:18px;height:18px;border-radius:999px;background:rgba(255,255,255,.3);animation:on .25s var(--d) both}
+@keyframes on{to{background:#fff;width:46px}}
+.vs{display:flex;align-items:center;gap:22px}
+.vs .p{flex:1;text-align:center;border-radius:36px;padding:50px 16px 44px}
+.vs .p .e{font-size:160px;line-height:1.05}
+.vs .p b{display:block;font-size:24px;letter-spacing:.14em;text-transform:uppercase;margin-top:18px;opacity:.7}
+.vs .p span{display:block;font-size:54px;font-weight:800;margin-top:6px;letter-spacing:-.02em}
+.neq{font-size:80px;font-weight:900}
+.note{margin-top:40px;font-size:38px;font-weight:600;line-height:1.3;text-align:center;padding:24px 28px;border-radius:28px}
+.li{display:flex;align-items:center;justify-content:space-between;padding:28px 32px;border-radius:28px;margin-bottom:16px;font-size:42px;font-weight:600}
+.li .w{font-size:26px;font-weight:800;padding:10px 22px;border-radius:999px;letter-spacing:.06em;text-transform:uppercase}
+.gr{display:grid;grid-template-columns:1.5fr 1fr 1fr;align-items:center;padding:36px 30px;border-radius:30px;margin-bottom:18px;font-size:44px;font-weight:700}
+.gr div{text-align:center;font-size:70px}
+.gr.hd{background:none!important;padding:0 30px 4px;font-size:24px;letter-spacing:.16em;text-transform:uppercase;opacity:.6}
+.gr.hd div{font-size:24px}
+.hearts{display:flex;justify-content:center;gap:60px}
+.hearts div{text-align:center;font-size:210px;line-height:1.05}
+.hearts b{display:block;font-size:40px;margin-top:10px;font-weight:800}
+.loop{position:relative;height:520px}
+.step{position:absolute;width:440px;margin-left:-220px;padding:24px 22px;border-radius:28px;font-size:35px;font-weight:700;line-height:1.2;text-align:center}
+.cut{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);font-size:90px}
+.way{margin-top:14px;padding:30px 30px;border-radius:30px;color:#fff;font-size:38px;font-weight:700;line-height:1.25;text-align:center}
+
+/* ---------- 6. plan ---------- */
+.cal{left:130px;right:130px;top:450px;padding:48px 46px 40px;border-radius:52px}
+.cal h3{font-size:50px;font-weight:900;margin-bottom:30px;text-align:center;letter-spacing:-.02em}
+.cal h3 .serif{color:#d63a62}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:14px}
+.day{aspect-ratio:1;border-radius:22px;background:#fbe9e6;display:grid;place-items:center;font-size:30px;font-weight:700;color:#c99aa4;position:relative}
+.day:after{content:"♥";position:absolute;inset:0;border-radius:22px;background:linear-gradient(135deg,#ff6f8e,#d63a62);color:#fff;display:grid;place-items:center;font-size:38px;opacity:0;animation:popc .3s ease var(--d) both}
+.wk{display:grid;grid-template-columns:repeat(4,1fr);margin-top:26px;font-size:22px;font-weight:800;color:#b0475f;letter-spacing:.14em;text-align:center}
+
+/* ---------- 7. send ---------- */
+.sheetup{left:60px;right:60px;top:980px;padding:44px 40px 50px;border-radius:52px}
+.sheetup h4{font-size:30px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;opacity:.55;margin-bottom:30px;text-align:center}
+.peeps{display:flex;justify-content:space-around}
+.peep{text-align:center;font-size:30px;font-weight:700}
+.pa{width:136px;height:136px;border-radius:50%;margin:0 auto 14px;display:grid;place-items:center;font-size:64px;background:#fbe9e6}
+.peep.me .pa{background:linear-gradient(135deg,#ff6f8e,#d63a62);box-shadow:0 0 0 8px #fff8f4,0 0 0 14px #ffb65c;animation:tap .35s ease 27.6s both}
+@keyframes tap{0%,100%{transform:scale(1)}50%{transform:scale(.86)}}
+.sent{left:0;right:0;top:860px;text-align:center;font-size:48px;font-weight:800}
+.endcards{left:0;right:0;top:280px;height:620px}
+.endcards img{position:absolute;top:0;width:310px;border-radius:26px;box-shadow:0 30px 70px rgba(30,0,12,.6);border:3px solid rgba(255,255,255,.55)}
+.endcards .l{left:210px;transform:rotate(-8deg)}.endcards .r{right:210px;transform:rotate(8deg)}
+.endcards .hz{top:230px;width:120px;height:120px;margin-left:-60px;font-size:64px}
+.cta{top:920px}
+.cta h2{font-size:92px;font-weight:900;letter-spacing:-.035em;line-height:1}
+.cta h2 .serif{display:block;font-size:1.1em;margin-top:6px}
+.pill{display:inline-block;margin-top:40px;padding:26px 50px;border-radius:999px;background:#fff8f4;color:#a3214a;font-size:44px;font-weight:800;box-shadow:0 20px 50px rgba(30,0,12,.45)}
+.facts{margin-top:30px;font-size:34px;font-weight:500;color:#ffe3dc;line-height:1.6}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
+  <div id="hearts"></div>
+  <svg class="grain" width="1080" height="1920"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/></filter><rect width="100%" height="100%" filter="url(#n)"/></svg>
+  <div class="vig"></div>
+
+<!-- ============ 1. HOOK CHAT 0–5 ============ -->
+<div class="scene" style="--in:0s;--out:5s">
+  <div class="top pop" style="--d:0s">Do you catch each other’s <span class="serif">little texts?</span></div>
+  <div class="abs chat">
+    <div class="row pop" style="--d:.35s"><span class="av e">E</span><div class="b">I had a terrible day at work today…<span class="badge ok popc" style="--d:1.35s">✓ caught</span></div></div>
+    <div class="row me pop" style="--d:1.0s"><span class="av l">L</span><div class="b">oh no 😞 call you in 5?</div></div>
+    <div class="row me dimmed" style="--d:1.9s;--x:3.0s"><span class="av l">L</span><div class="b">I got the promotion!! 🎉</div></div>
+    <div class="row pop" style="--d:2.5s"><span class="av e">E</span><div class="b">nice. can you grab milk?<span class="badge miss popc" style="--d:3.0s">✗ missed it</span></div></div>
+    <div class="row pop" style="--d:3.55s"><span class="av e">E</span><div class="b">miss you today<span class="badge ok popc" style="--d:4.45s">✓ caught</span></div></div>
+    <div class="row me pop" style="--d:4.05s"><span class="av l">L</span><div class="b">come home, I’m making your pasta 🍝</div></div>
+  </div>
+</div>
+
+<!-- ============ 2. STAT 5–7.4 ============ -->
+<div class="scene" style="--in:5s;--out:7.4s">
+  <div class="top fin" style="--d:5s">Little texts answered, <span class="serif">out of 100</span></div>
+  <div class="stat abs">
+    <div class="sbox glass popc" style="--d:5.2s"><div class="sico">💞</div><div class="num n86"></div><div class="slab">couples who<br>stayed together</div></div>
+    <div class="sbox glass popc" style="--d:5.4s"><div class="sico">💔</div><div class="num n33"></div><div class="slab">couples who<br>broke up</div></div>
+  </div>
+  <div class="abs c ssub fin" style="--d:6.2s">A study of newlyweds, six years on<br><span class="src">Gottman</span></div>
+</div>
+
+<!-- ============ 3. TRIANGLE 7.5–15 ============ -->
+<div class="scene" style="--in:7.5s;--out:15s">
+  <div class="abs c brand gone" style="--d:7.5s;--o:8.85s"><span class="kicker">New in Muse</span><h1>Psyche <span class="serif">Together</span></h1></div>
+  <div class="abs fan" style="animation:fin .3s 7.6s both,fout .35s 8.9s forwards">
+    <img class="l sl" style="--d:7.6s" src="together-card-emily.jpg" alt="">
+    <img class="r sr" style="--d:7.7s" src="together-card-lucas.jpg" alt="">
+    <div class="hz popc" style="--d:8.0s">❤️</div>
+  </div>
+  <div class="fin" style="--d:8.4s"><svg class="tri" viewBox="0 0 1080 1920">
+    <defs><linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe3dc"/><stop offset="1" stop-color="#ff8fa6"/></linearGradient>
+    <radialGradient id="fill" cx=".5" cy=".6" r=".6"><stop offset="0" stop-color="#ffc8be" stop-opacity=".22"/><stop offset="1" stop-color="#ffc8be" stop-opacity=".03"/></radialGradient></defs>
+    <polygon points="540,560 200,1080 880,1080"/></svg></div>
+  <div class="abs node popc" style="--d:8.9s;left:540px;top:465px"><div class="dot">📘</div></div>
+  <div class="abs node popc" style="--d:9.3s;left:200px;top:985px"><div class="dot">💬</div></div>
+  <div class="abs node popc" style="--d:9.7s;left:880px;top:985px"><div class="dot">📓</div></div>
+  <div class="abs node gone" style="--d:9.0s;--o:10.6s;left:540px;top:330px"><div class="nt">Who you are</div><div class="ns">your two Psyches</div></div>
+  <div class="abs node gone" style="--d:9.4s;--o:10.6s;left:200px;top:1170px"><div class="nt">How you text</div><div class="ns">your chats</div></div>
+  <div class="abs node gone" style="--d:9.8s;--o:10.6s;left:880px;top:1170px"><div class="nt">How you feel</div><div class="ns">2 minutes of questions</div></div>
+  <div class="abs ex cream pop" style="--d:11.6s;left:540px;top:200px"><b>📘 Her Psyche</b>Time matters more to her than things</div>
+  <div class="abs ex cream pop" style="--d:12.2s;left:250px;top:1160px"><b>💬 Her texts</b>Happiest after quiet nights in 🛋️</div>
+  <div class="abs ex cream pop" style="--d:10.9s;left:830px;top:1160px"><b>📓 Lucas says</b>“She feels loved when I help out” 🔧</div>
+  <div class="abs blind">Blind spot 👀</div>
+  <div class="abs c yours pop" style="--d:13.7s">What’s <span class="serif">yours?</span></div>
+</div>
+
+<!-- ============ 4. ONE REPORT 15–17.4 ============ -->
+<div class="scene" style="--in:15s;--out:17.4s">
+  <div class="top pop" style="--d:15s">One report <span class="serif">for you both</span></div>
+  <div class="abs stack">
+    <div class="ghost popc" style="--d:15.15s;top:0"></div>
+    <div class="sheet cream popc" style="--d:15.25s;top:40px">
+      <div class="bar"><small>Emily &amp; Lucas</small><div>5 chapters</div></div>
+      <div class="tabs">
+        <div class="tab sl" style="--d:15.5s"><i style="background:#d63a62">01</i>Care &amp; Connection</div>
+        <div class="tab sl" style="--d:15.65s"><i style="background:#2d5fa8">02</i>Living together</div>
+        <div class="tab sl" style="--d:15.8s"><i style="background:#6a4bb5">03</i>Shared meaning</div>
+        <div class="tab sl" style="--d:15.95s"><i style="background:#2f7d6b">04</i>Feeling secure</div>
+        <div class="tab sl" style="--d:16.1s"><i style="background:#d0632a">05</i>Conflict &amp; Repair</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 5. CHAPTERS 17.5–24.9 ============ -->
+<div class="scene" style="--in:17.5s;--out:24.9s">
+  <div class="dots"><i style="--d:17.5s"></i><i style="--d:19s"></i><i style="--d:20.5s"></i><i style="--d:22s"></i><i style="--d:23.5s"></i></div>
+</div>
+<div class="scene" style="--in:17.5s;--out:18.85s">
+  <div class="abs ch cream pop" style="--d:17.5s">
+    <div class="chh" style="background:linear-gradient(135deg,#ff6f8e,#c2244f)"><span class="big">01</span><div class="chn">Chapter 01</div><div class="cht">Care &amp; Connection</div><div class="chl">How you each feel loved</div></div>
+    <div class="chb">
+      <div class="vs">
+        <div class="p sl" style="--d:17.75s;background:#fdeef0"><div class="e">🔧</div><b>He gives</b><span>Help</span></div>
+        <div class="neq" style="color:#d63a62">≠</div>
+        <div class="p sr" style="--d:17.95s;background:#fdeef0"><div class="e">🛋️</div><b>She wants</b><span>Time</span></div>
+      </div>
+      <div class="note fin" style="--d:18.2s;background:#fdeef0;color:#a3214a">💡 One evening a week, phones away</div>
+    </div>
+  </div>
+</div>
+<div class="scene" style="--in:19s;--out:20.35s">
+  <div class="abs ch cream pop" style="--d:19s">
+    <div class="chh" style="background:linear-gradient(135deg,#4f86d6,#24498a)"><span class="big">02</span><div class="chn">Chapter 02</div><div class="cht">Living together</div><div class="chl">What feels fair at home</div></div>
+    <div class="chb">
+      <div class="li sl" style="--d:19.2s;background:#eef3fb">🗑️ Bins<span class="w" style="background:#dbe7f8;color:#24498a">Both</span></div>
+      <div class="li sl" style="--d:19.3s;background:#eef3fb">🍳 Cooking<span class="w" style="background:#dbe7f8;color:#24498a">Both</span></div>
+      <div class="li sl" style="--d:19.45s;background:#fdeef0">🔔 Remember the vet<span class="w" style="background:#fbd7de;color:#c2244f">Her</span></div>
+      <div class="li sl" style="--d:19.55s;background:#fdeef0">🔔 Bills due Friday<span class="w" style="background:#fbd7de;color:#c2244f">Her</span></div>
+      <div class="li sl" style="--d:19.65s;background:#fdeef0">🔔 Mum’s birthday<span class="w" style="background:#fbd7de;color:#c2244f">Her</span></div>
+    </div>
+  </div>
+</div>
+<div class="scene" style="--in:20.5s;--out:21.85s">
+  <div class="abs ch cream pop" style="--d:20.5s">
+    <div class="chh" style="background:linear-gradient(135deg,#8f6ee0,#5a3aa8)"><span class="big">03</span><div class="chn">Chapter 03</div><div class="cht">Shared meaning</div><div class="chl">Your values and big decisions</div></div>
+    <div class="chb">
+      <div class="gr hd"><span></span><div>Emily</div><div>Lucas</div></div>
+      <div class="gr sl" style="--d:20.7s;background:#f3effc"><span>👶 Kids</span><div>✅</div><div>✅</div></div>
+      <div class="gr sl" style="--d:20.85s;background:#f3effc"><span>💍 Marriage</span><div>✅</div><div>🤔</div></div>
+      <div class="gr sl" style="--d:21.0s;background:#f3effc"><span>📍 Home</span><div>🏡</div><div>✈️</div></div>
+    </div>
+  </div>
+</div>
+<div class="scene" style="--in:22s;--out:23.35s">
+  <div class="abs ch cream pop" style="--d:22s">
+    <div class="chh" style="background:linear-gradient(135deg,#43a586,#21644f)"><span class="big">04</span><div class="chn">Chapter 04</div><div class="cht">Feeling secure</div><div class="chl">How sure you both are</div></div>
+    <div class="chb">
+      <div class="hearts"><div class="popc" style="--d:22.25s">💚<b style="color:#21644f">Emily: sure</b></div><div class="popc" style="--d:22.4s">💚<b style="color:#21644f">Lucas: sure</b></div></div>
+      <div class="note fin" style="--d:22.7s;background:#e9f5f0;color:#21644f">💡 Say it out loud more often</div>
+    </div>
+  </div>
+</div>
+<div class="scene" style="--in:23.5s;--out:24.9s">
+  <div class="abs ch cream pop" style="--d:23.5s">
+    <div class="chh" style="background:linear-gradient(135deg,#f08a4b,#b94a1c)"><span class="big">05</span><div class="chn">Chapter 05</div><div class="cht">Conflict &amp; Repair</div><div class="chl">The loop behind your fights</div></div>
+    <div class="chb">
+      <div class="loop">
+        <div class="step popc" style="--d:23.65s;left:50%;top:0;background:#fdf0e7">Something small goes wrong</div>
+        <div class="step popc" style="--d:23.75s;left:78%;top:175px;width:300px;margin-left:-150px;background:#fdf0e7">He wants to talk <i>now</i></div>
+        <div class="step popc" style="--d:23.85s;left:50%;top:370px;background:#fdf0e7">She says “it’s fine”</div>
+        <div class="step popc" style="--d:23.95s;left:22%;top:175px;width:300px;margin-left:-150px;background:#fdf0e7">It comes back bigger</div>
+        <div class="cut popc" style="--d:24.15s">🔁</div>
+      </div>
+      <div class="way fin" style="--d:24.3s;background:linear-gradient(135deg,#43a586,#21644f)">✂️ The way out: “Give me an hour, then let’s talk.”</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 6. PLAN 25–26.9 ============ -->
+<div class="scene" style="--in:25s;--out:26.9s">
+  <div class="top pop" style="--d:25s">Then <span class="serif">grow together</span></div>
+  <div class="abs cal cream popc" style="--d:25.1s">
+    <h3>Your <span class="serif">28-day</span> plan</h3>
+    <div class="days" id="days"></div>
+    <div class="wk"><span>WEEK 1</span><span>WEEK 2</span><span>WEEK 3</span><span>WEEK 4</span></div>
+  </div>
+</div>
+
+<!-- ============ 7. SEND 27–29.5 ============ -->
+<div class="scene" style="--in:27s;--out:28.2s">
+  <div class="top pop" style="--d:27s">Your turn <span class="serif">👀</span></div>
+  <div class="abs sent fin" style="--d:27.8s">Sent ❤️</div>
+  <div class="abs sheetup cream pop" style="--d:27.05s">
+    <h4>Send to</h4>
+    <div class="peeps">
+      <div class="peep"><div class="pa">👯</div>Bestie</div>
+      <div class="peep me"><div class="pa">❤️</div>My person</div>
+      <div class="peep"><div class="pa">🏡</div>Family</div>
+    </div>
+  </div>
+</div>
+<div class="scene" style="--in:28.1s;--out:99s">
+  <div class="abs endcards">
+    <img class="l sl" style="--d:28.1s" src="together-card-emily.jpg" alt="">
+    <img class="r sr" style="--d:28.15s" src="together-card-lucas.jpg" alt="">
+    <div class="hz popc" style="--d:28.25s">❤️</div>
+  </div>
+  <div class="abs c cta">
+    <h2 class="pop" style="--d:28.2s">Find your blind spots <span class="serif">together</span></h2>
+    <div class="pill popc" style="--d:28.45s">Psyche Together · in Muse</div>
+    <div class="facts fin" style="--d:28.65s">2 minutes each · Your partner joins free · Private to you two</div>
+  </div>
+</div>
+
+<div class="sample" style="--in:10.5s;--out:24.9s">Sample report</div>
+
+<!-- ============ captions: the voiceover, for sound-off viewing ============ -->
+<div class="cap" style="--in:5s;--out:7.4s">Little texts like these say a lot about a couple.</div>
+<div class="cap" style="--in:7.5s;--out:9.1s">Psyche Together looks at you <em>three ways:</em></div>
+<div class="cap" style="--in:9.1s;--out:10.6s">who you are, how you text, and how you feel.</div>
+<div class="cap" style="--in:10.7s;--out:13.1s">Where they match, that’s a strength.</div>
+<div class="cap" style="--in:13.1s;--out:15s">Where they don’t… <em>a blind spot.</em></div>
+<div class="cap" style="--in:15s;--out:17.4s">One report, five parts:</div>
+<div class="cap" style="--in:17.5s;--out:18.9s">how you love,</div>
+<div class="cap" style="--in:19s;--out:20.4s">what feels fair,</div>
+<div class="cap" style="--in:20.5s;--out:21.9s">your future,</div>
+<div class="cap" style="--in:22s;--out:23.4s">how safe you feel,</div>
+<div class="cap" style="--in:23.5s;--out:24.9s">and how you fight.</div>
+<div class="cap" style="--in:25s;--out:26.9s">Then 4 weeks of small steps.</div>
+<div class="cap" style="--in:27s;--out:28.1s">Send this to your person.</div>
+</div>
+
+<script>
+// 28 calendar days, filling through 25.3–26.7 s
+const days = document.getElementById('days');
+for (let i = 0; i < 28; i++) {
+  const d = document.createElement('div');
+  d.className = 'day'; d.textContent = i + 1;
+  d.style.setProperty('--d', (25.3 + i * 0.05).toFixed(2) + 's');
+  days.appendChild(d);
+}
+// a few hearts drifting up, staggered (seekable like everything else)
+const hearts = document.getElementById('hearts');
+[[120, 1700, 0], [880, 1800, 2.2], [300, 1900, 4.1], [760, 1650, 5.6], [520, 1850, 7.3], [960, 1750, 1.1], [60, 1600, 3.3]].forEach(([x, y, d]) => {
+  const h = document.createElement('div');
+  h.className = 'heart'; h.textContent = '♥'; h.style.cssText = `left:${x}px;top:${y}px;color:#ffb3c2;animation-delay:${d}s`;
+  hearts.appendChild(h);
+});
+const DURATION = 29.5;
+window.seek = t => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = t * 1000; } };
+window.DURATION = DURATION;
+if (!/render/.test(location.search)) {
+  const t0 = performance.now();
+  const tick = () => { const t = (performance.now() - t0) / 1000; window.seek(Math.min(t, DURATION)); if (t < DURATION) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+} else window.seek(0);
+</script>
+</body>
+</html>
