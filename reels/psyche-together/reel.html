@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Psyche Together reel</title>
+<!--
+  Psyche Together reel, 1080 x 1920, 56.5 s. Every animation is a CSS animation with an absolute delay,
+  so the whole reel can be seeked to any moment: render.mjs calls seek(t) and screenshots each frame.
+  The narration and music are built by audio.py to the same timeline (see SCRIPT.md).
+-->
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#16050d}
+body{font-family:"Inter Display",Inter,system-ui,sans-serif;color:#fff;-webkit-font-smoothing:antialiased}
+.serif{font-family:Caladea,"Bitstream Charter",Georgia,serif;font-style:italic;font-weight:700;letter-spacing:0;color:#ffd0c2}
+
+/* ---------- background: wine to rose, a slow glow and grain ---------- */
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden;
+  background:radial-gradient(90% 55% at 50% 30%,#c23a5c 0%,#8c1d3d 38%,#4d0c22 72%,#22060f 100%)}
+.glow{position:absolute;border-radius:50%;filter:blur(90px);opacity:.55}
+.g1{width:760px;height:760px;left:-220px;top:180px;background:#ff7a8f;animation:drift1 14s ease-in-out infinite alternate}
+.g2{width:680px;height:680px;right:-240px;top:900px;background:#ff9e7a;opacity:.35;animation:drift2 17s ease-in-out infinite alternate}
+.g3{width:900px;height:500px;left:90px;bottom:-200px;background:#5e0b2a;opacity:.8}
+@keyframes drift1{to{transform:translate(160px,220px)}}
+@keyframes drift2{to{transform:translate(-200px,-260px)}}
+.grain{position:absolute;inset:0;opacity:.09;mix-blend-mode:overlay;pointer-events:none}
+.heart{position:absolute;font-size:34px;opacity:0;animation:float 9s linear infinite}
+@keyframes float{0%{opacity:0;transform:translateY(0) scale(.8)}15%{opacity:.35}85%{opacity:.25}100%{opacity:0;transform:translateY(-900px) scale(1.1)}}
+.vig{position:absolute;inset:0;background:linear-gradient(180deg,rgba(22,5,13,0) 60%,rgba(22,5,13,.75) 100%)}
+
+.scene{position:absolute;inset:0}
+.abs{position:absolute}
+.c{left:0;right:0;text-align:center}
+
+/* ---------- timing primitives ---------- */
+@keyframes fin{from{opacity:0}to{opacity:1}}
+@keyframes fout{from{opacity:1}to{opacity:0}}
+@keyframes pop{0%{opacity:0;transform:translateY(36px) scale(.94)}100%{opacity:1;transform:none}}
+@keyframes popc{0%{opacity:0;transform:scale(.5)}70%{opacity:1;transform:scale(1.06)}100%{opacity:1;transform:scale(1)}}
+@keyframes slideL{from{opacity:0;transform:translateX(-70px)}to{opacity:1;transform:none}}
+@keyframes slideR{from{opacity:0;transform:translateX(70px)}to{opacity:1;transform:none}}
+@keyframes stamp{0%{opacity:0;transform:translate(-50%,-50%) rotate(-10deg) scale(2.2)}60%{opacity:1;transform:translate(-50%,-50%) rotate(-6deg) scale(.95)}100%{opacity:1;transform:translate(-50%,-50%) rotate(-6deg) scale(1)}}
+@keyframes draw{from{stroke-dashoffset:2200}to{stroke-dashoffset:0}}
+.scene{animation:fin .4s var(--in) both,fout .4s var(--out) forwards}
+.pop{animation:pop .6s cubic-bezier(.2,1.25,.4,1) var(--d) both}
+.popc{animation:popc .55s cubic-bezier(.2,1.25,.4,1) var(--d) both}
+.fin{animation:fin .5s ease var(--d) both}
+.sl{animation:slideL .55s cubic-bezier(.2,1.15,.4,1) var(--d) both}
+.sr{animation:slideR .55s cubic-bezier(.2,1.15,.4,1) var(--d) both}
+.gone{animation-name:pop,fout;animation-duration:.6s,.35s;animation-delay:var(--d),var(--o);animation-fill-mode:both,forwards;animation-timing-function:cubic-bezier(.2,1.25,.4,1),ease}
+
+.headline{position:absolute;left:70px;right:70px;top:150px;text-align:center;font-size:66px;font-weight:900;line-height:1.08;letter-spacing:-.03em}
+.headline .serif{font-size:1.08em}
+.kicker{display:inline-block;font-size:26px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:#ffd9cf;
+  padding:12px 26px;border-radius:999px;background:rgba(255,255,255,.12);border:1.5px solid rgba(255,255,255,.25)}
+.sample{position:absolute;right:48px;top:76px;font-size:22px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+  padding:10px 20px;border-radius:999px;background:rgba(255,255,255,.12);border:1.5px solid rgba(255,255,255,.22);color:#ffe3dc;
+  animation:fin .3s var(--in) both,fout .3s var(--out) forwards}
+.glass{background:rgba(255,255,255,.10);border:1.5px solid rgba(255,255,255,.24);backdrop-filter:blur(18px);box-shadow:0 30px 70px rgba(30,0,12,.35)}
+.cream{background:#fff8f4;color:#2b1019;box-shadow:0 40px 90px rgba(40,0,15,.45),0 0 0 1px rgba(255,255,255,.5)}
+
+/* ---------- 1. bids ---------- */
+.chat{left:60px;right:60px;top:360px;display:flex;flex-direction:column;gap:26px}
+.row{display:flex;align-items:flex-end;gap:16px}
+.row.me{flex-direction:row-reverse}
+.av{flex:0 0 74px;height:74px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:32px;color:#fff;border:3px solid rgba(255,255,255,.7)}
+.av.e{background:linear-gradient(135deg,#ff8aa0,#d63a62)}.av.l{background:linear-gradient(135deg,#ffb48a,#e2604a)}
+.b{max-width:740px;font-size:46px;line-height:1.2;font-weight:600;padding:24px 34px;border-radius:44px;position:relative;letter-spacing:-.01em}
+.row .b{background:#fff8f4;color:#2b1019;border-bottom-left-radius:14px;box-shadow:0 14px 34px rgba(40,0,15,.3)}
+.row.me .b{background:linear-gradient(135deg,#ff6f8e,#e0365f);color:#fff;border-bottom-right-radius:14px;box-shadow:0 14px 34px rgba(120,0,40,.35)}
+.b.photo{padding:14px;max-width:none}
+.b.photo .cap2{padding:12px 16px 6px;font-size:42px}
+.mark{position:absolute;top:-28px;width:70px;height:70px;border-radius:50%;display:grid;place-items:center;font-size:38px;font-weight:900;box-shadow:0 10px 24px rgba(0,0,0,.3)}
+.row .mark{right:-28px}.row.me .mark{left:-28px}
+.ok{background:#fff;color:#1f8a5b}
+.miss{background:#3a1220;color:#ff8fa6;border:3px solid #ff8fa6}
+@keyframes dim{to{opacity:.5;filter:saturate(.3)}}
+.dimmed{animation:pop .6s cubic-bezier(.2,1.25,.4,1) var(--d) both,dim .5s ease var(--x) forwards}
+/* the sunset, drawn: sky, sun, sea and the city from his office window */
+.sunset{position:relative;width:520px;height:330px;border-radius:32px;overflow:hidden;
+  background:linear-gradient(180deg,#5b2a7a 0%,#c2456e 38%,#ff8a5c 62%,#ffc37a 72%,#7a3b5e 72%,#3b1d3c 100%)}
+.sunset .sun{position:absolute;left:50%;top:150px;width:130px;height:130px;margin-left:-65px;border-radius:50%;background:radial-gradient(circle,#fff3c4,#ffd27a 60%,rgba(255,180,100,0) 72%)}
+.sunset .sea{position:absolute;left:0;right:0;top:237px;bottom:0;background:linear-gradient(180deg,#a0466a,#3b1d3c);overflow:hidden}
+.sunset .sea i{position:absolute;left:50%;height:5px;border-radius:5px;background:#ffd27a;opacity:.7}
+.sunset .city{position:absolute;left:0;right:0;bottom:93px;height:120px;background:#2a1030;
+  clip-path:polygon(0 100%,0 40%,6% 40%,6% 20%,12% 20%,12% 55%,18% 55%,18% 30%,24% 30%,24% 60%,63% 60%,63% 25%,68% 25%,68% 5%,73% 5%,73% 35%,80% 35%,80% 50%,88% 50%,88% 15%,94% 15%,94% 45%,100% 45%,100% 100%)}
+
+/* ---------- 2. stat ---------- */
+@property --n{syntax:'<integer>';inherits:false;initial-value:0}
+@keyframes count86{from{--n:0}to{--n:86}}
+@keyframes count33{from{--n:0}to{--n:33}}
+.stat{display:flex;justify-content:center;gap:40px;top:520px;left:0;right:0}
+.sbox{width:440px;text-align:center;padding:56px 20px 50px;border-radius:52px}
+.num{font-size:230px;font-weight:900;line-height:1;letter-spacing:-.05em;counter-reset:n var(--n)}
+.num:after{content:counter(n)}
+.n86{animation:count86 2.0s cubic-bezier(.3,.6,.3,1) 8.94s both;color:#fff}
+.n33{animation:count33 1.0s cubic-bezier(.3,.6,.3,1) 12.54s both;color:#ffb3c2}
+.slab{font-size:40px;font-weight:700;margin-top:18px;line-height:1.2;color:#ffe3dc}
+.sico{font-size:72px;margin-bottom:8px}
+.src{top:1160px;font-size:24px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#ffc2b0}
+
+/* ---------- 3. brand ---------- */
+.brand{top:210px}
+.brand h1{font-size:132px;font-weight:900;letter-spacing:-.04em;line-height:.95;margin-top:34px}
+.brand h1 .serif{font-size:1.1em;display:block;margin-top:4px}
+.brand p{font-size:44px;font-weight:600;color:#ffe3dc;margin-top:24px}
+.fan{left:0;right:0;top:780px;height:700px}
+.fan .lean{position:absolute;top:0;width:350px;perspective:1400px}
+.fan .lean.l{left:150px}.fan .lean.r{right:150px}
+.lean img{display:block;width:100%;border-radius:30px;box-shadow:0 34px 80px rgba(30,0,12,.6);border:3px solid rgba(255,255,255,.55)}
+.lean.l img{transform:rotateY(22deg) rotateZ(-4deg);transform-origin:right center}
+.lean.r img{transform:rotateY(-22deg) rotateZ(4deg);transform-origin:left center}
+.hz{position:absolute;left:50%;top:250px;margin-left:-68px;width:136px;height:136px;border-radius:50%;background:#fff8f4;display:grid;place-items:center;font-size:72px;box-shadow:0 20px 50px rgba(30,0,12,.55)}
+
+/* ---------- 4. triangle with its sources ---------- */
+svg.tri{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:visible}
+svg.tri .edge{fill:url(#fill);stroke:url(#edge);stroke-width:5;stroke-linejoin:round;stroke-dasharray:2200;animation:draw 1.8s ease 17.09s both;filter:drop-shadow(0 0 22px rgba(255,150,175,.9))}
+svg.tri .pulse{fill:none;stroke:#fff;stroke-width:7;stroke-linecap:round;stroke-dasharray:60 1600;opacity:0;animation:fin .4s 18.79s forwards,run 3.2s linear 18.79s infinite;filter:drop-shadow(0 0 12px #fff)}
+svg.tri .p2{animation-delay:22s,23.6s}
+@keyframes run{from{stroke-dashoffset:0}to{stroke-dashoffset:-1660}}
+.core{left:540px;top:1020px;width:0;height:0}
+.core .halo{position:absolute;left:-150px;top:-150px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(255,170,190,.22),rgba(255,120,150,.06) 55%,transparent 70%);animation:breathe 2.4s ease-in-out infinite alternate}
+@keyframes breathe{to{transform:scale(1.18);opacity:.7}}
+.core .spin{position:absolute;left:-85px;top:-85px;width:170px;height:170px;opacity:.42;animation:turn 16s linear infinite}
+@keyframes turn{to{transform:rotate(360deg)}}
+.atom{width:100%;height:100%}
+.orb{width:170px;height:170px;margin:-85px 0 0 -85px;border-radius:50%;display:grid;place-items:center;
+  background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.35),rgba(255,255,255,.06) 60%),rgba(60,10,30,.55);
+  border:2px solid rgba(255,255,255,.55);box-shadow:0 0 0 10px rgba(255,255,255,.06),0 0 60px var(--g),inset 0 0 30px rgba(255,255,255,.15)}
+.orb svg{width:84px;height:84px;fill:none;stroke:#fff;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 8px rgba(255,255,255,.6))}
+.orb:before{content:"";position:absolute;inset:-22px;border-radius:50%;border:2px dashed rgba(255,255,255,.3);animation:turn 18s linear infinite}
+.srcbox{padding:30px 34px 34px;border-radius:40px;text-align:center;background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.28);backdrop-filter:blur(18px);box-shadow:0 30px 70px rgba(30,0,12,.35)}
+.srcbox .sh{font-size:44px;font-weight:900;letter-spacing:-.02em;line-height:1.05}
+.srcbox .sub2{font-size:34px;font-weight:600;color:#ffe3dc;margin-top:12px}
+.thumbs{display:flex;justify-content:center;gap:22px;margin:22px 0 22px}
+.thumbs img{width:120px;border-radius:12px;border:2px solid rgba(255,255,255,.6);box-shadow:0 12px 30px rgba(30,0,12,.5)}
+.thumbs img:first-child{transform:rotate(-5deg)}.thumbs img:last-child{transform:rotate(5deg)}
+.pills{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:20px}
+.pills span{font-size:25px;font-weight:700;padding:9px 18px;border-radius:999px;background:#fff8f4;color:#a3214a}
+.apps{display:flex;justify-content:center;gap:10px;margin-top:20px}
+.apps span{display:flex;align-items:center;gap:9px;font-size:26px;font-weight:800;padding:9px 18px 9px 9px;border-radius:999px;background:#fff8f4;color:#2b1019}
+.apps i{width:42px;height:42px;border-radius:50%;display:grid;place-items:center}
+.apps i svg{width:27px;height:27px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.apps .ig i{background:radial-gradient(circle at 30% 110%,#ffd36b 0%,#ff6a3d 35%,#e1306c 60%,#8a3ab9 100%)}
+.apps .wa i{background:#25d366}
+.node{width:150px;height:150px;margin-left:-75px;border-radius:50%;display:grid;place-items:center;font-size:72px;
+  background:radial-gradient(circle at 35% 30%,#fffaf7,#ffe1d8);box-shadow:0 0 0 12px rgba(255,255,255,.14),0 20px 50px rgba(30,0,12,.5)}
+.src3{width:470px;margin-left:-235px;padding:24px 26px 26px;border-radius:34px}
+.src3 h4{font-size:40px;font-weight:900;letter-spacing:-.02em;line-height:1.05}
+.src3 .from{font-size:24px;font-weight:600;opacity:.65;margin:6px 0 14px}
+.chips{display:flex;flex-wrap:wrap;gap:10px}
+.chips span{font-size:26px;font-weight:700;padding:9px 16px;border-radius:999px;background:#fde3ea;color:#a3214a}
+.ex{width:470px;margin-left:-235px;border-radius:36px;padding:28px 30px 30px;text-align:center}
+.ex.wide{width:860px;margin-left:-430px}
+.ex b{display:flex;align-items:center;justify-content:center;gap:10px;font-size:24px;letter-spacing:.14em;text-transform:uppercase;color:#d63a62;margin-bottom:10px}
+.ex b svg{width:34px;height:34px;fill:none;stroke:#d63a62;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ex span{display:block;font-size:40px;font-weight:800;letter-spacing:-.02em;line-height:1.12}
+.ex small{display:block;font-size:26px;font-weight:600;opacity:.55;margin-top:8px}
+.blind{left:540px;top:1000px;transform:translate(-50%,-50%) rotate(-6deg);font-size:70px;font-weight:900;padding:24px 52px 26px;border-radius:44px;letter-spacing:-.02em;text-align:center;line-height:1;
+  background:linear-gradient(135deg,#ffe08a,#ffb65c);color:#4d0c22;box-shadow:0 0 0 10px rgba(255,224,138,.25),0 24px 50px rgba(30,0,12,.55);white-space:nowrap;animation:stamp .6s cubic-bezier(.2,1.2,.4,1) 33.84s both}
+.blind small{display:block;font-size:34px;font-weight:800;margin-top:10px;opacity:.85}
+
+/* ---------- 5. chapters with their science ---------- */
+.toc{left:70px;right:70px;top:150px;display:flex;flex-direction:column;gap:18px}
+.toc h2{text-align:center;font-size:62px;font-weight:900;letter-spacing:-.03em;line-height:1.05}
+.toc .sub{text-align:center;font-size:34px;font-weight:600;color:#ffe3dc;margin:-4px 0 18px}
+.item{display:flex;align-items:center;gap:26px;padding:24px 30px;border-radius:38px}
+.item .ic{flex:0 0 112px;height:112px;border-radius:30px;display:grid;place-items:center;font-size:60px}
+.item b{display:block;font-size:48px;font-weight:800;letter-spacing:-.02em;line-height:1.05}
+.item small{display:block;font-size:22px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;opacity:.55;margin-top:6px}
+.item .sci{display:block;font-size:28px;font-weight:600;margin-top:10px;line-height:1.2}
+.item .sci i{font-style:normal;font-weight:800}
+
+/* ---------- 6. plan ---------- */
+.cal{left:110px;right:110px;top:300px;padding:52px 46px 44px;border-radius:52px}
+.cal h3{font-size:60px;font-weight:900;margin-bottom:34px;text-align:center;letter-spacing:-.02em}
+.cal h3 .serif{color:#d63a62}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:12px}
+.steps{margin-top:34px;display:flex;flex-direction:column;gap:14px}
+.steps div{display:flex;align-items:center;gap:18px;padding:20px 24px;border-radius:24px;background:#fdeef0;font-size:32px;font-weight:600;line-height:1.2;text-align:left}
+.steps b{flex:0 0 auto;font-size:22px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#fff;background:linear-gradient(135deg,#ff6f8e,#d63a62);padding:10px 16px;border-radius:14px}
+.day{aspect-ratio:1;border-radius:22px;background:#fbe9e6;position:relative}
+.day:after{content:"♥";position:absolute;inset:0;border-radius:22px;background:linear-gradient(135deg,#ff6f8e,#d63a62);color:#fff;display:grid;place-items:center;font-size:40px;opacity:0;animation:popc .3s ease var(--d) both}
+
+/* ---------- 7. end: a report cover ---------- */
+.cover{left:70px;right:70px;top:150px;height:900px;border-radius:56px;overflow:hidden;text-align:center;
+  background:radial-gradient(80% 60% at 50% 35%,#c94a75 0%,#8a2350 45%,#3d0b24 100%);border:2px solid rgba(255,255,255,.3);
+  box-shadow:0 50px 120px rgba(20,0,10,.6),inset 0 0 80px rgba(255,160,190,.15)}
+.cover .wm{position:absolute;right:-90px;top:-80px;width:460px;height:460px;opacity:.12;animation:turn 30s linear infinite}
+.cover .tag{display:inline-block;margin-top:44px;font-size:24px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;padding:12px 26px;border-radius:999px;
+  background:rgba(255,255,255,.14);border:1.5px solid rgba(255,255,255,.35);color:#fff}
+.pair{position:relative;height:660px;margin-top:70px}
+.frame{position:absolute;top:10px;width:350px;perspective:1500px}
+.frame.l{left:95px}.frame.r{right:95px}
+.tilt{padding:12px;border-radius:36px;background:rgba(255,255,255,.2);border:1.5px solid rgba(255,255,255,.5);box-shadow:0 36px 80px rgba(20,0,10,.6)}
+.frame.l .tilt{transform:rotateY(24deg) rotateZ(-4deg);transform-origin:right center}
+.frame.r .tilt{transform:rotateY(-24deg) rotateZ(4deg);transform-origin:left center}
+.tilt img{display:block;width:100%;border-radius:26px}
+.medal{position:absolute;left:50%;top:240px;margin-left:-78px;width:156px;height:156px;border-radius:50%;display:grid;place-items:center;font-size:86px;color:#e0365f;
+  background:radial-gradient(circle at 35% 30%,#fff,#ffe4ea);box-shadow:0 0 0 12px rgba(255,255,255,.25),0 24px 60px rgba(20,0,10,.55)}
+.names{display:flex;justify-content:center;gap:250px;margin-top:10px}
+.names b{font-size:52px;color:#fff;font-weight:800;letter-spacing:-.02em}
+.chaps{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:40px}
+.chaps i{font-style:normal;width:62px;height:62px;border-radius:18px;display:grid;place-items:center;font-size:24px;font-weight:800;color:#fff;box-shadow:0 8px 20px rgba(0,0,0,.25)}
+.chaps span{font-size:28px;font-weight:800;margin-left:10px;padding:14px 22px;border-radius:999px;background:#fff8f4;color:#a3214a}
+.cta{top:1170px}
+.cta h2{font-size:96px;font-weight:900;letter-spacing:-.04em;line-height:1}
+.cta h2 .serif{font-size:1.06em}
+.cta .coach{font-size:46px;font-weight:700;color:#ffe3dc;margin-top:18px}
+.link{display:inline-block;margin-top:34px;padding:26px 50px;border-radius:999px;background:#fff8f4;color:#a3214a;font-size:44px;font-weight:800;box-shadow:0 20px 50px rgba(30,0,12,.45)}
+.send{margin-top:26px;font-size:36px;font-weight:700}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
+  <div id="hearts"></div>
+  <svg class="grain" width="1080" height="1920"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/></filter><rect width="100%" height="100%" filter="url(#n)"/></svg>
+  <div class="vig"></div>
+
+<!-- ============ 1. BIDS 0–11 ============ -->
+<div class="scene" style="--in:0s;--out:8.24s">
+  <div class="headline pop" style="--d:0.16s">Do you respond to each other’s <span class="serif">bids?</span></div>
+  <div class="abs chat">
+    <div class="row pop" style="--d:0.48s"><span class="av e">E</span><div class="b">Worst day at work 😩<span class="mark ok popc" style="--d:1.76s">✓</span></div></div>
+    <div class="row me pop" style="--d:1.28s"><span class="av l">L</span><div class="b">Oh no. Call you in 5? ❤️</div></div>
+    <div class="row me pop" style="--d:2.88s"><span class="av l">L</span><div class="b photo">
+      <div class="sunset"><div class="sun"></div><div class="city"></div><div class="sea"><i style="top:14px;width:160px;margin-left:-80px"></i><i style="top:34px;width:110px;margin-left:-55px"></i><i style="top:54px;width:70px;margin-left:-35px"></i></div></div>
+      <div class="cap2">Look at this sky 🌅</div><span class="mark ok popc" style="--d:4.32s">✓</span></div></div>
+    <div class="row pop" style="--d:3.84s"><span class="av e">E</span><div class="b">Wow 😍 wish I was there</div></div>
+    <div class="row me dimmed" style="--d:5.44s;--x:6.8s"><span class="av l">L</span><div class="b">My presentation went really well!! 🙌</div></div>
+    <div class="row pop" style="--d:6.32s"><span class="av e">E</span><div class="b">nice. can you get the groceries today?<span class="mark miss popc" style="--d:6.8s">✗</span></div></div>
+  </div>
+</div>
+
+<!-- ============ 2. STAT 11–17 ============ -->
+<div class="scene" style="--in:8.34s;--out:14.74s">
+  <div class="headline fin" style="--d:8.44s">Bids answered, <span class="serif">out of 100</span></div>
+  <div class="stat abs">
+    <div class="sbox glass popc" style="--d:8.84s"><div class="sico">💞</div><div class="num n86"></div><div class="slab">stayed<br>together</div></div>
+    <div class="sbox glass popc" style="--d:12.44s"><div class="sico">💔</div><div class="num n33"></div><div class="slab">broke<br>up</div></div>
+  </div>
+  <div class="abs c src fin" style="--d:9.84s">Gottman study</div>
+</div>
+
+<!-- ============ 3. BRAND 17.4–20 ============ -->
+<div class="scene" style="--in:14.84s;--out:16.69s">
+  <div class="abs c brand pop" style="--d:14.94s"><span class="kicker">New in Muse</span><h1>Psyche <span class="serif">Together</span></h1><p>Your AI relationship coach</p></div>
+  <div class="abs fan">
+    <div class="lean l sl" style="--d:15.14s"><img src="together-card-emily.jpg" alt=""></div>
+    <div class="lean r sr" style="--d:15.24s"><img src="together-card-lucas.jpg" alt=""></div>
+    <div class="hz popc" style="--d:15.54s">❤️</div>
+  </div>
+</div>
+
+<!-- ============ 4. TRIANGLE 20–38 ============ -->
+<div class="scene" style="--in:16.79s;--out:35.44s">
+  <div class="fin" style="--d:16.99s"><svg class="tri" viewBox="0 0 1080 1920">
+    <defs><linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe9e2"/><stop offset=".5" stop-color="#ff8fa6"/><stop offset="1" stop-color="#ffc38a"/></linearGradient>
+    <radialGradient id="fill" cx=".5" cy=".62" r=".6"><stop offset="0" stop-color="#ff9fb4" stop-opacity=".30"/><stop offset="1" stop-color="#ff9fb4" stop-opacity=".02"/></radialGradient></defs>
+    <polygon class="edge" points="540,700 230,1180 850,1180"/>
+    <polygon class="pulse" points="540,700 230,1180 850,1180"/>
+    <polygon class="pulse p2" points="540,700 230,1180 850,1180"/></svg></div>
+  <!-- the PsycheAI mark at the centre -->
+  <div class="abs core popc" style="--d:17.99s"><div class="halo"></div><div class="spin"><svg viewBox="-110 -110 220 220" class="atom"><g fill="none" stroke="#fff" stroke-width="11"><ellipse rx="96" ry="38"/><ellipse rx="96" ry="38" transform="rotate(60)"/><ellipse rx="96" ry="38" transform="rotate(120)"/></g><circle r="20" fill="#ffd36b"/></svg></div></div>
+  <!-- the three sources -->
+  <div class="abs orb popc" style="--d:19.19s;left:540px;top:700px;--g:#ff7a9a"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></div>
+  <div class="abs orb popc" style="--d:20.49s;left:230px;top:1180px;--g:#ffb36b"><svg viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-10.9 6.7L4 19.5l1.3-4.6A7.5 7.5 0 1 1 20 11.5z"/><path d="M9 10.5h6M9 13.5h4"/></svg></div>
+  <div class="abs orb popc" style="--d:21.59s;left:850px;top:1180px;--g:#b98cff"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.5h6v2.5H9zM8.5 12l1.6 1.6L13 10.7M8.5 17h7"/></svg></div>
+  <div class="abs srcbox gone" style="--d:19.29s;--o:26.09s;left:540px;top:300px;width:800px;margin-left:-400px">
+    <div class="sh">Your two <span class="serif">Psyche reports</span></div>
+    <div class="pills"><span>Who you are</span><span>What drives you</span><span>How you connect</span><span>How you work</span><span>Putting it together</span></div>
+  </div>
+  <div class="abs srcbox gone" style="--d:20.59s;--o:26.09s;left:265px;top:1300px;width:470px;margin-left:-235px">
+    <div class="sh">Your <span class="serif">chats</span></div>
+    <div class="apps"><span class="ig"><i><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.8"/><circle cx="16.8" cy="7.2" r=".9" fill="#fff" stroke="none"/></svg></i>Instagram</span><span class="wa"><i><svg viewBox="0 0 24 24"><path d="M20 11.6a8 8 0 0 1-11.8 7L4 20l1.4-4.1A8 8 0 1 1 20 11.6z"/><path d="M9.2 8.6c.3 2.8 2.6 5.2 5.4 5.6l1-1.2-1.6-.9-.8.8c-1-.4-2-1.4-2.4-2.4l.8-.8-.9-1.6z" fill="#fff" stroke="none"/></svg></i>WhatsApp</span></div>
+  </div>
+  <div class="abs srcbox gone" style="--d:21.69s;--o:26.09s;left:815px;top:1300px;width:470px;margin-left:-235px">
+    <div class="sh">A private <span class="serif">questionnaire</span></div>
+    <div class="sub2">for each of you</div>
+  </div>
+  <!-- one blind spot, all three sources disagreeing -->
+  <div class="abs ex cream pop" style="--d:26.99s;left:815px;top:1300px"><b><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.5h6v2.5H9zM8.5 12l1.6 1.6L13 10.7M8.5 17h7"/></svg> Questionnaire</b><span>“We always make up”</span><small>you both said</small></div>
+  <div class="abs ex cream pop" style="--d:29.1s;left:265px;top:1300px"><b><svg viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-10.9 6.7L4 19.5l1.3-4.6A7.5 7.5 0 1 1 20 11.5z"/><path d="M9 10.5h6M9 13.5h4"/></svg> Your chats</b><span>The same fight, 9 times</span><small>since 2023</small></div>
+  <div class="abs ex wide cream pop" style="--d:31.4s;left:540px;top:330px"><b><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg> Your Psyche reports</b><span>She goes quiet to keep the peace. He needs to talk it out.</span></div>
+  <div class="abs blind"><div>Blind spot 👀</div><small>“It’s fine” isn’t fine</small></div>
+</div>
+
+<!-- ============ 5. CHAPTERS 38–47.6 ============ -->
+<div class="scene" style="--in:35.64s;--out:42.19s">
+  <div class="abs toc">
+    <h2 class="pop" style="--d:35.74s">One report, <span class="serif">5 chapters</span></h2>
+    <div class="sub fin" style="--d:36.24s">each backed by relationship science</div>
+    <div class="item cream sl" style="--d:37.54s"><span class="ic" style="background:#fde3ea">💞</span><div><b>Care &amp; Connection</b><span class="sci" style="color:#c2244f">📚 Turning toward bids · <i>Gottman</i></span></div></div>
+    <div class="item cream sl" style="--d:38.38s"><span class="ic" style="background:#e2ecfa">🏡</span><div><b>Living together</b><span class="sci" style="color:#24498a">📚 Fairness, coping as a team · <i>Bodenmann</i></span></div></div>
+    <div class="item cream sl" style="--d:39.21s"><span class="ic" style="background:#ece6fb">🧭</span><div><b>Shared meaning</b><span class="sci" style="color:#5a3aa8">📚 Deciding, not sliding · <i>Stanley &amp; Rhoades</i></span></div></div>
+    <div class="item cream sl" style="--d:40.05s"><span class="ic" style="background:#e1f2eb">🤝</span><div><b>Feeling secure</b><span class="sci" style="color:#21644f">📚 #1 predictor in 11,196 couples · <i>Joel et al.</i></span></div></div>
+    <div class="item cream sl" style="--d:40.89s"><span class="ic" style="background:#fde8dc">🔁</span><div><b>Conflict &amp; Repair</b><span class="sci" style="color:#b94a1c">📚 Repair matters more than rows · <i>Gottman</i></span></div></div>
+  </div>
+</div>
+
+<!-- ============ 6. PLAN 47.5–50.6 ============ -->
+<div class="scene" style="--in:42.29s;--out:46.32s">
+  <div class="abs cal cream popc" style="--d:42.39s">
+    <h3>4 weeks to <span class="serif">grow together</span></h3>
+    <div class="days" id="days"></div>
+    <div class="steps">
+      <div class="sl" style="--d:43.09s"><b>Week 1</b>A 10-minute walk after dinner, phones left at home</div>
+      <div class="sl" style="--d:43.93s"><b>Week 2</b>Good news? Drop everything and ask “tell me everything!”</div>
+      <div class="sl" style="--d:44.77s"><b>Week 3</b>Mid-fight, say “pause, back in 20”, then come back</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 7. END 50.6– ============ -->
+<div class="scene" style="--in:46.42s;--out:99s">
+  <div class="abs cover popc" style="--d:46.52s">
+    <div class="wm"><svg viewBox="-110 -110 220 220" class="atom"><g fill="none" stroke="#fff" stroke-width="11"><ellipse rx="96" ry="38"/><ellipse rx="96" ry="38" transform="rotate(60)"/><ellipse rx="96" ry="38" transform="rotate(120)"/></g><circle r="20" fill="#ffd36b"/></svg></div>
+    <div class="pair">
+      <div class="frame l sl" style="--d:46.72s"><div class="tilt"><img src="together-card-emily.jpg" alt=""></div></div>
+      <div class="frame r sr" style="--d:46.82s"><div class="tilt"><img src="together-card-lucas.jpg" alt=""></div></div>
+      <div class="medal popc" style="--d:47.12s">♥</div>
+    </div>
+    <div class="names fin" style="--d:47.22s"><b>Emily</b><b>Lucas</b></div>
+  </div>
+  <div class="abs c cta">
+    <h2 class="pop" style="--d:46.82s">Psyche <span class="serif">Together</span></h2>
+    <div class="coach pop" style="--d:47.82s">Your AI relationship coach</div>
+    <div class="link popc" style="--d:48.72s">psycheai.io/psyche-together</div>
+    <div class="send fin" style="--d:49.12s">Send this to your person 💌</div>
+  </div>
+</div>
+</div>
+
+<script>
+// 28 calendar days filling with hearts through 48.0–50.0 s
+const days = document.getElementById('days');
+for (let i = 0; i < 28; i++) {
+  const d = document.createElement('div');
+  d.className = 'day';
+  d.style.setProperty('--d', (42.79 + i * 0.072).toFixed(2) + 's');
+  days.appendChild(d);
+}
+// hearts drifting up, staggered (seekable like everything else)
+const hearts = document.getElementById('hearts');
+[[120, 1700, 0], [880, 1800, 2.2], [300, 1900, 4.1], [760, 1650, 5.6], [520, 1850, 7.3], [960, 1750, 1.1], [60, 1600, 3.3]].forEach(([x, y, d]) => {
+  const h = document.createElement('div');
+  h.className = 'heart'; h.textContent = '♥'; h.style.cssText = `left:${x}px;top:${y}px;color:#ffb3c2;animation-delay:${d}s`;
+  hearts.appendChild(h);
+});
+const DURATION = 51.03;
+window.seek = t => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = t * 1000; } };
+window.DURATION = DURATION;
+if (!/render/.test(location.search)) {
+  const t0 = performance.now();
+  const tick = () => { const t = (performance.now() - t0) / 1000; window.seek(Math.min(t, DURATION)); if (t < DURATION) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+} else window.seek(0);
+</script>
+</body>
+</html>
