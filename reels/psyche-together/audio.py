@@ -12,14 +12,14 @@ import numpy as np
 
 HERE = Path(__file__).parent
 SR = 48000
-LENGTH = 55.7
+LENGTH = 50.55
 N = int(SR * LENGTH)
 
-NARRATION = [0.24, 2.45, 9.04, 15.54, 17.39, 24.39, 39.79, 46.34, 50.19]     # start of vo1..vo9, in seconds
+NARRATION = [0.24, 2.45, 8.64, 15.14, 16.99, 23.99, 35.94, 42.49, 46.34]     # start of vo1..vo9, in seconds
 POPS = [0.48, 1.28, 2.88, 3.84, 5.44, 6.32]                                # chat bubbles arrive
-TICKS, CROSS, STAMP = [1.76, 4.32], 6.8, 37.69                          # responded, missed, blind spot
-WHOOSH = [8.74, 15.24, 17.19, 39.49, 46.14, 49.79]                        # scene changes
-LIST_ITEMS = [19.59, 20.89, 21.99, 27.39, 29.5, 33.29, 41.39, 41.94, 42.84, 43.59, 44.74, 46.94, 47.54, 48.14]      # sources, then chapters, slide in
+TICKS, CROSS, STAMP = [1.76, 4.32], 6.8, 33.84                          # responded, missed, blind spot
+WHOOSH = [8.34, 14.84, 16.79, 35.64, 42.29, 45.94]                        # scene changes
+LIST_ITEMS = [19.19, 20.49, 21.59, 26.99, 29.1, 32.89, 37.54, 38.38, 39.21, 40.05, 40.89, 43.09, 43.69, 44.29]      # sources, then chapters, slide in
 
 t_all = np.arange(N) / SR
 
@@ -101,12 +101,12 @@ def music():
         arp = [tones[0], tones[1], tones[2], tones[0] + 12, tones[2], tones[1], tones[2], tones[0] + 12]
         for k, m in enumerate(arp):
             place(keys, piano(midi(m + 12), 1.6, tau=0.7), start + k * beat / 2, 0.55 if k % 2 == 0 else 0.4)
-        if start >= 8.7:                                   # bass and a soft heartbeat kick once the stat lands
+        if start >= 8.3:                                   # bass and a soft heartbeat kick once the stat lands
             place(bass, piano(midi(root - 12), bar, tau=1.6), start, 0.9)
             for k in (0, 2):
                 place(drums, kick(), start + k * beat, 0.5)
     # keys drop back under the triangle, return for the chapters and the end
-    keys_gain = np.interp(t_all, [0, 17.09, 18.09, 38.8, 39.8, LENGTH], [0.8, 0.8, 0.45, 0.45, 1.0, 1.0])
+    keys_gain = np.interp(t_all, [0, 16.69, 17.69, 34.95, 35.95, LENGTH], [0.8, 0.8, 0.45, 0.45, 1.0, 1.0])
     mix = 0.55 * padbus + 0.30 * keys * keys_gain + 0.35 * bass + 0.30 * drums
     mix = reverb(mix)
     fade = np.interp(t_all, [0, 0.6, LENGTH - 2.2, LENGTH], [0, 1, 1, 0])
