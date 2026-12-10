@@ -30,7 +30,7 @@ The music is original, made in code by `audio.py` from no samples, so it carries
 | | | Your Psyche reports: she goes quiet to keep the peace, he needs to talk it out |
 | 35.6–42.2 | "Then you get one report on how you love, share a home, plan your future, feel safe, and fight." | One report, *5 chapters*, each backed by relationship science (below this table). On screen, only the chapter titles and their science (Care & Connection · Living together · Shared meaning · Feeling secure · Conflict & Repair); they slide in evenly spaced while the narrator names them. |
 | 42.2–46.4 | "Plus four weeks of small steps, to grow together." | 4 weeks to *grow together*: 28 days fill with hearts, then three example steps, the last one held for a second: Week 1 A 10-minute walk after dinner, phones left at home · Week 2 Good news? Drop everything and ask “tell me everything!” · Week 3 Mid-fight, say “pause, back in 20”, then come back |
-| 46.4–51 | "Psyche Together. Your AI relationship coach." | A report cover (both cards leaning in towards each other, a heart medal between them, and their names) · Psyche *Together* · Your AI relationship coach · **psycheai.io/psyche-together** · Send this to your person 💌 |
+| 46.4–51 | "Psyche Together. Your AI relationship coach." | A cover panel (both cards leaning in towards each other, a heart medal between them, and their names) · Psyche *Together* · Your AI relationship coach · **psycheai.io/psyche-together** · Send this to your person 💌 |
 
 **The science behind each chapter** (from the report's own research table, `RESEARCH` in `together/bin/together.py`)
 - 💞 How you love (Care & Connection): turning toward bids, Gottman.
