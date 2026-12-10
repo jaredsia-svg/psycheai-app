@@ -18,19 +18,19 @@ The music is original, made in code by `audio.py` from no samples, so it carries
 | | | 1. Emily: "Worst day at work 😩". Lucas: "Oh no. Call you in 5? ❤️" (✓) |
 | | | 2. Lucas sends a sunset photo, "Look at this sky 🌅". Emily: "Wow 😍 wish I was there" (✓) |
 | | | 3. Lucas: "My presentation went really well!! 🙌". Emily: "nice. can you get the groceries today?" (✗) |
-| 11–17.4 | "Couples who stay together respond to eighty six out of a hundred. Couples who split? Just thirty three." | Bids answered, *out of 100*: 86 💞 stayed together · 33 💔 broke up · Gottman study |
-| 17.4–20 | "Meet Psyche Together." | Psyche *Together* · Your AI relationship coach · both Psyche Cards |
-| 20–28.8 | "It reads you both three ways: your two Psyche reports, your chats, and a private questionnaire for each of you." | A glowing triangle with the PsycheAI mark at its centre, and three sources: |
-| | | 📄 Your two *Psyche reports*: both card thumbnails and the report's five sections (Who you are · What drives you · How you connect · How you work · Putting it together) |
+| 11–17.4 | "Couples who stay together respond to eighty six out of a hundred. Couples who split? Just thirty three." | Bids answered, *out of 100*: 86 💞 stayed together · 33 💔 broke up · Gottman study. The 86 counts up from the moment its box lands, reaching 86 as it's said. |
+| 17.4–20 | "Meet Psyche Together." | Psyche *Together* · Your AI relationship coach · both Psyche Cards, leaning in towards each other |
+| 20–28.8 | "It reads you both three ways: your two Psyche reports, your chats, and a private questionnaire for each of you." | A glowing triangle with a soft PsycheAI mark at its centre, and three sources: |
+| | | 📄 Your two *Psyche reports*: the report's five sections as pills (Who you are · What drives you · How you connect · How you work · Putting it together) |
 | | | 💬 Your *chats*: Instagram and WhatsApp |
 | | | 📋 A private *questionnaire*, for each of you |
 | 28.8–38 | "Where they don't match, there's a blind spot. You both say you always make up. But your chats show the same fight, again and again." | All three sources disagree, then a **Blind spot 👀 · "It's fine" isn't fine** stamp: |
 | | | Questionnaire: "We always make up" (you both said) |
 | | | Your chats: the same fight, 9 times since 2023 |
 | | | Your Psyche reports: she smooths it over, he needs to talk it out now |
-| 38–47.5 | "Then you get one report, backed by relationship science, on how you love, share a home, plan your future, feel safe, and fight." | One report, *5 chapters*, each backed by relationship science (below this table). |
-| 47.5–50.5 | "Plus four weeks of small steps, to grow together." | 4 weeks to *grow together*: 28 days fill with hearts. |
-| 50.5–56.5 | "Psyche Together. Your AI relationship coach. Send this to your person." | A report cover (both cards in frames, a heart medal, names and characters, chapters 01–05 + 28-day plan) · Psyche *Together* · Your AI relationship coach · **psycheai.io/psyche-together** · Send this to your person 💌 |
+| 38–47.5 | "Then you get one report, backed by relationship science, on how you love, share a home, plan your future, feel safe, and fight." | One report, *5 chapters*, each backed by relationship science (below this table). Each chapter slides in as the narrator names it. |
+| 47.5–50.5 | "Plus four weeks of small steps, to grow together." | 4 weeks to *grow together*: 28 days fill with hearts, then three example steps: Week 1 Phones away for the first 20 minutes of dinner · Week 2 Agree a phrase for “give me an hour” · Week 3 Ask two questions about each other’s good news |
+| 50.5–56.5 | "Psyche Together. Your AI relationship coach. Send this to your person." | A report cover (both cards leaning in towards each other, a heart medal between them, and their names) · Psyche *Together* · Your AI relationship coach · **psycheai.io/psyche-together** · Send this to your person 💌 |
 
 **The science behind each chapter** (from the report's own research table, `RESEARCH` in `together/bin/together.py`)
 - 💞 How you love (Care & Connection): turning toward bids, Gottman.

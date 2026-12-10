@@ -17,9 +17,9 @@ N = int(SR * LENGTH)
 
 NARRATION = [0.3, 2.7, 11.2, 17.7, 20.2, 28.8, 38.3, 47.7, 51.0]     # start of vo1..vo9, in seconds
 POPS = [0.6, 1.6, 3.6, 4.8, 6.8, 7.9]                                # chat bubbles arrive
-TICKS, CROSS, STAMP = [2.2, 5.4], 8.5, 36.0                          # responded, missed, blind spot
+TICKS, CROSS, STAMP = [2.2, 5.4], 8.5, 36.2                          # responded, missed, blind spot
 WHOOSH = [10.9, 17.4, 20.0, 38.0, 47.5, 50.6]                        # scene changes
-LIST_ITEMS = [22.4, 23.7, 24.8, 31.3, 33.4, 34.7, 40.0, 41.15, 42.3, 43.45, 44.6]      # sources, then chapters, slide in
+LIST_ITEMS = [22.4, 23.7, 24.8, 31.8, 33.9, 35.1, 41.8, 42.6, 43.5, 44.5, 45.3, 48.3, 48.9, 49.5]      # sources, then chapters, slide in
 
 t_all = np.arange(N) / SR
 
