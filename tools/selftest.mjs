@@ -3130,8 +3130,9 @@ print(json.dumps(out))
         /b\.paths[^\n]*<circle cx="\$\{b\.dot\.cx\}"/.test(require('node:fs').readFileSync('tools/card-art.mjs', 'utf8')), '');
     {
       const pj = require('../lib/partypage.js').JS, sv = require('node:fs').readFileSync('server.js', 'utf8');
-      check('The party\'s start screen has the reel and how it works, in its own white card below (only there: a join link or a party never shows it), and the reel is served with ranges',
-        /aboutParty\(m0\);\}/.test(pj) && pj.includes("v.src='/party/reel.mp4'") && pj.includes('No generic cards: every question is about someone in the room. Free.') &&
+      check('The party\'s start screen has the reel (silent on a loop while on screen, tap for sound, full screen, sized to fit a phone) and how it works, in its own white card below (only there: a join link or a party never shows it), and the reel is served with ranges',
+        /aboutParty\(m0\);\}/.test(pj) && pj.includes("v.src='/party/reel.mp4'") && pj.includes("'The party game that\\'s about you'") && pj.includes('Questions about you, not a deck.') && pj.includes('Free · Everyone plays on their phone · No app to download') &&
+          pj.includes('v.muted=true;v.loop=true;') && pj.includes("v.setAttribute('playsinline','')") && /new IntersectionObserver\(function\(es\)\{on=/.test(pj) && pj.includes('🔊 Tap for sound') && pj.includes('v.webkitEnterFullscreen') && require('node:fs').readFileSync('lib/partypage.js', 'utf8').includes('calc(68vh * 9 / 16)') &&
           (pj.match(/aboutParty\(/g) || []).length === 2 && pj.includes("el('div','q-glass p-about')") && pj.includes('m0.parentNode.insertBefore(a,m0.nextSibling)') && /function joinView\(c\)\{noAbout\(\);/.test(pj) && /function fail\(msg\)\{noAbout\(\);/.test(pj) && /if\(!h\|\|h==='#'\)\{landing\(\);return;\}/.test(pj) &&
           sv.includes("'/party/reel.mp4'") && sv.includes("'Accept-Ranges': 'bytes'") && /res\.writeHead\(206/.test(sv) &&
           require('node:fs').existsSync('marketing/psyche-party-reel.mp4') && require('node:fs').existsSync('marketing/psyche-party-reel.jpg'), '');
