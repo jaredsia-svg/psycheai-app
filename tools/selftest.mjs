@@ -7248,7 +7248,7 @@ print(json.dumps(out))`, dirF], { timeout: 30000 }).toString());
           pj.includes("var r2=el('div','p-row p-row-21');r2.appendChild(btn('📸 Instagram through Muse',musePop));r2.appendChild(btn('✍️ Manual',handPop,'ghost'));") &&
           css.includes('.p-help-go{border:2px solid color-mix(in srgb,var(--accent) 45%,transparent);') && !css.includes('#f97316,#ec4899') &&
           !pj.includes('Type them') && !pj.includes('Get questions about you') && pj.includes("'https://psycheai.io/party':location.origin+'/party'") &&
-          !/location\.host\+'\/party'/.test(pj) && pj.includes("var hm=el('a','p-home','🎉 Psyche Party home · start a new party');hm.href=partyHome();"), '');
+          !/location\.host\+'\/party'/.test(pj) && pj.includes("var so=el('button','p-small p-restart','🔄 Start over');") && pj.includes("if(st.phase==='end'&&st.over){") && /if \(st\.phase === 'lobby'\) st\.over = true;/.test(require('node:fs').readFileSync('lib/party.js', 'utf8')) && pj.includes("var hm=el('a','p-home','🎉 Psyche Party home · start a new party');hm.href=partyHome();"), '');
     }
     {
       // 10 Dec 2026 (asked by Jared): the group's finale card, "Our Psyche Party": everyone's character and score, who
