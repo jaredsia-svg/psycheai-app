@@ -18,10 +18,12 @@ from kokoro_onnx import Kokoro
 LINES = [
     "Do you respond to each other's bids?",
     "A bid is any little reach for attention.",
-    "Couples who last respond to eighty-six in a hundred. Couples who split? Just thirty-three.",
+    # numbers spelt with spaces: "eighty-six" with a hyphen runs together as one word
+    "Couples who stay together respond to eighty six out of a hundred. Couples who split? Just thirty three.",
     "Meet Psyche Together.",
-    "It reads you both three ways: your two Psyches, years of your texts, and a private check-in from each of you.",
-    "Where they don't match, there's a blind spot.",
+    # "Psyche reports", not "Psyches": the plural is mispronounced
+    "It reads you both three ways: your two Psyche reports, your chats, and a private questionnaire for each of you.",
+    "Where they don't match, there's a blind spot. You both say you always make up. But your chats show the same fight, again and again.",
     "Then you get one report, backed by relationship science, on how you love, share a home, plan your future, feel safe, and fight.",
     "Plus four weeks of small steps, to grow together.",
     "Psyche Together. Your AI relationship coach. Send this to your person.",
