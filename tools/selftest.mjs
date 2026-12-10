@@ -7246,7 +7246,7 @@ print(json.dumps(out))`, dirF], { timeout: 30000 }).toString());
       check('Party page layout: code and Join on one row, "Load your questions" 2/3 Instagram and 1/3 Manual, psycheai.io/party as the address, a link home at the end',
         pj.includes("var cr=el('div','p-coderow');cr.appendChild(ci);") && pj.includes('cr.appendChild(jb);') && css.includes('.p-row-21 button:first-child{flex:2 1 0!important}') &&
           pj.includes("var r2=el('div','p-row p-row-21');r2.appendChild(btn('📸 Instagram through Muse',musePop));r2.appendChild(btn('✍️ Manual',handPop,'ghost'));") &&
-          css.includes('.p-help-go{border:0;color:#fff;background:linear-gradient(135deg,#f97316,#ec4899)') &&
+          css.includes('.p-help-go{border:2px solid color-mix(in srgb,var(--accent) 45%,transparent);') && !css.includes('#f97316,#ec4899') &&
           !pj.includes('Type them') && !pj.includes('Get questions about you') && pj.includes("'https://psycheai.io/party':location.origin+'/party'") &&
           !/location\.host\+'\/party'/.test(pj) && pj.includes("var hm=el('a','p-home','🎉 Psyche Party home · start a new party');hm.href=partyHome();"), '');
     }
