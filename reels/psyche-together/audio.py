@@ -1,6 +1,6 @@
 """The reel's soundtrack: original music, sound effects and the narration, mixed to reel.html's timeline.
 
-python3 audio.py  ->  audio/mix.wav (48 kHz stereo). Needs numpy only. The narration lines are audio/vo1..8.wav
+python3 audio.py  ->  audio/mix.wav (48 kHz stereo). Needs numpy only. The narration lines are audio/vo1..9.wav
 (made with tts.py); NARRATION below says when each one starts, and reel.html's captions use the same times.
 The music is synthesised here (no samples, nothing licensed): a soft pad, a piano-like arpeggio and a bass on
 D - A - Bm - G at 80 bpm, building when the stat lands and lifting again for the end card.
@@ -12,14 +12,14 @@ import numpy as np
 
 HERE = Path(__file__).parent
 SR = 48000
-LENGTH = 41.5
+LENGTH = 51.0
 N = int(SR * LENGTH)
 
-NARRATION = [0.5, 7.8, 13.4, 16.8, 22.5, 27.2, 34.5, 37.8]           # start of vo1..vo8, in seconds
-POPS = [0.3, 1.4, 3.4, 4.6]                                          # chat bubbles arrive
-TICK, CROSS, STAMP = 2.2, 5.3, 24.4                                  # caught, missed, blind spot
-WHOOSH = [7.5, 13.2, 16.6, 27.0, 34.3, 37.5]                         # scene changes
-LIST_ITEMS = [28.1, 29.0, 29.9, 30.8, 31.6]                          # chapters slide in
+NARRATION = [0.3, 2.7, 11.2, 17.3, 19.9, 28.6, 33.3, 42.7, 46.0]     # start of vo1..vo9, in seconds
+POPS = [0.6, 1.6, 3.6, 4.8, 6.8, 7.9]                                # chat bubbles arrive
+TICKS, CROSS, STAMP = [2.2, 5.4], 8.5, 30.6                          # responded, missed, blind spot
+WHOOSH = [10.9, 17.0, 19.6, 33.0, 42.5, 45.6]                        # scene changes
+LIST_ITEMS = [22.0, 23.1, 24.3, 35.0, 36.15, 37.3, 38.45, 39.6]      # sources, then chapters, slide in
 
 t_all = np.arange(N) / SR
 
@@ -101,12 +101,12 @@ def music():
         arp = [tones[0], tones[1], tones[2], tones[0] + 12, tones[2], tones[1], tones[2], tones[0] + 12]
         for k, m in enumerate(arp):
             place(keys, piano(midi(m + 12), 1.6, tau=0.7), start + k * beat / 2, 0.55 if k % 2 == 0 else 0.4)
-        if start >= 7.5:                                   # bass and a soft heartbeat kick once the stat lands
+        if start >= 10.9:                                   # bass and a soft heartbeat kick once the stat lands
             place(bass, piano(midi(root - 12), bar, tau=1.6), start, 0.9)
             for k in (0, 2):
                 place(drums, kick(), start + k * beat, 0.5)
     # keys drop back under the triangle, return for the chapters and the end
-    keys_gain = np.interp(t_all, [0, 16.0, 17.0, 26.5, 27.5, LENGTH], [0.8, 0.8, 0.45, 0.45, 1.0, 1.0])
+    keys_gain = np.interp(t_all, [0, 19.5, 20.5, 32.5, 33.5, LENGTH], [0.8, 0.8, 0.45, 0.45, 1.0, 1.0])
     mix = 0.55 * padbus + 0.30 * keys * keys_gain + 0.35 * bass + 0.30 * drums
     mix = reverb(mix)
     fade = np.interp(t_all, [0, 0.6, LENGTH - 2.2, LENGTH], [0, 1, 1, 0])
@@ -120,8 +120,9 @@ def sfx():
         t = np.arange(n) / SR
         f = 700 + 900 * t / 0.09
         place(s, np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / 0.03), at, 0.35)
-    place(s, piano(midi(84), 0.8, 0.3) * 0.5, TICK)        # caught: two bright notes
-    place(s, piano(midi(88), 0.8, 0.3) * 0.5, TICK + 0.09)
+    for at in TICKS:                                       # responded: two bright notes
+        place(s, piano(midi(84), 0.8, 0.3) * 0.5, at)
+        place(s, piano(midi(88), 0.8, 0.3) * 0.5, at + 0.09)
     n = int(0.5 * SR)                                      # missed: a soft falling "bonk"
     t = np.arange(n) / SR
     f = 330 * np.exp(-t / 0.25)

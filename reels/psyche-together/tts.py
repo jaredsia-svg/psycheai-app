@@ -1,4 +1,4 @@
-"""Make the reel's narration lines (audio/vo1..8.wav) with Kokoro, an open neural voice (Apache 2.0).
+"""Make the reel's narration lines (audio/vo1..9.wav) with Kokoro, an open neural voice (Apache 2.0).
 
 One-time setup, in a virtualenv:
     pip install kokoro-onnx soundfile numpy
@@ -16,14 +16,15 @@ import soundfile as sf
 from kokoro_onnx import Kokoro
 
 LINES = [
-    "Do you catch each other's little texts?",
-    "Couples who last answer eighty-six in a hundred. Couples who split? Just thirty-three.",
-    "Psyche Together shows you what you're missing.",
-    "It looks at you three ways. Who you are. How you text. And how you feel.",
+    "Do you respond to each other's bids?",
+    "A bid is any little reach for attention.",
+    "Couples who last respond to eighty-six in a hundred. Couples who split? Just thirty-three.",
+    "Meet Psyche Together.",
+    "It reads you both three ways: your two Psyches, years of your texts, and a private check-in from each of you.",
     "Where they don't match, there's a blind spot.",
-    "Then, one report on how you love, share a home, plan your future, feel safe, and fight.",
+    "Then you get one report, backed by relationship science, on how you love, share a home, plan your future, feel safe, and fight.",
     "Plus four weeks of small steps, to grow together.",
-    "Find your blind spots, together. Send this to your person.",
+    "Psyche Together. Your AI relationship coach. Send this to your person.",
 ]
 VOICE, SPEED = 'af_heart', 0.95
 
