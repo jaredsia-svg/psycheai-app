@@ -88,6 +88,40 @@ function readJson(req) {
 // Every answer goes with its exact length, never chunked: on some hosts' networks a
 // chunked answer reached Python cut short while curl got it whole (README "Updates
 // that arrive whole"), and a stated length lets a short read be told from a whole one.
+// Phones waiting on a party (11 Dec 2026, see /party/data's w=1): each is answered once its game changes, or after 12 s.
+const partyWaiters = new Map();
+function partyWake(id) {
+  const ws = partyWaiters.get(id);
+  if (ws) for (const w of [...ws]) w();
+}
+// Any change to a party, from a phone or from someone's Muse, wakes its waiting phones (lib/party.js setRoom).
+require('./lib/party').onChange(id => setImmediate(() => partyWake(id)));
+function partySend(res, out, h) {
+  const body = Buffer.from(JSON.stringify(Object.assign({}, out, { h })), 'utf8');
+  res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Content-Length': body.length });
+  res.end(body);
+}
+function partyHold(req, res, id, pid, h0) {
+  const party = require('./lib/party'), started = Date.now();
+  let done = false, timer = null;
+  const ws = partyWaiters.get(id) || new Set();
+  partyWaiters.set(id, ws);
+  const stop = () => { done = true; clearTimeout(timer); ws.delete(check); if (!ws.size) partyWaiters.delete(id); };
+  function check() {
+    if (done) return;
+    const out = party.data(id, Date.now(), pid);
+    if (out.error) { stop(); return send(res, 404, out, 'application/json', { 'X-Robots-Tag': 'noindex' }); }
+    const h = require('node:crypto').createHash('sha256').update(JSON.stringify(out)).digest('base64url').slice(0, 16);
+    if (h !== h0) { stop(); return partySend(res, out, h); }
+    if (Date.now() - started > 12000) { stop(); return send(res, 200, { same: true, h }, 'application/json', { 'X-Robots-Tag': 'noindex' }); }
+    clearTimeout(timer);
+    timer = setTimeout(check, 2000);      // changes wake it at once; this catches only what time alone changes (who's away)
+  }
+  ws.add(check);
+  req.on('close', () => { if (!done) stop(); });
+  timer = setTimeout(check, 2000);
+}
+
 function send(res, status, body, type = 'application/json', headers = {}) {
   const data = Buffer.from(typeof body === 'string' ? body : JSON.stringify(body), 'utf8');
   res.writeHead(status, { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': data.length, ...headers });
@@ -271,8 +305,15 @@ async function handleCardPage(req, res, token, action) {
   return send(res, 200, pages.cardPage(ctx, token), 'text/html');
 }
 
+// 11 Dec 2026 (asked by Jared): the party page on psycheai.io talks to the game here directly, not through the website.
+const PARTY_PAGE_ORIGINS = new Set(['https://psycheai.io', 'https://www.psycheai.io']);
+
 async function route(req, res) {
   const url = new URL(req.url, 'http://local');
+  if (url.pathname.startsWith('/party/') && PARTY_PAGE_ORIGINS.has(req.headers.origin)) {
+    res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
+    res.setHeader('Vary', 'Origin');
+  }
   try {
     // Usage counts (lib/usage.js), behind PSYCHE_ADMIN_SECRET; off without it.
     if (url.pathname === '/admin/stats' && req.method === 'GET') {
@@ -315,7 +356,7 @@ async function route(req, res) {
       res.writeHead(200, { 'Content-Type': icon.type, 'Content-Length': icon.body.length, 'Cache-Control': 'public, max-age=86400' });
       return res.end(icon.body);
     }
-    if (req.method === 'OPTIONS') { res.writeHead(204, { ...CORS, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' }); return res.end(); }
+    if (req.method === 'OPTIONS') { res.writeHead(204, { ...CORS, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Max-Age': '86400' }); return res.end(); }
     if (url.pathname.startsWith('/.well-known/oauth-protected-resource')) return send(res, 200, oauth.metadata.resource(), 'application/json', CORS);
     if (url.pathname === '/.well-known/oauth-authorization-server') return send(res, 200, oauth.metadata.server(), 'application/json', CORS);
     if (url.pathname === '/oauth/register' && req.method === 'POST') return sendResult(res, oauth.register(await readJson(req)));
@@ -506,6 +547,10 @@ async function route(req, res) {
       // with a few bytes (its fingerprint, h), and a changed one is gzipped when the phone takes it.
       if (out.error) return send(res, 404, out, 'application/json', { 'X-Robots-Tag': 'noindex' });
       const json = JSON.stringify(out), h = require('node:crypto').createHash('sha256').update(json).digest('base64url').slice(0, 16);
+      // 11 Dec 2026 (asked by Jared: faster still): with w=1 an unchanged game is held here, up to 12 seconds, and answered
+      // the moment it changes (every change to a party wakes it, lib/party.js setRoom; what only time changes, within 2 s),
+      // so a tap on one phone shows on the others in about one round trip instead of up to a second later.
+      if (url.searchParams.get('h') === h && url.searchParams.get('w') === '1') return partyHold(req, res, partyData[1], /^p\d{1,4}$/.test(pq || '') ? pq : null, h);
       if (url.searchParams.get('h') === h) return send(res, 200, { same: true, h }, 'application/json', { 'X-Robots-Tag': 'noindex' });
       const body = Buffer.from(json.slice(0, -1) + (json.length > 2 ? ',' : '') + '"h":"' + h + '"}', 'utf8');
       const gz = /\bgzip\b/.test(req.headers['accept-encoding'] || '') && body.length > 1024;
