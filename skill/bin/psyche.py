@@ -107,7 +107,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 358
+RELEASE = 360
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -7714,7 +7714,8 @@ def first_run_tap(label):
         party_coming(True)      # their place on the party page says Muse is writing them, and the game waits for them
         out.update(messagesChoice='posts', partyRead={'say': say})
         if pend.get('own'):      # 9 Dec 2026 (asked by Jared): the host can add friends now, not after their own questions
-            out['partyRead'] = {'say': say + ' Meanwhile, you can gift questions to friends who are coming, from their Instagram handles.', 'buttons': [PARTY_FRIENDS_ADD]}
+            # 11 Dec 2026 (the host's run: "Keep playing meanwhile. Meanwhile, you can gift…"): one meanwhile.
+            out['partyRead'] = {'say': say.replace(' Keep playing meanwhile.', '') + ' Meanwhile, you can gift questions to friends who are coming, from their Instagram handles.', 'buttons': [PARTY_FRIENDS_ADD]}
         return out
     if choice == 'include' and b.get('messages_connected') is False and kept.get('connectMessages'):
         out['connectMessages'] = kept['connectMessages']
@@ -11427,7 +11428,8 @@ QUIZ_HALF_SIZE = {'slots': (1, 8), 'findings': (1, 6)}      # release 292: more 
 # one for the first helper and five for the second (1:51 of writing). Now 4 and 4: the first writes the favourite or best
 # ever, their own words, what they read up on or save and one more from their posts; the second their hard or happiest
 # moment, spot the fake, and a deep cut and a wildcard, the turns that are meant to go deeper.
-PARTY_MOVED = ()
+# 11 Dec 2026 (the host's fifth run: both helpers wrote a hard moment): the hard slot goes to the second helper only.
+PARTY_MOVED = ('hard',)
 PARTY_HALF_MOST = 4
 HALF_ITEMS = {}      # the last checked half's questions, in their final form (party_early sends the findings half's)
 
@@ -11585,10 +11587,24 @@ def _half_items(name, xs, first_):
     if '### What they save' not in _digest_section('## Interests'):
         # 11 Dec 2026 (Jeff's party run: "What kind of test does Jeff save?" from a few posts he liked): no saves here.
         for i_, it in enumerate(items, 1):
-            t_ = ' '.join([str(it.get('q') or ''), str(it.get('fact') or '')] + [str(o_) for o_ in it.get('o') or []])
+            # 11 Dec 2026 (Jeff's second run: "Jeff saves and likes the MBTI test" got through): the fact is kept as 'f',
+            # and a source of "saves" is the same claim.
+            t_ = ' '.join([str(it.get('q') or ''), str(it.get('f') or it.get('fact') or ''), str(it.get('src') or '')] + [str(o_) for o_ in it.get('o') or []])
             if re.search(r'\bsav(e|es|ed|ing)\b', t_, re.I):
                 probs.append('questions %d of %d ("%s"): they have no saved posts here, and posts they liked are likes: say liked, or ask about '
                              'something else' % (i_, len(items), it.get('q')))
+    # 11 Dec 2026 (Jeff's second run: three questions from his one wanton mee post): one question a post. Someone with few
+    # posts gets fewer questions, not the same post asked three ways. Spot the fake, drawn from across their life, is let be.
+    seen_ = {}
+    for i_, it in enumerate(items, 1):
+        m_ = re.match(r'\s*post\s*:?\s*(\d{4}-\d\d-\d\d(?:[ T]\d\d:\d\d)?)', str(it.get('src') or ''), re.I)
+        if not m_ or it.get('kind') in ('fake', 'finale'):
+            continue
+        if m_.group(1) in seen_:
+            probs.append('questions %d and %d ("%s"): both come from their post of %s. One question a post: keep the better one and leave the '
+                         'other out' % (seen_[m_.group(1)], i_, it.get('q'), m_.group(1)))
+        else:
+            seen_[m_.group(1)] = i_
     for i_, it in enumerate(items, 1):      # 10 Dec 2026: never an answer the host's questions about them already use
         if host_a_ and isinstance(it.get('o'), list) and isinstance(it.get('a'), int) and 0 <= it['a'] < len(it['o']) and _ans_key(it['o'][it['a']]) in host_a_:
             probs.append('questions %d of %d ("%s"): the host already asks about this (askedByHost): ask about something else' % (i_, len(items), it.get('q')))
@@ -13816,10 +13832,15 @@ def party_numbers(code=None):
         if m.group(2):
             hours[int(m.group(2)) % 24] += 1
     stamped = sum(hours)
-    if n < 5 or stamped < 10:
+    # 11 Dec 2026 (asked by Jared: why no numbers rounds, with a player of 8 posts): any timed post counts, so a player with
+    # few posts still plays the numbers rounds and keeps their motivations (dropping the counts dropped those too); and the
+    # count is every post and story read, with words or without, from the digest's counts line.
+    if n < 1 or stamped < 1:
         return None
     top = max(hours)
-    out = {'h': [round(9 * v / top) for v in hours], 'n': n, 'ow': round(100 * sum(hours[h] for h in (22, 23, 0, 1, 2, 3)) / stamped)}
+    m_ = re.match(r'(\d[\d,]*) posts and stories', _digest_header('counts:'))
+    out = {'h': [round(9 * v / top) for v in hours], 'n': max(n, int(m_.group(1).replace(',', '')) if m_ else 0),
+           'ow': round(100 * sum(hours[h] for h in (22, 23, 0, 1, 2, 3)) / stamped)}
     rep_ = (kept_me() or {}).get('report') or {}
     sc_ = {str(m.get('value')): float(m['score']) for m in _ls(_at(rep_, 'motivators', 'scores'))
            if isinstance(m, dict) and isinstance(m.get('score'), (int, float)) and not isinstance(m.get('score'), bool)}

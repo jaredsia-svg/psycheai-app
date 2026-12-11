@@ -7767,10 +7767,10 @@ r = m.party_numbers('OTHER')
 open(m.DIGEST, 'w').write('# Psyche digest\\n## Posts and stories\\n2025-01-01 10:00 [post] one\\n')
 print(json.dumps({'a': a, 'rep_mv': (r or {}).get('mv'), 'b_mv': (b or {}).get('mv'), 'c_mv': 'mv' in (c or {}), 'few': m.party_numbers('C0DE')}))
 `]).toString());
-    check('By the numbers counts (asked by Jared): from their own posts and stories, 24 hour weights, how many were read and the share posted 10pm to 4am (no places since 10 Dec 2026); motivations only their top two and their weakest, each scored 1 to 10, from their Psyche\'s scores or the party read with the same party code; nothing with too few to count',
+    check('By the numbers counts (asked by Jared): from their own posts and stories, 24 hour weights, how many were read and the share posted 10pm to 4am (no places since 10 Dec 2026); motivations only their top two and their weakest, each scored 1 to 10, from their Psyche\'s scores or the party read with the same party code; one timed post is enough (11 Dec 2026)',
       numsPy.a && numsPy.a.n === 12 && numsPy.a.h.length === 24 && numsPy.a.h[9] === 9 && numsPy.a.ow === 33 && !('pl' in numsPy.a) && !('mv' in numsPy.a) &&
         !/Shibuya/i.test(JSON.stringify(numsPy.a)) && JSON.stringify(numsPy.b_mv) === '{"top":["stimulation","achievement"],"low":"tradition","s":{"stimulation":9,"achievement":7,"tradition":2}}' && !numsPy.c_mv &&
-        JSON.stringify(numsPy.rep_mv) === '{"top":["self-direction","stimulation"],"low":"universalism","s":{"self-direction":10,"stimulation":9,"universalism":1}}' && numsPy.few === null,
+        JSON.stringify(numsPy.rep_mv) === '{"top":["self-direction","stimulation"],"low":"universalism","s":{"self-direction":10,"stimulation":9,"universalism":1}}' && !!numsPy.few && numsPy.few.n === 1 && 'mv' in numsPy.few,
       JSON.stringify(numsPy).slice(0, 500));
   }
   {
@@ -7942,7 +7942,7 @@ print(json.dumps({'a': a, 'rep_mv': (r or {}).get('mv'), 'b_mv': (b or {}).get('
         party.COMING_MS === 20 * 60 * 1000 &&
         !js.includes('Loading your questions from Muse') && js.includes('this card keeps the\n // line to copy, in case they lost it.') &&
         /if\(mine_\(\)\.stale\)w\.appendChild\(el\('p','p-note','Muse couldn\\'t finish\. Paste the line again, or type them\.'\)\)/.test(js) &&
-        /else if\(!p\.n&&\(!p\.web\|\|p\.coming\)\)s='Loading';/.test(js) && js.includes("if(!p.n&&(!p.web||p.coming))c.appendChild(el('em','p-loading','Loading'))") && !js.includes('getting ready') && /They appear here in a few minutes'\+\(people\[me\]&&people\[me\]\.character\?'':', with your character for the finale \(hidden till then\)'\)\+'\. Keep playing, or type one meanwhile\./.test(js),
+        /else if\(!p\.n&&\(!p\.web\|\|p\.coming\)\)s='Loading';/.test(js) && js.includes("if(!p.n&&(!p.web||p.coming))c.appendChild(el('em','p-loading','Loading'))") && !js.includes('getting ready') && js.includes("'They appear here in a few minutes. Keep playing meanwhile.'") && !js.includes('hidden till then') && !js.includes('type one meanwhile'),
       JSON.stringify({ badClaim, marked, seen, phases, lapsed, quick, afterQuick, full, afterFull }));
   }
   {
@@ -8312,14 +8312,14 @@ check('The host, before the game, sees Muse\'s steps and one Copy button in "Loa
   check('Two players: the finale asks "Which character is …?" from four characters (theirs and three others, seeded alike on both phones), a right pick counts as theirs, the reveal says the character picked',
     pj.includes("if(inGame().filter(function(p){return p.pid!==me;}).length<2)return ww2(st,box,cards);") && /var CHARS=\["/.test(pj) &&
       pj.includes("var opts=[ch].concat(seeded(CHARS.filter(function(x){return x!==ch;}),code+'|ww2|'+c).slice(0,3));") &&
-      pj.includes("b.onclick=function(){wwChar[i]=o;wwPick[i]=o===ch?c:false;draw();};") && pj.includes("'You said '+(wwChar[i]?wwChar[i]:g?nm(g):'nobody')") &&
+      pj.includes("b.onclick=function(){wwChar[i]=o;wwPick[i]=o===ch?c:false;draw();};") && pj.includes("'You said '+(wwChar[i]?wwChar[i]:g?(people[g]||{}).character||nm(g):'nobody')") &&
       pj.includes("box.appendChild(el('h3','p-ww-q','Which character is '+nm(c)+'?'));"), '');
 }
 {
   // 11 Dec 2026 (asked by Jared): four and four, with a stand-in when a kind has nothing to go on, and the page straight to the app.
   const py = require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8'), pj = require('../lib/partypage.js').JS, sv = require('node:fs').readFileSync('server.js', 'utf8');
   check('Psyche Party: each helper writes 4 (the first 5 when there is no hard or happiest moment), with the next kind in line standing in; the page talks to app.psycheai.io itself, which lets only psycheai.io read its party answers',
-    /PARTY_MOVED = \(\)\nPARTY_HALF_MOST = 4/.test(py) && py.includes("if sl_['slot'] != 'hard'][:PARTY_HALF_MOST + (0 if hd_ else 1)]") &&
+    /PARTY_MOVED = \('hard',\)\nPARTY_HALF_MOST = 4/.test(py) && py.includes("if sl_['slot'] != 'hard'][:PARTY_HALF_MOST + (0 if hd_ else 1)]") &&
       py.includes("    if pr_eo_:      # 11 Dec 2026: spot the fake, a deep cut and a wildcard, so the second helper writes 4 with the hard moment\n        n_f = 3") &&
       pj.includes("var API=/^https:\\/\\/(www\\.)?psycheai\\.io$/.test(location.origin)?'https://app.psycheai.io':'';") &&
       (pj.match(/fetch\(API\+'\/party\//g) || []).length === 6 && !/fetch\('\/party\//.test(pj) && !pj.includes("'content-type':'application/json'") &&
@@ -8576,6 +8576,28 @@ print(json.dumps({'reply': fr.get('reply'), 'buttons': fr.get('buttons'), 'keys'
 check('The share card: numbers in a frosted panel, titles on a cream card, space shared evenly, only the title rows that fit (11 Dec 2026)',
   ((js) => js.includes("rr(64,y,W-128,stH,36);g.fillStyle='rgba(255,255,255,.14)'") && js.includes("rr(64,y,W-128,tiH,36);g.fillStyle=SOFT;") &&
     js.includes("lines=lines.slice(0,Math.min(4,fitRows*2));") && js.includes("gap=Math.max(36,Math.min(110,(bottom-cardEnd-stH-tiH)/gaps))") && !js.includes('var y=top+ch+70;'))(require('../lib/partypage.js').JS));
+{
+  const pj = require('../lib/partypage.js').JS;
+  const py = require('node:fs').readFileSync(require('node:path').join(process.cwd(), 'skill', 'bin', 'psyche.py'), 'utf8');
+  check('Jeff\'s second run: saves check reads the fact and source, one question a post; finale rows show name, character, right or wrong',
+    py.includes("str(it.get('f') or it.get('fact') or ''), str(it.get('src') or '')") &&
+    py.includes("both come from their post of %s. One question a post") &&
+    pj.includes("head('🎭 You got '+right+' of '+tot)") && !pj.includes("(right?' · +'+right:'')") &&
+    pj.includes("people[c].why));if(c!==me&&r.a[me])n.appendChild(el('small',null,'You said '") && pj.includes("nobody')));row.appendChild(n);") &&
+    pj.includes("mk[i]?'✓ Right':'✗ Wrong'") && !pj.includes('the character pickedrow'));
+}
+
+{
+  // 11 Dec 2026 (the fifth host run, asked by Jared): a tie is said; numbers from any timed post; hard to the second helper.
+  const pj = require('../lib/partypage.js').JS;
+  const py = require('node:fs').readFileSync(require('node:path').join(process.cwd(), 'skill', 'bin', 'psyche.py'), 'utf8');
+  check('End screen says a tie; numbers kept for few posts; hard moment only for the second helper; one meanwhile',
+    pj.includes("head('🤝 It\\'s a tie!'") && pj.includes("' points, won on right answers ('") && pj.includes("mates.indexOf(pid)>=0?'🥇'") &&
+    py.includes("if n < 1 or stamped < 1:") && py.includes("re.match(r'(\\d[\\d,]*) posts and stories', _digest_header('counts:'))") &&
+    pj.includes("return /^mot/.test(k)?n2>=2:n1>=2;") && py.includes("PARTY_MOVED = ('hard',)") &&
+    py.includes("say.replace(' Keep playing meanwhile.', '') + ' Meanwhile, you can gift"));
+}
+
 // ---------- summary ----------
 
 console.log(`${passed} passed, ${failures.length} failed`);
