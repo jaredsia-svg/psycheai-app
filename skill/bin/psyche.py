@@ -107,7 +107,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 351
+RELEASE = 358
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -2688,6 +2688,8 @@ REPLY_BUSINESS_ONLY = ("The Instagram connected to your Muse is a business or cr
 # and how it goes when they're logged into the Instagram app: choose the account and confirm. The settings wording above
 # is kept for when the link can't be had.
 CONNECT_IG_SAY = "To make your Psyche, PsycheAI reads your Instagram here in Muse, and no Instagram is connected to your Muse yet."
+CONNECT_IG_PARTY_SAY = ("To write your party questions, Psyche Party reads your Instagram posts and stories here in Muse, "
+                        "and no Instagram is connected to your Muse yet.")
 CONNECT_IG_BUSINESS = ("The Instagram connected to your Muse is a business or creator account, which PsycheAI can't read: "
                        "connect your personal Instagram instead.")
 CONNECT_IG_CONSENT = "Your Instagram is connected to Muse, and Meta needs your OK once more before PsycheAI can read it."
@@ -2744,6 +2746,8 @@ def connect_reply(kind, link=None):
     if not (isinstance(link, str) and re.match(r'^https://[A-Za-z0-9.-]+(/[^\s()<>\[\]]*)?$', link)):
         return None
     first = {'business': CONNECT_IG_BUSINESS, 'consent': CONNECT_IG_CONSENT}.get(kind, CONNECT_IG_SAY)
+    if kind not in ('business', 'consent') and party_read_due():      # 11 Dec 2026: joining a party, not making a Psyche
+        first = CONNECT_IG_PARTY_SAY
     return '%s\n\n[Connect Instagram](%s)\n\n%s' % (first, link, CONNECT_IG_HOW)
 
 
@@ -7583,6 +7587,8 @@ def menu_tap(label):
         again = dict(first_run(), via='first-run')
         if again.get('reply') and again['reply'] != REPLY_NO_LISTS and again.get('buttons'):      # release 290: still none, and why
             again['reply'] = CONNECT_IG_AGAIN + '\n\n' + again['reply']
+        if party_read_due() and not again.get('reply'):      # 11 Dec 2026: joining a party, it goes on as when they joined
+            return {'firstRun': again, 'via': 'first-run'}
         return again
     # Release 219 (README "One command for every button"): a button that maps to one command runs it here, so Muse needs
     # nothing further down SKILL.md to answer it. The result is that command's own, with `via` naming it.
@@ -7600,7 +7606,7 @@ TAP_ROUTES = {
     'My Syncs': 'get_syncs', 'Show my Syncs': 'get_syncs',
     "I've shared it. Show our results": 'sync-ready', 'Show our results': 'sync-ready', 'My friend has synced': 'sync-ready',
     'Psyche Together with my partner': 'together-intro',
-    'Start a Psyche Party': 'party', 'Add questions about friends': 'party-friends', 'Add more friends': 'party-friends',
+    'Start a Psyche Party': 'party', 'Add questions about friends': 'party-friends', 'Gift questions to friends': 'party-friends', 'Add more friends': 'party-friends',
     'Pop quiz my friends about me': 'quiz', 'Quiz my friends about me': 'quiz', 'Make a quiz for my friends': 'quiz', 'Make a new quiz': 'quiz', 'Generate fresh pop quiz': 'quiz', 'Show my friends\' scores for my pop quiz': 'quiz-results', 'Write different questions': 'quiz', 'Show my quiz results': 'quiz-results',
 }
 # The buttons the guide answers, each because Muse itself does the next step: the first-run choices (first-run's result
@@ -7708,7 +7714,7 @@ def first_run_tap(label):
         party_coming(True)      # their place on the party page says Muse is writing them, and the game waits for them
         out.update(messagesChoice='posts', partyRead={'say': say})
         if pend.get('own'):      # 9 Dec 2026 (asked by Jared): the host can add friends now, not after their own questions
-            out['partyRead'] = {'say': say + ' Meanwhile, you can add questions about friends who are coming.', 'buttons': [PARTY_FRIENDS_ADD]}
+            out['partyRead'] = {'say': say + ' Meanwhile, you can gift questions to friends who are coming, from their Instagram handles.', 'buttons': [PARTY_FRIENDS_ADD]}
         return out
     if choice == 'include' and b.get('messages_connected') is False and kept.get('connectMessages'):
         out['connectMessages'] = kept['connectMessages']
@@ -11576,6 +11582,13 @@ def _half_items(name, xs, first_):
         if in_ and isinstance(it.get('o'), list) and isinstance(it.get('a'), int) and 0 <= it['a'] < len(it['o']) \
                 and in_.get(_ans_key(it['o'][it['a']]), it.get('q')) != it.get('q'):
             probs.append('questions %d of %d ("%s"): its answer is already one of their questions in the party: ask about something else' % (i_, len(items), it.get('q')))
+    if '### What they save' not in _digest_section('## Interests'):
+        # 11 Dec 2026 (Jeff's party run: "What kind of test does Jeff save?" from a few posts he liked): no saves here.
+        for i_, it in enumerate(items, 1):
+            t_ = ' '.join([str(it.get('q') or ''), str(it.get('fact') or '')] + [str(o_) for o_ in it.get('o') or []])
+            if re.search(r'\bsav(e|es|ed|ing)\b', t_, re.I):
+                probs.append('questions %d of %d ("%s"): they have no saved posts here, and posts they liked are likes: say liked, or ask about '
+                             'something else' % (i_, len(items), it.get('q')))
     for i_, it in enumerate(items, 1):      # 10 Dec 2026: never an answer the host's questions about them already use
         if host_a_ and isinstance(it.get('o'), list) and isinstance(it.get('a'), int) and 0 <= it['a'] < len(it['o']) and _ans_key(it['o'][it['a']]) in host_a_:
             probs.append('questions %d of %d ("%s"): the host already asks about this (askedByHost): ask about something else' % (i_, len(items), it.get('q')))
@@ -12291,7 +12304,7 @@ PARTY_SHARES = ('Shared with this party\'s players only: your quiz questions, fi
 # Release 296 (Jared's party audit): a party read makes no character, so its line doesn't name one.
 PARTY_SHARES_READ = 'Shared with this party\'s players only: your questions, first name and character, locked so PsycheAI can\'t read them.'
 PARTY_QUIZ_SAY = 'Getting your Psyche Party questions ready: a few minutes.'
-PARTY_FRIENDS_OFFER = 'Before you start: add questions about the friends who are coming.'
+PARTY_FRIENDS_OFFER = 'Before you start: gift questions to the friends who are coming, from their Instagram handles.'
 
 
 PARTY_READ = os.path.join(KEEP, 'party-read.json')
@@ -12373,7 +12386,7 @@ def party_box():
             quiz_at_ = max(os.path.getmtime(f_) for f_ in (QUIZ_KEPT, QUIZ_KEPT_SPARE) if os.path.exists(f_))
         except ValueError:
             quiz_at_ = 0
-        if quiz_at_ < pend_at_:
+        if quiz_at_ < pend_at_ and not party_reusing():      # 11 Dec 2026: unless they chose to use them again
             quiz_ = {}
     qs = None
     if quiz_.get('code'):
@@ -12411,7 +12424,7 @@ def party_box():
         qs = quick_ + [x for x in qs if x.get('q') not in qk_]
     # 11 Dec 2026: the character step's two extra questions go last, so none already asked moves.
     ch_ = read_first([PARTY_CHAR]) or {}
-    if party_read() and isinstance(ch_.get('qs'), list) and ch_.get('code') in ((party_pending() or {}).get('code'), (read_first([PARTY_KEPT]) or {}).get('code')):
+    if party_read() and isinstance(ch_.get('qs'), list) and (party_reusing() or ch_.get('code') in ((party_pending() or {}).get('code'), (read_first([PARTY_KEPT]) or {}).get('code'))):
         qs = qs + [x for x in ch_['qs'] if isinstance(x, dict) and x.get('q') not in {y.get('q') for y in qs}]
     name = (str(kept.get('name') or quiz_.get('name') or '').split(' ') or [''])[0][:30]
     # 9 Dec 2026 (asked by Jared): the name they joined the party page with, kept, and in their questions too.
@@ -12519,7 +12532,7 @@ def party_start():
 # fits, the end of a longer one to finish; and the year of their first post. Locked with the party's code like every
 # box; the host matches each handle to a friend on the party page (11 Dec 2026). Kept here only for the party.
 PARTY_FRIENDS = os.path.join(KEEP, 'party-friends.json')
-PARTY_FRIENDS_ADD = 'Add questions about friends'
+PARTY_FRIENDS_ADD = 'Gift questions to friends'      # 11 Dec 2026 (asked by Jared): was "Add questions about friends", still a tap
 PARTY_FRIENDS_MORE = 'Add more friends'      # release 296: once some are in
 # 11 Dec 2026 (asked by Jared): for a friend, what their most liked post is about, what they're into lately, where they
 # were, their real caption and a story highlight, four at most, in that order; the year of their first post only when
@@ -12671,7 +12684,7 @@ def party_friends(raw):
             'then': 'python3 bin/psyche.py party-friends-plan'}
     write_private([FRIENDS_TASK], task)
     out = {'task': 'work/friends-task.json', 'handles': ['@' + h for h in hs],
-           'say': ('%s\n\n' % missing if missing else '') + 'Writing questions about %s for your Psyche Party: about a minute.' % _and(['@' + h for h in hs])}
+           'say': ('%s\n\n' % missing if missing else '') + 'Writing your gift for %s: questions about them for your Psyche Party, about a minute.' % _and(['@' + h for h in hs])}
     if over:
         out['over'] = 'Up to %d friends: left out %s.' % (PARTY_FRIENDS_MOST, _and(['@' + h for h in over]))
     return out
@@ -13208,7 +13221,7 @@ def party_friends_save(raw):
             pass
     added = ['@' + m['h'] for m in made]
     skipped = plan.get('skipped') or []
-    say = 'Questions about %s are in 🎉 You match each handle to a friend on the party page when they join.' % _and(added)
+    say = 'Your gift for %s is ready 🎁 When they join, you pick which player they are on the party page.' % _and(added)
     if skipped:
         say += '\n\nLeft out: ' + '; '.join('%s (%s)' % (s['handle'], s['why']) for s in skipped) + '.'
     play = PARTY_SITE + '/party#%s.%s.%s' % (code, live['pid'], live['tok'])
@@ -13271,12 +13284,44 @@ def party_fresh():
         return True
 
 
+PARTY_CHOICE_SAY = ('You have questions about you from before. Use them again in this party, or get a fresh set? '
+                    'A fresh set takes a few minutes; you can play meanwhile.')
+
+
+def party_reusable():
+    """11 Dec 2026 (Jared's fourth host run): no Psyche here, but a party read's questions and character from an earlier
+    party are, written before this invite: worth asking whether to use them again."""
+    pend = party_pending() or {}
+    if read_first([REPORT, REPORT_KEPT]) or not pend.get('code') or pend.get('qsChoice'):
+        return False
+    quiz_ = read_first([QUIZ_KEPT]) or {}
+    ch_ = read_first([PARTY_CHAR]) or {}
+    try:
+        before_ = os.path.getmtime(QUIZ_KEPT) < (pend.get('at') or 0)
+    except OSError:
+        return False
+    return before_ and len(quiz_.get('questions') or []) >= PARTY_MIN_Q and ch_.get('character') in CHAR_SIDES and ch_.get('code') != pend['code']
+
+
+def party_reusing():
+    return (party_pending() or {}).get('qsChoice') == 'reuse'
+
+
 def party_choose(which):
-    """The reuse-or-fresh tap: noted on their pending party, then the party (their questions from before) or a new quiz."""
+    """The reuse-or-fresh tap: noted on their pending party, then the party (their questions from before) or a new quiz.
+    With no Psyche, fresh is a new party read: the account question, as when they joined (firstRun)."""
     pend = party_pending()
     if not pend:
         return {'error': 'There\'s no party waiting here. Paste your friend\'s invite again.'}
     write_private([PARTY_PENDING], dict(pend, qsChoice=which, **({'freshAt': time.time()} if which == 'fresh' else {})))
+    ch_ = read_first([PARTY_CHAR]) or {}
+    if which == 'reuse' and not read_first([REPORT, REPORT_KEPT]) and ch_.get('character') in CHAR_SIDES and pend.get('code'):
+        write_private([PARTY_CHAR], dict(ch_, code=pend['code']))      # their character from before, now this party's
+    if which == 'fresh' and not read_first([REPORT, REPORT_KEPT]):
+        try:
+            return {'firstRun': first_run()}
+        except Exception as err:
+            return {'firstRun': {'problem': 'Setting up could not finish here (%s).' % type(err).__name__}}
     return party_go()
 
 
@@ -13292,8 +13337,7 @@ def party_go():
     except OSError:
         made_before_ = False
     if pend0_.get('code') and pend0_['code'] not in played_ and played_ and made_before_ and not pend0_.get('qsChoice') and party_box() is not None:
-        return {'say': 'You have questions about you from before. Use them again in this party, or get a fresh set? '
-                       'A fresh set takes a few minutes; you can play meanwhile.',
+        return {'say': PARTY_CHOICE_SAY,
                 'buttons': [PARTY_REUSE, PARTY_FRESH], 'asButtons': True, 'partyChoice': True}
     if party_fresh() or party_box() is None:
         seat = party_seat()
@@ -13498,6 +13542,19 @@ def party_half_done(name, got_):
     each one and refuses a repeat of one in the party). The second half to pass closes their place; the first half's
     result is the message, with their link. A findings file's "character" is checked here too."""
     done_f = quiz_half_path(name + '-done')
+    if name == 'findings' and got_.get('ok') and not os.path.exists(done_f) and party_read():
+        # 11 Dec 2026 (Jared's fourth host run: the findings file had no character, and it passed): checked first, so
+        # a findings file without one is sent back before its questions go in, and the finale always has theirs.
+        ch_ = (_load(quiz_half_path(name)) or {}).get('character')
+        if not isinstance(ch_, dict):
+            return dict(got_, ok=False, problems=['character: work/quiz-findings.json has no "character" beside "questions": add it as '
+                                                  'work/quiz-task-findings.json\'s character says, then run quiz-part-check findings again'])
+        cf_ = os.path.join(WORK, 'character.json')
+        with open(cf_, 'w', encoding='utf-8') as f:
+            json.dump(ch_, f, ensure_ascii=False)
+        c_ = party_character('@' + cf_)
+        if not c_.get('ok'):
+            return dict(got_, ok=False, problems=['character: %s' % p_ for p_ in (c_.get('problems') or [c_.get('error') or 'not saved'])])
     if got_.get('ok') and not os.path.exists(done_f):
         try:      # 9 Dec 2026 (asked by Jared): a party read's half joins their place as soon as it passes (10 Dec: either)
             party_early(HALF_ITEMS.get(name) or [])
@@ -13518,14 +13575,6 @@ def party_half_done(name, got_):
                 fin_['say'] = (fin_['say'][:-len(note_)] if note_ and fin_['say'].endswith(note_) else fin_['say']) + ' More join as they\'re written.' + note_
         if isinstance(fin_, dict):
             got_ = dict(got_, **{k: v for k, v in fin_.items() if k in ('say', 'nextStep', 'party', 'error', 'buttons', 'asButtons')})
-    ch_ = (_load(quiz_half_path(name)) or {}).get('character') if name == 'findings' and got_.get('ok') else None
-    if isinstance(ch_, dict):
-        cf_ = os.path.join(WORK, 'character.json')
-        with open(cf_, 'w', encoding='utf-8') as f:
-            json.dump(ch_, f, ensure_ascii=False)
-        c_ = party_character('@' + cf_)
-        if not c_.get('ok'):
-            got_ = dict(got_, ok=False, problems=['character: %s' % p_ for p_ in (c_.get('problems') or [c_.get('error') or 'not saved'])])
     return got_
 
 
@@ -13787,7 +13836,7 @@ def party_numbers(code=None):
 
 def party_char_for(code):
     got = read_first([PARTY_CHAR]) or {}
-    return got if code and got.get('code') == code and got.get('character') in CHAR_SIDES else None
+    return got if code and (got.get('code') == code or party_reusing()) and got.get('character') in CHAR_SIDES else None
 
 
 def party_finish(box=None, quick=False):
@@ -13876,6 +13925,10 @@ def party_preview(code, pid=None, claim=None):
         out['nextStep'] = _step(('Add your questions to your Psyche Party 🎉' if mine_ else 'Join %s Psyche Party to add your questions 🎉'
                                  % ((name + '\'s') if name != 'Your friend' else 'your friend\'s')) + '\n\n' + PARTY_SHARES,
                                 [party_label(name), 'Not now'])
+    elif party_reusable():
+        # 11 Dec 2026 (Jared's fourth host run: no reuse-or-fresh question): a party read from before is kept here, so
+        # they choose first; fresh goes on to the account question (firstRun), reuse straight into the party.
+        out['nextStep'] = dict(_step(PARTY_CHOICE_SAY, [PARTY_REUSE, PARTY_FRESH]), partyChoice=True)
     else:
         try:
             out['firstRun'] = first_run()
