@@ -107,7 +107,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 361
+RELEASE = 364
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -10222,6 +10222,10 @@ def quiz_wrong_topics(mm):
 QUIZ_FOUND_LEAST, QUIZ_FEED_LEAVE = 3, 4      # release 292: what drives them, their passion and spot the fake at least; four never straight from posts
 QUIZ_FEED_MOST = 8      # release 292: up to eight of twelve straight from their posts (was six), for the faves and bests
 QUIZ_CAPTION_MIN, QUIZ_CAPTION_MAX = 30, 90      # release 292: a caption question's caption, in characters (was 15 to 70)
+QUIZ_CAPTION_HOW = 'Pick one of choices (pick: its index); PsycheAI words the question. wrong: three captions they never wrote, each about another place, thing, food or feeling, so it reads as theirs (their slang, emoji, case and punctuation) and is about as long; fact.'
+QUIZ_PLACE_HOW = ('Pick a post (pick: its index). Ask about what they did or felt there, in the post\'s own terms, never which place a post is about, '
+                  'and never by a landmark, street, bridge, venue or dish that belongs to one of the options, nor by what the place is; never their home. '
+                  'o: the place the quote names and three others; a; fact.')
 QUIZ_TWIST_HOW = ('wrong: three captions they never wrote, each made from one of twists by changing what it is about (another place, '
                   'thing, food or feeling, at least half its words new), so it reads as theirs (their slang, emoji, case and punctuation) '
                   'and is about as long as the real one; never a post of theirs as it stands.')
@@ -10677,30 +10681,31 @@ def quiz_plan(name, fresh=False):
     slots = []
     if quiz_top_ok(mm):
         wt_ = quiz_wrong_topics(mm)      # release 276 (README "A fake and a runner-up, handed over")
-        slots.append(dict({'slot': 'top', 'topics': mm, 'how': 'term: the topic they post about most (one of the first three, never a plain word like night or bridge); the answer names it. The other three: never the two topics ranked just below it; a topic ranked lower, or something vivid and clearly not them. Each option a phrase of 3 to 7 words.'
+        slots.append(dict({'slot': 'top', 'topics': mm, 'how': 'term: the topic they post about most (one of the first three, never a plain word like night or bridge); the answer names it. The other three: never the two topics ranked just below it; a topic ranked lower, or something vivid and clearly not them. Each option a phrase of 3 to 7 words. Write o, a, term and fact.'
                            + (' Each wrong option names one of wrongTopics, which suit whichever of the first three is the answer, and no word of a topic ranked above it.' if len(wt_) >= 3 else '')},
                           **({'wrongTopics': wt_} if len(wt_) >= 3 else {})))
     if quiz_saves_ok():
-        slots.append({'slot': 'saves', 'tags': [{'tag': t, 'saves': n} for t, n in quiz_saved_tags()[:10]], 'how': 'Pick four real interests from tags, of different kinds, the answer counted most and each other two-thirds as often or less; write each as a phrase of 3 to 7 words naming its tag; terms lists the four tags in option order.'})
+        slots.append({'slot': 'saves', 'tags': [{'tag': t, 'saves': n} for t, n in quiz_saved_tags()[:10]], 'how': 'Pick four real interests from tags, of different kinds, the answer counted most and each other two-thirds as often or less; write each as a phrase of 3 to 7 words naming its tag; terms lists the four tags in option order; a; fact.'})
     # Release 273 (README "A quiz that waits less"): one post each for the year, caption and place questions, picked here
     # (`quiz_one`), so Muse words them and never chooses, and the findings half knows which posts are taken.
     last_ = [str(x.get('o')[x.get('a', 0)]) for x in ((read_first([QUIZ_KEPT, QUIZ_KEPT_SPARE]) or {}).get('questions') or [])
              if isinstance(x, dict) and isinstance(x.get('o'), list) and x.get('o') and isinstance(x.get('a', 0), int) and 0 <= x.get('a', 0) < len(x['o'])]
     pick_ = lambda xs, n: quiz_one(_kept_first(xs, n), last_) if QUIZ_ONE_PICK else _kept_first(xs, n)      # none left: no slot
     if firsts and pick_(firsts, 10):
-        slots.append({'slot': 'year', 'choices': pick_(firsts, 10), 'how': 'Ask when %s did it, as the post says ("In what year did %s visit …?"): the answer is the year of the post, never a year something began, and never what they said.' % (name or 'they', name or 'they')})
+        slots.append({'slot': 'year', 'choices': pick_(firsts, 10), 'how': 'Ask when %s did it, as the post says ("In what year did %s visit …?"): the answer is the year of the post, never a year something began, and never what they said. Pick a turning point the quote states outright; write pick, q (asking only what the quote says) and fact. PsycheAI makes the four years.' % (name or 'they', name or 'they')})
     if caps and pick_(caps, 8):
         ch_ = pick_(caps, 8)
         tw_ = quiz_twists(ch_[0], caps, liked_)
-        slots.append(dict({'slot': 'caption', 'choices': ch_}, **({'twists': tw_, 'how': QUIZ_TWIST_HOW} if len(tw_) == 3 else {})))
+        # Release 363 (README "The guide, leaner"): every slot carries its whole rule in how, the guide only the method.
+        slots.append(dict({'slot': 'caption', 'choices': ch_, 'how': QUIZ_CAPTION_HOW + (' ' + QUIZ_TWIST_HOW if len(tw_) == 3 else '')}, **({'twists': tw_} if len(tw_) == 3 else {})))
     # Four post slots at most, so with the built numbers question the quiz stays at five straight from their posts: the
     # place stands in only for one that has no material.
     if places and len(slots) < room and pick_(places, 10):
         used_ = {c_['quote'] for sl_ in slots for c_ in (sl_.get('choices') or [])}      # release 292: never the year's or caption's post
         pl_ = pick_([c for c in places if c['quote'] not in used_] or places, 10)
         decoys_ = quiz_decoys(name, [t for ts in _quiz_posts().values() for t in ts], (kept_me() or {}).get('report'), near=pl_[0]['quote'])
-        slots.append(dict({'slot': 'place', 'choices': pl_},
-                          **({'decoys': decoys_, 'how': 'Ask about what they did there, in the post\'s own terms, never which place a post is about. The three wrong options: three of decoys, places near it that none of their posts names, written as the answer is.'} if len(decoys_) >= 3 else {})))
+        slots.append(dict({'slot': 'place', 'choices': pl_, 'how': QUIZ_PLACE_HOW + (' The three wrong options: three of decoys, places near it that none of their posts names, written as the answer is.' if len(decoys_) >= 3 else ' The three wrong options: places near it that none of their posts names, written as the answer is.')},
+                          **({'decoys': decoys_} if len(decoys_) >= 3 else {})))
     # Release 292 (README "Faves, bests and their own words"): what they call their favourite and the best they've had,
     # a line of theirs to finish, and a count from something they did, asked before the others when there's material.
     fv_, bs_ = [c for c in quiz_faves(posts) if c['quote'] not in liked_], [c for c in quiz_bests(posts) if c['quote'] not in liked_]
@@ -11203,6 +11208,12 @@ def quiz_grounded(items, total, facts, words):
         # Release 248 (README "A fake that can't be true"): the fake in spot-the-fake is far from anything they do. A bigger or
         # other version of something they post (a full marathon beside a half) may be true without a post, so a fake sharing a
         # key word with their posts or with the three true options is refused.
+        # Release 362 (README "Known answers and one thing twice"): never-done options are bare actions ("Took a horse-riding
+        # lesson in French"), so one that is had rather than done ("Has a weekly Pilates class") can't stand out.
+        if x['kind'] == 'fake':
+            has_ = [str(y) for y in x['o'] if re.match(r"(?:has|have|had)\s", str(y), re.I)]
+            if has_:
+                probs.append('%s: start each option with its action, never "Has" ("%s"): "Took a horse-riding lesson in French", not "Has taken…". All four are things they did, in the same shape.' % (label, has_[0]))
         if x['kind'] == 'fake' and isinstance(x['a'], int) and 0 <= x['a'] < len(x['o']):
             key_ = _quiz_fake_key      # release 292: everyday verbs (plays, goes, takes) are no sign it is true of them
             fk = key_(x['o'][x['a']])

@@ -3821,7 +3821,8 @@ print(json.dumps([[c_['quote'] for c_ in m.quiz_faves()], [c_['quote'] for c_ in
           badCount.some(p => /doesn't count 45/.test(p)) &&
           plus[0].includes('30') && !plus[0].some(v => +v > 30 && +v < 50) && opts.every(([o, a]) => o.length === 4 && new Set(o).size === 4) &&
           Array.isArray(spellFacts) && /^birthday: bdae \(4 posts\)/.test(spellFacts[0]) && built.includes('spelling') && builtWords.includes('bdae') && feedMost === 8 && foundLeast === 3 &&
-          ['- **fave** (asked first)', '- **best:** q names what they called the best and the post\'s year', '- **wisdom:**', 'the kind of post they like most', 'only public figures at a public event', '- **count** (when it counts what they did)', 'how they spell a word their own way', 'up to eight straight from their posts'].every(w => specF292.includes(w)) && specF292.length < 11300 &&
+          ['fave, best and wisdom first', 'only public figures at a public event'].every(w => specF292.includes(w)) && specF292.length < 11300 &&
+          ['QUIZ_FAVE_HOW', 'QUIZ_BEST_HOW', 'QUIZ_WISDOM_HOW', 'QUIZ_COUNT_HOW'].every(w => require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8').includes("'how': " + w)) &&
           ['fave', 'best', 'wisdom', 'count', 'spelling', 'likes'].every(k => require('../lib/quizguide.js').schema.properties.questions.items.properties.kind.enum.includes(k)) &&
           /'wisdom':\['💬 Finish the line',''\]/.test(require('../lib/quizpage.js').JS) && /'spelling':\['✍️ How they spell it',''\]/.test(require('../lib/quizpage.js').JS) && /'likes':\['👍 What they like',''\]/.test(require('../lib/quizpage.js').JS),
         JSON.stringify(got).slice(0, 1500));
@@ -6713,15 +6714,15 @@ print(json.dumps({'planRevs': plan.get('revelations'), 'likedQ': likedQ, 'likedF
     qerr || JSON.stringify(Q && { straight: Q.straight, n: Q.n, kinds: Q.opened && Q.opened.questions.map(x => x.k) }).slice(0, 900));
   check('no giveaways, and answers anywhere (release 232): a word of the question that only the right option shares is refused, naming it; the script shuffles every question\'s options, keeping the answer, years in order and "All of the above" last, so no letter holds more than four of the eleven answers',
     Q && (Q.probs.giveaway || []).some(p => /questions 9 of 12 .*"melbourne" is in the question and only in the right answer .*gives it away/.test(p)) &&
-      Q.spread.kept && Q.spread.yearsAndAll && Q.spread.worst <= 4 && Q.spread.moved && /## No giveaways/.test(require('../lib/quizguide.js').spec) && /shuffles the options, so write the answer anywhere/.test(require('../lib/quizguide.js').spec),
+      Q.spread.kept && Q.spread.yearsAndAll && Q.spread.worst <= 4 && Q.spread.moved && /## Nothing marks the answer/.test(require('../lib/quizguide.js').spec) && /shuffles the options, so write the answer anywhere/.test(require('../lib/quizguide.js').spec),
     qerr || JSON.stringify(Q && { giveaway: Q.probs.giveaway, spread: Q.spread }).slice(0, 900));
   check('revelations, not trivia (release 232): every question but the finale needs a reveals line, never published and never alike, and the fact may run to 150 characters; the guide puts the surprising things first, the so-what test and surprising-never-embarrassing; no "What you now know" on the results (release 233); a place question never names a landmark of the answer, however short its name',
     Q && (Q.probs.noReveals || []).some(p => /questions 5 of 12: reveals is one line .*never shown to friends/.test(p)) && (Q.probs.sameReveals || []).some(p => /questions 5 and 7 of 12 reveal the same thing/.test(p)) &&
       Q.saved === true && Q.opened.questions.every(x => !('r' in x) && !('reveals' in x)) && !JSON.stringify(Q.opened).includes('R: ') &&
-      ['## Revelations first', '## The slots', '## Surprising, never embarrassing', 'up to 150 characters'].every(w => require('../lib/quizguide.js').spec.includes(w)) &&
+      ['## The findings', '## The method', 'Surprising, never embarrassing', 'never "Spot on"'].every(w => require('../lib/quizguide.js').spec.includes(w)) &&
       'reveals' in require('../lib/quizguide.js').schema.properties.questions.items.properties &&
       !/q-know|What you now know/.test(fsq.readFileSync(pathq.join(process.cwd(), 'lib', 'quizpage.js'), 'utf8') + require('../lib/quizguide.js').spec) &&
-      (Q.probs.landmark || []).some(p => /questions 10 of 12 .*"(hoi|an)" is in the question and only in the right answer/.test(p)) && /never by a landmark, street, bridge, venue or dish that belongs to one of the options/.test(require('../lib/quizguide.js').spec) &&
+      (Q.probs.landmark || []).some(p => /questions 10 of 12 .*"(hoi|an)" is in the question and only in the right answer/.test(p)) && /never by a landmark, street, bridge, venue or dish that belongs to one of the options/.test(require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8')) &&
       /\[Open your quiz\]\([^)]+\): have a look before you send it\./.test(Q.pub.invite.say),
     qerr || JSON.stringify(Q && { noReveals: Q.probs.noReveals, sameReveals: Q.probs.sameReveals, say: Q.pub && Q.pub.invite.say }).slice(0, 900));
   check('one method, from the report (release 233): the guide runs in order (read it all, revelations from the report\'s motivations, values, passions, patterns, contradictions and turning points, the so-what test, a kind for each, the question about the finding, read as a stranger); every question but the finale says what it is about, its reveals is a finding and never what they posted, and the quiz covers at least one motivation (release 234; two before), a value, two passions and a pattern or contradiction, at most four of one; about never reaches the published quiz',
@@ -6729,7 +6730,7 @@ print(json.dumps({'planRevs': plan.get('revelations'), 'likedQ': likedQ, 'likedF
       Array.isArray(Q.planRevs) && JSON.stringify(Q.planRevs) === '[{"id":"r1","about":"pattern","finding":"The planner: Plans ahead","part":"patterns"},{"id":"r2","about":"passion","finding":"Running","part":"interests"}]' &&
       (Q.probs.coverage || []).some(p => /needs at least 3 questions about a finding \(this has 11\), across at least 2 of motivation, value, passion, pattern, contradiction and turning point \(this has 1\)/.test(p)) && (Q.probs.coverage || []).some(p => /no more than four .* passion \(11\)/.test(p)) &&
       Q.opened.questions.every(x => !('about' in x)) &&
-      ['## The method, in order', 'taken from their report', 'A post is evidence for a finding, never the finding itself', 'Their beliefs are never asked: values are'].every(w => require('../lib/quizguide.js').spec.includes(w)) &&
+      ['## The method', 'taken from their report', 'A post is evidence for a finding, never the finding itself', 'Their beliefs are never asked: values are'].every(w => require('../lib/quizguide.js').spec.includes(w)) &&
       'about' in require('../lib/quizguide.js').schema.properties.questions.items.properties,
     qerr || JSON.stringify(Q && { planRevs: Q.planRevs, feedReveal: Q.probs.feedReveal, noAbout: Q.probs.noAbout, coverage: Q.probs.coverage, saved: Q.saved }).slice(0, 900));
   check('first principles (release 234): every answer stands on a source in the file, checked: a dated post of theirs (the year question\'s answer is that post\'s year, the caption is that post\'s own), a part of the report, a count, or their saves; a rather and a never stand on the report; wrong options never come from their own posts and no two options are alike; ten to twelve questions, the rather and the wildcard only when certain; up to half straight from their posts (about "feed", no reveals needed), the rest from findings; the guide has no hypotheticals, and no example that plants a false fact',
@@ -6737,20 +6738,20 @@ print(json.dumps({'planRevs': plan.get('revelations'), 'likedQ': likedQ, 'likedF
       (Q.probs.wrongYear || []).some(p => /its source is a post from 2018, but the answer is 2020/.test(p)) && (Q.probs.fromPosts || []).some(p => /option 2 \("Portuguese lessons every single day"\): it comes from their own posts/.test(p)) &&
       (Q.probs.alike || []).some(p => /options 1 and 2 .* are too alike/.test(p)) && (Q.probs.hypo || []).some(p => /a drive question stands on a finding the report states/.test(p)) &&
       (Q.probs.notCaption || []).some(p => /isn't the caption of their post on 2023-03-01/.test(p)) && Q.probs.ten == null && (Q.probs.tooFeed || []).some(p => /11 of 12 questions are straight from their posts \(about "feed"\); up to 8 may be/.test(p)) && Q.saved === true &&
-      require('../lib/quizguide.js').spec.includes('## Half from their posts') && require('../lib/quizguide.js').schema.properties.questions.items.properties.about.enum.includes('feed') &&
+      !require('../lib/quizguide.js').spec.includes('## Half from their posts') && require('../lib/quizguide.js').schema.properties.questions.items.properties.about.enum.includes('feed') &&
       Q.opened.questions.every(x => !('source' in x) && !('src' in x)) &&
-      ['## First principles', 'It is certainly true.', 'Exactly one option is right.', 'Invent them.', 'never "When the market crashes, what does Jared do?"', 'Fewer, better questions beat twelve weak ones'].every(w => require('../lib/quizguide.js').spec.includes(w)) &&
+      ['## First principles', 'It is certainly true.', 'Exactly one option is right.', 'Invent them.', 'No hypotheticals', 'Fewer, better questions beat twelve weak ones'].every(w => require('../lib/quizguide.js').spec.includes(w)) &&
       !/adopted|rescue dog|word for word/.test(require('../lib/quizguide.js').spec) && 'source' in require('../lib/quizguide.js').schema.properties.questions.items.properties,
     qerr || JSON.stringify(Q && { p: ['noSource', 'badPost', 'wrongYear', 'fromPosts', 'alike', 'hypo', 'notCaption', 'ten'].map(k => [k, Q.probs[k]]) }).slice(0, 1500));
   check('a structure that holds (release 234): what drives them asks a finding straight out, its answer named in the report part its source gives and about a motivation or value, up to two; five findings across three parts replace the fixed motivation and value counts; six kinds always, the rest Muse\'s choice; the page labels it',
     Q && Q.probs.driveOk == null && (Q.probs.driveWrong || []).some(p => /"Being admired by a big crowd" isn't in the report's patterns/.test(p)) && (Q.probs.driveWrong || []).some(p => /a what-drives-them question is about a motivation or a value/.test(p)) &&
       (Q.probs.twoFindings || []).some(p => /needs at least 3 questions about a finding \(this has \d\), across at least 2 .*\(this has 1\)/.test(p)) &&
-      require('../lib/quizguide.js').spec.includes('It builds plan.built: their most liked post against three of theirs, the emoji they use most, or else the hours they\'re most active when there\'s no saves slot') && require('../lib/quizguide.js').spec.includes('up to eight straight from their posts, three or more about findings') &&
+      require('../lib/quizguide.js').spec.includes('It adds plan.built and the finale') && !require('../lib/quizguide.js').spec.includes('up to eight straight from their posts') &&
       require('../lib/quizguide.js').schema.properties.questions.items.properties.kind.enum.includes('drive') && /'drive':\['🧭 What drives them',''\]/.test(require('../lib/quizpage.js').JS),
     qerr || JSON.stringify(Q && { driveOk: Q.probs.driveOk, driveWrong: Q.probs.driveWrong, twoFindings: Q.probs.twoFindings }).slice(0, 1500));
   check('most closely, never most likely (release 235; scenes retired in 241): a what-drives-them question is asked in plain words, never scenes; a question with "most likely" is refused; stands never reaches the published quiz; would they rather stays at two',
     Q && (Q.probs.scenes || []).some(p => /what drives them is asked in plain words, never scenes/.test(p)) && (Q.probs.likely || []).some(p => /"most likely" lets more than one answer stand/.test(p)) &&
-      Q.opened.questions.every(x => !('stands' in x)) && require('../lib/quizguide.js').spec.includes('"Which most closely describes what drives Jared?"') && require('../lib/quizguide.js').spec.includes('no "most likely"') &&
+      Q.opened.questions.every(x => !('stands' in x)) && require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8').includes('Which most closely describes what drives') && require('../lib/quizguide.js').spec.includes('no "most likely"') &&
       !('stands' in require('../lib/quizguide.js').schema.properties.questions.items.properties),
     qerr || JSON.stringify(Q && ['scenes', 'scenesSame', 'scenesWrong', 'likely'].map(k => [k, Q.probs[k]])).slice(0, 1500));
   check('what the post says (release 236): a question on a post carries the words that say it, which must be in that post; a year or place question may ask only what those words say, so a comment about someone else\'s adopted pet is never "Jared adopted a dog"; the guide refuses a description that fits only the answer (Hoi An, "its historic trading port"); quote never reaches the published quiz',
@@ -6778,7 +6779,7 @@ print(json.dumps({'planRevs': plan.get('revelations'), 'likedQ': likedQ, 'likedF
       !(Q.altTopBad || []).some(p => /Kayak/.test(p)) && (Q.altTopLow || []).some(p => /"kayak" \(3\) isn't one of their three most counted topics/.test(p)) &&
       !Q.plan.slots.some(x => x.slot === 'top') &&
       (c => c && c.q === "Which of these is a caption from Jared's posts?" && c.o.every(y => /^\u201c.*\u201d$/.test(y)) && c.o[c.a] === '\u201cMile 20 and still smiling somehow\u201d')(Q.slotOpened && Q.slotOpened.questions.find(x => x.k === 'caption')) &&
-      require('../lib/quizguide.js').spec.includes('The other three: never the two topics just below it; a lower one'),
+      require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8').includes('The other three: never the two topics ranked just below it'),
     qerr || JSON.stringify(Q && { altTags: Q.altTags, alt2Tags: Q.alt2Tags, alt2Slots: Q.alt2Plan && Q.alt2Plan.slots.map(x => x.slot), counted: Q.counted, altTop: Q.altTop, bad: Q.altTopBad, low: Q.altTopLow, cap: Q.slotOpened && Q.slotOpened.questions.find(x => x.k === 'caption'), slotSaved: Q.slotSaved }).slice(0, 2000));
   check('never a dates question (release 264): an option of spot the fake with a year or a month is refused, naming it (a never question is refused outright since release 292), and the guide says a fake changes what, where or how, never when',
     Q && (Q.probs.fakeYear || []).some(p => /"2023" makes it a question about dates/.test(p)) && (Q.probs.neverMonth || []).some(p => /would-they-never is no longer asked/.test(p)) &&
@@ -6812,7 +6813,7 @@ print(json.dumps({'planRevs': plan.get('revelations'), 'likedQ': likedQ, 'likedF
   check('nothing twice, options included (release 237): a topic word of three letters or more, in any question or option, is in one question only, two when it is core to them (their report\'s interests or a revelation), with a few words that are never a topic left out; time windows that overlap are refused',
     Q && (Q.probs.overlap || []).some(p => /"4pm to 7pm" and "6pm to 9pm" overlap, so both could be right/.test(p)) &&
       (Q.probs.repeatOpt || []).some(p => /"shelter" comes up in questions 4, 6 of 12\. Nothing repeats across the quiz, options included/.test(p)) && Q.saved === true &&
-      require('../lib/quizguide.js').spec.includes('Nothing repeats across the quiz, options included') && require('../lib/quizguide.js').spec.includes('(never overlapping; never a busiest year or day)'),
+      require('../lib/quizguide.js').spec.includes('Nothing repeats across the quiz, options included') && !require('../lib/quizguide.js').spec.includes('busiest'),
     qerr || JSON.stringify(Q && ['overlap', 'repeatOpt'].map(k => [k, Q.probs[k]])).slice(0, 1500));
   check('the top of something (release 237): mostMentioned counts what their own posts and stories name, by number of posts, never comments or messages, a word inside the same pair folded into the pair; a favourite names its top term, posted three times or more, its answer names it and its source is the count, and a quiz with a term that big asks at least one such question; the guide is rewritten once over, a third shorter, each rule said once',
     Q && JSON.stringify(Q.mentions.slice(0, 1)) === '[["long black",3]]' && !Q.mentions.some(([t]) => /late message|nice|moment/.test(t)) && Q.facts.mostMentioned && Q.facts.mostMentioned[0] === 'long black (3 posts)' &&
@@ -6820,13 +6821,13 @@ print(json.dumps({'planRevs': plan.get('revelations'), 'likedQ': likedQ, 'likedF
       (Q.probs.lowTop || []).some(p => /"supper club" is in \d+ of their posts, not enough to be the top of anything/.test(p)) &&
       (Q.probs.topNotAnswer || []).some(p => /the answer \("An iced oat latte"\) doesn't name its top \("long black"\)/.test(p)) &&
       (Q.probs.topSource || []).some(p => /a top-of-something question stands on the count: source "numbers mostMentioned"/.test(p)) && Q.saved === true &&
-      require('../lib/quizguide.js').spec.includes('## The top of something') && require('../lib/quizguide.js').spec.length < 15000,
+      require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8').includes('term: the topic they post about most') && require('../lib/quizguide.js').spec.length < 15000,
     qerr || JSON.stringify(Q && { mentions: Q.mentions, p: ['noTop', 'lowTop', 'topNotAnswer', 'topSource'].map(k => [k, Q.probs[k]]) }).slice(0, 1500));
   check('how they\'ve changed (release 238): no busiest year, day or weekend share; howTheyChanged counts, from their dated posts and stories, what they post about in most of their years, what they left behind (three posts or more before their last two years, none since) and what is new lately; a how-they\'ve-changed question names its shift and term, its answer names the term, its source is the count, one at most',
     Q && Q.shifts && JSON.stringify((Q.shifts.always || []).map(x => x[0])).includes('swim') && (Q.shifts.leftBehind || [])[0] && Q.shifts.leftBehind[0][0] === 'surfing' && (Q.shifts.lately || [])[0] && Q.shifts.lately[0][0] === 'pottery' &&
       Q.shiftProbs.ok.length === 0 && /"pottery" isn't in howTheyChanged\.leftBehind/.test(Q.shiftProbs.wrong[0] || '') && /the answer \("Rock climbing indoors"\) doesn't name "surfing"/.test(Q.shiftProbs.notAnswer[0] || '') &&
       /source "numbers howTheyChanged"/.test(Q.shiftProbs.src[0] || '') && Q.shiftProbs.two.some(p => /asks one at most/.test(p)) &&
-      require('../lib/quizguide.js').spec.includes('never a busiest year or day'),
+      !require('../lib/quizguide.js').spec.includes('busiest'),
     qerr || JSON.stringify(Q && { shifts: Q.shifts, shiftProbs: Q.shiftProbs }).slice(0, 1500));
   check('the quiz says straight away that it takes a few minutes (release 240): quiz\'s say tells them, and SKILL.md has Muse reply with it first, then write the quiz in that same turn',
     Q && /^Making your pop quiz from your Psyche: it takes a few minutes\. I'll share its link here when it's ready\.$/.test(Q.task.say) &&
@@ -6844,7 +6845,7 @@ print(json.dumps({'planRevs': plan.get('revelations'), 'likedQ': likedQ, 'likedF
       !(Q.probs.finaleOne || []).some(p => /questions 12 of 12: o is/.test(p)) &&
       (Q.revProof.problems || []).some(p => /none of its proof shows it: no word of the finding is in its quotes/.test(p)) &&
       (Q.revOnePost.problems || []).some(p => /their post on 2021-04-12 proves 3 findings; one post proves two at most/.test(p)) &&
-      !require('../lib/quizguide.js').spec.includes('kind "never"') && require('../lib/quizguide.js').spec.includes('each 70 characters at most (the question 160); a caption 90; the finale takes any options'),
+      !require('../lib/quizguide.js').spec.includes('kind "never"') && require('../lib/quizguide.js').schema.properties.questions.items.properties.o.items.maxLength === 70,
     qerr || JSON.stringify(Q && { mentions: Q.mentions, p: ['longOpt', 'finaleOne'].map(k => [k, Q.probs[k]]), revProof: Q.revProof, revOnePost: Q.revOnePost }).slice(0, 1800));
   check('the card\'s "Most in sync with" wraps a name wider than its third of the panel onto two lines, on the server and in the skill (release 242: "The Tin Man" and "Sherlock Holmes" ran into each other)',
     /names = syncs\.map\(n => wrapMeasured\(n, 21, 600, inner \/ 3 - 12\)\.slice\(0, 2\)\)/.test(fsq.readFileSync(pathq.join(process.cwd(), 'lib', 'cardimage.js'), 'utf8')) &&
@@ -6854,7 +6855,7 @@ print(json.dumps({'planRevs': plan.get('revelations'), 'likedQ': likedQ, 'likedF
     Q && (Q.probs.exampleCopy || []).some(p => /option 3 \("A silent disco on the roof"\): it borrows from an example in the guide/.test(p)) &&
       (Q.probs.driveOwn || []).some(p => /option 2 \("A careful planner, always"\): it is theirs too/.test(p)) &&
       Array.isArray(Q.qlog) && Q.qlog.some(r => r.step === 'quiz' && r.problems === 0) && Q.qlog.some(r => r.step === 'quiz' && r.problems > 0 && Array.isArray(r.what)) && Q.qlog.length <= 40 &&
-      ['3. **It is hard for a stranger.**', 'each a 3 to 7 word phrase naming its tag', 'never in their report as theirs', '## A fact for every answer'].every(w => require('../lib/quizguide.js').spec.includes(w)) &&
+      ['3. **It is hard for a stranger.**', 'never in their report as theirs', '## Facts'].every(w => require('../lib/quizguide.js').spec.includes(w)) && require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8').includes('write each as a phrase of 3 to 7 words naming its tag') &&
       !/silent disco|chess match|karaoke|night market|busiestYear/.test(require('../lib/quizguide.js').spec),
     qerr || JSON.stringify(Q && { exampleCopy: Q.probs.exampleCopy, driveOwn: Q.probs.driveOwn, qlog: (Q.qlog || []).slice(-3) }).slice(0, 1500));
   check('a quiz plan, built from the data (release 243): the task file carries a plan (the questions PsycheAI builds itself, and each slot\'s material: top terms, dated firsts, short captions, posts naming a place); Muse writes 7 to 9 questions as slots and findings, with its revelations in the same file, and one save makes the quiz, PsycheAI filling the year\'s four years, the caption\'s question, each slot\'s kind, source and quote, and adding what drives them (strongest against three from the middle since release 292), the numbers question and the finale',
@@ -6864,7 +6865,7 @@ print(json.dumps({'planRevs': plan.get('revelations'), 'likedQ': likedQ, 'likedF
       (y => y && JSON.stringify(y.o) === '["2016","2017","2018","2019"]' && y.o[y.a] === '2018')(Q.slotOpened.questions.find(x => x.k === 'year')) &&
       (d => d && d.o[d.a] === 'Freedom to make their own choices' && ['Succeeding and being recognised for it', 'Enjoying life and its pleasures', 'Fairness and caring for the wider world'].every(o => d.o.includes(o)) && !d.o.includes('Self-direction') && /^Jared's strongest motivation of ten: freedom to make their own choices \(self-direction\)\.$/.test(d.f) && d.q === 'Which most closely describes what drives Jared?')(Q.slotOpened.questions.find(x => x.k === 'drive')) &&
       (c => c && c.o[c.a] === '\u201cMile 20 and still smiling somehow\u201d' && c.q === "Which of these is a caption from Jared's posts?")(Q.slotOpened.questions.find(x => x.k === 'caption')) &&
-      require('../lib/quizguide.js').spec.length < 11300 && require('../lib/quizguide.js').spec.includes('Never read bin/psyche.py') && require('../lib/quizguide.js').spec.includes('## The slots'),
+      require('../lib/quizguide.js').spec.length < 11300 && require('../lib/quizguide.js').spec.includes('Never read bin/psyche.py') && require('../lib/quizguide.js').spec.includes('## The method'),
     qerr || JSON.stringify(Q && { plan: Q.plan && { built: Q.plan.built, slots: Q.plan.slots.map(x => [x.slot, (x.topics || x.choices || []).slice(0, 6)]) }, slotSaved: Q.slotSaved, slotKinds: Q.slotKinds }).slice(0, 1800));
   check('the quiz page\'s "Your turn" box says where to get Muse, under its Copy button: psycheai.io/skill#get-muse',
     /<button type="button" id="q-copy" class="q-cta">📋 Copy<\/button>\s*<p class="q-nomuse">No Muse yet\? <a href="https:\/\/psycheai\.io\/skill#get-muse" target="_blank" rel="noopener">How to get Muse<\/a><\/p>/.test(require('../lib/quizpage.js').page()));
@@ -6911,7 +6912,7 @@ print(json.dumps(m.e2e_open(json.loads(sys.argv[3]), m.e2e_key('quiz-answer', sy
     JSON.stringify({ openedJs, back, tampered }).slice(0, 300));
   check('the quiz guide in the signed guide.json is this repo\'s lib/quizguide.js, and pin-guide keeps it there; its rules match what quiz-save checks',
     JSON.stringify(require('../skill/guide.json').quiz) === JSON.stringify(require('../lib/quizguide.js')) && /quiz: require\(path\.join\(here, '\.\.', 'lib', 'quizguide\.js'\)\)/.test(fsq.readFileSync(pathq.join(process.cwd(), 'tools', 'pin-guide.mjs'), 'utf8')) &&
-      /nothing in them is quoted, paraphrased or described/.test(require('../lib/quizguide.js').spec) && /Religion and faith are fine, their own beliefs too, only in their own words/.test(require('../lib/quizguide.js').spec) && /No would-they-rather:\*\* which of two scenes they would pick is a guess, never certain/.test(require('../lib/quizguide.js').spec) && /never let one topic \(running, coffee, a city\) turn up across several questions/.test(require('../lib/quizguide.js').spec));
+      /nothing in them is quoted, paraphrased or described/.test(require('../lib/quizguide.js').spec) && /Religion and faith are fine, their own beliefs too, only in their own words/.test(require('../lib/quizguide.js').spec) && /No would-they-rather:\*\* which of two scenes they would pick is a guess, never certain/.test(require('../lib/quizguide.js').spec) && /Nothing repeats across the quiz, options included, the built questions counted: a topic, place, activity or thing is in one question only/.test(require('../lib/quizguide.js').spec));
   const md = require('../lib/skill.js').skillMd();
   check('SKILL.md says how to make a quiz in one line near the top, inside the install read, with its limit in the same line (nothing from their messages), that the link is a line they copy and PsycheAI sends nothing, and that a friend\'s quiz link is made into their own quiz only on their tap; nothing about the quiz sits past the install read, where a mid-run look into SKILL.md has stopped Muse before (release 219)',
     /\n- \*\*The quiz\*\* \("Pop quiz my friends about me"\)[^\n]*nothing from their messages is quoted or described\.[^\n]*PsycheAI sends nothing itself: they copy the line\./.test(md) &&
@@ -7136,7 +7137,7 @@ print(json.dumps(out))`, dirL], { timeout: 30000 }).toString());
         JSON.stringify(L.labels) === '[true,true]' && JSON.stringify(L.choices) === '["include","posts"]' && JSON.stringify(L.afterPsyche) === '[null,false]' &&
         /or first-run has `partyRead`, the welcome goes without the messages question and its buttons/.test(mdL) && /their quiz is made only if they tap it\. A Psyche Party's `partyRead` or `partyAdd`: PARTY HELPER\./.test(mdL) && /first-run's say is the welcome, in place of the introduction, with no messages question, and step 2 follows as soon as first-run answers\./.test(mdL) && /With sync-preview's `partyAdd` \(a line from the party page, from someone whose Psyche is made\), nothing is read: reply with its nextStep and its buttons, and their questions are added only when they tap its first button\./.test(mdL) &&
         /\nPARTY HELPER \(release 293\): [^\n]*never their messages[^\n]*\. On their account tap, its result has `partyRead`: send its say in place of step 1's line[^\n]*in the same message as the welcome when both come in one turn, then start TWO helpers at once with these briefs[^\n]*"Write the first half of <their first name>'s Psyche Party questions, while another helper writes the second half at the same time\.[^\n]*<that collect command> --no-messages --me "<their full name>"[^\n]*python3 bin\/psyche\.py party-quiz[^\n]*quiz-part-check slots and fix what it lists until it passes\. Return only its result\." The second: "Write the second half[^\n]*python3 bin\/psyche\.py wait-for party-quiz, again each time it says ready false[^\n]*one question for each slot in its plan, each straight from their posts as its slot's how says[^\n]*quiz-part-check findings[^\n]*" Reply to the first result that has a say, with that say and its nextStep as one message, with its buttons; any other result needs no reply\./.test(mdL) && !/quiz-revelations first/.test(mdL) &&
-        /None in a party read: each kind straight from their posts, as the findings slot's how says\./.test(qg) && /none in a party read: by kind, as its how says/.test(qg) &&
+        /With no report \(a party read\) there are none: write each kind straight from their posts/.test(qg) && /Findings: its count, in work\/quiz-findings\.json/.test(qg) &&
         partypage.JS.includes("'Get your free Psyche Card in Meta Muse: copy this line, then paste it there.'") && partypage.JS.includes('if(!P_.character||P_.first){'),
       lerr || JSON.stringify(L).slice(0, 1500));
   }
@@ -8618,6 +8619,26 @@ print(json.dumps({'w': out, 'names': [m.quiz_place_name(t) for t in ('Algar de B
       ws.every(w => w.o.length === 4 && !w.o.some(o => /ELISABURG| - |Algarve/.test(o)) && Math.max(...w.o.map(o => o.length)) <= 1.3 * Math.max(...w.o.filter((_, k) => k !== w.a).map(o => o.length)) + 8) &&
       got.caps.some(p => /all capitals/.test(p)),
     JSON.stringify(got).slice(0, 900));
+}
+{
+  // Release 362 (from the host's fifth run): Lindt as the answer for Swiss chocolate, a cold plunge beside ice baths, and
+  // "Has a weekly Pilates class" among things done. The guide says the first two; quiz-save refuses "Has" in a never-done.
+  const qg = require('../lib/quizguide.js').spec, py = require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8');
+  check('the quiz guide (release 362): never the best-known of its kind as the answer (Lindt for Swiss chocolate), no two options one thing (a cold plunge, ice baths), two repeated lines trimmed and the guide under its limit; quiz-save asks spot the fake for bare actions, never "Has…"',
+    qg.includes('Never the best-known of its kind as the answer (Lindt for Swiss chocolate): a stranger guesses it.') &&
+      qg.includes('or are one thing (a cold plunge, ice baths)') && !qg.includes('## The top of something') && !qg.includes('So never let one topic') && qg.length < 11300 &&
+      py.includes('start each option with its action, never "Has"') && py.includes('re.match(r"(?:has|have|had)\\s", str(y), re.I)'),
+    String(qg.length));
+}
+{
+  // Release 363 (asked by Jared: "question every step and requirement"): the guide keeps the method and the judgement;
+  // each slot's rule lives only in its how, so every slot carries one, the caption and place even without twists or decoys.
+  const qg = require('../lib/quizguide.js'), py = require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8');
+  check('the quiz guide, leaner (release 363): under 9,000 characters with the slot list, built list, "Half from their posts" and repeated rules gone; each slot carries its whole rule in how (the caption and place always, with pick and the fields to write), and the schema no longer asks Muse for revelations',
+    qg.spec.length < 9000 && qg.spec.includes('Fill each slot as its how says') && !qg.spec.includes('- **top:**') && !qg.spec.includes('- **saves:**') &&
+      !('revelations' in qg.schema.properties) && py.includes("'how': QUIZ_CAPTION_HOW + (") && py.includes("'how': QUIZ_PLACE_HOW + (") &&
+      py.includes('never their home') && py.includes('PsycheAI makes the four years') && py.includes('Write o, a, term and fact.'),
+    String(qg.spec.length));
 }
 // ---------- summary ----------
 

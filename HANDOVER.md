@@ -20,8 +20,10 @@ Party entries are under "Psyche Party", newest bullets near "From a test party" 
 
 ## Release steps (psycheai-app)
 
-1. `node tools/pin-guide.mjs` if `lib/quizguide.js` changed (the guide's limit is 11300 characters, about 7 spare).
-2. `node tools/sign-skill.mjs` (bumps the release; now 361).
+1. If `lib/quizguide.js` changed: `node tools/pin-guide.mjs` (needs the website repo; without it, set guide.json's `quiz` to
+   `require('./lib/quizguide.js')` with the same `JSON.stringify(g, null, 1)`). The guide is about 8,200 of 11,300 characters;
+   a slot's rule goes in its how in `quiz_plan`, not the guide.
+2. `node tools/sign-skill.mjs` (bumps the release; now 364).
 3. Tests: a cloud session's network blocks app.psycheai.io, so run against a local server:
    `(PORT=8871 timeout 700 node server.js >/dev/null 2>&1 &); sleep 3;`
    `PSYCHEAI_BASE=http://localhost:8871 PSYCHEAI_REPO=/nonexistent node tools/selftest.mjs`.
