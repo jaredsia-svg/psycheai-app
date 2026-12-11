@@ -8598,6 +8598,27 @@ check('The share card: numbers in a frosted panel, titles on a cream card, space
     py.includes("say.replace(' Keep playing meanwhile.', '') + ' Meanwhile, you can gift"));
 }
 
+{
+  // 11 Dec 2026 (the host's fifth run): "Where was Jared in June 2023?" had the longest tagged name as its answer every time
+  // ("Algar de Benagil Algarve Portugal - Benagil Cave" beside "ELISABURG"). Names are tidied, the wrong options are the
+  // nearest in length, and nothing in the style marks the answer; an all-capitals option is a tell for every written kind.
+  const got = JSON.parse(require('node:child_process').execFileSync('python3', ['-I', '-c', `import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location('p', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+out = []
+for nm in ('Jared', 'Mia', 'Kai', 'Ana', 'Leo', 'Sam'):
+    dig = '\\n'.join(['2021-03-02 a (place: Singapore)', '2021-04-02 b (place: Singapore)', '2022-06-02 c (place: Algar de Benagil Algarve Portugal - Benagil Cave)',
+                     '2023-06-10 d (place: ELISABURG)', '2023-08-01 e (place: Dragon Bridge Da Nang)', '2024-02-11 f (place: Warsaw Old Town)', '2024-09-11 g (place: Hallstatt Lake)'])
+    m._digest_section = lambda h, d=dig: d
+    out.append(m.quiz_where(nm))
+print(json.dumps({'w': out, 'names': [m.quiz_place_name(t) for t in ('Algar de Benagil Algarve Portugal - Benagil Cave', 'ELISABURG', 'Dragon Bridge Da Nang')],
+                  'caps': m.quiz_style({'kind': 'niche', 'o': ['IKEA HACKS', 'Pottery class', 'Home baking', 'Film photos'], 'a': 0}, 'x')}))`, require('node:path').join(process.cwd(), 'skill', 'bin', 'psyche.py')]).toString());
+  const ws = got.w.filter(Boolean), answers = new Set(ws.map(w => w.o[w.a]));
+  check('Psyche Party: "Where was Jared in <month>?" no longer picks the longest place as its answer: tagged names are tidied ("Benagil Cave", "Elisaburg"), the answer varies by person, no option is much longer than the rest or in capitals, and an all-capitals answer is a tell quiz-save names',
+    JSON.stringify(got.names) === JSON.stringify(['Benagil Cave', 'Elisaburg', 'Dragon Bridge Da Nang']) && ws.length === 6 && answers.size >= 2 &&
+      ws.every(w => w.o.length === 4 && !w.o.some(o => /ELISABURG| - |Algarve/.test(o)) && Math.max(...w.o.map(o => o.length)) <= 1.3 * Math.max(...w.o.filter((_, k) => k !== w.a).map(o => o.length)) + 8) &&
+      got.caps.some(p => /all capitals/.test(p)),
+    JSON.stringify(got).slice(0, 900));
+}
 // ---------- summary ----------
 
 console.log(`${passed} passed, ${failures.length} failed`);

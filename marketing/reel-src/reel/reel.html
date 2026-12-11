@@ -355,8 +355,13 @@ function render(tR) {
   // 10 Dec 2026 (asked by Jared): the background circles pump with the beat on the end card only.
   // 11 Dec 2026 (asked by Jared: "during the beat, the object should be at the largest point"): a pulse centred on each
   // kick (they fall on whole beats from 0), so the largest frame is the one on the kick, to the very end.
-  const BT = 60 / 128, ph_ = t0 % BT, dk_ = Math.min(ph_, BT - ph_), beat = t0 >= 29.4 ? Math.exp(-(dk_ * dk_) / (2 * .045 * .045)) : 0;
-  orbs.forEach((o, i) => { o.style.transform = `translate(${Math.sin(t0 * .6 + i) * 18}px,${Math.cos(t0 * .5 + i * 2) * 22}px) scale(${1 + .1 * beat})`; o.style.opacity = t0 >= 29.4 ? .7 + .3 * beat : 1; });
+  // 11 Dec 2026 (asked by Jared: "still slightly off beat. can make the pulse smaller and less intense"): the even curve
+  // swelled before the kick and read as early, so the pulse now snaps up on the kick (on tR, the music's clock) and fades after it, as the kick
+  // sounds, at half the size and brightness.
+  // The phase runs on the video's own clock (tR), as the music does: t0 skips the holds, which had put every pulse
+  // about 0.2 s before its kick.
+  const BT = 60 / 128, ph_ = tR % BT, beat = t0 >= 29.4 ? (BT - ph_ < .02 ? Math.exp(-(((BT - ph_) / .012) ** 2)) : Math.exp(-ph_ / .11)) : 0;
+  orbs.forEach((o, i) => { o.style.transform = `translate(${Math.sin(t0 * .6 + i) * 18}px,${Math.cos(t0 * .5 + i * 2) * 22}px) scale(${1 + .05 * beat})`; o.style.opacity = t0 >= 29.4 ? .85 + .15 * beat : 1; });
   const chrome = t > 6 && t < 20.0 ? 1 : 0;
   brand.style.opacity = 0; kick.style.opacity = 0;
 
@@ -421,7 +426,7 @@ function render(tR) {
   // 8: end 24.2 - DUR
   show(end, u, 24.2, DUR, { s: .85, y: 0 });
   // The end card: only the FREE sticker moves with the music (the background circles pump above).
-  if (u > 24.2) end.querySelector('.free').style.transform = `rotate(${-4 + 3 * beat}deg) scale(${1 + .1 * beat})`;
+  if (u > 24.2) end.querySelector('.free').style.transform = `rotate(${-4 + 1.5 * beat}deg) scale(${1 + .05 * beat})`;
 
   conf.forEach((c, i) => {
     let best = 0, at = 0;

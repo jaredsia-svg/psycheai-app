@@ -21,7 +21,7 @@ Party entries are under "Psyche Party", newest bullets near "From a test party" 
 ## Release steps (psycheai-app)
 
 1. `node tools/pin-guide.mjs` if `lib/quizguide.js` changed (the guide's limit is 11300 characters, about 7 spare).
-2. `node tools/sign-skill.mjs` (bumps the release; now 360).
+2. `node tools/sign-skill.mjs` (bumps the release; now 361).
 3. Tests: a cloud session's network blocks app.psycheai.io, so run against a local server:
    `(PORT=8871 timeout 700 node server.js >/dev/null 2>&1 &); sleep 3;`
    `PSYCHEAI_BASE=http://localhost:8871 PSYCHEAI_REPO=/nonexistent node tools/selftest.mjs`.
@@ -39,12 +39,11 @@ main reel v28 (wider road, end card pulsing on the kick) in `marketing/psyche-pa
 
 ## Open with Jared
 
-- **Question quality for the host's fifth run** was not reviewed: his steps file had no question text. Ask him for
-  a 👀 Preview my questions screenshot, or for `work/quiz-slots.json` and `work/quiz-findings.json` from Muse.
-- **Reel v28's end beat**: check with Jared that it now lands on the kick. The pulse is a Gaussian centred on whole
-  beats of 60/128 s from 0, which is where `music3.py` lays the kicks.
-- Offered, unanswered: a guide line "Stories posted minutes apart are one moment: read them together" (needs room
-  in the guide).
+- Release 361 (uncommitted until Jared says "push"): `quiz_where` no longer makes the longest place the answer;
+  reel v29's pulse runs on `tR` (the music's clock; `t0` skips the holds, which put it ~0.2 s early), smaller.
+  Ask Jared whether v29 lands on the beat now.
+- Psyche Together's open PLAN items: Jared will take them up another time. The "stories minutes apart" guide line:
+  not wanted.
 - A tester's gifted questions looked like another friend's (a handle matched to the wrong player on the party
   page). Not a bug, but worth watching in the next test.
 
