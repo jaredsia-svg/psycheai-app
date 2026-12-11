@@ -103,9 +103,11 @@ import urllib.parse
 import urllib.request
 
 BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
+# 11 Dec 2026 (asked by Jared): the game lives at psycheai.io/party, which passes it through to the app.
+PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 323
+RELEASE = 325
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -3209,7 +3211,23 @@ def scrub(text, names=(), people=True):
         text = NAME_RX.sub('[name]', text)
         text = CUE_NAME_RX.sub(lambda m: m.group(1) + '[name]', text)
     # Release 269: a link a line break or a space had split ("https://" then the rest) is caught once the text is one line.
-    return re.sub(r'https?://\S*|www\.\S*', '[link]', re.sub(r'\s+', ' ', text), flags=re.I).strip()
+    text = re.sub(r'(?:\s*,){3,}', ' ', re.sub(r'\s+', ' ', text))      # 11 Dec 2026: "Simon Sinek - , , , , ," loses its empty commas
+    return re.sub(r'https?://\S*|www\.\S*', '[link]', text, flags=re.I).strip()
+
+
+PHOTO_SAID_MAX = 300
+POLICY_WORDS = re.compile(r',?\s*(?:and\s+)?(?:without|with no|containing no|free of)\s+(?:any\s+)?(?:policy[- ]violating|sensitive|harmful|objectionable|inappropriate)\s+(?:content|material|elements)\b', re.I)
+
+
+def photo_said(seen):
+    """Instagram's description of a picture, as a digest line keeps it (11 Dec 2026): its own safety wording ("without
+    policy-violating content") taken out, and one over about 300 characters cut at its last full sentence."""
+    said = POLICY_WORDS.sub('', re.sub(r'\s+', ' ', str(seen or ''))).strip()
+    if len(said) > PHOTO_SAID_MAX:
+        cut = said[:PHOTO_SAID_MAX]
+        end = max(cut.rfind('. '), cut.rfind('.\''), cut.rfind('.)'))
+        said = cut[:end + 1] if end > 80 else cut.rsplit(' ', 1)[0] + ' …'
+    return said
 
 
 def thin(lines, cap):
@@ -3233,7 +3251,7 @@ def what_lands(items, meta):
     mid = lambda xs: sorted(xs)[len(xs) // 2] if xs else 0
     day = lambda x: x['t'].strftime('%Y-%m-%d')
     posts = [x for x in items if x['kind'] == 'post' and isinstance(x.get('likes'), int)]      # never stories: theirs are always 0
-    if len(posts) >= 5:
+    if len(posts) >= 5 and any(x['likes'] for x in posts):
         worded = lambda x: re.search(r'\w', str(x.get('text') or '')) is not None
         top = sorted(posts, key=lambda x: (-x['likes'], x['t']))[:5]
         years = {}
@@ -3356,7 +3374,7 @@ def build_digest(given=None, given_meta=None):
         own = re.search(r'\w', re.sub(r'\[(handle|link|email|number|name)\]', '', text)) is not None
         # Release 260 (README "Instagram's descriptions, kept"): what Instagram's image tool says a picture shows is kept
         # as part of its line, "(photo: …)", names out and never one with a call to action; never their own words.
-        said_ = re.sub(r'\s+', ' ', str(x.get('seen') or '')).strip()
+        said_ = photo_said(x.get('seen'))
         # Release 288: the place they tagged, before the description, Instagram's words like it (never counted as theirs).
         place_ = place_name(x.get('place'))
         if place_:
@@ -3511,7 +3529,7 @@ def build_digest(given=None, given_meta=None):
                 bits.append('%d likes' % k['likes'])
             said_ = scrub(str(k.get('text') or ''))
             line = ' · '.join(bits) + (' · the poster wrote: "%s"' % said_ if re.search(r'\w', re.sub(r'\[(handle|link|email|number|name)\]', '', said_)) else '') + \
-                (' (photo: %s)' % scrub(str(k['seen'])) if k.get('seen') else '')
+                (' (photo: %s)' % scrub(photo_said(k['seen'])) if k.get('seen') else '')
             if size + len(line) + 1 > TAGGED_MAX:
                 break
             block.append(line)
@@ -3828,7 +3846,9 @@ TOP_LIKED = 5      # release 267: their five most liked posts, marked on their l
 def top_liked(posts):
     """Their five most liked posts, most first, from (likes, key, when), or [] with fewer than five counted, as the
     digest's "most liked" line counts them (release 267)."""
-    return [] if len(posts) < TOP_LIKED else sorted(posts, key=lambda e: (-e[0], e[2]))[:TOP_LIKED]
+    # 11 Dec 2026 (Jeff's run): a new account whose posts all have 0 likes has no "most liked", so the quiz never asks for it.
+    liked = [e for e in posts if e[0] > 0]
+    return [] if len(posts) < TOP_LIKED or not liked else sorted(liked, key=lambda e: (-e[0], e[2]))[:TOP_LIKED]
 
 
 # Posts others tagged them in (release 267, README "Tagged by others"). Release 268: only those where they alone are tagged,
@@ -7673,7 +7693,7 @@ def first_run_tap(label):
         seat = party_seat()
         host_ = pend.get('name') if pend.get('name') and pend.get('name') != 'Your friend' else 'your friend'
         if seat:
-            play = BASE + '/party#%s.%s.%s' % (seat['code'], seat['pid'], seat['tok'])
+            play = PARTY_SITE + '/party#%s.%s.%s' % (seat['code'], seat['pid'], seat['tok'])
             say = ('[Open Psyche Party](%s) to start guessing. Your first questions join you there in about 2 minutes, '
                    'the rest a few minutes later.') % play
             out['party'] = {'play': play, 'host': False}
@@ -8844,6 +8864,7 @@ MAKE_QUIZ = 'Pop quiz my friends about me'
 NEW_QUIZ = 'Generate fresh pop quiz'                  # release 240: was "Make a new quiz"
 QUIZ_RESULTS = 'Show my friends\' scores for my pop quiz'   # release 240: was "Show my quiz results"
 QUIZ_MAKE_BTN = 'Make my quiz'
+QUIZ_SERVER_MIN = 5      # lib/quiz.js MIN_Q: the least a pop quiz the server keeps may have
 QUIZ_MIN, QUIZ_MAX = 10, 12      # release 234: up to twelve, at least ten, every one certain: a weak one is left out
 # Release 227 (README "The quiz, sharper"): ten questions of six kinds, no spares and no beliefs group. A year something
 # happened, their Instagram in numbers, would they rather, two deep, one hard, and their character to finish.
@@ -9440,8 +9461,13 @@ def _quiz_item(x, n, total=QUIZ_MAX):
     # published: a question that reveals nothing about who they are is trivia.
     reveals = _quiz_clean(x.get('reveals'), 120)
     about = str(x.get('about') or '').strip().lower()
+    # 11 Dec 2026 (from a host's read: 8 problems in one save were missing reveals and about): a party read has no report,
+    # so its questions need neither; one without a valid about counts as from their posts.
+    if party_read() and about not in QUIZ_ABOUT:
+        about = 'feed'
+        x['about'] = 'feed'
     # Straight from their posts (release 234, README "Half from their posts"): a feed question needs no finding.
-    if kind != 'finale' and not reveals and about != 'feed' and not x.get('revelation'):
+    if kind != 'finale' and not reveals and about != 'feed' and not x.get('revelation') and not party_read():
         probs.append('%s: reveals is one line (up to 120 characters), never shown to friends: what this question shows about who they are. If it shows nothing, it is trivia: ask something else.' % label)
     # Release 233 (README "One method, from the report"): the finding is about them, never their feed, and says which part
     # of them it shows, so the quiz covers who they are.
@@ -10213,10 +10239,13 @@ QUIZ_HARD_HOW = ('Pick a post where they tell a big moment of their own: a hard 
 QUIZ_READS_TAGS = 6      # saved interests needed for "what they read up on"; with fewer, the top-saves question
 QUIZ_READS_AREAS = ('Relationships', 'Career', 'Fitness', 'Money', 'Food', 'Travel', 'Style', 'Self-growth', 'Productivity', 'Creativity',
                     'Friendship', 'Home', 'Tech', 'Sport', 'Music', 'Art')
-QUIZ_READS_HOW = ('Ask gently which part of life %s saves the most thoughtful posts about ("Which does %s save the most thoughtful '
-                  'posts about?"). Group tags into parts of life; o is four of areas, the answer the one most of their saves fall under, '
-                  'the others parts their saves touch less or not at all; tags lists the tags behind the answer. Never a hashtag, a tag\'s '
-                  'words, or anything on health, faith, family plans, dating apps or who they love; the fact says it gently.')
+# 11 Dec 2026 (asked by Jared: "the most thoughtful posts about … too generic the options"): a specific topic, not a broad
+# part of life, so friends picture something.
+QUIZ_READS_HOW = ('Ask what most of %s\'s saved posts are about ("What are most of %s\'s saved posts about?"). o is four specific '
+                  'topics of 2 to 5 words each, as a friend would say them ("Easy weeknight recipes", "Budget travel hacks", "Home '
+                  'workouts", "Cafes to try"), never a broad area like Career or Fitness; the answer is the topic behind most of their '
+                  'saves, the other three just as specific, things people save but their saves don\'t touch. tags lists the tags behind '
+                  'the answer. Never a hashtag, a # or anything on health, faith, family plans, dating apps or who they love.')
 
 
 def quiz_hard(posts=None):
@@ -10614,7 +10643,7 @@ def quiz_plan(name, fresh=False):
         tg_ = quiz_saved_tags()
         if len(tg_) >= QUIZ_READS_TAGS:      # written by the first helper, beside the other counted ones
             slots = [sl_ for sl_ in slots if sl_['slot'] != 'saves']
-            slots.append({'slot': 'reads', 'tags': [{'tag': t, 'saves': n} for t, n in tg_[:12]], 'areas': list(QUIZ_READS_AREAS),
+            slots.append({'slot': 'reads', 'tags': [{'tag': t, 'saves': n} for t, n in tg_[:12]],
                           'how': QUIZ_READS_HOW % ((name or 'they'), (name or 'they'))})
     host_qs_ = party_friend_qs() if party_read() else []
     if host_qs_:      # 10 Dec 2026: what the host already asks about them isn't asked again (its kinds, and its answers below)
@@ -10704,21 +10733,20 @@ def quiz_expand(xs, name):
                              '#%s tops what %s saves from others, %d posts: what draws them in, even when they don\'t post it.' % (right, name, n_))[:150]
             x.pop('terms', None)
         elif x['slot'] == 'reads':
-            # 10 Dec 2026: a part of life from QUIZ_READS_AREAS, behind it real tags of theirs, and no tag's words in any option.
+            # 11 Dec 2026: four specific topics (2 to 5 words), never a broad area, behind the answer real tags of theirs.
             tags_ = [str(t).lower().lstrip('#') for t in x.get('tags')] if isinstance(x.get('tags'), list) else []
             pool_ = {t['tag']: t['saves'] for t in sl['tags']}
             o_ = [str(v) for v in x.get('o')] if isinstance(x.get('o'), list) else []
             pr_ = []
-            if len(o_) != 4 or any(v not in QUIZ_READS_AREAS for v in o_):
-                pr_.append('slot reads: o is four of areas, as written there (%s)' % ', '.join(QUIZ_READS_AREAS))
+            if len(o_) != 4 or any(not 2 <= len(v.split()) <= 5 or '#' in v for v in o_):
+                pr_.append('slot reads: o is four specific topics, 2 to 5 words each, no #')
+            elif any(v in QUIZ_READS_AREAS for v in o_):
+                pr_.append('slot reads: each option is a specific topic ("Easy weeknight recipes"), never a broad area like %s' % ', '.join(QUIZ_READS_AREAS[:4]))
             if not tags_ or any(t not in pool_ for t in tags_):
                 pr_.append('slot reads: tags lists real tags of theirs, from the slot\'s tags, behind the answer')
-            for v in o_:
-                if any(len(t) >= 4 and t[:5] in v.lower() for t in pool_):
-                    pr_.append('slot reads: "%s" uses a tag\'s words. Name the part of life only.' % v)
             x['_probs'] = list(x.get('_probs') or []) + pr_
             x = dict({'kind': 'reads', 'about': 'pattern', 'source': 'numbers hashtagsOfWhatTheySaveAndLike', 'counted': True,
-                      'q': 'Which does %s save the most thoughtful posts about?' % name}, **x)
+                      'q': 'What are most of %s\'s saved posts about?' % name}, **x)
             x.pop('tags', None)
         elif sl.get('choices') and 0 <= pick < len(sl['choices']):
             c = sl['choices'][pick]
@@ -11735,6 +11763,12 @@ def quiz_save(raw, dry=False, _left=0):
             x.setdefault('about', r_['about'])
     orig_ = list(xs)
     xs = quiz_expand(xs, first_)
+    # 11 Dec 2026 (asked by Jared, from a host's read where 10 of 18 saves were refused over it): the finale always ends
+    # the quiz, wherever a half put it, and a party read that wrote none gets its own here; Muse never has to move it.
+    fin_ = [x for x in xs if isinstance(x, dict) and x.get('kind') == 'finale']
+    xs = [x for x in xs if not (isinstance(x, dict) and x.get('kind') == 'finale')] + fin_[:1]
+    if party_read() and not fin_:
+        xs.append({'kind': 'finale', 'built': True, 'q': 'Which character did PsycheAI say %s is?' % first_, 'o': ['-'], 'a': 0})
     probs, items = [p_ for x in xs if isinstance(x, dict) for p_ in (x.pop('_probs', None) or [])], []
     min_ = quiz_min()
     if not min_ <= len(xs) <= QUIZ_MAX:
@@ -11764,6 +11798,16 @@ def quiz_save(raw, dry=False, _left=0):
         over = ['%s (%d)' % (w_, kinds.count(w_)) for w_, most in (('rather', 1), ('year', 1), ('numbers', 1), ('niche', 2), ('place', 1), ('free', 2), ('drive', 2), ('caption', 1), ('never', 1), ('fake', 1), ('favourite', 2), ('liked', 1), ('fave', 1), ('best', 2), ('wisdom', 1), ('count', 1), ('hard', 1), ('reads', 1), ('spelling', 1), ('likes', 1), ('habit', 1), ('passion', 1)) if kinds.count(w_) > most]
         if party_read() and not party_thin() and 'niche' in kinds and 'free' in kinds:      # 10 Dec 2026: one or the other
             over.append('a deep cut and a wildcard (a party read has one of the two)')
+        if party_read():
+            # 11 Dec 2026: a party read never sends the set back over counts: the later of two of one kind is left out
+            # (quiz_left_out), and only its finale is required, which quiz-save adds itself.
+            need, lim_ = {'finale': 1}, dict(r_ for r_ in (('rather', 1), ('year', 1), ('numbers', 1), ('niche', 2), ('place', 1), ('free', 2), ('drive', 2), ('caption', 1), ('never', 1), ('fake', 1), ('favourite', 2), ('liked', 1), ('fave', 1), ('best', 2), ('wisdom', 1), ('count', 1), ('hard', 1), ('reads', 1), ('spelling', 1), ('likes', 1), ('habit', 1), ('passion', 1)))
+            seen_k = {}
+            for i_, k_ in enumerate(kinds):
+                seen_k[k_] = seen_k.get(k_, 0) + 1
+                if seen_k[k_] > lim_.get(k_, 99) or (k_ in ('niche', 'free') and not party_thin() and seen_k.get('niche' if k_ == 'free' else 'free')):
+                    probs.append('questions %d of %d: one %s question is enough in a party read' % (i_ + 1, total, k_))
+            over = []
         if over:
             probs.append('questions has at most one rather, year, place, numbers, caption, never, spot-the-fake, fave, wisdom, count, spelling, likes, habit and passion question, and two each of deep cuts, wildcards, favourites, bests and what-drives-them; this has %s' % ', '.join(over))
         short = ['%d %s' % (k_, w_) for w_, k_ in need.items() if k_ and kinds.count(w_) < k_]
@@ -11852,14 +11896,14 @@ def quiz_save(raw, dry=False, _left=0):
         # count of any one (a fixed count made Muse stretch a question to fit).
         abouts = [x.get('about') for x in items if x['kind'] != 'finale']
         found_ = [w_ for w_ in abouts if w_ and w_ != 'feed']
-        if not (party_read() and _left) and (len(found_) < QUIZ_FOUND_LEAST or len(set(found_)) < 2):
+        if not party_read() and (len(found_) < QUIZ_FOUND_LEAST or len(set(found_)) < 2):
             probs.append('the quiz shows too little of who they are: it needs at least %d questions about a finding (this has %d), across at least 2 of motivation, value, passion, pattern, contradiction and turning point (this has %d). Start from the report\'s findings, as guide.json\'s quiz says.' % (QUIZ_FOUND_LEAST, len(found_), len(set(found_))))
         many_ = ['%s (%d)' % (w_, abouts.count(w_)) for w_ in QUIZ_ABOUT if w_ != 'feed' and abouts.count(w_) > 4]
-        if many_:
+        if many_ and not party_read():
             probs.append('no more than four questions are about any one part of them; this has %s' % ', '.join(many_))
         # Balanced (release 234): up to half straight from their posts, the rest from what the report finds.
         feed_most = total - QUIZ_FEED_LEAVE      # release 292: seven of twelve (was half)
-        if abouts.count('feed') > feed_most and not (party_read() and _left):
+        if abouts.count('feed') > feed_most and not party_read():
             probs.append('%d of %d questions are straight from their posts (about "feed"); up to %d may be. Make the rest about who they are, from the report\'s findings.' % (abouts.count('feed'), total, feed_most))
         # A portrait, not a scatter (release 232): no two questions reveal the same thing about them.
         for i, x in enumerate(items):
@@ -11977,7 +12021,12 @@ def quiz_publish(raw):
     chosen = [dict(x, o=['\u201c%s\u201d' % y.strip('"\u201c\u201d') for y in x['o']]) if x.get('kind') in ('caption', 'liked') else x for x in chosen]
     quiz = {'v': 1, 'name': draft.get('name') or '', 'character': draft.get('character') or '', 'card': _quiz_card_data(),
             'questions': [dict({'q': x['q'], 'o': x['o'], 'a': x['a']}, **({'k': x['kind']} if x.get('kind') in QUIZ_KINDS else {}), **({'f': x['f']} if x.get('f') else {})) for x in chosen]}
-    out = post_tool('quiz_put', {'e2e': {'id': e2e_key('quiz-id', code).hex(), 'box': e2e_seal(quiz, e2e_key('quiz', code)), 'n': len(chosen)}})
+    # 11 Dec 2026 (Jeff's thin party read: 4 questions, and the server's pop quiz takes 5 or more, so its refusal stopped
+    # his questions, character and motivations ever reaching the party): a party read under that goes only to the party.
+    if party_pending() and len(chosen) < QUIZ_SERVER_MIN:
+        out = {}
+    else:
+        out = post_tool('quiz_put', {'e2e': {'id': e2e_key('quiz-id', code).hex(), 'box': e2e_seal(quiz, e2e_key('quiz', code)), 'n': len(chosen)}})
     if not isinstance(out, dict) or out.get('error'):
         return out if isinstance(out, dict) else {'error': 'PsycheAI could not save the quiz. Try again.'}
     # Release 253 (README "Old quizzes stay open"): the last two quizzes' codes stay too, so their scores can still be
@@ -12028,7 +12077,8 @@ PARTY_FRIENDS_OFFER = 'Before you start: add questions about the friends who are
 PARTY_READ = os.path.join(KEEP, 'party-read.json')
 PARTY_QUICK = os.path.join(KEEP, 'party-quick.json')      # release 296: the questions a party read put in first
 # 9 Dec 2026 (asked by Jared): short, and not "invited you": they pasted the line from the party they're already in.
-PARTY_READ_SAY = ('Questions about you, and your Psyche character for the finale, for %s Psyche Party 🎉 From your Instagram posts, stories, saves and likes, never your messages.')
+# 11 Dec 2026 (asked by Jared: "explain what's happening in simple terms"): what happens, in the order it happens.
+PARTY_READ_SAY = ('You\'re joining %s Psyche Party 🎉 I\'ll read your Instagram posts, stories, saves and likes (never your messages) and write questions your friends will guess about you, plus your Psyche character for the finale.')
 
 
 def party_read():
@@ -12163,21 +12213,30 @@ def _thin_note():
     return PARTY_THIN_NOTE if party_thin() else ''
 
 
+def _friends_step(lead=''):
+    """The step after a host's own questions (11 Dec 2026, Jared's host run): offer questions about friends, or, when
+    some are already in this party, say so and offer more."""
+    have = ['@' + f['h'] for f in party_friends_kept()['friends'] if isinstance(f, dict) and f.get('h')]
+    if have:
+        return _step(lead + 'Questions about %s are in too.' % _and(have), ([PARTY_FRIENDS_MORE] if len(have) < PARTY_FRIENDS_MOST else []) + ['Back to the menu'])
+    return _step(lead + PARTY_FRIENDS_OFFER, [PARTY_FRIENDS_ADD, 'Back to the menu'])
+
+
 def party_result(kept):
     """Their way into the party: the page's link (theirs alone: it carries their token), and for the host, the invite."""
-    play = BASE + '/party#%s.%s.%s' % (kept['code'], kept['pid'], kept['tok'])
+    play = PARTY_SITE + '/party#%s.%s.%s' % (kept['code'], kept['pid'], kept['tok'])
     if kept.get('role') == 'host' and kept.get('claimed'):
         # Started on the website (release 295): their page is open, and questions about friends come next.
         return {'party': {'play': play, 'host': True},
                 # Release 296 (Jared's party audit): the game hasn't started, and their paste's reply already said what's shared.
                 'say': 'Your questions are in your Psyche Party 🎉 [Open Psyche Party](%s)' % play + _thin_note(),
-                'nextStep': _step(PARTY_FRIENDS_OFFER, [PARTY_FRIENDS_ADD, 'Back to the menu'])}
+                'nextStep': _friends_step()}
     if kept.get('role') == 'host':
         # The invite line is on the party page's lobby, to copy or share from there: install words in a result were
         # stopped by Muse's safety check (releases 212 and 213), and SKILL.md's install read has no room for a rule.
         return {'party': {'play': play, 'host': True},
                 'say': 'Your Psyche Party is open 🎉 [Open Psyche Party](%s). Invite friends from its lobby.' % play + _thin_note(),
-                'nextStep': _step(PARTY_SHARES + '\n\n' + PARTY_FRIENDS_OFFER, [PARTY_FRIENDS_ADD, 'Back to the menu'])}
+                'nextStep': _friends_step(PARTY_SHARES + '\n\n')}
     host = kept.get('host') or 'your friend'
     after_ = _step(PARTY_SHARES_READ + '\n\n' + PARTY_AFTER[0], party_after_buttons()) if party_read() else _step(PARTY_SHARES, ['Back to the menu'])
     if kept.get('claimed'):
@@ -12722,7 +12781,7 @@ def party_friends_save(raw):
     say = 'Questions about %s are in 🎉 They pick their handle when they join.' % _and(added)
     if skipped:
         say += '\n\nLeft out: ' + '; '.join('%s (%s)' % (s['handle'], s['why']) for s in skipped) + '.'
-    play = BASE + '/party#%s.%s.%s' % (code, live['pid'], live['tok'])
+    play = PARTY_SITE + '/party#%s.%s.%s' % (code, live['pid'], live['tok'])
     return {'saved': True, 'say': say, 'party': {'play': play, 'host': True},
             'nextStep': _step('[Open Psyche Party](%s)' % play, ([PARTY_FRIENDS_MORE] if len(have) < PARTY_FRIENDS_MOST else []) + ['Back to the menu'])}
 
@@ -12776,13 +12835,13 @@ def party_go():
             out['say'] = PARTY_QUIZ_SAY
             pend_ = party_pending() or {}
             if pend_.get('role') == 'host' and pend_.get('code') and pend_.get('tok'):
-                play = BASE + '/party#%s.%s.%s' % (pend_['code'], pend_.get('pid') or 'p1', pend_['tok'])
+                play = PARTY_SITE + '/party#%s.%s.%s' % (pend_['code'], pend_.get('pid') or 'p1', pend_['tok'])
                 out['say'] = ('Your Psyche Party is open 🎉 [Open Psyche Party](%s) and invite friends from its lobby. '
                               'Your questions join you there in a few minutes.') % play
                 out['party'] = {'play': play, 'host': True}
                 write_private([PARTY_PENDING], dict(pend_, shown=True))      # the link is given: the questions' result says they're in
             if seat:
-                play = BASE + '/party#%s.%s.%s' % (seat['code'], seat['pid'], seat['tok'])
+                play = PARTY_SITE + '/party#%s.%s.%s' % (seat['code'], seat['pid'], seat['tok'])
                 out['say'] = ('You\'re in %s\'s Psyche Party 🎉 [Open Psyche Party](%s) to start guessing. '
                               'Your questions join you there in a few minutes.') % (seat.get('name') or 'your friend', play)
                 out['party'] = {'play': play, 'host': False}
@@ -13042,7 +13101,7 @@ def party_home():
     site = 'psycheai.io' if urllib.parse.urlparse(BASE).netloc == 'app.psycheai.io' else urllib.parse.urlparse(BASE).netloc
     out = {'buttons': []}
     if kept:
-        play = BASE + '/party#%s.%s.%s' % (kept['code'], kept['pid'], kept['tok'])
+        play = PARTY_SITE + '/party#%s.%s.%s' % (kept['code'], kept['pid'], kept['tok'])
         out['say'] = 'Your Psyche Party 🎉 [Open Psyche Party](%s)' % play
         out['party'] = {'play': play, 'host': kept.get('role') == 'host'}
     else:
@@ -13065,7 +13124,7 @@ def party_menu(out):
         kept = None
     if not kept:
         return out
-    play = BASE + '/party#%s.%s.%s' % (kept['code'], kept['pid'], kept['tok'])
+    play = PARTY_SITE + '/party#%s.%s.%s' % (kept['code'], kept['pid'], kept['tok'])
     out['say'] = ('Your Psyche Party 🎉 [Open Psyche Party](%s)\n\n'
                   'When you\'re ready, your full Psyche: a personality study from your Instagram, '
                   'with your messages if you like. It takes about 5 minutes.') % play
@@ -13192,7 +13251,7 @@ def party_preview(code, pid=None, claim=None):
     if not (pid and claim):
         # Release 293 (stage 5, asked by Jared): everyone joins on the party page; Muse only adds questions, from the line
         # that page gives (it names their place there). An invite without one is the party's link.
-        web = BASE + '/party#party.' + code
+        web = PARTY_SITE + '/party#party.' + code
         return {'partyWith': name, 'own': False, 'hasPsyche': has, 'party': {'join': web},
                 'nextStep': _step('%s invited you to a Psyche Party 🎉 [Join on the party page](%s). It gives you a line to paste here for questions about you.'
                                   % (name if name != 'Your friend' else 'A friend', web), ['Back to the menu'])}

@@ -500,7 +500,19 @@ async function route(req, res) {
     // Psyche Party (lib/party.js, lib/partypage.js): the page, the party by id, and a player's move.
     if (/^\/party\/?$/.test(url.pathname) && (req.method === 'GET' || req.method === 'HEAD')) return send(res, 200, require('./lib/partypage').page(), 'text/html', { 'X-Robots-Tag': 'noindex' });
     const partyData = /^\/party\/data\/([0-9a-f]{64})$/.exec(url.pathname);
-    if (partyData && req.method === 'GET') { const pq = url.searchParams.get('p'); const out = require('./lib/party').data(partyData[1], Date.now(), /^p\d{1,4}$/.test(pq || '') ? pq : null); return send(res, out.error ? 404 : 200, out, 'application/json', { 'X-Robots-Tag': 'noindex', 'Cache-Control': 'no-store' }); }
+    if (partyData && req.method === 'GET') {
+      const pq = url.searchParams.get('p'); const out = require('./lib/party').data(partyData[1], Date.now(), /^p\d{1,4}$/.test(pq || '') ? pq : null);
+      // 10 Dec 2026 (asked by Jared: the game felt slower): each phone checks every second, so an unchanged game answers
+      // with a few bytes (its fingerprint, h), and a changed one is gzipped when the phone takes it.
+      if (out.error) return send(res, 404, out, 'application/json', { 'X-Robots-Tag': 'noindex' });
+      const json = JSON.stringify(out), h = require('node:crypto').createHash('sha256').update(json).digest('base64url').slice(0, 16);
+      if (url.searchParams.get('h') === h) return send(res, 200, { same: true, h }, 'application/json', { 'X-Robots-Tag': 'noindex' });
+      const body = Buffer.from(json.slice(0, -1) + (json.length > 2 ? ',' : '') + '"h":"' + h + '"}', 'utf8');
+      const gz = /\bgzip\b/.test(req.headers['accept-encoding'] || '') && body.length > 1024;
+      const data = gz ? require('node:zlib').gzipSync(body, { level: 5 }) : body;
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Vary': 'Accept-Encoding', 'Content-Length': data.length, ...(gz ? { 'Content-Encoding': 'gzip' } : {}) });
+      return res.end(data);
+    }
     const partyAct = /^\/party\/act\/([0-9a-f]{64})$/.exec(url.pathname);
     if (partyAct && req.method === 'POST') {
       let body = {};
