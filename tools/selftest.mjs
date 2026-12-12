@@ -3039,7 +3039,11 @@ r = m.party_result({'code': 'C', 'pid': 'p2', 'tok': 't', 'role': 'guest', 'host
 out['note'] = 'only a few posts' in r['say']
 dig(6)
 r = m.party_result({'code': 'C', 'pid': 'p2', 'tok': 't', 'role': 'guest', 'host': 'Jared', 'claimed': True})
-out['no_note'] = 'only a few posts' not in r['say']
+few_ = 'only a few posts' in r['say']      # 12 Dec 2026: six posts of one kind give a plan under PARTY_FEW, so the note shows
+m.PARTY_FEW = 0
+r = m.party_result({'code': 'C', 'pid': 'p2', 'tok': 't', 'role': 'guest', 'host': 'Jared', 'claimed': True})
+out['no_note'] = 'only a few posts' not in r['say'] and few_
+m.PARTY_FEW = 6
 # Jeff's read, release 303: quiz-save passed with 4, then quiz_publish refused them for want of 10.
 dig(1)
 m.QUIZ_DRAFT = d + '/draft.json'
@@ -3056,7 +3060,7 @@ out['publish_full'] = 'at least 10' in json.dumps(got)
 m.party_read = lambda: {'name': 'Jeff Tan'}
 dig(6)
 h = m.quiz_halves()
-out['moved'] = all(k in h['slots'] for k in ('moments', 'fave', 'best')) and all(k in h['findings'] for k in ('hard', 'wisdom', 'year', 'count')) and m.quiz_half_size('findings')[1] == 10      # 12 Dec 2026: three and five
+out['moved'] = all(k in h['slots'] for k in ('moments', 'wisdom', 'year', 'count')) and all(k in h['findings'] for k in ('hard', 'fave', 'best', 'caption', 'place')) and m.quiz_half_size('findings')[1] == 10      # 12 Dec 2026: three and five
 dig(1)
 out['thin_same'] = m.quiz_halves() is m.QUIZ_HALVES
 m.party_read = lambda: None
@@ -3117,7 +3121,7 @@ out['guest'] = m.party_friends_host()[0]
 # 4: the menu, during a party, with no Psyche yet
 m.party_kept_live = lambda: {'code': 'abc', 'pid': 'p2', 'tok': 't', 'role': 'guest'}
 mn = m.party_menu({'say': 'intro text', 'reel': 'r', 'options': [{'id': 'messages'}, {'id': 'posts'}]})
-out['menu'] = [mn['say'].startswith('[![Psyche Party](') and mn['say'].split('\\n\\n', 1)[1].startswith('Your Psyche Party 🎉 [Open Psyche Party](') and '/party#abc.p2.t' in mn['say'], 'reel' in mn, len(mn['options'])]
+out['menu'] = [mn['say'].startswith('Your Psyche Party 🎉 [Open Psyche Party](') and '/party#abc.p2.t' in mn['say'], 'reel' in mn, len(mn['options'])]
 m.party_kept_live = lambda: None
 out['menu_none'] = m.party_menu({'say': 'intro'})['say']
 print(json.dumps(out))
@@ -7201,7 +7205,7 @@ print(json.dumps(out))`, dirF], { timeout: 30000 }).toString());
     const qs = F ? [].concat(...F.box.friends.map(f => f.qs)) : [];
     check('Questions about friends in the skill (release 294; release 295: each handle looked up first and a typo named at once, the latest 30 posts with no paging, every handle read at once, the month question\'s wrong options written here when its place is known, and a story highlight\'s title as the third choice): only for a party they host (release 295: started here, or on the website once their page\'s line is pasted in); its result offers "Add questions about friends", which asks for the handles (eight at most, the ones already added and repeats left out); the task reads only each handle\'s profile and own posts; captions are taken by the pop quiz\'s rules (no names, handles, links or calls to action, 30 to 90 characters, five words or more), else a longer one\'s end to finish; the year of their first post only when the read reached it; wrong captions are checked as the pop quiz checks them; the two questions per friend are locked with the party\'s code and sent with the host\'s token; their posts are deleted once saved; FRIENDS HELPER in SKILL.md, past the install read, states its own condition',
       F && /a party you host/.test(F.noParty.error || '') && /paste the line from your party page/.test(F.noParty.error || '') &&
-        JSON.stringify(F.webHost.nextStep.buttons) === '["Back to the menu"]' && F.webHost.nextStep.askHandles === true && /^\[!\[Psyche Party\]\([^)]*\)\]\([^)]*\)\n\nYour questions are in your Psyche Party/.test(F.webHost.say) &&
+        JSON.stringify(F.webHost.nextStep.buttons) === '["Back to the menu"]' && F.webHost.nextStep.askHandles === true && /^Your questions are in your Psyche Party/.test(F.webHost.say) &&
         /role = 'host' if pend\['role'\] == 'host' or out\.get\('host'\) is True else 'guest'/.test(pySrc294) && JSON.stringify(F.hostResult.nextStep.buttons) === '["Back to the menu"]' && F.hostResult.nextStep.askHandles === true && F.ask.askHandles === true && /up to 8 Instagram handles/.test(F.ask.say) && /You play too, so you won't see them\./.test(F.ask.say) &&
         JSON.stringify(F.task.handles) === '["@mia.tan","@kai.lim","@zed","@f0","@f1","@f2","@f3","@f4"]' &&
         // Release 295 (asked by Jared: faster, and story highlights): looked up first, a typo named at once; the latest 30 posts,
@@ -8249,7 +8253,7 @@ print(json.dumps({'where': m.quiz_where('Jared'), 'hard': m.quiz_hard(posts), 'k
       w.fact === 'Jared tagged ' + w.o[w.a] + ' in ' + w.q.slice(19, -1) + '.' &&
       got.hard.length === 2 && got.hard.some(h => /literally no one/.test(h.quote)) && got.hard.some(h => /happiest/.test(h.quote)) &&
       got.kinds.every(Boolean) && !got.areas.some(a => /health|faith|relig|dating|love|kids|family plan/i.test(a)) &&
-      py.includes("'findings': QUIZ_HALVES['findings'] + ('hard',) + PARTY_SEARCHED}") &&
+      py.includes("'findings': QUIZ_HALVES['findings'] + PARTY_B_SLOTS}") &&
       py.includes("fb_ = [sl_ for sl_ in slots if sl_['slot'] == 'fave'][:1] or [sl_ for sl_ in slots if sl_['slot'] == 'best'][:1]") &&
       /QUIZ_READS_TAGS = 6\b/.test(py) && py.includes("What are most of %s\\'s saved posts about?") && py.includes("never a broad area like %s") && !py.includes('thoughtful posts about?') &&
       py.includes("or anything on health, family plans, dating apps or who they love") &&
@@ -8327,8 +8331,8 @@ check('The host, before the game, sees Muse\'s steps and one Copy button in "Loa
   // 11 Dec 2026 (asked by Jared): four and four, with a stand-in when a kind has nothing to go on, and the page straight to the app.
   const py = require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8'), pj = require('../lib/partypage.js').JS, sv = require('node:fs').readFileSync('server.js', 'utf8');
   check('Psyche Party (12 Dec 2026, asked by Jared): the first helper writes 3 (two standout moments and a favourite or best), the second 5 (two or three searched, the hard or happy moment, spot the fake and a deep cut or wildcard); the page talks to app.psycheai.io itself, which lets only psycheai.io read its party answers',
-    py.includes("PARTY_SEARCHED = ('wisdom', 'year', 'count', 'caption', 'place')\nPARTY_SEARCHED_MOST = 3") && py.includes("sr_ = sr_[:PARTY_SEARCHED_MOST - (1 if hd_ else 0)]") &&
-      py.includes("        n_f = 2\n") && py.includes("return {'slots': ('moments', 'fave', 'best'), 'findings': QUIZ_HALVES['findings'] + ('hard',) + PARTY_SEARCHED}") &&
+    py.includes("PARTY_SEARCHED = ('wisdom', 'year', 'count', 'caption', 'place')\nPARTY_SEARCHED_MOST = 3") && py.includes("sr_ = sr_[:max(0, PARTY_SEARCHED_MOST - len(aq_) - len(fb_) - (1 if hd_ else 0) + 1)]") &&
+      py.includes("        n_f = 2\n") && py.includes("return {'slots': ('moments',) + PARTY_A_QUICK, 'findings': QUIZ_HALVES['findings'] + PARTY_B_SLOTS}") &&
       pj.includes("var API=/^https:\\/\\/(www\\.)?psycheai\\.io$/.test(location.origin)?'https://app.psycheai.io':'';") &&
       (pj.match(/fetch\(API\+'\/party\//g) || []).length === 6 && !/fetch\('\/party\//.test(pj) && !pj.includes("'content-type':'application/json'") &&
       sv.includes("const PARTY_PAGE_ORIGINS = new Set(['https://psycheai.io', 'https://www.psycheai.io']);") &&
@@ -8658,8 +8662,8 @@ dig = '\\n'.join(['2021-03-02 a (place: Singapore)', '2021-04-02 b (place: Singa
 m._digest_section = lambda h: dig
 print(json.dumps({'pic': m._pic('Your Psyche Party 🎉 [Open Psyche Party](https://psycheai.io/party#a.p1.t)'), 'where': m.quiz_where('Jared'),
                   'fakes': [x.strip() for x in m.QUIZ_FAKE_IDEAS.replace('\\n', '').split('|')], 'step': m._friends_step()}))`, require('node:path').join(process.cwd(), 'skill', 'bin', 'psyche.py')]).toString());
-  check('Psyche Party, from Jared\'s next host run: the party\'s picture (a link itself) above its link; the host is asked for handles at once (askHandles, no tap); "Friends you gifted questions"; the night-owl chart alone with full first names; phones redraw when a question settles by time and a check gives up after 20 s; fakes are things done once; "[name]" is never a place; every wrong option fits the question',
-    /^\[!\[Psyche Party\]\([^)]*\/party\/open\.jpg\)\]\(https:\/\/psycheai\.io\/party#a\.p1\.t\)\n\n/.test(got.pic) && srv.includes("'/party/open.jpg'") && require('node:fs').existsSync('marketing/psyche-party-open.jpg') &&
+  check('Psyche Party, from Jared\'s next host run: the party\'s picture on its link (12 Dec 2026: the page\'s og:image, no markdown picture); the host is asked for handles at once (askHandles, no tap); "Friends you gifted questions"; the night-owl chart alone with full first names; phones redraw when a question settles by time and a check gives up after 20 s; fakes are things done once; "[name]" is never a place; every wrong option fits the question',
+    got.pic === 'Your Psyche Party 🎉 [Open Psyche Party](https://psycheai.io/party#a.p1.t)' && require('../lib/partypage.js').page().includes('<meta property="og:image" content="https://app.psycheai.io/party/open.jpg">') && srv.includes("'/party/open.jpg'") && require('node:fs').existsSync('marketing/psyche-party-open.jpg') &&
       got.step.askHandles === true && /type their Instagram handles here/.test(got.step.say) && !/Gift questions to friends/.test(JSON.stringify(got.step.buttons)) &&
       py.includes("'askHandles': True}") && pj.includes("'🎁 Friends you gifted questions'") && !pj.includes('📸 Invited') && pj.includes('Then type their Instagram handles in Muse.') &&
       !pj.includes('Your group\\\'s rhythm') && !pj.includes('is the night owl') && !pj.includes('numsLater') && require('node:fs').readFileSync('lib/partypage.js', 'utf8').includes('.p-rhy-row b{width:76px') &&
@@ -8715,7 +8719,7 @@ print(json.dumps({'wt': wt, 'good': good, 'one': m.quiz_top_vivid(x, pool, 'L', 
   const deck = require('../lib/partydeck.js'), src = require('node:fs').readFileSync('lib/party.js', 'utf8');
   const g = deck.ALL_ROUNDS.filter(r => r[0] === 'guess').map(r => r[1]);
   check('Psyche Party (12 Dec 2026, asked by Jared): group rounds are who here and closest guess only (who here twice as often), and closest guess opens with how happy you are, then the age you\'d retire, then the age you feel inside',
-    JSON.stringify(deck.KINDS) === '["who","guess","who"]' && deck.GUESS_FIXED === 2 &&
+    JSON.stringify(deck.KINDS) === '["who","guess","who"]' && deck.GUESS_FIXED === 3 &&
       g[0] === 'How happy you are right now, out of 10' && g[1] === 'The age you\'d like to retire' && g[2] === 'The age you feel inside' &&
       src.includes("const out = idxs.slice(0, fixed);") && src.includes("k === 'guess' ? deck.GUESS_FIXED : 0)"),
     JSON.stringify({ kinds: deck.KINDS, g: g.slice(0, 3) }));
@@ -8750,7 +8754,7 @@ print(json.dumps({'wt': wt, 'good': good, 'one': m.quiz_top_vivid(x, pool, 'L', 
   // 12 Dec 2026 (the host's checker lists): the guide names the fact's length, a shared key word and past-tense fakes; "find" is everyday.
   const qg = require('../lib/quizguide.js').spec, py = require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8'), gj = JSON.parse(require('node:fs').readFileSync('skill/guide.json', 'utf8'));
   check('Psyche Party quiz guide (12 Dec 2026, from the host\'s checker lists): the fact in one line of 150 characters, no two options sharing a key word, never-done options starting with their past-tense verb; "find" no longer counts as true of them',
-    qg.includes('in one line of 150 characters at most') && qg.includes('a key word or most words (Hang En, Hang Sơn Đoòng; two cocktail ideas)') && qg.includes('each starting with its past-tense verb ("Swam in a cave", never "Has swum…")') &&
+    qg.includes('in one line of 150 characters at most') && qg.includes('a key word or most words (Hang En, Hang Sơn Đoòng; two cocktail ideas)') && qg.includes('each starting with its past-tense verb and saying what happened in full ("Swam in a cave", never "Has swum…"') &&
       gj.quiz.spec === qg && py.includes("' find finds found finding look looks looking come comes going')") && qg.length <= 11300,
     String(qg.length));
 }
@@ -8785,7 +8789,7 @@ d = tempfile.mkdtemp(); p = os.path.join(d, 'digest.md')
 long_ = 'The most iconic bookstore in Paris gives writers free beds in exchange for a few hours of work at the till, and tonight I met three of them over cheap wine and a lot of poetry upstairs ' * 2
 open(p, 'w').write('\\n'.join(['# Psyche digest', 'likes: median 40 a post (30 with counts) · most liked: 2022-05-01 300, 2023-01-02 250 (no words), 2021-03-03 200',
   "stood out for their year: 2019-07-07 90 (3.0× 2019's median)", 'most comments: 2020-02-02 40, 2021-03-03 30', '', '## Posts and stories',
-  '2018-01-01 10:00 [post] First supper club night at mine', '2019-07-07 10:00 [post] Finally made it to the top of Mount Kinabalu after two days',
+  '2018-01-01 10:00 [post] First supper club night at mine', '2019-07-07 10:00 [post] Finally made it to the top of Mount Kinabalu after two days, my legs are gone',
   '2020-02-02 10:00 [post] Day 21 and no one wanted to join my hotel workout challenge', '2021-03-03 10:00 [post] Passed my scuba license in the Gili islands today',
   '2022-05-01 10:00 [post] ' + long_, '2022-05-03 10:00 [story] Back at the Paris bookstore for more reading upstairs with the cat and the writers',
   '2023-04-04 10:00 [highlight] Our trip to Hokkaido was the best week of snow powder skiing and onsen soaking with the whole crew',
@@ -8815,7 +8819,7 @@ print(json.dumps({'dates': [x['post'] for x in st], 'full': any(x['quote'] == lo
       py.includes("**({'mpost': mp_[0]} if mp_ else {})") && py.includes("that moment is already their last question: pick another") &&
       require('../lib/skill.js').skillMd().includes("4) Then run python3 bin/psyche.py party-character-task, write work/character.json as it says, and run python3 bin/psyche.py party-character @work/character.json, fixing what it lists until it passes. Return only step 3's result.") &&
       py.includes("**({'oneOf': ['niche', 'free']} if pr_eo_ else {})") && py.includes("gone.append(' or '.join(one_))") &&
-      py.includes("moved_ = PARTY_MOVED + PARTY_SEARCHED if quiz_halves() is not QUIZ_HALVES else ()") && !/wantLevel|levelOf/.test(pj));
+      py.includes("moved_ = PARTY_B_SLOTS if quiz_halves() is not QUIZ_HALVES else ()") && !/wantLevel|levelOf/.test(pj));
 }
 {
   // 12 Dec 2026 (review of the party flow).
@@ -8827,6 +8831,86 @@ print(json.dumps({'dates': [x['post'] for x in st], 'full': any(x['quote'] == lo
       py.includes("thin_ = name == 'slots' and (party_thin() or party_slots_empty())") &&
 
       py.includes("ml_ = _quiz_mliked() if party_read() and any(x.get('k') == 'liked' for x in party_friend_qs()) else None"));
+}
+{
+  // 12 Dec 2026 (Jared's sixth host run).
+  const py = require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8'), g = require('../lib/quizguide.js').spec;
+  const pn = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, json, sys
+sys.argv = ['x']
+spec = importlib.util.spec_from_file_location('p', 'skill/bin/psyche.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+print(json.dumps([m.quiz_place_name('Al Maqta, Abu Dhabi'), m.quiz_place_name('ELISABURG')]))`]).toString());
+  check('Sixth host run (12 Dec 2026): a place question never mixes a town, a venue and a sight (a town from the gazetteer or after a comma in their tags); a tag shown up to its comma; a moment\'s options as specific as the answer, never given away by the place; spot the fake says what happened in full',
+    py.includes("and shown[pl].lower() != shown[ans].lower() and same_(pl) == same_(ans)]") && py.includes("for t in pl.split(',')[1:] if t.strip()}") &&
+      JSON.stringify(pn) === '["Al Maqta","Elisaburg"]' && py.includes("never an answer the place or event alone gives away (sulphur at a sulphur mine)") &&
+      g.includes('saying what happened in full ("Swam in a cave", never "Has swum…" or "Rode a horse in French")'), JSON.stringify(pn));
+}
+check('Gifts (12 Dec 2026, sixth host run): Not here yet opens the next handle\'s pop-up at once',
+  require('../lib/partypage.js').JS.includes("col.appendChild(btn('Not here yet',function(){close();setTimeout(function(){if(data)friendCard(null);},150);},'ghost'));"));
+{
+  const py = require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8');
+  check('Gifted questions (12 Dec 2026): a topic said plainly, never a euphemism; wrong topics and activities as specific and as long as the answer, of its kind, no stock list; made-up captions as specific as the real one',
+    py.includes('never a hint or a \'\n                    \'euphemism ("a long-awaited arrival")') && py.includes("each as specific and as many words as right, none of them in any of their posts") &&
+      py.includes("of the same kind as right (a sport for a sport, a craft for a craft) and as many words") && !py.includes("(bouldering, salsa, padel)") &&
+      py.includes("about as long as the real one and as specific (a named place, dish, number or date where the real one has one)"));
+  check('A party read with fewer than 6 written questions in its plan gets the type-more note (12 Dec 2026, Jeff\'s third run)',
+    py.includes("return PARTY_THIN_NOTE if n_ < PARTY_FEW else ''") && py.includes('PARTY_FEW = 6'));
+}
+check('"Where was Jared in…?" keeps its kind in the kept quiz and the box, so the phone shows it as built (12 Dec 2026)',
+  (require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8').match(/x\.get\('kind'\) in QUIZ_KINDS \+ \('where',\) else \{\}\)/g) || []).length === 2);
+{
+  // 12 Dec 2026 (Jared's helper A task file): their own caption is what counts, news they passed on included, and war and
+  // politics may stay; never abuse, never their own sales pitch; eight words of
+  // their own for a liked or commented post, never counting Instagram's photo description. The fave is named in the post,
+  // and the fake is the first of fakeIdeas that fits (they were already shuffled per person).
+  const got = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, json, sys, tempfile, os
+spec = importlib.util.spec_from_file_location('p', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+d = tempfile.mkdtemp(); p = os.path.join(d, 'digest.md')
+open(p, 'w').write('\\n'.join(['# Psyche digest', 'likes: median 40 a post (30 with counts) · most liked: 2022-05-01 300, 2022-06-01 250, 2022-07-01 200, 2022-08-01 190, 2022-09-01 180',
+  'most comments: 2022-10-01 40', '', '## Posts and stories',
+  '2022-05-01 10:00 [post] Just keep building. (photo: An aerial photograph of a modern city skyline with a building under construction and many cranes)',
+  '2022-06-01 10:00 [post] Biggest exposé since the Epstein files, any guesses who is on the list of those parties tonight',
+  '2022-07-01 10:00 [post] Soft-launching my new app today, use the link below for a discounted report for all of you',
+  '2022-08-01 10:00 [post] A rocket landed upright in the ocean after reentering the atmosphere at eight km per second',
+  '2022-09-01 10:00 [post] Beat the bots for my first grand slam tickets with an old mouse and the F5 key',
+  '2022-10-01 10:00 [highlight] Hang En is the third largest cave in the world and we camped on its beach']))
+m.DIGEST = p
+print(json.dumps({'dates': [x['post'] for x in m.quiz_standouts()], 'fave': 'skip one that leaves it unnamed' in m.QUIZ_FAVE_HOW,
+  'first': 'is the first of fakeIdeas that fits' in open(sys.argv[1]).read(),
+  'shuffled': m.quiz_fake_ideas('Mia', [], {}, 3) != m.quiz_fake_ideas('Kai', [], {}, 3)}))`, 'skill/bin/psyche.py']).toString());
+  check('standouts: their own caption counts (news they passed on, war and politics too), never abuse, never a sales pitch, eight words of their own; fave named; fakes shuffled (12 Dec 2026)',
+    JSON.stringify(got.dates) === '["2022-08-01","2022-09-01","2022-10-01"]' && got.fave && got.first && got.shuffled, JSON.stringify(got));
+}
+{
+  // 12 Dec 2026 (asked by Jared): a favourite story carries its other stories within 30 minutes, and its answer may be one
+  // its words pin down for certain (known: the clue in their words and what it is); the favourite moved to the second
+  // helper, and the first writes one quick searched question (their line, a milestone year or a count) beside its moments.
+  const got = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, json, sys, tempfile, os
+spec = importlib.util.spec_from_file_location('p', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+d = tempfile.mkdtemp(); p = os.path.join(d, 'digest.md')
+open(p, 'w').write('\\n'.join(['# Psyche digest', '', '## Posts and stories',
+  '2026-05-10 05:04 [highlight] Still my all-time fave musical with so much heart and soul',
+  '2026-05-10 05:08 [highlight] Marius cried out towards a room of empty chairs and tables (photo: a stage)',
+  '2026-05-10 07:00 [story] Brunch after the show', '2026-05-11 10:00 [post] My fave dinosaur is the stegosaurus']))
+m.DIGEST = p
+print(json.dumps({'cx': m.quiz_story_context('2026-05-10', 'Still my all-time fave musical with so much heart and soul'),
+  'post': m.quiz_story_context('2026-05-11', 'My fave dinosaur is the stegosaurus'),
+  'halves': list(m.QUIZ_HALVES['slots'][:0]) or None, 'how': 'Les Misérables' in m.QUIZ_FAVE_HOW}))`, 'skill/bin/psyche.py']).toString());
+  const py = require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8');
+  check('a favourite story carries its stories within 30 minutes, its answer may be pinned down by its words (known); the favourite moved to the second helper, the first writes one quick searched question (12 Dec 2026)',
+    got.cx === 'Marius cried out towards a room of empty chairs and tables' && got.post === '' && got.how &&
+      py.includes("(st4(kn_) - st4(right)) & st4(quote + ' ' + cx_)") && py.includes("PARTY_A_QUICK = ('wisdom', 'year', 'count')") &&
+      py.includes("aq_ = qk_[:1]") && py.includes("sl_['half'] = 'findings'") && py.includes("in_ = lambda sl: sl['half'] == name if sl.get('half') else sl['slot'] in halves_[name]") &&
+      py.includes("PARTY_A_MOMENTS = 12") && py.includes("halves_['slots'] = dict({k: a_[k] for k in ('name', 'character', 'about', 'howMany') if k in a_},"), JSON.stringify(got));
+}
+{
+  // 12 Dec 2026 (asked by Jared): Muse writes a count's three wrong numbers; the code checks them and falls back to its own.
+  const got = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location('p', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+print(json.dumps({'ok': m.quiz_count_wrong(30, ['20', '50', '80'], True), 'low': m.quiz_count_wrong(30, ['60', '90', '150']),
+  'near': m.quiz_count_wrong(30, ['20', '40', '60'], True), 'bad': m.quiz_count_wrong(30, ['x']), 'how': m.QUIZ_COUNT_HOW}))`, 'skill/bin/psyche.py']).toString());
+  check('a count\'s wrong numbers are Muse\'s, checked (as round, apart, both sides, none just above a "30+"), else the code\'s own: never a retry (12 Dec 2026)',
+    JSON.stringify(got.ok) === '[["20","30","50","80"],1]' && got.low === null && got.near === null && got.bad === null && got.how.includes('wrong: three other numbers') &&
+      require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8').includes("quiz_count_wrong(int(c['count']), x.get('wrong'), bool(c.get('plus'))) or quiz_count_options("), JSON.stringify(got));
 }
 // ---------- summary ----------
 
