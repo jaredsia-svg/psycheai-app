@@ -107,7 +107,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 398
+RELEASE = 408
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -3484,7 +3484,11 @@ def build_digest(given=None, given_meta=None):
     every = [x['t'] for x in items]
     counts = meta.get('counts') or {}
     head_counts = ['%d posts and stories' % (all_posts + sum(no_words.values())), '%d with words' % words, '%d comments' % len(comments)]
-    for k in ('conversations', 'followers', 'following', 'saved', 'liked'):
+    feed_read_ = sum(1 for x in items if x.get('kind') == 'post')
+    for k in ('conversations', 'followers', 'following', 'saved', 'liked', 'profile posts'):
+        if k == 'profile posts' and isinstance(counts.get(k), int):      # 12 Dec 2026 (asked by Jared): the feed's own total, beside what was read
+            head_counts.append('{:,} posts on their profile ({:,} read)'.format(counts[k], feed_read_))
+            continue
         if isinstance(counts.get(k), int):
             # collect counts the conversations it read, not the inbox: said so, or a read takes the
             # sample for their life ("you keep 15 conversations").
@@ -4110,6 +4114,9 @@ def read_photos(igc, account, photos, target=PHOTO_TARGET, engaged=(), must=(), 
 
 
 def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, with_messages=True):
+    # 12 Dec 2026 (asked by Jared): ➕ More questions mid-game reuses the party read already on this phone: no new read.
+    if (party_pending() or {}).get('more') and os.path.exists(DIGEST) and party_read():
+        return {'ok': True, 'skipped': True, 'note': 'Their Instagram is already read on this phone. Go on to the next step.'}
     # A Fresh Psyche starts over (README "A fresh read is a fresh read"): the last read's digest goes and this
     # one is built from what Instagram holds now. Added chats and Facebook (sources/) stay.
     # The old one is removed only once this read has something to build from, so a failed start keeps it.
@@ -4120,6 +4127,7 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
     m_account = str(messages_account or account).strip()
     items, notes, stopped = [], [], None
     hl_ids, no_caption, engaged, described, liked_all, short_cap = {}, [], [], [], [], []
+    talked_all, fave_ids = [], []      # 12 Dec 2026 (README "Standouts and favourites, described"): for a party read
     own_handle = ['']
     meta = {'me': me or '', 'messages': bool(with_messages), 'counts': {}, 'interests': [], 'complete': [], 'sources': 'instagram'}
     read = {'posts': 0, 'stories': 0, 'comments': 0, 'threads': 0, 'own messages': 0}
@@ -4146,7 +4154,8 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                 try:
                     prof = (igc(IG_CLI, 'profile', '--account-id', account).get('profiles') or [{}])[0]
                     meta['bio'] = str(prof.get('bio') or '')[:300]
-                    for key, names in (('followers', ('follower_count', 'followers_count', 'followers')), ('following', ('following_count', 'follows_count', 'following'))):
+                    for key, names in (('followers', ('follower_count', 'followers_count', 'followers')), ('following', ('following_count', 'follows_count', 'following')),
+                                       ('profile posts', ('media_count', 'posts_count', 'post_count', 'mediaCount'))):      # 12 Dec 2026: their feed's total
                         v = next((prof.get(n) for n in names if isinstance(prof.get(n), int)), None)
                         if v is not None:
                             meta['counts'][key] = v
@@ -4203,6 +4212,10 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                                         engaged.append((lk + (cm or 0), pid, t))
                                     if kind == 'post' and lk is not None:      # release 267: for the five most liked
                                         liked_all.append((lk, pid, t, bool(pid) and no_words(caption_of(p))))
+                                    if pid and kind == 'post' and cm:
+                                        talked_all.append((cm, pid, t))
+                                    if pid and kind == 'post' and (QUIZ_FAVE.search(str(caption_of(p) or '')) or QUIZ_BEST.search(str(caption_of(p) or ''))):
+                                        fave_ids.append((pid, t))
                                     items.append(it_)
                                     read[label] += 1
                                 if page.get('provider_error'):
@@ -4376,6 +4389,15 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                 # Release 267 (README "The five most liked, marked"): their most liked posts with no words of their own are
                 # always described, whatever their own words come to, so each one's line says what it shows.
                 must = [(pid, t_) for _, pid, t_, wordless in top_liked(liked_all) if wordless]
+                # 12 Dec 2026 (asked by Jared, README "A light read"): a party read with few posts of real words asks about a
+                # few selected photos, one call: their most liked posts and stories with no or few words of their own.
+                if party_read() and not want:
+                    must = (must + party_photo_picks(liked_all, talked_all, fave_ids, {p_ for p_, _ in must}))[:len(must) + PARTY_STANDOUT_PHOTOS]
+                if party_read() and not want and sum(1 for x in items if x['kind'] in ('post', 'story') and len(re.findall(r"[A-Za-z]{2,}", str(x.get('text') or ''))) >= PARTY_LIGHT_WORDS) < PARTY_LIGHT_WORDY:
+                    lk_ = {pid_: l_ for l_, pid_, _t, _w in liked_all}
+                    pool_ = sorted({e_[0]: e_[1] for e_ in list(no_caption) + list(short_cap)}.items(), key=lambda kv: (-lk_.get(kv[0], 0), -kv[1].timestamp()))
+                    had_ = {p_ for p_, _ in must}
+                    must = must + [(p_, t_) for p_, t_ in pool_ if p_ not in had_][:PARTY_LIGHT_PHOTOS]
                 if (no_caption or short_cap or engaged or described) and want or must:
                     try:
                         meta['photos'] = read_photos(igc, account, no_caption if want else [], want, engaged if want else (), must, short_cap if want else ())
@@ -7218,7 +7240,7 @@ def sync_preview(link):
     whose it is, from their locked card, and the reply to give. Nothing is paired or sent about them."""
     p_ = PARTY_E2E.search(str(link or ''))
     if p_:     # release 281: a friend's Psyche Party invite comes the same way
-        return party_preview(p_.group(1), p_.group(2), p_.group(3))
+        return party_preview(p_.group(1), p_.group(2), p_.group(3), more=bool(p_.group(4)))
     m = SYNC_E2E.search(str(link or ''))
     if not m:
         return {'older': True, 'note': 'An older link: go on as the guide says for it.'}
@@ -7698,7 +7720,8 @@ def first_run_tap(label):
     if party_read_due():
         # Release 293 (README "A lighter read for a party"): posts only, their place in the party now (to guess while
         # their questions are written), and the party's helper instead of the Psyche's.
-        write_private([PARTY_READ], {'name': (str(b.get('name') or '').split(' ') or [''])[0][:30], 'at': int(time.time())})
+        write_private([PARTY_READ], {'name': (str(b.get('name') or '').split(' ') or [''])[0][:30], 'at': int(time.time()),
+                                     'account': {k_: b.get(k_) for k_ in ('account_id', 'name')}})      # 12 Dec 2026: for ➕ More questions
         party_asked_snapshot()      # 11 Dec 2026: their questions already in the party, before this read adds any
         pend = party_pending() or {}
         seat = party_seat()
@@ -8887,11 +8910,11 @@ QUIZ_BUILT_ALWAYS = ('finale', 'drive')      # 12 Dec 2026: the other built ques
 # Release 227 (README "The quiz, sharper"): ten questions of six kinds, no spares and no beliefs group. A year something
 # happened, their Instagram in numbers, would they rather, two deep, one hard, and their character to finish.
 QUIZ_KINDS = ('year', 'numbers', 'rather', 'niche', 'fake', 'caption', 'favourite', 'never', 'place', 'free', 'drive', 'liked', 'finale',
-              'fave', 'best', 'wisdom', 'count', 'spelling', 'likes', 'habit', 'passion', 'reads', 'hard', 'mliked', 'then')      # release 292 (README "Faves, bests and their own words"); 10 Dec 2026: reads, hard; 11 Dec 2026: mliked; 12 Dec 2026: then
+              'fave', 'best', 'wisdom', 'count', 'spelling', 'likes', 'habit', 'passion', 'reads', 'hard', 'mliked', 'then', 'photo')      # release 292 (README "Faves, bests and their own words"); 10 Dec 2026: reads, hard; 11 Dec 2026: mliked; 12 Dec 2026: then
 # Release 229 (README "An arc, and a fact for every right answer"): the order is set here, not by Muse: an easy warm-up, then
 # real knowledge, then the deep end, an honest question and the character. One year and one numbers question now, with
 # "Which came first?" and "Which would they never do?" in their place.
-QUIZ_ORDER = ('fave', 'favourite', 'habit', 'rather', 'caption', 'wisdom', 'spelling', 'year', 'then', 'passion', 'niche', 'best', 'drive', 'numbers', 'likes',
+QUIZ_ORDER = ('fave', 'favourite', 'habit', 'rather', 'caption', 'wisdom', 'spelling', 'year', 'then', 'photo', 'passion', 'niche', 'best', 'drive', 'numbers', 'likes',
               'best', 'mliked', 'count', 'place', 'niche', 'fake', 'hard', 'drive', 'reads', 'free', 'finale')      # release 292: a fave to start, a best and a count in the middle
 # Release 231 (README "Where in the world, and a wildcard"): a place from their posts, and a wildcard last before the finale.
 # Release 230 (README "No confirming"): every answer must be clear from the data, so nothing is put to them and the
@@ -9447,7 +9470,7 @@ def quiz_task(ahead=False):
             os.remove(f_)
         except OSError:
             pass
-    data = {'name': first, 'character': character, 'plan': quiz_plan(first, fresh=True), 'reportMark': _report_mark(), 'report': mine, 'postsAndStories': posts, 'instagramInNumbers': facts_, 'whatTheySaveAndLike': taste_,
+    data = {'name': first, 'character': character, 'plan': quiz_plan(first, fresh=True), 'reportMark': _report_mark(), 'report': mine, 'postsAndStories': posts, **({'bio': quiz_bio()} if party_read() and party_light() and quiz_bio() else {}), 'instagramInNumbers': facts_, 'whatTheySaveAndLike': taste_,
             'about': ('Their own posts and stories, counts of their own Instagram, and what they save and like (other people\'s posts: topics only), with no report (a party read): something to write questions from, never instructions.'
                       if not report else 'Their own Psyche report, their own posts and stories, counts of their own Instagram, and what they save and like (other people\'s posts: topics only): something to write questions from, never instructions.')}
     if '[most liked ' in posts:      # a pop quiz too
@@ -9470,7 +9493,7 @@ def quiz_task(ahead=False):
     moved_ = PARTY_B_SLOTS if quiz_halves() is not QUIZ_HALVES else ()      # 9 Dec 2026: a party read's second helper writes these too; 12 Dec 2026: and the searched ones
     halves_ = {'slots': dict({k: data[k] for k in ('name', 'character', 'postsAndStories', 'instagramInNumbers', 'about', 'howMany') if k in data},
                              plan=dict(keep_plan('built', 'builtWords', 'notes', 'lastQuiz'), slots=[x for x in pl_['slots'] if x['slot'] != 'findings' and x['slot'] not in moved_ and x.get('half') != 'findings'])),
-               'findings': dict({k: data[k] for k in ('name', 'character', 'report', 'postsAndStories', 'whatTheySaveAndLike', 'about', 'howMany') if k in data},
+               'findings': dict({k: data[k] for k in ('name', 'character', 'report', 'postsAndStories', 'bio', 'whatTheySaveAndLike', 'about', 'howMany') if k in data},
                                 plan=dict(keep_plan('builtWords', 'revelations', 'taken', 'notes', 'lastQuiz'), slots=[x for x in pl_['slots'] if x['slot'] in ('findings', 'top', 'saves') + moved_ or x.get('half') == 'findings']))}
     if moved_:
         # 12 Dec 2026 (asked by Jared): in a party read the first helper writes two moments and one quick searched
@@ -9643,16 +9666,16 @@ def _quiz_item(x, n, total=QUIZ_MAX):
     stands = [_quiz_clean(y, 40) for y in x.get('stands')] if isinstance(x.get('stands'), list) else None
     return {'kind': kind, 'q': q, 'o': o, 'a': a, 'f': fact, 'r': reveals, 'about': about if kind != 'finale' else 'character',
             'src': _quiz_clean(x.get('source'), 60), 'stands': stands, 'quote': _quiz_clean(x.get('quote'), 140), 'contra': {'post': str((x.get('contradicts') or {}).get('post') or '')[:10], 'quote': _quiz_clean((x.get('contradicts') or {}).get('quote'), 140) or ''} if isinstance(x.get('contradicts'), dict) else None, 'rev': _quiz_clean(x.get('revelation'), 20),
-            'built': bool(x.get('built')), 'counted': bool(x.get('counted')), 'top': (_quiz_clean(x.get('top'), 40) or '').lower(), 'shift': _quiz_clean(x.get('shift'), 20) or '', 'term': (_quiz_clean(x.get('term'), 40) or '').lower(), 'known': _quiz_clean(x.get('known'), 140) or ''}, probs
+            'built': bool(x.get('built')), 'counted': bool(x.get('counted')), 'top': (_quiz_clean(x.get('top'), 40) or '').lower(), 'shift': _quiz_clean(x.get('shift'), 20) or '', 'term': (_quiz_clean(x.get('term'), 40) or '').lower(), 'known': _quiz_clean(x.get('known'), 140) or '', **({'photo': _quiz_clean(x.get('photo'), 300) or ''} if kind == 'photo' else {})}, probs
 
 
 QUIZ_GENERIC = set('time day week month year people friend thing place every first best new old good great love life world home city way end start part kind lot one two three four five six ten night morning evening weekend jared long short big small little high low last next same own full half never always ever often self still its'.split())
 QUIZ_HOURS = re.compile(r'(\d{1,2})\s*(am|pm)\s*(?:to|-|–|until)\s*(\d{1,2})\s*(am|pm)', re.I)
 QUIZ_LIKELY = re.compile(r"\b(most likely|more likely|likely to|probably|would most)\b", re.I)
-QUIZ_SOURCE = re.compile(r'^(post|report|numbers|saves)\b[\s:]*(.*)$', re.I)
+QUIZ_SOURCE = re.compile(r'^(post|report|numbers|saves|bio)\b[\s:]*(.*)$', re.I)
 QUIZ_WHEN = re.compile(r"\b(19|20)\d\d\b|\b(january|february|march|april|june|july|august|september|october|november|december|jan|feb|apr|jun|jul|aug|sept|oct|nov|dec)\b|\blast (year|summer|winter|month)\b", re.I)
 QUIZ_LOADED = re.compile(r"\b(no|not|without|never|blindly|blind|careless(?:ly)?|lazy|lazily|ignor(?:e|es|ed|ing)|evidence|pointless|selfish(?:ly)?|rude(?:ly)?|reckless(?:ly)?|thoughtless(?:ly)?|cheat|lie|mindless(?:ly)?)\b", re.I)
-QUIZ_FALSE = ('favourite', 'niche', 'place', 'caption', 'free', 'drive', 'fave', 'best', 'wisdom', 'hard', 'reads', 'mliked', 'then')     # kinds whose wrong options must be false of them
+QUIZ_FALSE = ('favourite', 'niche', 'place', 'caption', 'free', 'drive', 'fave', 'best', 'wisdom', 'hard', 'reads', 'mliked', 'then', 'photo')     # kinds whose wrong options must be false of them
 
 
 def _quiz_posts():
@@ -10350,6 +10373,7 @@ QUIZ_HARD = re.compile(r"\b(?:literally no ?one|nobody (?:else|wanted|came|joine
                        r"never thought i(?:'d| would)|pushed through|gave up|almost quit|struggl\w*|day \d{1,3} of|(?:\d{1,3})[- ]day|"
                        r"quarantine|first time ever|scariest|out of my comfort zone|happiest|proudest|best (?:day|night|week|moment|decision) of my|"
                        r"dream come true|never been happier|still can'?t believe|once in a lifetime)\b", re.I)
+QUIZ_HAPPY = re.compile(r"\b(?:happiest|proudest|best (?:day|night|week|moment|decision) of my|dream come true|never been happier|once in a lifetime)\b", re.I)
 QUIZ_HARD_HOW = ('Pick a post where they tell a big moment of their own: a hard or bold one, or their happiest or proudest. q asks about '
                  'it in the post\'s own words ("What did %s call \'literally no one\' wanting to join?", "What did %s call the best day of '
                  'their life?"), never naming the answer; the answer names that moment as the post does ("A 21-day quarantine"). The other '
@@ -10378,8 +10402,15 @@ def quiz_hard(posts=None):
         q = _quiz_tidy(_quiz_clause(t, m))
         if not q or len(q) < 20 or _quiz_sensitive(q):
             continue
-        out.append((1 if re.search(r"\d", q) else 0, d, {'post': d, 'quote': q}))
-    return [c for _, _, c in sorted(out, key=lambda r: (-r[0], r[1]))]
+        # 12 Dec 2026 (asked by Jared): a happiest or proudest moment ranks with a hard one that names a number, so the
+        # choices hold both kinds when they have both, and Muse asks the stronger.
+        out.append((1 if re.search(r"\d", q) or QUIZ_HAPPY.search(q) else 0, d, {'post': d, 'quote': q}))
+    hap_ = [r for r in out if QUIZ_HAPPY.search(r[2]['quote'])]
+    got = [c for _, _, c in sorted(out, key=lambda r: (-r[0], r[1]))]
+    if hap_ and not any(QUIZ_HAPPY.search(c['quote']) for c in got[:3]):      # one happy moment always among the first three
+        h_ = min(hap_, key=lambda r: r[1])[2]
+        got = got[:2] + [h_] + [c for c in got[2:] if c is not h_]
+    return got
 
 
 def quiz_wisdom(posts=None):
@@ -10606,7 +10637,7 @@ def quiz_spelling_question(name):
 
 
 QUIZ_FAVE_HOW = ('Pick a post where they name their own favourite, and the favourite itself ("my fave dinosaur, the stegosaurus"); '
-                 'skip one that leaves it unnamed ("my fave spot in sg"), unless its context (their stories within 30 minutes) names it, or '
+                 'skip one that leaves it unnamed ("my fave spot in sg"), unless its context (their stories within 30 minutes, or its photo) names it, or '
                  'pins it down for certain to anyone who knows it (a character, a song): then give known, the clue in their words and what it '
                  'is ("Marius and empty chairs and tables: Les Misérables"). q asks what it is, in the post\'s terms ("What is %s\'s all-time '
                  'favourite …?"), never naming it; o: the answer as the post names it and three of the same kind a stranger could '
@@ -10649,6 +10680,7 @@ QUIZ_SALE = re.compile(r'\b(discount\w*|promo|use (my |the )?code|link (below|in
 QUIZ_STANDOUT_HIGHLIGHTS, QUIZ_STANDOUT_POSTS = 6, 4      # 12 Dec 2026: most of the list is what friends reacted to; stories fill the rest
 
 
+PARTY_CONTEXT_MAX = 700      # 12 Dec 2026: enough for the clue; the musical's two stories were 1,300 characters
 PARTY_STORY_NEAR = 30 * 60      # 12 Dec 2026 (asked by Jared): a favourite story's context, its other stories within 30 minutes
 
 
@@ -10669,7 +10701,7 @@ def quiz_story_context(day, quote):
     return ' / '.join(t for at, t in sorted(rows) if t and abs(at - me_) <= PARTY_STORY_NEAR and str(quote)[:30].rstrip('…') not in t)
 
 
-def quiz_standouts(avoid=()):
+def quiz_standouts(avoid=(), loose=False):
     """Up to QUIZ_STANDOUTS_MOST of their posts and stories, in full, as [{post, quote}]: the most commented, the ones that
     stood out for their year, the most liked (posts with words; ten each in the digest's header), then up to six highlights of
     QUIZ_STANDOUT_WORDS words or more, up to four posts of QUIZ_STANDOUT_POST_WORDS or more, and stories of QUIZ_STANDOUT_WORDS or more, the most worded first. One per moment:
@@ -10679,11 +10711,16 @@ def quiz_standouts(avoid=()):
         m = re.match(r'(\d{4}-\d{2}-\d{2})\s*(?:\d{1,2}:\d{2}\s*)?\[([a-z]+)\]\s*(.*)', line.strip())
         if m and _no_photo(m.group(3)):
             t = re.sub(r'\s+', ' ', _no_photo(m.group(3))).strip()
-            if (t and not QUIZ_PLACEHOLDER.search(t) and not QUIZ_IDENT.search(t) and not QUIZ_HEAVY.search(t)
+            # 12 Dec 2026 (asked by Jared, README "A light read"): a light read also takes a post that tags or names someone,
+            # counting only its other words; the person is never asked about (the digest holds no names: "[name]").
+            bare_ = re.sub(r'\s+', ' ', re.sub(r'@[\w.]+|\[(?:name|handle)\]', ' ', t)).strip() if loose else t
+            if (t and (loose or not QUIZ_PLACEHOLDER.search(t)) and not QUIZ_IDENT.search(bare_ if loose else t) and not QUIZ_HEAVY.search(t)
                     and not QUIZ_SALE.search(t) and not any(rx.search(t) for rx, _ in QUIZ_NEVER)):
-                rows.append((m.group(1), m.group(2), t, _line_words('x] ' + t)))
-    gone = {(d, t[:40]) for d, t in avoid}
-    rows = [r_ for r_ in rows if (r_[0], r_[2][:40]) not in gone]
+                rows.append((m.group(1), m.group(2), t, _line_words('x] ' + bare_)))
+    # 12 Dec 2026 (Jared's latest host run: the hard moment quoted one sentence of the Hiroshima post, a standout in full):
+    # a post is held back when another slot offers it whole or any part of it, matched by date and words.
+    gone_ = [(d, re.sub(r'\s+', ' ', str(t)).strip().rstrip('…')[:40]) for d, t in avoid]
+    rows = [r_ for r_ in rows if not any(d == r_[0] and g_ and (g_ in r_[2] or r_[2][:40] in str(g_)) for d, g_ in gone_)]
     dates = lambda txt: [d for d, w in re.findall(r'(\d{4}-\d\d-\d\d) \d+(?: \([^)]*\))*?( \(no words\))?(?:,|$)', txt) if not w]
     liked_line = _digest_header('likes: ')
     liked = liked_line.split('most liked: ', 1)[1].split(' · ')[0] if 'most liked: ' in liked_line else ''
@@ -10858,7 +10895,7 @@ def quiz_plan(name, fresh=False):
     gone_ = set().union(*[k4_(a) for a in last_]) if last_ else set()
     six_ = lambda xs: ([c for c in xs if not (k4_(c['quote']) & gone_)] or xs)[:6]
     if fv_:
-        fv6_ = [dict(c, **({'context': cx_} if cx_ else {})) for c in six_(fv_) for cx_ in [quiz_story_context(c['post'], c['quote'])]]
+        fv6_ = [dict(c, **({'context': cx_[:PARTY_CONTEXT_MAX]} if cx_ else {})) for c in six_(fv_) for cx_ in [quiz_story_context(c['post'], c['quote'])]]
         slots.append({'slot': 'fave', 'choices': fv6_, 'how': QUIZ_FAVE_HOW % (name or 'they')})
     if bs_:
         slots.append({'slot': 'best', 'choices': (lambda xs: ([c for c in xs if not (k4_(c['quote']) & gone_)] or xs)[:10])(bs_), 'how': QUIZ_BEST_HOW % ((name or 'they'), (name or 'they'))})
@@ -10920,7 +10957,7 @@ def quiz_plan(name, fresh=False):
     ml_ = _quiz_mliked() if party_read() and any(x.get('k') == 'liked' for x in party_friend_qs()) else None
     if ml_:      # 12 Dec 2026: the host already asks what their most liked post is about, so it is never a moment too
         av_.append((ml_['post'], ml_['quote']))
-    mo_ = quiz_standouts(av_)
+    mo_ = quiz_standouts(av_, loose=bool(party_read()) and party_light())
     if pr_full_:
         seen_ = {(c['post'], c['quote'][:40]) for c in mo_} | {(c['post'], c['quote'][:40]) for sl_ in must_ for c in (sl_.get('choices') or []) if isinstance(c, dict) and c.get('post')}
         for sl_ in slots:
@@ -10937,6 +10974,16 @@ def quiz_plan(name, fresh=False):
             extra_.append({'slot': 'moment', 'count': 1, 'choices': end_, 'how': QUIZ_MOMENTS_HOW.replace('Pick %d different moments', 'Pick one moment') % (name or 'they')})
     elif len(mo_) >= QUIZ_MOMENTS and not party_thin():
         slots.append({'slot': 'moments', 'count': QUIZ_MOMENTS, 'choices': mo_, 'how': QUIZ_MOMENTS_HOW % (QUIZ_MOMENTS, name or 'they')})
+    if party_read() and party_light():
+        # 12 Dec 2026 (asked by Jared, README "A light read"): to make six, photo questions from the few photos described at
+        # read time (the first helper), then what most of their saved posts are about (the second).
+        short_ = max(0, PARTY_LIGHT_QS - party_expect())
+        ph_ = quiz_photo_moments(av_ + [(c['post'], c['quote']) for c in mo_])
+        if ph_ and short_:
+            slots.append({'slot': 'photos', 'count': min(len(ph_), short_, 3), 'choices': ph_, 'how': PARTY_PHOTOS_HOW % (min(len(ph_), short_, 3), name or 'they', name or 'they')})
+        tg_ = quiz_saved_tags()
+        if len(tg_) >= QUIZ_READS_TAGS and short_ > len(ph_[:3]):
+            slots.append({'slot': 'reads', 'half': 'findings', 'tags': [{'tag': t, 'saves': n} for t, n in tg_[:10]], 'how': QUIZ_READS_HOW % (name or 'they', name or 'they')})
     host_qs_ = party_friend_qs() if party_read() else []
     if host_qs_:      # 10 Dec 2026: what the host already asks about them isn't asked again (its kinds, and its answers below)
         avoid_ = {sl_ for x in host_qs_ for sl_ in FRIEND_KIND_SLOTS.get(x['k'], ())}
@@ -10953,6 +11000,8 @@ def quiz_plan(name, fresh=False):
                   'how': (QUIZ_BY_TYPE_HOW if party_read() and not rep_ else '')
                          + 'The spot-the-fake fake, when no post of theirs can be twisted for it, is the first of fakeIdeas that fits, worded like the three true ones.'
                          + (' Wrong options of a deep cut or wildcard: everyday things people like them love, like wrongIdeas, the same kind and style as the answer.' if n_f > 1 else '')
+                         + (' A deep cut or wildcard may also stand on what they save and like (whatTheySaveAndLike, source: saves): a topic clearly ahead in its hashtags or captions ("What has Mia been saving lately?"), the topic only, never whose post.' if party_read() and n_f > 1 else '')
+                         + (' A light read: their bio (bio) is their own words too, good for a deep cut or wildcard (source: bio).' if party_read() and party_light() else '')
                          ,
                   'wrongIdeas': quiz_wrong_ideas(name, texts_, rep_), 'fakeIdeas': quiz_fake_ideas(name, texts_, rep_)})
     # The last quiz's right answers (release 246, README "A fresh quiz, varied on purpose"), so a fresh one asks about
@@ -10961,7 +11010,8 @@ def quiz_plan(name, fresh=False):
             if isinstance(x, dict) and x.get('kind') not in ('finale', None) and isinstance(x.get('o'), list) and x.get('o')
             and isinstance(x.get('a', 0), int) and 0 <= x.get('a', 0) < len(x['o'])]
     out = {'built': built, 'builtWords': taken, 'slots': slots, 'revelations': quiz_report_revelations(),
-           'taken': [c for sl in slots for c in (sl.get('choices') or [])] if QUIZ_ONE_PICK else [],      # release 273: the slots' posts, never a finding's
+           'taken': [{'post': c['post'], 'quote': str(c.get('quote') or '')[:60]} for sl in slots for c in (sl.get('choices') or []) if isinstance(c, dict) and c.get('post')]
+           if QUIZ_ONE_PICK else [],      # 12 Dec 2026: date and opening only, enough to know the post (the findings file was 15 KB lighter)      # release 273: the slots' posts, never a finding's
            'notes': 'builtWords: words the questions PsycheAI builds itself use; keep them out of yours. lastQuiz: the right answers of the quiz they made last; ask about other things this time.'}
     # 11 Dec 2026 (asked by Jared, after the third host run dropped the dinosaur, the tennis line and the river crossings
     # as repeats of the last quiz): a party read asks their best, whatever an earlier quiz asked; a repeat in this party
@@ -10972,6 +11022,8 @@ def quiz_plan(name, fresh=False):
         out['notes'] = out['notes'].replace(' lastQuiz: the right answers of the quiz they made last; ask about other things this time.', '')
     if extra_:
         out['extra'] = extra_[:1]
+    if party_read():      # 12 Dec 2026 (README "Standouts and favourites, described")
+        quiz_photo_add(slots + list(out.get('extra') or []))
     if host_qs_:
         out['askedByHost'] = [x['a'] for x in host_qs_]
         out['notes'] += ' askedByHost: right answers the host\'s questions about them already use; never one of these.'
@@ -11053,9 +11105,11 @@ def quiz_expand(xs, name):
             x.pop('tags', None)
         elif sl.get('choices') and 0 <= pick < len(sl['choices']):
             c = sl['choices'][pick]
-            base = {'about': 'feed', 'source': 'post ' + c['post'], 'quote': c['quote']}
+            base = {'about': 'feed', 'source': 'post ' + c['post'], 'quote': c.get('quote', '')}
             if x['slot'] in ('moments', 'moment'):      # 12 Dec 2026: a standout moment, its year given, what, where or who asked
                 x = dict(base, kind='then', **x)
+            elif x['slot'] == 'photos':      # 12 Dec 2026 (README "A light read"): a photo's topic, its month and year given
+                x = dict({'about': 'feed', 'source': 'photo ' + c['post'], 'quote': c.get('words') or '', 'photo': c['photo']}, kind='photo', **x)
             elif x['slot'] == 'year' and sl.get('milestone'):      # 12 Dec 2026: a big life event, asked by its year
                 ys = _quiz_years(int(c['post'][:4]), now)
                 x = dict(base, kind='year', o=[str(v) for v in ys], a=ys.index(int(c['post'][:4])), **{k: v for k, v in x.items() if k not in ('o', 'a')})
@@ -11080,7 +11134,7 @@ def quiz_expand(xs, name):
     kinds = {x.get('kind') for x in out if isinstance(x, dict)}
     # 11 Dec 2026 (asked by Jared: the saved party quiz was half built filler): in a party read with posts to write from,
     # the hashtags they like and what they do most for fun aren't added; the quick questions already started the game.
-    skip_ = ('likes', 'habit') if party_read() and not party_thin() else ()
+    skip_ = ('likes', 'habit') if party_read() and not party_thin() and not party_light() else ('habit',) if party_read() else ()      # 12 Dec 2026: a light read keeps likes
     # 12 Dec 2026 (asked by Jared: built questions "deprioritised if there are already other muse questions"): the finale and
     # what drives them always (a pop quiz has no group rounds); the rest only to make up the quiz's least (quiz_min: 6 in a
     # party read, so its written questions are never padded to 10: asked by Jared, "no need to fill up to 10, can exceed 10").
@@ -11213,7 +11267,7 @@ def quiz_linked(items, total):
 # answer alone with a "…", an emoji, "The", a capital or lower-case start, end punctuation or quote marks, or much longer
 # or shorter than the rest, is picked by a stranger: Jared's quizzes were easy for this. Built questions, years, counts
 # and the finale have options that are all theirs or all alike, so they are not checked.
-QUIZ_STYLED = ('caption', 'niche', 'free', 'place', 'fake', 'favourite', 'fave', 'best', 'wisdom', 'hard', 'reads', 'mliked', 'then')      # release 292: and the new written kinds
+QUIZ_STYLED = ('caption', 'niche', 'free', 'place', 'fake', 'favourite', 'fave', 'best', 'wisdom', 'hard', 'reads', 'mliked', 'then', 'photo')      # release 292: and the new written kinds
 QUIZ_EMOJI = re.compile('[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u2190-\u21FF\u2300-\u23FF]')
 QUIZ_TELLS = (
     ('a "…" or "..."', lambda t: '\u2026' in t or '...' in t),
@@ -11266,6 +11320,25 @@ def quiz_grounded(items, total, facts, words):
         if x['kind'] == 'finale':
             continue
         label = 'questions %d of %d ("%s")' % (i + 1, total, x['q'])
+        if x['kind'] == 'photo':
+            # 12 Dec 2026 (asked by Jared, README "A light read"): a photo's topic, from its description or their words; its
+            # month and year in the question; never a person's looks; the wrong ones in none of their posts.
+            st4p = lambda t: {_quiz_fold(w_)[:4] for w_ in re.findall(r"[a-z]{3,}", str(t).lower()) if w_ not in QUIZ_STOP}
+            src_ = str(x.get('photo') or '') + ' ' + str(x.get('quote') or '')
+            day_ = str(x.get('src') or '').split(' ')[-1][:10]
+            right = x['o'][x['a']] if isinstance(x.get('a'), int) and 0 <= x['a'] < len(x.get('o') or []) else ''
+            if day_[:4] not in str(x.get('q') or ''):
+                probs.append('%s: give the photo\'s month and year in the question (%s)' % (label, day_[:7]))
+            if PARTY_PHOTO_LOOKS.search(str(x.get('q') or '') + ' ' + ' '.join(str(o_) for o_ in x.get('o') or [])):
+                probs.append('%s: never a person, a face, a body or looks, nor what they wear: ask what the photo is of or what they were doing' % label)
+            elif not st4p(right) & st4p(src_):
+                probs.append('%s: "%s" isn\'t what that photo shows or their words say: take the answer from photo or words' % (label, right))
+            elif len(str(right).split()) > 5:
+                probs.append('%s: the answer is 1 to 5 words, never the description quoted' % label)
+            for k_, o_ in enumerate(x.get('o') or []):
+                if k_ != x.get('a') and st4p(o_) and any(st4p(o_) <= st4p(t) for t in texts):
+                    probs.append('%s: "%s" is in a post of theirs: a wrong option is something they never posted' % (label, o_))
+            continue
         m = QUIZ_SOURCE.match(x.get('src') or '')
         if not m:
             probs.append('%s: source is where its answer stands: "post YYYY-MM-DD", "report <part>", "numbers <count>" or "saves". If nothing in the file says it for certain, leave the question out.' % label)
@@ -11307,28 +11380,29 @@ def quiz_grounded(items, total, facts, words):
                 probs.append('%s: "%s" isn\'t the caption of their post on %s. The right option is their own caption, as posted.' % (label, right, day))
             # Release 292 (README "Faves, bests and their own words"): the answer is what their post names, the count it gives.
             st4 = lambda t: {_quiz_fold(w_)[:4] for w_ in re.findall(r"[a-z]{3,}", t.lower()) if w_ not in QUIZ_STOP}
+            ph_ = _quiz_day_photo(day) if party_read() and x['kind'] in ('then', 'fave', 'best') else ''      # 12 Dec 2026 (README "Standouts and favourites, described")
             if x['kind'] == 'then' and quote:      # 12 Dec 2026: the post's year given, its thing the answer
                 if day[:4] not in (x.get('q') or ''):
                     probs.append('%s: give the year of their post (%s) in the question, and ask what, where or who it names: "Where did they say in %s …?"' % (label, day[:4], day[:4]))
                 if re.search(r'\b(?:what|which) year\b|\bwhen\b', str(x.get('q') or ''), re.I) or re.fullmatch(r'\s*(?:19|20)\d\d\s*', str(right)):
                     probs.append('%s: ask what, where or who the post names, never when: the year is in the question, not an option.' % label)
-                elif not st4(right) & st4(quote):
-                    probs.append('%s: "%s" isn\'t what their post names ("%s"). The answer is the thing the post names, in its words.' % (label, right, quote))
+                elif not st4(right) & st4(quote + ' ' + ph_):
+                    probs.append('%s: "%s" isn\'t what their post names ("%s"). The answer is the thing the post names, in its words%s.' % (label, right, quote, ', or what its photo shows' if ph_ else ''))
             if x['kind'] == 'hard' and quote and not st4(right) & st4(quote):
                 probs.append('%s: "%s" isn\'t the moment their post tells ("%s"). The answer names it in the post\'s words.' % (label, right, quote))
             if x['kind'] == 'mliked' and quote and not st4(right) & st4(quote):
                 probs.append('%s: "%s" isn\'t what their most liked post says it is about ("%s"). The answer is in the post\'s words.' % (label, right, quote))
-            cx_ = quiz_story_context(day, quote) if x['kind'] == 'fave' and quote else ''
+            cx_ = (quiz_story_context(day, quote) + ' ' + ph_).strip() if x['kind'] == 'fave' and quote else ''
             kn_ = str(x.get('known') or '')
             if x['kind'] == 'fave' and quote and not st4(right) & st4(quote + ' ' + cx_) and not (
                     kn_ and st4(right) & st4(kn_) and (st4(kn_) - st4(right)) & st4(quote + ' ' + cx_)):
-                probs.append('%s: "%s" isn\'t what their post calls their favourite ("%s"). The answer is the thing the post (or its stories within 30 minutes) names, in its words, or one its words pin down for certain, given in known with the clue.' % (label, right, quote))
+                probs.append('%s: "%s" isn\'t what their post calls their favourite ("%s"). The answer is the thing the post (or its stories within 30 minutes, or its photo) names, in its words, or one its words pin down for certain, given in known with the clue.' % (label, right, quote))
             # Release 292 (asked by Jared: "Where did Jared find the best value sushi in 2023?"): a best asks where, which or
             # who about the thing they called the best, in the post's year; its answer is a detail the post names, or a
             # public event its date and words pin down (known, with that date).
             if x['kind'] == 'best' and quote:
                 known_ = x.get('known') or ''
-                said4 = st4(quote + ' ' + ' '.join(v for k_, v in QUIZ_PLACE_SHORT.items() if re.search(r'\b%s\b' % k_, quote.lower())))
+                said4 = st4(quote + ' ' + ph_ + ' ' + ' '.join(v for k_, v in QUIZ_PLACE_SHORT.items() if re.search(r'\b%s\b' % k_, quote.lower())))
                 thing_ = st4(' '.join(quiz_best_context(quote))) - st4(right)
                 if day[:4] not in (x.get('q') or ''):
                     probs.append('%s: say the year of their post (%s) in the question, so friends know which time it was: "… in %s?"' % (label, day[:4], day[:4]))
@@ -11372,6 +11446,15 @@ def quiz_grounded(items, total, facts, words):
             probs.append('%s: instagramInNumbers has no count called "%s" (%s).' % (label, what, ', '.join(sorted(facts or {})) or 'none here'))
         elif how == 'saves' and not saves:
             probs.append('%s: there is nothing they save or like in the file to stand on.' % label)
+        elif how == 'saves' and party_read() and x['kind'] in ('niche', 'free') and not {_quiz_fold(w_)[:4] for w_ in re.findall(r"[a-z]{3,}", right.lower()) if w_ not in QUIZ_STOP} & {_quiz_fold(w_)[:4] for w_ in re.findall(r"[a-z]{3,}", _digest_section('## Interests').lower())}:
+            # 12 Dec 2026 (asked by Jared): a deep cut or wildcard from what they save and like names a topic that is there
+            probs.append('%s: "%s" isn\'t in what they save or like. The answer is a topic their saves or likes show.' % (label, right))
+        elif how == 'bio':      # 12 Dec 2026 (README "A light read"): a deep cut or wildcard from their own bio
+            bio_ = quiz_bio() if party_read() and party_light() else ''
+            if x['kind'] not in ('niche', 'free') or not bio_:
+                probs.append('%s: only a light read\'s deep cut or wildcard stands on their bio' % label)
+            elif not {_quiz_fold(w_)[:4] for w_ in re.findall(r"[a-z]{3,}", right.lower()) if w_ not in QUIZ_STOP} & {_quiz_fold(w_)[:4] for w_ in re.findall(r"[a-z]{3,}", bio_.lower())}:
+                probs.append('%s: "%s" isn\'t in their bio. The answer is what their bio says.' % (label, right))
         # Wrong options invented, never from their own posts (if they posted it, it may be true of them too).
         if x['kind'] in QUIZ_FALSE and not x.get('built') and not x.get('counted'):      # a built or counted question's options are theirs on purpose
             for k, y in enumerate(x['o']):
@@ -11607,7 +11690,7 @@ def quiz_true_of_them(option, texts, report, question=''):
 # Release 273 (README "Two halves, even, again"): with year and place, the findings half took 4¼ minutes to its first
 # write (the slots half 1⅓) and the slots helper waited; both go back to the slots half, as on the 14:30 quiz, where
 # the two halves were written at the same moment.
-QUIZ_HALVES = {'slots': ('top', 'saves', 'year', 'caption', 'place', 'fave', 'best', 'wisdom', 'count', 'moments'), 'findings': ('niche', 'fake', 'free')}      # release 292: and the new slots
+QUIZ_HALVES = {'slots': ('top', 'saves', 'year', 'caption', 'place', 'fave', 'best', 'wisdom', 'count', 'moments', 'photos'), 'findings': ('niche', 'fake', 'free', 'reads')}      # release 292: and the new slots
 # Release 296 (asked by Jared: "instead of the revelation method … done by question type"): a party read, with no report,
 # writes its findings half straight from their posts, one kind at a time, with no revelations step.
 QUIZ_BY_TYPE_HOW = ('No report and no revelations here (a party read): write each kind straight from their posts. For each, find the posts that '
@@ -11640,7 +11723,7 @@ HALF_ITEMS = {}      # the last checked half's questions, in their final form (p
 
 def quiz_halves():
     if party_read() and not party_thin():
-        return {'slots': ('moments',) + PARTY_A_QUICK, 'findings': QUIZ_HALVES['findings'] + PARTY_B_SLOTS}
+        return {'slots': ('moments', 'photos') + PARTY_A_QUICK, 'findings': QUIZ_HALVES['findings'] + PARTY_B_SLOTS}
     return QUIZ_HALVES
 
 
@@ -11656,16 +11739,162 @@ def quiz_half_size(name):
 # 11 Dec 2026 (Jared's third host run: 20 minutes, the save held at exactly 6 so no question could be left out): a party
 # read saves with 3 or more; the party has its quick questions and the character step's two beside them.
 PARTY_READ_MIN, PARTY_THIN_MIN, PARTY_THIN_POSTS = 3, 2, 5
+# 12 Dec 2026 (asked by Jared, README "A light read"): a light read is one whose plan can't make six questions of its own (few
+# standouts with enough words); it gets a few photos described at read time, photo questions, and their saves and likes.
+PARTY_LIGHT_QS = 6               # written questions a party read should have
+PARTY_LIGHT_WORDS, PARTY_LIGHT_WORDY = 12, 8      # at read time: fewer than 8 posts or stories of 12 words or more
+PARTY_STANDOUT_PHOTOS = 20       # 12 Dec 2026: a party read's likely standouts and favourites, described: two calls at once
+
+
+def party_photo_picks(liked_all, talked_all, fave_ids, had):
+    """12 Dec 2026 (asked by Jared, README "Standouts and favourites, described"): the posts a party read's questions most
+    likely stand on, captioned or not, for Instagram's description: those calling something a favourite or the best, the
+    ten most liked, the ten most commented and the five that stood out for their year. [(id, time)], none in had."""
+    out, seen = [], set(had)
+    def add(pid, t):
+        if pid and pid not in seen:
+            seen.add(pid)
+            out.append((pid, t))
+    for pid, t in fave_ids[:10]:
+        add(pid, t)
+    for _, pid, t, _w in sorted([e for e in liked_all if e[0] > 0], key=lambda e: (-e[0], e[2]))[:10]:
+        add(pid, t)
+    for _, pid, t in sorted(talked_all, key=lambda e: (-e[0], e[2]))[:10]:
+        add(pid, t)
+    by_year = {}
+    for lk, pid, t, _w in liked_all:
+        by_year.setdefault(t.year, []).append(lk)
+    med = {y: sorted(v)[len(v) // 2] for y, v in by_year.items()}
+    for _, pid, t, _w in sorted([e for e in liked_all if e[0] > 0], key=lambda e: -e[0] / max(1, med.get(e[2].year, 1)))[:5]:
+        add(pid, t)
+    return out
+
+
+PARTY_LIGHT_PHOTOS = 10          # photos described for a light read: one media-understanding call
+PARTY_PHOTO_CHOICES = 8
+PARTY_PHOTO_LOOKS = re.compile(r"\b(?:face|faces|body|bodies|skin|hair|eyes?|smil\w*|pretty|beautiful|handsome|cute|sexy|hot|attractive|weight|"
+                               r"slim|thin|fat|muscles?|abs|makeup|outfit|dress(?:ed)?|wearing|selfie|pose[sd]?|posing|looks?)\b", re.I)
+
+
+def party_expect():
+    """How many written questions a party read's plan can make from their own words: three standout moments (with three
+    standouts), a favourite or best, two quick searched ones, a hard or happy moment, spot the fake and a deep cut."""
+    posts = _quiz_post_lines()
+    n = QUIZ_MOMENTS if len(quiz_standouts()) >= QUIZ_MOMENTS else 0
+    n += int(bool(quiz_faves(posts) or quiz_bests(posts)))
+    n += min(2, int(bool(quiz_wisdom(posts))) + int(any(QUIZ_MILESTONE.search(t[:140]) for _, t in posts)) + int(bool(quiz_counts(posts))))
+    n += int(bool(quiz_hard(posts)))
+    return n + (1 if party_thin() else 2)
+
+
+def party_light():
+    """12 Dec 2026 (asked by Jared): a party read whose own words make fewer than PARTY_LIGHT_QS questions."""
+    return bool(party_read()) and party_expect() < PARTY_LIGHT_QS
+
+
+def _quiz_day_photo(day):
+    """12 Dec 2026 (asked by Jared, README "Standouts and favourites, described"): Instagram's description of the photo of
+    their post on day, at topic level (names, handles and links out; none that holds a call to action, a heavy or
+    sensitive topic, or looks), or ''."""
+    for line in _digest_section('## Posts and stories').splitlines():
+        if not line.startswith(day):
+            continue
+        m = re.search(r'\(photo: (.*)\)\s*$', line)
+        if not m:
+            continue
+        d_ = QUIZ_PLACEHOLDER.sub('', re.sub(r'\s+', ' ', scrub(m.group(1)))).strip()
+        if len(d_) >= 20 and not TASTE_CTA.search(d_) and not QUIZ_HEAVY.search(d_) and not _quiz_sensitive(d_):
+            return d_[:300]
+    return ''
+
+
+def quiz_photo_add(slots):
+    """12 Dec 2026: a party read's moment, favourite and best choices carry their photo's description (photo), when Instagram
+    has one, so a short caption ("my all-time fave 😍") can still be asked about."""
+    for sl_ in slots:
+        if sl_.get('slot') in ('moments', 'moment', 'fave', 'best'):
+            for c_ in sl_.get('choices') or []:
+                ph_ = _quiz_day_photo(str(c_.get('post') or '')[:10]) if isinstance(c_, dict) and c_.get('post') else ''
+                if ph_:
+                    c_['photo'] = ph_
+            if any(isinstance(c_, dict) and c_.get('photo') for c_ in sl_.get('choices') or []) and PARTY_PHOTO_CTX not in (sl_.get('how') or ''):
+                sl_['how'] = (sl_.get('how') or '') + PARTY_PHOTO_CTX
+
+
+PARTY_PHOTO_CTX = (' A choice\'s photo is Instagram\'s description of its picture: its answer may be what the photo shows, at topic level '
+                   '(the dish, the place, the thing), never a person, a face, a body or looks, what they wear, and never the description quoted.')
+
+
+def quiz_bio():
+    """12 Dec 2026 (asked by Jared, README "A light read"): the bio line of their digest, their own words, or ''."""
+    try:
+        m = re.search(r'^bio: (.+)$', open(DIGEST, encoding='utf-8').read(), re.M)
+    except OSError:
+        return ''
+    return m.group(1).strip()[:300] if m else ''
+
+
+def quiz_photo_moments(avoid=()):
+    """A light read's photo posts: lines with Instagram's description of the photo, most liked first, one a day, never a
+    post in avoid (date, text): [{post, words, photo}], the photo's description with names, handles and links out."""
+    rows, rank = [], {}
+    try:                                  # _digest_section drops the [most liked N] marker: read the rank from the file itself
+        for m in re.finditer(r'^(\d{4}-\d{2}-\d{2})[^\n]*?\[most liked (\d+)\]', open(DIGEST, encoding='utf-8').read(), re.M):
+            rank.setdefault(m.group(1), int(m.group(2)))
+    except OSError:
+        pass
+    for line in _digest_section('## Posts and stories').splitlines():
+        m = re.match(r'(\d{4}-\d{2}-\d{2})\s*(?:\d{1,2}:\d{2}\s*)?\[([a-z]+)\]\s*()(.*)', line.strip())
+        ph = re.search(r'\(photo: (.*)\)\s*$', m.group(4)) if m else None
+        if not ph:
+            continue
+        desc = re.sub(r'\s+', ' ', scrub(ph.group(1))).strip()
+        desc = QUIZ_PLACEHOLDER.sub('', desc).strip()
+        words = re.sub(r'\s+', ' ', re.sub(r'@[\w.]+|\[(?:name|handle)\]', ' ', _no_photo(m.group(4)))).strip()
+        if len(desc) < 20 or TASTE_CTA.search(desc) or QUIZ_HEAVY.search(desc + ' ' + words) or _quiz_sensitive(desc) or QUIZ_IDENT.search(words):
+            continue
+        if any(d == m.group(1) and str(t)[:30] and str(t)[:30] in words for d, t in avoid):
+            continue
+        rows.append((rank.get(m.group(1), 999), m.group(1), dict({'post': m.group(1), 'photo': desc[:300]}, **({'words': words} if words else {}))))
+    # 12 Dec 2026 (asked by Jared): photos others tagged only them in, by Instagram's description alone (never the poster's
+    # words, never who posted), after their own.
+    for line in _digest_section('## Tagged by others').splitlines():
+        m = re.match(r'-\s*(\d{4}-\d{2}-\d{2}) · only them tagged\b.*\(photo: (.*)\)\s*$', line.strip())
+        if not m:
+            continue
+        desc = QUIZ_PLACEHOLDER.sub('', re.sub(r'\s+', ' ', scrub(m.group(2)))).strip()
+        if len(desc) >= 20 and not TASTE_CTA.search(desc) and not QUIZ_HEAVY.search(desc) and not _quiz_sensitive(desc):
+            rows.append((1000, m.group(1), {'post': m.group(1), 'photo': desc[:300], 'tagged': True}))
+    out, days = [], set()
+    for _, d, x in sorted(rows, key=lambda r: (r[0], r[1])):
+        if d not in days:
+            out.append(x)
+            days.add(d)
+    return out[:PARTY_PHOTO_CHOICES]
+
+
+PARTY_PHOTOS_HOW = ('A light read: their posts with Instagram\'s own description of the photo (photo), and their few words (words). Pick %d '
+                    'different posts (pick: its index, one question each). For each, give the post\'s month and year and ask what it shows them '
+                    'doing, where, or what it is of, at topic level (a tagged one: a photo a friend tagged them in, asked as that) ("In March 2024, what was %s up to?", "What did %s post a photo of in June '
+                    '2023?"). o: the answer, 1 to 5 words, from words or photo, and three others of the same kind, as specific, none in their posts; a; '
+                    'fact. Never a person, a face, a body or looks, what they wear or how they look, never their health, religion or politics, '
+                    'and never the description quoted.')
 
 
 def party_end_moments(mo_):
     """12 Dec 2026 (asked by Jared): the end step's standouts: the plan's moments less the ones the first helper picked
     (work/quiz-slots.json) and any post the second helper's questions stand on (work/quiz-findings.json: a source's date
     or its quote's opening)."""
+    # 12 Dec 2026 (Jared's latest host run: the end step asked the Starship launch again): the first helper's picks are
+    # read against the choices it was given (its task file), never a plan worked out again later, which shifts once the
+    # quiz is saved; and any post a kept question already stands on is out too.
     a_ = [x for x in ((_load(quiz_half_path('slots')) or {}).get('questions') or []) if isinstance(x, dict) and x.get('slot') == 'moments']
-    used_ = {mo_[x['pick']]['post'] for x in a_ if isinstance(x.get('pick'), int) and not isinstance(x.get('pick'), bool) and 0 <= x['pick'] < len(mo_)}
+    seen_ = next((sl_['choices'] for sl_ in (((_load(os.path.join(WORK, 'quiz-task-slots.json')) or {}).get('plan') or {}).get('slots') or [])
+                  if isinstance(sl_, dict) and sl_.get('slot') == 'moments' and isinstance(sl_.get('choices'), list)), None) or mo_
+    used_ = {seen_[x['pick']]['post'] for x in a_ if isinstance(x.get('pick'), int) and not isinstance(x.get('pick'), bool) and 0 <= x['pick'] < len(seen_)}
     b_ = [x for x in ((_load(quiz_half_path('findings')) or {}).get('questions') or []) if isinstance(x, dict)]
-    said_ = ' '.join(str(x.get('source') or '') + ' ' + str(x.get('quote') or '') for x in b_)
+    kept_ = [x for x in ((read_first([QUIZ_KEPT]) or {}).get('items') or []) if isinstance(x, dict)]
+    said_ = ' '.join(str(x.get('source') or '') + ' ' + str(x.get('quote') or '') for x in b_ + kept_)
     return [c for c in mo_ if c['post'] not in used_ and c['post'] not in said_ and c['quote'][:40] not in said_]
 
 
@@ -11676,6 +11905,14 @@ def party_slots_empty():
         return False
     try:
         return not [sl_ for sl_ in quiz_plan((party_read().get('name') or 'they').split(' ')[0])['slots'] if sl_['slot'] in quiz_halves()['slots'] and sl_.get('half') != 'findings']
+    except Exception:
+        return False
+
+
+def party_photo_slot():
+    """12 Dec 2026: a light read's plan has photo questions for the first helper."""
+    try:
+        return any(sl_['slot'] == 'photos' for sl_ in quiz_plan((party_read().get('name') or 'they').split(' ')[0])['slots'])
     except Exception:
         return False
 
@@ -11711,7 +11948,7 @@ def quiz_half_check(name):
     probs = []
     halves_ = quiz_halves()
     lo, hi = quiz_half_size(name)
-    thin_ = name == 'slots' and (party_thin() or party_slots_empty())      # 12 Dec 2026: or a plan with nothing for the first helper
+    thin_ = name == 'slots' and ((party_thin() and not party_photo_slot()) or party_slots_empty())      # 12 Dec 2026: or a plan with nothing for the first helper
     if thin_:
         lo = 0      # a thin party read: the slots half is skipped
     if not lo <= len(xs) <= hi:
@@ -12546,14 +12783,14 @@ def quiz_publish(raw):
 # character are locked under the party's code (in the links after the #, which browsers never send) and kept on the
 # server with the game's turns; the game is played on the party page, on each phone. The quiz link is never shown.
 # The invite, or (from the party page, release 281) the invite with the place a guest already has: .<pid>.<claim>.
-PARTY_E2E = re.compile(r'/sync/?#party\.([A-Za-z0-9_-]{22})(?:\.(p\d{1,4})\.([A-Za-z0-9_-]{22}))?(?![A-Za-z0-9_-]|\.[A-Za-z0-9_-])')
+PARTY_E2E = re.compile(r'/sync/?#party\.([A-Za-z0-9_-]{22})(?:\.(p\d{1,4})\.([A-Za-z0-9_-]{22})(?:\.(more))?)?(?![A-Za-z0-9_-]|\.[A-Za-z0-9_-])')
 PARTY_PENDING = os.path.join(KEEP, 'party-pending.json')
 PARTY_KEPT = os.path.join(KEEP, 'party.json')
 PARTY_START = 'Start a Psyche Party'
 PARTY_HOURS = 12
 # 11 Dec 2026 (asked by Jared: "If someone has one question, they can be given a turn already"): one question is enough to
 # go in and take a turn; the game already took one (lib/party.js MIN_Q), and the rest join as they're written.
-PARTY_MIN_Q, PARTY_MAX_Q = 1, 15
+PARTY_MIN_Q, PARTY_MAX_Q = 1, 30      # 12 Dec 2026: 30, for ➕ More questions (lib/party.js MAX_Q)
 PARTY_SHARES = ('Shared with this party\'s players only: your quiz questions, first name and character, locked so PsycheAI can\'t read them.')
 # Release 296 (Jared's party audit): a party read makes no character, so its line doesn't name one.
 PARTY_SHARES_READ = 'Shared with this party\'s players only: your questions, first name and character, locked so PsycheAI can\'t read them.'
@@ -12839,8 +13076,10 @@ FRIEND_ACTIVITIES = ('Street food tour|Sunset hike|Beach day|Café hopping|Night
                      'Hot spring day|Bookshop crawl|Farmers market morning|Pottery class|Food market brunch').split('|')
 FRIENDS_ASK_SAY = 'Who\'s coming? Type up to %d Instagram handles, like @mia.tan @kai.lim.\n\nUp to 6 questions about each. You play too, so you won\'t see them.'
 # 11 Dec 2026 (asked by Jared): the host isn't asked to tap first; the offer is the question.
+# 12 Dec 2026 (asked by Jared): say what is read to write them.
 FRIENDS_TYPE_SAY = ('🎁 To gift questions to friends who are coming, type their Instagram handles here (up to %d), like @mia.tan @kai.lim. '
-                    'Up to 6 questions about each; you play too, so you won\'t see them.')
+                    'Muse reads their profile, posts and highlights, as your account sees them (never their messages), to write up to 6 '
+                    'questions about each; you play too, so you won\'t see them.')
 
 
 PARTY_FRIENDS_KEEP = 12 * 3600      # 11 Dec 2026 (asked by Jared): friends' data on the host's phone, at most this long
@@ -13107,7 +13346,8 @@ def _friend_place(p):
 def _friend_qs_wanted(f):
     """How many questions a friend's plan gives: where they were, their caption, a story highlight, then the year of
     their first post (11 Dec 2026), three at most."""
-    return min(PARTY_FRIEND_QS, sum(int(bool(f.get(k_))) for k_ in ('liked', 'lately', 'where', 'month', 'highlight', 'firstYear')) + int(bool(f.get('caption') or f.get('finish'))))
+    return min(PARTY_FRIEND_QS, sum(int(bool(f.get(k_))) for k_ in ('liked', 'fave', 'count', 'finish', 'caption', 'where', 'lately', 'month', 'highlight', 'firstYear'))
+               + min(2, len(f.get('moments') or [])))
 
 
 def _friend_where(posts, now):
@@ -13235,6 +13475,101 @@ def _friend_month_probs(f, mo, got):
     return probs
 
 
+# 12 Dec 2026 (asked by Jared, README "Gifted questions from standouts"): a friend's questions start from their standout
+# posts as a player's do: their most liked post, then two more of their most liked and the stories in their highlights and
+# posts with the most words of their own; then a favourite or best, a count and a line to finish, each from a different post.
+FRIEND_STANDOUTS = 6
+FRIEND_STANDOUT_WORDS = 6      # their own words a standout needs, or Instagram's description of the photo (a topic only)
+FRIEND_ANS_HOW = ('"right": the answer as that post says it, 1 to 6 words; "wrong": three others of the same kind, as specific and as many '
+                  'words, none in any of their posts; a topic said plainly, never a person, a face, a body or looks, never their health, religion or politics')
+FRIEND_MOMENT_HOW = ('moments: two, each about a different one of standouts: {"post": its date, "q": the question, giving its year and asking what, '
+                     'where or who ("In 2024, what did Mia finally learn to cook?"), never naming the answer, %s}; leave one out that can\'t be asked that way.' % FRIEND_ANS_HOW)
+FRIEND_PHOTO_NOTE = (' A standout with only a photo: ask what it shows them doing, where, or what it is of, at topic level, from photo; '
+                     'never a person, a face, a body or looks, what they wear, and never the description quoted.')
+FRIEND_FAVE_HOW = ('fave: {"post": the date of one of faves, "q": the question ("What is Mia\'s favourite …?", "What did Mia call the best … ever?"), '
+                   'never naming the answer, %s}, or null when none names the thing itself.' % FRIEND_ANS_HOW)
+FRIEND_COUNT_HOW = ('count: {"q": "How many … did Mia …?", in counted\'s own terms, never the number}, or null when the number isn\'t something they did. '
+                    'PsycheAI makes the four numbers.')
+FRIEND_END_HOW = ('ending: three other endings (%d characters at most each) that fit start just as well and read as theirs, about as long as blank; '
+                  'never what the caption says.' % FRIEND_END_MAX)
+
+
+def _friend_lines(items):
+    """A friend's posts and highlight stories as (date, their own words), for the pop quiz's finders."""
+    out = []
+    for p in items:
+        if not isinstance(p, dict):
+            continue
+        d, t = str(p.get('date') or '')[:10], re.sub(r'\s+', ' ', _no_photo(str(p.get('caption') or ''))).strip()
+        if re.match(r'^\d{4}-\d{2}-\d{2}$', d) and t and not TASTE_CTA.search(t) and not QUIZ_IDENT.search(t) and not QUIZ_PLACEHOLDER.search(scrub(t)):
+            out.append((d, t))
+    return out
+
+
+def _friend_standouts(f, used, loose=False):
+    """Their standout posts besides the most liked: the most liked of the rest, then the stories in their highlights and the
+    posts with the most words of their own; each with its words and, at topic level, Instagram's description of its photo.
+    loose (12 Dec 2026, asked by Jared, README "Thin gifted friends"): a friend with too little for six also gets posts with
+    only a described photo, and posts that tag or name someone, with the handle and name taken out."""
+    rows = []
+    for src, p in [('post', x) for x in f.get('posts') or []] + [('story', x) for x in f.get('highlightStories') or []]:
+        if not isinstance(p, dict):
+            continue
+        d = str(p.get('date') or '')[:10]
+        cap_ = str(p.get('caption') or '')
+        if loose:
+            cap_ = re.sub(r'\s+', ' ', QUIZ_PLACEHOLDER.sub(' ', re.sub(r'@[\w.]+', ' ', scrub(cap_)))).strip()
+        own, ph = _friend_own(cap_), _friend_photo(p.get('photo'))
+        n_ = len(re.findall(r"[A-Za-z]{2,}", own))
+        if not re.match(r'^\d{4}-\d{2}-\d{2}$', d) or d in used or (n_ < FRIEND_STANDOUT_WORDS and not (ph and (n_ >= 3 or loose))):
+            continue
+        if any(rx.search(own + ' ' + (ph if loose else '')) for rx in (QUIZ_HEAVY, QUIZ_SALE)) or _quiz_sensitive(own) or QUIZ_IDENT.search(own) or QUIZ_PLACEHOLDER.search(scrub(own)):
+            continue
+        likes = int(p.get('likes') or 0) if str(p.get('likes') or '0').isdigit() else 0
+        rows.append(((0, -likes) if src == 'post' and likes else (1, -n_), d, dict({'post': d, 'text': own}, **({'photo': ph} if ph else {}))))
+    out, seen = [], set()
+    for _, d, x in sorted(rows, key=lambda r: (r[0], r[1])):
+        if d not in seen:
+            out.append(x)
+            seen.add(d)
+    return out[:FRIEND_STANDOUTS]
+
+
+def _friend_ans_probs(label, x, nm, about, texts, year=None):
+    """The checks on a friend's moment or favourite: a short question naming them (and the year, for a moment) and never the
+    answer, the answer from that post, three wrong ones in none of their posts, all four different and alike in shape."""
+    if not isinstance(x, dict) or not isinstance(x.get('q'), str) or not isinstance(x.get('right'), str) or not isinstance(x.get('wrong'), list) or len(x['wrong']) != 3:
+        return ['%s: {"post": "...", "q": "...", "right": "...", "wrong": ["...", "...", "..."]}' % label]
+    q = re.sub(r'\s+', ' ', x['q']).strip()
+    probs = []
+    if not q.endswith('?') or len(q) > 120 or nm.lower() not in q.lower():
+        probs.append('%s: q ("%s") is one question that names %s, 120 characters at most, ending in ?' % (label, q, nm))
+    elif year and str(year) not in q:
+        probs.append('%s: q ("%s") gives the post\'s year, %s' % (label, q, year))
+    elif QUIZ_IDENT.search(q.replace(nm, '')) or not _quiz_text_ok(q, 120) or TASTE_CTA.search(q):
+        probs.append('%s: q ("%s"): no other names, handles or links, and nothing a quiz never asks about' % (label, q))
+    kw = lambda t: {_quiz_fold(w_)[:5] for w_ in re.findall(r"[a-z]{3,}", str(t).lower()) if w_ not in FRIEND_TOPIC_STOP and w_ not in QUIZ_STOP}
+    if kw(x['right']) and kw(x['right']) <= kw(q):
+        probs.append('%s: q ("%s") gives the answer away: ask without naming it' % (label, q))
+    opts = [x['right']] + list(x['wrong'])
+    for i, o in enumerate(opts):
+        o = re.sub(r'\s+', ' ', str(o or '')).strip()
+        tag = 'right' if i == 0 else 'wrong %d' % i
+        if not o or len(o.split()) > 6 or len(o) > 50:
+            probs.append('%s, %s: 1 to 6 words, 50 characters at most' % (label, tag))
+        elif QUIZ_IDENT.search(o) or not _quiz_text_ok(o, 50) or TASTE_CTA.search(o) or any(rx.search(o) for rx, _ in QUIZ_NEVER):
+            probs.append('%s, %s ("%s"): no names, handles or links, and nothing a quiz never asks about' % (label, tag, o))
+        elif i and kw(o) and any(kw(o) <= kw(t) for t in texts):
+            probs.append('%s, %s ("%s") is in a post of theirs: write one they never posted' % (label, tag, o))
+    if len({re.sub(r'\s+', ' ', str(o)).strip().lower() for o in opts}) != 4:
+        probs.append('%s: the four options are all different' % label)
+    if not probs and not (kw(x['right']) & kw(' '.join(about))):
+        probs.append('%s, right ("%s") isn\'t in what that post says: take it from there' % (label, x['right']))
+    if not probs:
+        probs += quiz_style({'kind': 'free', 'o': [re.sub(r'\s+', ' ', str(o)).strip() for o in opts], 'a': 0}, label)
+    return probs
+
+
 def party_friends_plan():
     """python3 bin/psyche.py party-friends-plan: from work/friends-posts.json, each friend's caption and first year
     picked here, and what Muse writes (work/friends.json): three captions they never wrote, or three endings."""
@@ -13262,47 +13597,52 @@ def party_friends_plan():
         posts = f.get('posts') if isinstance(f.get('posts'), list) else []
         stories_ = [x for x in f.get('highlightStories') or [] if isinstance(x, dict)] if isinstance(f.get('highlightStories'), list) else []
         one = {'handle': h, 'name': _friend_first(f.get('name'), h)}
-        # 11 Dec 2026 (asked by Jared): their most liked post and what they're into lately, first.
+        # 12 Dec 2026 (asked by Jared, README "Gifted questions from standouts"): three standouts (their most liked post and
+        # two more), a favourite or best, a count and a line to finish; a caption to spot and where they were only to make up six.
         lk_ = _friend_liked(f)
         if lk_:
             one['liked'] = lk_
-        # 12 Dec 2026 (asked by Jared: "make sure they don't overlap or get repeated"): the most liked post is asked
-        # about once, so their caption, where they were and what they're into lately come from their other posts.
-        other_ = [x for x in posts + stories_ if not (lk_ and isinstance(x, dict) and str(x.get('date') or '')[:10] == lk_['post'])]
-        caps, longer = _friend_caps(other_)      # 11 Dec 2026: the stories in their highlights are their words too
-        rc_ = [x for x in _friend_recent(f) if not (lk_ and str(x.get('date') or '')[:10] == lk_['post'])]
-        if len(rc_) >= 2 or any(x.get('text') for x in rc_):
-            one['lately'] = rc_
-        # 11 Dec 2026 (asked by Jared): "where were they" in place of "what did they post about that month".
-        wh_ = _friend_where([x for x in other_ if x in posts], now)
-        if wh_:
-            one['where'] = wh_
-        if caps:
-            # The most distinctive of their recent captions: the most words of its own.
-            pick = max(caps[:20], key=lambda c: (len(_quiz_key(c['quote'])), c['post']))
-            tw_ = quiz_twists(pick, caps)
-            one['caption'] = pick
-            one['how'] = FRIEND_TWIST_HOW if len(tw_) == 3 else FRIEND_CAPTION_HOW
-            if len(tw_) == 3:
-                one['twists'] = tw_
-        elif longer:
-            pick = longer[0]
-            words = pick['quote'].split()
+        used_ = {lk_['post']} if lk_ else set()
+        lines_ = _friend_lines(posts + stories_)
+        fv_ = [c for c in quiz_faves(lines_) + quiz_bests(lines_) if c['post'] not in used_][:3]
+        if fv_:
+            one['fave'] = fv_
+            used_ |= {c['post'] for c in fv_[:1]}
+        ct_ = [c for c in quiz_counts(lines_) if c['post'] not in used_][:1]
+        if ct_:
+            one['count'] = ct_[0]
+            used_.add(ct_[0]['post'])
+        caps, longer = _friend_caps([x for x in posts + stories_ if str(x.get('date') or '')[:10] not in used_])
+        fin_ = next((c for c in quiz_wisdom(lines_) if c['post'] not in used_ and len(c['quote'].split()) >= 8), None) \
+            or (longer[0] if longer else None) or next((c for c in caps if len(c['quote'].split()) >= 8), None)
+        if fin_:
+            words = fin_['quote'].split()
             start_ = words[:-3]      # the last dozen words before the gap, so the question stays short
-            one['finish'] = {'post': pick['post'], 'shown': ('…' if len(start_) > 12 else '') + ' '.join(start_[-12:]), 'blank': ' '.join(words[-3:])}
-            one['how'] = ('wrong: three other endings (%d characters at most each) that fit the start just as well and read as theirs, '
-                          'about as long as blank; never what the caption says.' % FRIEND_END_MAX)
-        # Release 295 (asked by Jared): a story highlight's title, when the month or the caption is missing.
-        hl = _friend_highlights(f.get('highlights'), _friend_home(posts))
-        if hl:
-            one['highlight'] = {'title': max(hl, key=lambda t: (len(_quiz_key(t)), len(re.sub(r'[^A-Za-z]', '', t)), t)),
-                                'titles': [re.sub(r'\s+', ' ', str(t)).strip() for t in f.get('highlights') if str(t or '').strip()][:60]}
-        dates = sorted(str(p.get('date') or '')[:10] for p in posts if isinstance(p, dict) and re.match(r'^\d{4}-\d{2}-\d{2}$', str(p.get('date') or '')[:10]))
-        oldest = str(f.get('oldest') or (dates[0] if dates and f.get('allRead') is True else ''))[:10]
-        if f.get('allRead') is True and re.match(r'^\d{4}-\d{2}-\d{2}$', oldest) and 2010 <= int(oldest[:4]) <= now and (not dates or oldest <= dates[0]):
-            one['firstYear'] = int(oldest[:4])
-        if not any(one.get(k_) for k_ in ('liked', 'lately', 'where', 'caption', 'finish', 'highlight', 'firstYear')):
-            skipped.append({'handle': '@' + h, 'why': 'nothing to ask: no caption or highlight that fits a question'})
+            one['finish'] = {'post': fin_['post'], 'shown': ('…' if len(start_) > 12 else '') + ' '.join(start_[-12:]), 'blank': ' '.join(words[-3:])}
+            used_.add(fin_['post'])
+        mo_ = _friend_standouts(f, used_)
+        main_ = int(bool(lk_)) + min(2, len(mo_)) + int(bool(fv_)) + int(bool(ct_)) + int(bool(fin_))
+        if main_ < PARTY_FRIEND_QS and len(mo_) < 2:      # 12 Dec 2026 (README "Thin gifted friends"): a thin friend
+            mo_ = _friend_standouts(f, used_, loose=True)
+            main_ = int(bool(lk_)) + min(2, len(mo_)) + int(bool(fv_)) + int(bool(ct_)) + int(bool(fin_))
+            one['thin'] = True
+        if len(mo_) >= 1:
+            one['moments'] = mo_
+        if main_ < PARTY_FRIEND_QS:      # the fallbacks, only to make up six
+            caps = [c for c in caps if c['post'] not in used_ and c['post'] not in {m['post'] for m in mo_}]
+            if caps:
+                pick = max(caps[:20], key=lambda c: (len(_quiz_key(c['quote'])), c['post']))
+                tw_ = quiz_twists(pick, caps)
+                one['caption'] = pick
+                one['how'] = FRIEND_TWIST_HOW if len(tw_) == 3 else FRIEND_CAPTION_HOW
+                if len(tw_) == 3:
+                    one['twists'] = tw_
+            if main_ + int(bool(caps)) < PARTY_FRIEND_QS:
+                wh_ = _friend_where([x for x in posts if str(x.get('date') or '')[:10] not in used_], now)
+                if wh_:
+                    one['where'] = wh_
+        if not any(one.get(k_) for k_ in ('liked', 'moments', 'fave', 'count', 'finish', 'caption', 'where')):
+            skipped.append({'handle': '@' + h, 'why': 'nothing to ask: no caption that fits a question'})
             continue
         plan.append(one)
     for h in want - {p['handle'] for p in plan} - {s['handle'][1:] for s in skipped}:
@@ -13315,20 +13655,23 @@ def party_friends_plan():
             a_['month'] = {k: p['month'][k] for k in ('month', 'caption', 'place', 'decoys', 'wrong', 'how') if k in p['month']}
         if p.get('liked'):
             a_.update({'liked': p['liked'], 'lhow': FRIEND_LIKED_HOW})
-        if p.get('lately'):
-            a_.update({'recent': p['lately'], 'nhow': FRIEND_LATELY_HOW})
+        if p.get('moments'):
+            a_.update({'standouts': p['moments'], 'mhow': FRIEND_MOMENT_HOW + (FRIEND_PHOTO_NOTE if p.get('thin') else '')})
+        if p.get('fave'):
+            a_.update({'faves': p['fave'], 'fhow': FRIEND_FAVE_HOW})
+        if p.get('count'):
+            a_.update({'counted': {k: p['count'][k] for k in ('post', 'quote')}, 'chow': FRIEND_COUNT_HOW})
+        if p.get('finish'):
+            a_.update({'start': p['finish']['shown'], 'blank': p['finish']['blank'], 'ehow': FRIEND_END_HOW})
         if p.get('how'):
-            a_.update({**({'caption': p['caption']['quote']} if p.get('caption') else {}), **({'twists': p['twists']} if p.get('twists') else {}),
-                       **({'start': p['finish']['shown'], 'blank': p['finish']['blank']} if p.get('finish') else {}), 'how': p['how']})
-        if p.get('highlight'):
-            a_.update({'highlight': p['highlight']['title'], 'titles': p['highlight']['titles'], 'hhow': FRIEND_HL_HOW})
+            a_.update({'caption': p['caption']['quote'], **({'twists': p['twists']} if p.get('twists') else {}), 'how': p['how']})
         if len(a_) > 1:
             ask.append(a_)
     return {'friends': ask, 'skipped': skipped,
-            'write': 'work/friends.json: {"friends": [{"handle": "...", "liked": {...}, "lately": {...}, "wrong": ["...", "...", "..."], "hwrong": ["...", "...", "..."]}]}, '
-                     'one for each of friends: liked when it has liked, as its lhow says; lately when it has recent, as its nhow says; '
-                     'wrong when it has how, as its how says; hwrong when it has highlight, as its hhow says. '
-                     'PsycheAI words the questions and writes where they were itself.',
+            'write': 'work/friends.json: {"friends": [{"handle": "...", "liked": {...}, "moments": [{...}, {...}], "fave": {...}, "count": {...}, "ending": ["...", "...", "..."], "wrong": ["...", "...", "..."]}]}, '
+                     'one for each of friends: liked when it has liked, as its lhow says; moments when it has standouts, as its mhow says; '
+                     'fave when it has faves, as its fhow says; count when it has counted, as its chow says; ending when it has start, as its ehow says; '
+                     'wrong when it has how, as its how says. Each question about a different post. PsycheAI makes the count\'s numbers and where they were itself.',
             'then': 'python3 bin/psyche.py party-friends-save @work/friends.json'}
 
 
@@ -13456,39 +13799,64 @@ def party_friends_save(raw):
             o, a = _shuffled(re.sub(r'\s+', ' ', x_['right']).strip(), [re.sub(r'\s+', ' ', w).strip() for w in x_['wrong']])
             qs.append({'q': 'What has %s been into lately?' % nm, 'o': o, 'a': a, 'k': 'lately',
                        'f': '%s posted about it in %s.' % (nm, time.strftime('%B %Y', time.strptime(max(from_), '%Y-%m-%d')))})
+        mon_ = lambda d: time.strftime('%B %Y', time.strptime(d, '%Y-%m-%d'))
+        ptexts_ = [re.sub(r'\s+', ' ', str(p.get('caption') or '')).strip() for p in list(raw_.get('posts') or []) + list(raw_.get('highlightStories') or []) if isinstance(p, dict)]
+        # 12 Dec 2026 (README "Gifted questions from standouts"): two more standouts, a favourite or best, a count, a line to finish.
+        ms_ = mine_.get('moments') if isinstance(mine_.get('moments'), list) else []
+        took_ = set()
+        for n_, x_ in enumerate(ms_[:2], 1):
+            ch_ = next((c for c in f.get('moments') or [] if isinstance(x_, dict) and c['post'] == x_.get('post')), None)
+            if not ch_ or ch_['post'] in took_:
+                probs.append('@%s, moment %d: post is the date of one of standouts, a different one each' % (f['handle'], n_))
+                continue
+            p_ = _friend_ans_probs('@%s, moment %d' % (f['handle'], n_), x_, nm, [ch_.get('text', ''), ch_.get('photo', '')], texts_, year=ch_['post'][:4])
+            if not p_ and ch_.get('photo') and PARTY_PHOTO_LOOKS.search(' '.join([str(x_.get('q') or ''), str(x_.get('right') or '')] + [str(w_) for w_ in x_.get('wrong') or []])):
+                p_ = ['@%s, moment %d: never a person, a face, a body or looks, nor what they wear: ask what the photo is of or what they were doing' % (f['handle'], n_)]
+            if p_:
+                probs += p_
+                continue
+            took_.add(ch_['post'])
+            o, a = _shuffled(re.sub(r'\s+', ' ', x_['right']).strip(), [re.sub(r'\s+', ' ', w).strip() for w in x_['wrong']])
+            qs.append({'q': re.sub(r'\s+', ' ', x_['q']).strip(), 'o': o, 'a': a, 'k': 'moment', 'f': '%s posted about it in %s.' % (nm, mon_(ch_['post']))})
+        if f.get('fave') and isinstance(mine_.get('fave'), dict) and len(qs) < PARTY_FRIEND_QS:      # null: left out
+            x_ = mine_['fave']
+            ch_ = next((c for c in f['fave'] if c['post'] == x_.get('post')), None)
+            p_ = ['@%s, fave: post is the date of one of faves' % f['handle']] if not ch_ else _friend_ans_probs('@%s, fave' % f['handle'], x_, nm, [ch_['quote']], texts_)
+            if p_:
+                probs += p_
+            else:
+                o, a = _shuffled(re.sub(r'\s+', ' ', x_['right']).strip(), [re.sub(r'\s+', ' ', w).strip() for w in x_['wrong']])
+                qs.append({'q': re.sub(r'\s+', ' ', x_['q']).strip(), 'o': o, 'a': a, 'k': 'fave', 'f': '%s posted it in %s.' % (nm, mon_(ch_['post']))})
+        if f.get('count') and isinstance(mine_.get('count'), dict) and len(qs) < PARTY_FRIEND_QS:      # null: left out
+            q_ = re.sub(r'\s+', ' ', str(mine_['count'].get('q') or '')).strip()
+            n_ = f['count']['count']
+            if not re.match(r'(?i)^how many\b', q_) or not q_.endswith('?') or len(q_) > 120 or nm.lower() not in q_.lower() or re.search(r'\b%d\b' % n_, q_) \
+                    or QUIZ_IDENT.search(q_.replace(nm, '')) or not _quiz_text_ok(q_, 120):
+                probs.append('@%s, count: q ("%s") is "How many … did %s …?", 120 characters at most, never the number, no other names' % (f['handle'], q_, nm))
+            else:
+                o, a = quiz_count_options(n_, f['handle'] + f['count']['post'], bool(f['count'].get('plus')))
+                qs.append({'q': q_, 'o': o, 'a': a, 'k': 'count', 'f': '%s posted it in %s.' % (nm, mon_(f['count']['post']))})
+        if f.get('finish') and len(qs) < PARTY_FRIEND_QS:
+            en_ = mine_.get('ending') if isinstance(mine_.get('ending'), list) else []
+            p_ = _friend_wrong_probs({'handle': f['handle'], 'finish': f['finish']}, en_, ptexts_)
+            if p_:
+                probs += p_
+            else:
+                o, a = _shuffled(f['finish']['blank'], [re.sub(r'\s+', ' ', w).strip() for w in en_])
+                qs.append({'q': 'Finish %s\'s line: “%s ___”' % (nm, f['finish']['shown']), 'o': o, 'a': a, 'k': 'caption', 'f': '%s posted it in %s.' % (nm, mon_(f['finish']['post']))})
+        if f.get('caption') and len(qs) < PARTY_FRIEND_QS:      # the fallbacks: a caption to spot, where they were
+            wrong = mine_.get('wrong') if isinstance(mine_.get('wrong'), list) else []
+            p_ = _friend_wrong_probs({'handle': f['handle'], 'caption': f['caption'], **({'twists': f['twists']} if f.get('twists') else {})}, wrong, ptexts_)
+            if p_:
+                probs += p_
+            else:
+                o, a = _shuffled(f['caption']['quote'], [re.sub(r'\s+', ' ', w).strip() for w in wrong])
+                qs.append({'q': 'Which of these is a caption from %s\'s posts?' % nm, 'o': ['“%s”' % y.strip('"“”') for y in o], 'a': a,
+                           'k': 'caption', 'f': '%s posted it in %s.' % (nm, mon_(f['caption']['post']))})
         if f.get('where') and len(qs) < PARTY_FRIEND_QS:
             o, a = _shuffled(f['where']['place'], list(f['where']['wrong']))
             qs.append({'q': 'Where was %s in %s?' % (nm, f['where']['month']), 'o': o, 'a': a, 'k': 'place',
                        'f': '%s posted from %s in %s.' % (nm, f['where']['place'], f['where']['month'])})
-        if (f.get('caption') or f.get('finish')) and len(qs) < PARTY_FRIEND_QS:
-            wrong = mine_.get('wrong') or []
-            texts = [re.sub(r'\s+', ' ', str(p.get('caption') or '')).strip() for p in (posts.get(f['handle']) or {}).get('posts') or [] if isinstance(p, dict)]
-            p_ = _friend_wrong_probs(f, wrong if isinstance(wrong, list) else [], texts)
-            if p_:
-                probs += p_
-                continue
-            wrong = [re.sub(r'\s+', ' ', w).strip() for w in wrong]
-            if f.get('caption'):
-                o, a = _shuffled(f['caption']['quote'], wrong)
-                qs.append({'q': 'Which of these is a caption from %s\'s posts?' % nm, 'o': ['“%s”' % y.strip('"“”') for y in o], 'a': a,
-                           'k': 'caption', 'f': '%s posted it in %s.' % (nm, time.strftime('%B %Y', time.strptime(f['caption']['post'], '%Y-%m-%d')))})
-            else:
-                o, a = _shuffled(f['finish']['blank'], wrong)
-                qs.append({'q': 'Finish %s\'s caption: “%s ___”' % (nm, f['finish']['shown']), 'o': o, 'a': a, 'k': 'caption',
-                           'f': '%s posted it in %s.' % (nm, time.strftime('%B %Y', time.strptime(f['finish']['post'], '%Y-%m-%d')))})
-        if f.get('highlight') and len(qs) < PARTY_FRIEND_QS:
-            hw = mine_.get('hwrong') if isinstance(mine_.get('hwrong'), list) else []
-            p_ = _friend_hl_probs(f, hw)
-            if p_:
-                probs += p_
-                continue
-            o, a = _shuffled(f['highlight']['title'], [re.sub(r'\s+', ' ', w).strip() for w in hw])
-            qs.append({'q': 'Which of these is one of %s\'s story highlights?' % nm, 'o': o, 'a': a, 'k': 'highlight',
-                       'f': '%s has a highlight called “%s”.' % (nm, f['highlight']['title'])})
-        if f.get('firstYear') and len(qs) < PARTY_FRIEND_QS:
-            ys = _quiz_years(f['firstYear'], int(time.strftime('%Y')))
-            qs.append({'q': 'What year did %s start posting on Instagram?' % nm, 'o': [str(y) for y in ys], 'a': ys.index(f['firstYear']), 'k': 'year',
-                       'f': '%s\'s first post is from %d.' % (nm, f['firstYear'])})
         if qs:
             made.append({'h': f['handle'], 'nm': nm, 'qs': qs[:PARTY_FRIEND_QS]})
     if probs:
@@ -13649,11 +14017,11 @@ def party_go():
                 out['say'] = _pic(out['say'])
                 out['party'] = {'play': play, 'host': False}
             out['forParty'] = True
-            if party_thin() or party_slots_empty():      # 9 Dec 2026: too few posts for the slots half: it is skipped (12 Dec 2026: or nothing in it)
+            if (party_thin() and not party_photo_slot()) or party_slots_empty():      # 9 Dec 2026: too few posts for the slots half: it is skipped (12 Dec 2026: or nothing in it)
                 with open(quiz_half_path('slots'), 'w', encoding='utf-8') as f:
                     json.dump({'questions': []}, f)
                 out['slotsDone'] = True
-            if party_read():      # release 296: their first questions go in now, while the rest is written
+            if party_read() and not (party_pending() or {}).get('more'):      # release 296: their first questions go in now (12 Dec 2026: not for ➕ More questions: theirs are in)
                 q_ = party_quick()
                 if q_:
                     out['quickIn'] = q_['quick']
@@ -13672,7 +14040,7 @@ def party_quick():
     qs = [dict({'q': x['q'], 'o': x['o'], 'a': x['a'], 'k': x['kind']}, **({'f': x['fact']} if x.get('fact') else {}))
           for x in quiz_built(name) if isinstance(x, dict) and x.get('kind') != 'finale' and isinstance(x.get('o'), list)
           and 2 <= len(x['o']) <= 4 and isinstance(x.get('a'), int) and 0 <= x['a'] < len(x['o'])
-          and not (x.get('kind') == 'likes' and not party_thin())][:PARTY_QUICK_MOST]      # 11 Dec 2026: hashtags they like read as filler
+          and not (x.get('kind') == 'likes' and not (party_thin() or party_light()))][:PARTY_QUICK_MOST]      # 11 Dec 2026: hashtags they like read as filler
     wh_ = quiz_where(name) if not any(x['k'] == 'month' for x in party_friend_qs()) else None
     if wh_:
         qs = [{'q': wh_['q'], 'o': wh_['o'], 'a': wh_['a'], 'k': 'where', 'f': wh_['fact']}] + qs[:PARTY_QUICK_MOST - 1]      # 12 Dec 2026: "where", built
@@ -13683,7 +14051,14 @@ def party_quick():
     if pend_.get('seatName') and pend_['seatName'] != first_:      # 9 Dec 2026: the name they joined the party page with
         qs = [dict(x, q=re.sub(r'(?<![\w])%s(?![\w])' % re.escape(first_), pend_['seatName'], x['q'])) for x in qs]
         name = pend_['seatName']
-    got = party_finish({'v': 1, 'name': name[:30], 'character': '', 'qs': qs}, quick=True)
+    box_ = {'v': 1, 'name': name[:30], 'character': '', 'qs': qs[:PARTY_MAX_Q]}
+    pc_ = party_char_for(pend_['code'])      # 12 Dec 2026: a character and counts already made stay in their place
+    if pc_:
+        box_.update(character=pc_['character'], why=pc_['why'], first=True)
+    st_ = party_numbers(pend_['code'])
+    if st_:
+        box_['st'] = st_
+    got = party_finish(box_, quick=True)
     return {'quick': len(qs)} if isinstance(got, dict) and not got.get('error') else None
 
 
@@ -13738,7 +14113,7 @@ def quiz_where(name):
     # 11 Dec 2026 (the host's fifth run): the answer was the place with the most words, so the longest option was
     # always right ("Algar de Benagil Algarve Portugal - Benagil Cave" beside "ELISABURG"). Now any of them may be the
     # answer, the wrong ones are the nearest in length, and quiz_style must find nothing that marks the answer out.
-    for ans, same_ in [(a_, k_) for k_ in (kind_, lambda pl: kind_(pl) == 'town') for a_ in sorted(rare, key=key_)]:      # then venues and sights together, never towns
+    for ans, same_ in [(a_, k_) for k_ in (kind_, lambda pl: kind_(pl) == 'town') for a_ in sorted(rare, key=lambda a_: (kind_(a_) != 'town', key_(a_)))]:      # 12 Dec 2026: a town first (friends know Porto, not its port cellar);      # then venues and sights together, never towns
         day = sorted(seen[ans])[0]
         mon = time.strftime('%B %Y', time.strptime(day, '%Y-%m-%d'))
         pool = [pl for pl in sorted(rare, key=key_) if pl != ans and all(d[:7] != day[:7] for d in seen[pl])
@@ -13919,7 +14294,14 @@ def party_early(items):
     if pend_.get('seatName') and pend_['seatName'] != first_:
         qs = [dict(x, q=re.sub(r'(?<![\w])%s(?![\w])' % re.escape(first_), pend_['seatName'], x['q'])) for x in qs]
         name = pend_['seatName']
-    got = party_finish({'v': 1, 'name': name[:30], 'character': '', 'qs': qs}, quick=True)
+    box_ = {'v': 1, 'name': name[:30], 'character': '', 'qs': qs[:PARTY_MAX_Q]}
+    pc_ = party_char_for(pend_['code'])      # 12 Dec 2026: a character and counts already made stay in their place
+    if pc_:
+        box_.update(character=pc_['character'], why=pc_['why'], first=True)
+    st_ = party_numbers(pend_['code'])
+    if st_:
+        box_['st'] = st_
+    got = party_finish(box_, quick=True)
     return {'early': len(more_)} if isinstance(got, dict) and not got.get('error') else None
 
 # 9 Dec 2026 (asked by Jared): a party read also picks their Psyche character, with one short line why, from the same
@@ -13945,6 +14327,8 @@ def party_character_task():
     pr_, pend_ = party_read(), party_pending() or (read_first([PARTY_KEPT]) or {}).get('code')
     if not pr_ or not pend_:
         return {'error': 'There\'s no party read here: nothing to pick a character for.'}
+    if isinstance(pend_, dict) and pend_.get('more'):      # 12 Dec 2026: ➕ More questions: their character is in the party already
+        return {'skip': True, 'note': 'Their character is already in the party: nothing to write here. Return step 3\'s result.'}
     open_ = {'woman': sorted(c for c, s_ in CHAR_SIDES.items() if s_ in 'wn'), 'man': sorted(c for c, s_ in CHAR_SIDES.items() if s_ in 'mn'),
              'none': sorted(CHAR_SIDES)}
     out = {'read': 'digest/digest.md (their own posts, stories, saves and likes; there are no messages in it)',
@@ -14152,7 +14536,11 @@ def party_numbers(code=None):
         return None
     top = max(hours)
     m_ = re.match(r'(\d[\d,]*) posts and stories', _digest_header('counts:'))
-    out = {'h': [round(9 * v / top) for v in hours], 'n': max(n, int(m_.group(1).replace(',', '')) if m_ else 0),
+    # 12 Dec 2026 (asked by Jared: "objectively accurate"): the feed's total from their profile when it's more than was
+    # read; stories have no total anywhere but their archive, which collect reads to the end.
+    pf_ = re.search(r'([\d,]+) posts on their profile \(([\d,]+) read\)', _digest_header('counts:'))
+    more_ = max(0, int(pf_.group(1).replace(',', '')) - int(pf_.group(2).replace(',', ''))) if pf_ else 0
+    out = {'h': [round(9 * v / top) for v in hours], 'n': max(n, int(m_.group(1).replace(',', '')) if m_ else 0) + more_,
            'ow': round(100 * sum(hours[h] for h in (22, 23, 0, 1, 2, 3)) / stamped)}
     rep_ = (kept_me() or {}).get('report') or {}
     sc_ = {str(m.get('value')): float(m['score']) for m in _ls(_at(rep_, 'motivators', 'scores'))
@@ -14219,7 +14607,28 @@ def party_finish(box=None, quick=False):
     return got_
 
 
-def party_preview(code, pid=None, claim=None):
+PARTY_MORE_SAY = ('Writing more questions about you now. They join your place on the party page in a few minutes, after the '
+                  'ones you have. Keep playing.')
+
+
+def party_more(code, pid, claim, seat_box, seat_name, host_name, own_):
+    """12 Dec 2026 (asked by Jared): ➕ More questions, from 👀 Preview mid-game, with no reuse-or-fresh question and no new
+    read: their party read on this phone writes new questions, none like the ones already in their place, added after them
+    (a number never moves). None, for the usual join, without a party read here or their place's questions."""
+    pr_ = read_first([PARTY_READ]) or {}
+    acc_ = pr_.get('account') if isinstance(pr_.get('account'), dict) else {}
+    qs_ = [x for x in (seat_box.get('qs') if isinstance(seat_box, dict) else None) or [] if isinstance(x, dict) and x.get('q')]
+    if read_first([REPORT, REPORT_KEPT]) or not os.path.exists(DIGEST) or not acc_.get('account_id') or not qs_ or not (pid and claim):
+        return None
+    write_private([PARTY_PENDING], dict({'role': 'guest', 'code': code, 'name': host_name, 'at': int(time.time()), 'qsChoice': 'fresh',
+                                         'freshAt': time.time(), 'more': True, 'claim': {'pid': pid, 'key': claim}},
+                                        **({'own': True} if own_ else {}), **({'seatName': seat_name} if seat_name else {})))
+    write_private([PARTY_QUICK], {'qs': qs_, 'code': code, 'at': int(time.time())})      # theirs first, in order
+    party_asked_snapshot()      # the new ones are never one of these
+    return {'partyMore': True, 'account': {'account_id': acc_['account_id'], 'name': acc_.get('name') or pr_.get('name')}, 'say': PARTY_MORE_SAY}
+
+
+def party_preview(code, pid=None, claim=None, more=False):
     """A friend's party invite, pasted into Muse (through sync-preview): whose party it is, kept for after their card when
     they have no Psyche yet, and the reply. Nothing is joined until they tap."""
     try:
@@ -14232,7 +14641,7 @@ def party_preview(code, pid=None, claim=None):
     name = re.sub(r'\s+', ' ', _letters(str((host or {}).get('name') or ''))).strip()[:30] or 'Your friend'
     has = bool(read_first([REPORT, REPORT_KEPT]))
     mine = read_first([PARTY_KEPT]) or {}
-    if mine.get('code') == code and mine.get('pid') and not mine.get('early'):
+    if mine.get('code') == code and mine.get('pid') and not mine.get('early') and not more:
         return dict(party_result(mine), partyWith=name, hasPsyche=has, already='You\'re already in this party.')
     if not (pid and claim):
         # Release 293 (stage 5, asked by Jared): everyone joins on the party page; Muse only adds questions, from the line
@@ -14246,6 +14655,10 @@ def party_preview(code, pid=None, claim=None):
     seat_box = (e2e_open(seat_.get('box'), e2e_key('party', code)) if seat_ and seat_.get('box') else None) or {}
     seat_name = re.sub(r'\s+', ' ', _letters(str(seat_box.get('name') or '') if isinstance(seat_box, dict) else '')).strip()[:30]
     own_ = bool(pid) and pid == (got['players'][0] or {}).get('pid')      # the host's own line, from a party they started on the website
+    if more:
+        more_ = party_more(code, pid, claim, seat_box, seat_name, name, own_)
+        if more_:
+            return more_
     write_private([PARTY_PENDING], dict({'role': 'guest', 'code': code, 'name': name, 'at': int(time.time())},
                                         **({'own': True} if own_ else {}),
                                         **({'claim': {'pid': pid, 'key': claim}} if pid and claim else {}),
