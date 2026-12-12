@@ -160,7 +160,9 @@ const ICONS = Object.fromEntries([['/favicon.ico', 'favicon.ico', 'image/x-icon'
 const REEL = { '/party/reel.mp4': { file: require('node:path').join(__dirname, 'marketing', 'psyche-party-reel.mp4'), type: 'video/mp4' },
   '/party/reel.jpg': { file: require('node:path').join(__dirname, 'marketing', 'psyche-party-reel.jpg'), type: 'image/jpeg' },
   '/party/how.mp4': { file: require('node:path').join(__dirname, 'marketing', 'psyche-party-how-to-play.mp4'), type: 'video/mp4' },
-  '/party/how.jpg': { file: require('node:path').join(__dirname, 'marketing', 'psyche-party-how-to-play.jpg'), type: 'image/jpeg' } };
+  '/party/how.jpg': { file: require('node:path').join(__dirname, 'marketing', 'psyche-party-how-to-play.jpg'), type: 'image/jpeg' },
+  // 11 Dec 2026 (asked by Jared): the picture above the party's link in Muse (marketing/reel-src/banner).
+  '/party/open.jpg': { file: require('node:path').join(__dirname, 'marketing', 'psyche-party-open.jpg'), type: 'image/jpeg' } };
 const page = (title, text) => theme.page(title, `<h1>${theme.esc(title)}</h1><p>${text}</p>`);
 
 function bearer(req) {

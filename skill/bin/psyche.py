@@ -107,7 +107,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 364
+RELEASE = 386
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -3257,7 +3257,7 @@ def what_lands(items, meta):
     posts = [x for x in items if x['kind'] == 'post' and isinstance(x.get('likes'), int)]      # never stories: theirs are always 0
     if len(posts) >= 5 and any(x['likes'] for x in posts):
         worded = lambda x: re.search(r'\w', str(x.get('text') or '')) is not None
-        top = sorted(posts, key=lambda x: (-x['likes'], x['t']))[:5]
+        top = sorted(posts, key=lambda x: (-x['likes'], x['t']))[:10]      # 12 Dec 2026: ten, for the quiz's standout posts (asked by Jared)
         years = {}
         for x in posts:
             years.setdefault(x['t'].year, []).append(x['likes'])
@@ -3275,7 +3275,7 @@ def what_lands(items, meta):
                 out.append('stood out for their year: ' + ', '.join('%s %d (%.1f× %d\'s median)%s' % (day(x), x['likes'], x['likes'] / ym[x['t'].year], x['t'].year, '' if worded(x) else ' (no words)') for x in rel))
         cm = [x for x in posts if isinstance(x.get('comments'), int) and x['comments'] > 0]
         if len(cm) >= 3:
-            out.append('most comments: ' + ', '.join('%s %d%s' % (day(x), x['comments'], '' if worded(x) else ' (no words)') for x in sorted(cm, key=lambda x: (-x['comments'], x['t']))[:5]))
+            out.append('most comments: ' + ', '.join('%s %d%s' % (day(x), x['comments'], '' if worded(x) else ' (no words)') for x in sorted(cm, key=lambda x: (-x['comments'], x['t']))[:10]))      # 12 Dec 2026: ten
     media = {}
     for x in items:
         if x['kind'] == 'post' and x.get('media') in ('image', 'video', 'carousel'):      # release 257: posts and reels only, never stories
@@ -7707,6 +7707,7 @@ def first_run_tap(label):
             play = PARTY_SITE + '/party#%s.%s.%s' % (seat['code'], seat['pid'], seat['tok'])
             say = ('[Open Psyche Party](%s) to start guessing. Your first questions join you there in about 2 minutes, '
                    'the rest a few minutes later.') % play
+            say = _pic(say)
             out['party'] = {'play': play, 'host': False}
         else:
             # Release 296: the first questions as soon as collect is done (party_quick), the written ones a few minutes later.
@@ -7715,7 +7716,8 @@ def first_run_tap(label):
         out.update(messagesChoice='posts', partyRead={'say': say})
         if pend.get('own'):      # 9 Dec 2026 (asked by Jared): the host can add friends now, not after their own questions
             # 11 Dec 2026 (the host's run: "Keep playing meanwhile. Meanwhile, you can gift…"): one meanwhile.
-            out['partyRead'] = {'say': say.replace(' Keep playing meanwhile.', '') + ' Meanwhile, you can gift questions to friends who are coming, from their Instagram handles.', 'buttons': [PARTY_FRIENDS_ADD]}
+            # 11 Dec 2026 (asked by Jared: "don't need to click"): the handles are asked for at once, no tap.
+            out['partyRead'] = {'say': say.replace(' Keep playing meanwhile.', '') + '\n\n' + FRIENDS_TYPE_SAY % PARTY_FRIENDS_MOST, 'askHandles': True}
         return out
     if choice == 'include' and b.get('messages_connected') is False and kept.get('connectMessages'):
         out['connectMessages'] = kept['connectMessages']
@@ -8881,14 +8883,15 @@ QUIZ_RESULTS = 'Show my friends\' scores for my pop quiz'   # release 240: was "
 QUIZ_MAKE_BTN = 'Make my quiz'
 QUIZ_SERVER_MIN = 5      # lib/quiz.js MIN_Q: the least a pop quiz the server keeps may have
 QUIZ_MIN, QUIZ_MAX = 10, 12      # release 234: up to twelve, at least ten, every one certain: a weak one is left out
+QUIZ_BUILT_ALWAYS = ('finale', 'drive')      # 12 Dec 2026: the other built questions only fill up to QUIZ_MIN
 # Release 227 (README "The quiz, sharper"): ten questions of six kinds, no spares and no beliefs group. A year something
 # happened, their Instagram in numbers, would they rather, two deep, one hard, and their character to finish.
 QUIZ_KINDS = ('year', 'numbers', 'rather', 'niche', 'fake', 'caption', 'favourite', 'never', 'place', 'free', 'drive', 'liked', 'finale',
-              'fave', 'best', 'wisdom', 'count', 'spelling', 'likes', 'habit', 'passion', 'reads', 'hard', 'mliked')      # release 292 (README "Faves, bests and their own words"); 10 Dec 2026: reads, hard; 11 Dec 2026: mliked
+              'fave', 'best', 'wisdom', 'count', 'spelling', 'likes', 'habit', 'passion', 'reads', 'hard', 'mliked', 'then')      # release 292 (README "Faves, bests and their own words"); 10 Dec 2026: reads, hard; 11 Dec 2026: mliked; 12 Dec 2026: then
 # Release 229 (README "An arc, and a fact for every right answer"): the order is set here, not by Muse: an easy warm-up, then
 # real knowledge, then the deep end, an honest question and the character. One year and one numbers question now, with
 # "Which came first?" and "Which would they never do?" in their place.
-QUIZ_ORDER = ('fave', 'favourite', 'habit', 'rather', 'caption', 'wisdom', 'spelling', 'year', 'passion', 'niche', 'best', 'drive', 'numbers', 'likes',
+QUIZ_ORDER = ('fave', 'favourite', 'habit', 'rather', 'caption', 'wisdom', 'spelling', 'year', 'then', 'passion', 'niche', 'best', 'drive', 'numbers', 'likes',
               'best', 'mliked', 'count', 'place', 'niche', 'fake', 'hard', 'drive', 'reads', 'free', 'finale')      # release 292: a fave to start, a best and a count in the middle
 # Release 231 (README "Where in the world, and a wildcard"): a place from their posts, and a wildcard last before the finale.
 # Release 230 (README "No confirming"): every answer must be clear from the data, so nothing is put to them and the
@@ -9036,7 +9039,7 @@ def _most_liked():
     """Their most liked posts from the digest header, as (date, likes, has words), most first (release 255)."""
     line = _digest_header('likes: ')
     top = line.split('most liked: ', 1)[1].split(' · ')[0] if 'most liked: ' in line else ''
-    return [(d, int(n), not w) for d, n, w in re.findall(r'(\d{4}-\d\d-\d\d) (\d+)( \(no words\))?', top)]
+    return [(d, int(n), not w) for d, n, w in re.findall(r'(\d{4}-\d\d-\d\d) (\d+)( \(no words\))?', top)][:5]      # the header keeps ten (12 Dec 2026); five here, as before
 
 
 def _digest_section(head):
@@ -9454,7 +9457,7 @@ def quiz_task(ahead=False):
         # 11 Dec 2026 (Jared's third host run: "6 questions in all is enough" made the helpers drop good questions to land
         # on 6, and the saved quiz was 3 written ones, 2 built and the finale): write every one the plan offers; the party
         # asks 6 a game at most and keeps the rest as backups, and what PsycheAI builds only fills a gap.
-        data['howMany'] = ('A party read: write one question for every slot and kind your half of the plan offers, about %d in all. '
+        data['howMany'] = ('A party read: write one question for every slot and kind your half of the plan offers (a slot\'s count, that many), about %d between the two helpers. '
                            'The party asks up to 6 a game and keeps the rest as backups, so never stop early to reach a total. '
                            'Leave out only one that isn\'t certain, rather than stretch a post to make it.' % PARTY_WRITTEN)
     os.makedirs(WORK, exist_ok=True)
@@ -9464,21 +9467,13 @@ def quiz_task(ahead=False):
     # their posts and the counts; the findings the report, the revelations, the posts the slots took, and the posts.
     pl_ = data['plan']
     keep_plan = lambda *ks: {k: pl_[k] for k in ks if k in pl_}
-    moved_ = PARTY_MOVED if quiz_halves() is not QUIZ_HALVES else ()      # 9 Dec 2026: a party read's second helper writes these too
+    moved_ = PARTY_MOVED + PARTY_SEARCHED if quiz_halves() is not QUIZ_HALVES else ()      # 9 Dec 2026: a party read's second helper writes these too; 12 Dec 2026: and the searched ones
     halves_ = {'slots': dict({k: data[k] for k in ('name', 'character', 'postsAndStories', 'instagramInNumbers', 'about', 'howMany') if k in data},
                              plan=dict(keep_plan('built', 'builtWords', 'notes', 'lastQuiz'), slots=[x for x in pl_['slots'] if x['slot'] != 'findings' and x['slot'] not in moved_])),
                'findings': dict({k: data[k] for k in ('name', 'character', 'report', 'postsAndStories', 'whatTheySaveAndLike', 'about', 'howMany') if k in data},
                                 plan=dict(keep_plan('builtWords', 'revelations', 'taken', 'notes', 'lastQuiz'), slots=[x for x in pl_['slots'] if x['slot'] in ('findings', 'top', 'saves') + moved_]))}
-    if party_read():
-        # 11 Dec 2026 (asked by Jared: "anything that can be combined, merged, made more efficient"): the second helper
-        # writes their character in the same file as its questions, checked by the same command (no second task file).
-        try:
-            ch_ = party_character_task()
-        except Exception:
-            ch_ = {'error': 'no character task'}
-        if not ch_.get('error'):
-            halves_['findings']['character'] = dict({k: v for k, v in ch_.items() if k not in ('write', 'then', 'read')},
-                                                    put='as "character" in work/quiz-findings.json, beside "questions"')
+    # 12 Dec 2026 (asked by Jared: "the end step separate from the 5 questions"): the second helper's questions go in on
+    # their own; the character, motivations and last moment are its next step (party-character-task), once they pass.
     for n_, d_ in halves_.items():
         with open(os.path.join(WORK, 'quiz-task-%s.json' % n_), 'w', encoding='utf-8') as f:
             json.dump(d_, f, ensure_ascii=False, indent=1)
@@ -9606,6 +9601,8 @@ def _quiz_item(x, n, total=QUIZ_MAX):
         for name, text, word in found:
             probs.append('%s, %s ("%s"): "%s" %s' % (label, name, text, word, why))
     for rx, topic_ in QUIZ_NEVER:
+        if topic_ == 'kids or marriage' and kind == 'year' and QUIZ_MILESTONE.search(str(x.get('quote') or '')):
+            continue      # 12 Dec 2026 (asked by Jared): their own wedding or child, asked by its year, from their own post
         say(hits(rx), 'is about %s, which a quiz question can never be about. Reword it.' % topic_)
     say(hits(QUIZ_MESSAGES), 'points at their messages. Nothing from their messages is quoted or described: reword it without that word.')
     # Release 273 (README "A quiz that waits less"): a fact may quote their own post, as it appears in that post (the
@@ -9645,7 +9642,7 @@ QUIZ_LIKELY = re.compile(r"\b(most likely|more likely|likely to|probably|would m
 QUIZ_SOURCE = re.compile(r'^(post|report|numbers|saves)\b[\s:]*(.*)$', re.I)
 QUIZ_WHEN = re.compile(r"\b(19|20)\d\d\b|\b(january|february|march|april|june|july|august|september|october|november|december|jan|feb|apr|jun|jul|aug|sept|oct|nov|dec)\b|\blast (year|summer|winter|month)\b", re.I)
 QUIZ_LOADED = re.compile(r"\b(no|not|without|never|blindly|blind|careless(?:ly)?|lazy|lazily|ignor(?:e|es|ed|ing)|evidence|pointless|selfish(?:ly)?|rude(?:ly)?|reckless(?:ly)?|thoughtless(?:ly)?|cheat|lie|mindless(?:ly)?)\b", re.I)
-QUIZ_FALSE = ('favourite', 'niche', 'place', 'caption', 'free', 'drive', 'fave', 'best', 'wisdom', 'hard', 'reads', 'mliked')     # kinds whose wrong options must be false of them
+QUIZ_FALSE = ('favourite', 'niche', 'place', 'caption', 'free', 'drive', 'fave', 'best', 'wisdom', 'hard', 'reads', 'mliked', 'then')     # kinds whose wrong options must be false of them
 
 
 def _quiz_posts():
@@ -9851,7 +9848,7 @@ def quiz_one(choices, avoid, name_words=()):
     gone = set().union(*[key(a) for a in avoid]) if avoid else set()
     # Release 274 (README "A post the quiz can ask about"): never one on a topic a question can't be about (QUIZ_NEVER):
     # the 21:31 quiz's year post was, so its question was refused, left out, and the save sent it back.
-    choices = [c for c in choices if not any(rx.search(str(c.get('quote') or '')) for rx, _ in QUIZ_NEVER)]
+    choices = [c for c in choices if not any(rx.search(str(c.get('quote') or '')) for rx, t_ in QUIZ_NEVER if not (c.get('milestone') and t_ == 'kids or marriage'))]
     fresh = [c for c in choices if not (key(c.get('quote')) & gone)] or list(choices)
     return sorted(fresh, key=lambda c: (-len(key(c.get('quote')) - set(name_words)), str(c.get('post'))))[:1]
 
@@ -9864,7 +9861,14 @@ def quiz_saves_ok():
     return len(tags) >= 4 and tags[0][1] > tags[1][1]
 
 
-def quiz_top_vivid(x, pool, label):
+# 12 Dec 2026 (asked by Jared: Q12 was easy, three options plainly not him): at least two wrong options name topics they
+# post about far less (wrongTopics), so a friend has to think; the third may be one more or something clearly not them.
+QUIZ_TOP_WRONG = (' At least two wrong options each name a different one of wrongTopics (they post about these far less, so a friend has to think; '
+                  'they suit whichever of the first three is the answer), with no word of a topic ranked above it; the third may name one more, or be something vivid and clearly not them.')
+QUIZ_TOP_LESS = 2      # wrong options that must name one of wrongTopics, when the plan has two or more
+
+
+def quiz_top_vivid(x, pool, label, wrong=()):
     """The post-about-most question (release 248): term is one of their three most counted topics and the answer names
     it; the other three are vivid and plainly not them, naming none of their counted topics; all are 3 to 7 word phrases,
     the answer no longer than the rest by much."""
@@ -9909,6 +9913,11 @@ def quiz_top_vivid(x, pool, label):
     others = [len(y) for k, y in enumerate(o) if k != a]
     if others and len(o[a]) > 1.4 * max(others):
         probs.append('%s: the answer ("%s") is much longer than the rest, which gives it away. Keep all four about as long.' % (label, o[a]))
+    wrong = [str(w_).lower() for w_ in (wrong or ())]
+    if len(wrong) >= QUIZ_TOP_LESS:      # 12 Dec 2026: two wrong options from what they post about far less
+        named = {w_ for k, y in enumerate(o) if k != a for w_ in wrong if (stem(w_) & stem(y)) or flat(w_)[:5] in flat(y)}
+        if len(named) < QUIZ_TOP_LESS:
+            probs.append('%s: at least %d wrong options each name a different one of wrongTopics (%s), things they post about far less, so a friend has to think; this names %d.' % (label, QUIZ_TOP_LESS, ', '.join(wrong[:8]), len(named)))
     return probs
 
 
@@ -9989,16 +9998,12 @@ def quiz_built(name):
     # three of theirs outside their five most liked, when the top one has half as many likes again as the fifth, so it's certain.
     # 11 Dec 2026 (asked by Jared): a party read asks what their most liked post is about (written), never which one it
     # was, and never what they do most for fun.
+    # 12 Dec 2026 (asked by Jared): never "Which of these got Jared the most likes?" (not insightful) nor what they do most
+    # for fun (scripted, and it overlaps the questions from their posts).
     pr_ = party_read()
-    lk = quiz_liked(name) if not pr_ else None
-    if lk:
-        out.append(lk)
     li_ = quiz_likes_question(name)      # release 292: the kind of post they like most
     if li_:
         out.append(li_)
-    hb_ = quiz_habit_question(name) if not pr_ else None      # release 292: what they do most for fun
-    if hb_:
-        out.append(hb_)
     ps_ = quiz_passion_question(name)      # release 292: their passion, from the report
     if ps_:
         out.append(ps_)
@@ -10170,13 +10175,16 @@ def quiz_decoys(name, texts, report, n=6, near=None):
 # clown"), and friends spotted them at once. Release 292 (README "Nothing marks the answer"): everyday things many people
 # do, so a friend who knows them can rule one out and a stranger can't, kept only when none of their key words (verbs like
 # plays and goes aside) is in a post or the report.
-QUIZ_FAKE_IDEAS = '''Goes to Pilates every week|Bakes sourdough at weekends|Collects vinyl records|Plays bass in a band|Runs a monthly book club
-|Trains for triathlons|Takes pottery classes|Goes bouldering after work|Grows herbs on the balcony|Learns Korean on an app|Swims laps before work
-|Goes camping most long weekends|Shoots on a film camera|Paints with watercolours|Goes to stand-up comedy nights|Practises piano most evenings
-|Does hot yoga|Cycles to work|Brews craft beer at home|Builds Lego sets|Plays mahjong every Sunday|Goes fishing at dawn|Surfs on every holiday
-|Skis every winter|Plays golf on weekends|Collects sneakers|Journals every night|Meditates every morning|Watches every Marvel premiere
-|Follows every Formula 1 race|Trains in Muay Thai|Knits in front of the TV|Sings in a choir|Plays Dungeons and Dragons|Goes birdwatching
-|Writes a food blog|Takes salsa classes|Does crossfit|Volunteers at a soup kitchen|Restores old furniture'''
+# 11 Dec 2026 (Jared's runs: "Has a weekly Pilates class to attend", then "Played mahjong every Sunday" beside three
+# one-time things): a habit stood out among things done once, so each idea is now one thing done once, past tense.
+QUIZ_FAKE_IDEAS = '''Took a pottery class|Went bouldering at a climbing gym|Baked sourdough from scratch|Played bass at a live gig
+|Hosted a book club night|Finished a sprint triathlon|Grew herbs on a balcony|Took a Korean class|Swam across a lake
+|Camped out under the stars|Shot a roll of film on an old camera|Painted a watercolour landscape|Did a stand-up comedy open mic
+|Played piano at a recital|Tried a hot yoga class|Brewed a batch of craft beer|Built a giant Lego set|Went fishing at dawn
+|Learned to surf on holiday|Went skiing in the Alps|Played a round of golf|Queued overnight for sneakers|Kept a journal for a whole year
+|Went on a silent meditation retreat|Watched a Marvel premiere at midnight|Watched a Formula 1 race trackside|Took a Muay Thai class
+|Knitted a scarf|Sang in a choir concert|Played a Dungeons and Dragons campaign|Went birdwatching at dawn|Took a salsa class
+|Did a CrossFit class|Volunteered at a soup kitchen|Restored an old chair|Bought a vintage record player'''
 # Everyday interests for a deep cut's or a value question's wrong options (release 292): the same kind of thing people
 # like them love, so the answer doesn't stand out as the only real one; kept only when none is true of them.
 QUIZ_WRONG_IDEAS = '''Yoga and pilates|Bouldering|Cycling|Swimming|Hiking|Golf|Football|Basketball|Badminton|Board games|Video games|Anime
@@ -10185,7 +10193,8 @@ QUIZ_WRONG_IDEAS = '''Yoga and pilates|Bouldering|Cycling|Swimming|Hiking|Golf|F
 |Meditation|Formula 1|Marvel films|Lego|Thrifting|Astronomy|Chess|Running|Bubble tea|Karaoke'''
 QUIZ_FAKE_PLAIN = set(('play plays playing goes does doing runs takes collect collects learn learns builds build every week weekly monthly'
                        ' most weekend weekends class classes after before front night evening evenings morning holiday winter sunday'
-                       ' writes follows watches trains practises').split())
+                       ' writes follows watches trains practises'
+                       ' played took went tried kept learned learnt built bought finished hosted watched whole').split())      # 11 Dec 2026: the fakes' past tense
 
 
 def _quiz_fake_key(t):
@@ -10222,7 +10231,8 @@ def quiz_wrong_topics(mm):
 QUIZ_FOUND_LEAST, QUIZ_FEED_LEAVE = 3, 4      # release 292: what drives them, their passion and spot the fake at least; four never straight from posts
 QUIZ_FEED_MOST = 8      # release 292: up to eight of twelve straight from their posts (was six), for the faves and bests
 QUIZ_CAPTION_MIN, QUIZ_CAPTION_MAX = 30, 90      # release 292: a caption question's caption, in characters (was 15 to 70)
-QUIZ_CAPTION_HOW = 'Pick one of choices (pick: its index); PsycheAI words the question. wrong: three captions they never wrote, each about another place, thing, food or feeling, so it reads as theirs (their slang, emoji, case and punctuation) and is about as long; fact.'
+QUIZ_CAPTION_PICK = 'Pick one of choices (pick: its index); PsycheAI words the question. '
+QUIZ_CAPTION_WRONG = 'wrong: three captions they never wrote, each about another place, thing, food or feeling, so it reads as theirs (their slang, emoji, case and punctuation) and is about as long.'
 QUIZ_PLACE_HOW = ('Pick a post (pick: its index). Ask about what they did or felt there, in the post\'s own terms, never which place a post is about, '
                   'and never by a landmark, street, bridge, venue or dish that belongs to one of the options, nor by what the place is; never their home. '
                   'o: the place the quote names and three others; a; fact.')
@@ -10585,6 +10595,68 @@ QUIZ_WISDOM_HOW = ('Pick the line that reads most like a lesson or words to live
                    'chess" against "dance"), never just "chess" after a "play" that "dance" doesn\'t fit.')
 QUIZ_COUNT_HOW = ('Only when one counts something they did themselves (never a fact about a place or others): pick it; q asks how many, '
                   'in the post\'s terms, never saying the number; fact. PsycheAI makes the four numbers. Else leave it out.')
+# 12 Dec 2026 (asked by Jared: "In what year did Jared post about a Paris bookstore housing writers free?" should be
+# "Where did Jared say in 2022 gives writers free housing?", a bookstore in Paris): the year slot no longer asks for a
+# year. The year is given in the question, and the answer is what, where or who the post names (kind "then").
+# 12 Dec 2026 (asked by Jared: "shortlist up to about 30 posts/stories ... kept in full"): the posts their friends reacted
+# to, then the highlights and posts they wrote most in, then long stories. Three questions are written from these
+# ("moments"); the faves, bests, milestones and counts still search every post, since a favourite isn't always a standout.
+QUIZ_STANDOUTS_MOST, QUIZ_STANDOUT_WORDS, QUIZ_STANDOUT_POST_WORDS = 30, 12, 20
+QUIZ_MOMENTS = 3
+QUIZ_STANDOUT_HIGHLIGHTS, QUIZ_STANDOUT_POSTS = 6, 4      # 12 Dec 2026: most of the list is what friends reacted to; stories fill the rest
+
+
+def quiz_standouts(avoid=()):
+    """Up to QUIZ_STANDOUTS_MOST of their posts and stories, in full, as [{post, quote}]: the most commented, the ones that
+    stood out for their year, the most liked (posts with words; ten each in the digest's header), then up to six highlights of
+    QUIZ_STANDOUT_WORDS words or more, up to four posts of QUIZ_STANDOUT_POST_WORDS or more, and stories of QUIZ_STANDOUT_WORDS or more, the most worded first. One per moment:
+    never two from the same day, nor two within a week that share two key words. Never a post in avoid (date, text)."""
+    rows = []
+    for line in _digest_section('## Posts and stories').splitlines():
+        m = re.match(r'(\d{4}-\d{2}-\d{2})\s*(?:\d{1,2}:\d{2}\s*)?\[([a-z]+)\]\s*(.*)', line.strip())
+        if m and _no_photo(m.group(3)):
+            t = re.sub(r'\s+', ' ', _no_photo(m.group(3))).strip()
+            if t and not QUIZ_PLACEHOLDER.search(t) and not QUIZ_IDENT.search(t) and not any(rx.search(t) for rx, _ in QUIZ_NEVER):
+                rows.append((m.group(1), m.group(2), t, _line_words(line)))
+    gone = {(d, t[:40]) for d, t in avoid}
+    rows = [r_ for r_ in rows if (r_[0], r_[2][:40]) not in gone]
+    dates = lambda txt: [d for d, w in re.findall(r'(\d{4}-\d\d-\d\d) \d+(?: \([^)]*\))*?( \(no words\))?(?:,|$)', txt) if not w]
+    liked_line = _digest_header('likes: ')
+    liked = liked_line.split('most liked: ', 1)[1].split(' · ')[0] if 'most liked: ' in liked_line else ''
+    order = []
+    for d in dates(_digest_header('most comments: ')) + dates(_digest_header('stood out for their year: ')) + dates(liked):
+        order += [r_ for r_ in rows if r_[0] == d and r_[1] == 'post' and r_[3] >= QUIZ_SIGNAL_MIN]
+    order += sorted([r_ for r_ in rows if r_[1] == 'highlight' and r_[3] >= QUIZ_STANDOUT_WORDS], key=lambda r_: (-r_[3], r_[0]))[:QUIZ_STANDOUT_HIGHLIGHTS]
+    order += sorted([r_ for r_ in rows if r_[1] == 'post' and r_[3] >= QUIZ_STANDOUT_POST_WORDS], key=lambda r_: (-r_[3], r_[0]))[:QUIZ_STANDOUT_POSTS]
+    order += sorted([r_ for r_ in rows if r_[1] == 'story' and r_[3] >= QUIZ_STANDOUT_WORDS], key=lambda r_: (-r_[3], r_[0]))
+    key = lambda t: {w_ for w_ in re.findall(r"[a-z]{4,}", t.lower()) if w_ not in QUIZ_STOP and w_ not in QUIZ_COMMON and w_ not in QUIZ_GENERIC}
+    day = lambda d: time.mktime(time.strptime(d, '%Y-%m-%d')) / 86400
+    out = []
+    for d, kind, t, _w in order:
+        if any(o['post'] == d or (abs(day(o['post']) - day(d)) <= 7 and len(key(o['quote']) & key(t)) >= 2) for o in out):
+            continue
+        out.append({'post': d, 'quote': t})
+        if len(out) >= QUIZ_STANDOUTS_MOST:
+            break
+    return out
+
+
+QUIZ_MOMENTS_HOW = ('Their standout posts, kept in full: the ones their friends commented on and liked most, then the highlights and posts they '
+                    'wrote most in. Pick %d different moments (pick: its index, one question each; never two from one trip or event). For each, give '
+                    'the post\'s year in the question and ask what, where or who it names, or what they did ("What did %s try for the first time in '
+                    'Japan in 2022?"). o: the thing the post names, in its words, and three others of the same kind they never posted; a; fact.')
+
+
+# 12 Dec 2026 (asked by Jared): "which year" only for a big life event of their own, in their own post: a wedding or
+# engagement, a child, a graduation, a move, a new job, a business, a home, retiring. Never someone else's ("congrats on
+# your wedding" has no "our", "my", "we" or "I"), never a plan or a guess. Kids and marriage are allowed here alone.
+QUIZ_MILESTONE = re.compile(r"\b(?:(?:we|i) (?:just |finally )?got (?:married|engaged)|(?:our|my) (?:wedding|engagement)|(?:we|i) (?:just )?tied the knot|"
+                            r"(?:welcomed?|welcoming) (?:our|my) (?:baby|son|daughter|little)|(?:our|my) (?:baby (?:girl|boy)|baby|son|daughter|little one)(?: \w+)? (?:was|is) born|"
+                            r"became (?:a )?(?:dad|father|mum|mom|mother|parents?)|(?:i|we) (?:just |finally )?graduated|my graduation|"
+                            r"(?:i|we) (?:just |finally )?moved to|(?:i|we)'ve moved to|(?:my|first day at my) new job|(?:i|we) (?:founded|started|launched) (?:my|our|a) (?:own )?(?:company|business|startup|studio|cafe|shop|brand)|"
+                            r"(?:bought|got the keys to) (?:our|my) (?:first )?(?:home|house|flat|apartment|place)|(?:i|i've|i have) (?:just |finally )?retired)\b", re.I)
+QUIZ_MILESTONE_HOW = ('A big life event of their own, in their own post: pick it (pick: its index) and ask its year in plain words ("In what year did %s '
+                      'get married?", "… move to London?"); write pick, q and fact. PsycheAI makes the four years. Only their own milestone, never someone else\'s.')
 QUIZ_SLOT_FIRST = ('fave', 'best', 'wisdom', 'caption', 'count', 'top', 'year', 'place', 'saves')      # then a second best; the rest are backups (asked by Jared)      # release 292: kept first when room is short
 
 
@@ -10654,6 +10726,7 @@ def quiz_plan(name, fresh=False):
     st5 = lambda t: {_quiz_fold(w_)[:5] for w_ in re.findall(r"[a-z]{3,}", t.lower())}
     tk5 = set().union(*[st5(t) for t in taken]) if taken else set()
     firsts = [{'post': d, 'quote': t[:140]} for d, t in posts if QUIZ_FIRSTS.search(t) and clean(t[:140])]
+    miles = [{'post': d, 'quote': t[:140], 'milestone': True} for d, t in posts if QUIZ_MILESTONE.search(t[:140]) and clean(t[:140])]      # 12 Dec 2026
     liked_ = {o_ for b in built_ if b['kind'] == 'liked' for o_ in b['o']}      # release 255: never a caption the most-liked question shows
     # Release 292 (README "Nothing marks the answer"): a caption long enough to be theirs alone (asked by Jared: "not just a
     # few words, distinctive"), and three more of theirs about as long, for Muse to twist into captions they never wrote.
@@ -10682,8 +10755,8 @@ def quiz_plan(name, fresh=False):
     if quiz_top_ok(mm):
         wt_ = quiz_wrong_topics(mm)      # release 276 (README "A fake and a runner-up, handed over")
         slots.append(dict({'slot': 'top', 'topics': mm, 'how': 'term: the topic they post about most (one of the first three, never a plain word like night or bridge); the answer names it. The other three: never the two topics ranked just below it; a topic ranked lower, or something vivid and clearly not them. Each option a phrase of 3 to 7 words. Write o, a, term and fact.'
-                           + (' Each wrong option names one of wrongTopics, which suit whichever of the first three is the answer, and no word of a topic ranked above it.' if len(wt_) >= 3 else '')},
-                          **({'wrongTopics': wt_} if len(wt_) >= 3 else {})))
+                           + (QUIZ_TOP_WRONG if len(wt_) >= 2 else '')},
+                          **({'wrongTopics': wt_} if len(wt_) >= 2 else {})))
     if quiz_saves_ok():
         slots.append({'slot': 'saves', 'tags': [{'tag': t, 'saves': n} for t, n in quiz_saved_tags()[:10]], 'how': 'Pick four real interests from tags, of different kinds, the answer counted most and each other two-thirds as often or less; write each as a phrase of 3 to 7 words naming its tag; terms lists the four tags in option order; a; fact.'})
     # Release 273 (README "A quiz that waits less"): one post each for the year, caption and place questions, picked here
@@ -10691,13 +10764,17 @@ def quiz_plan(name, fresh=False):
     last_ = [str(x.get('o')[x.get('a', 0)]) for x in ((read_first([QUIZ_KEPT, QUIZ_KEPT_SPARE]) or {}).get('questions') or [])
              if isinstance(x, dict) and isinstance(x.get('o'), list) and x.get('o') and isinstance(x.get('a', 0), int) and 0 <= x.get('a', 0) < len(x['o'])]
     pick_ = lambda xs, n: quiz_one(_kept_first(xs, n), last_) if QUIZ_ONE_PICK else _kept_first(xs, n)      # none left: no slot
-    if firsts and pick_(firsts, 10):
-        slots.append({'slot': 'year', 'choices': pick_(firsts, 10), 'how': 'Ask when %s did it, as the post says ("In what year did %s visit …?"): the answer is the year of the post, never a year something began, and never what they said. Pick a turning point the quote states outright; write pick, q (asking only what the quote says) and fact. PsycheAI makes the four years.' % (name or 'they', name or 'they')})
-    if caps and pick_(caps, 8):
-        ch_ = pick_(caps, 8)
+    if miles and pick_(miles, 10):      # 12 Dec 2026: a big life event of theirs is asked by its year
+        slots.append({'slot': 'year', 'milestone': True, 'choices': pick_(miles, 10), 'how': QUIZ_MILESTONE_HOW % (name or 'they')})
+    # 12 Dec 2026 (asked by Jared): the year given and what, where or who asked is now the standout moments' (below), from
+    # the posts friends reacted to; a caption to finish comes from those first too.
+    st_all_ = {(c['post'], c['quote'][:40]) for c in quiz_standouts()}
+    caps_st_ = [c for c in caps if (c['post'], c['quote'][:40]) in st_all_]
+    if caps and pick_(caps_st_ or caps, 8):
+        ch_ = pick_(caps_st_ or caps, 8)
         tw_ = quiz_twists(ch_[0], caps, liked_)
         # Release 363 (README "The guide, leaner"): every slot carries its whole rule in how, the guide only the method.
-        slots.append(dict({'slot': 'caption', 'choices': ch_, 'how': QUIZ_CAPTION_HOW + (' ' + QUIZ_TWIST_HOW if len(tw_) == 3 else '')}, **({'twists': tw_} if len(tw_) == 3 else {})))
+        slots.append(dict({'slot': 'caption', 'choices': ch_, 'how': QUIZ_CAPTION_PICK + (QUIZ_TWIST_HOW if len(tw_) == 3 else QUIZ_CAPTION_WRONG) + ' Then fact.'}, **({'twists': tw_} if len(tw_) == 3 else {})))
     # Four post slots at most, so with the built numbers question the quiz stays at five straight from their posts: the
     # place stands in only for one that has no material.
     if places and len(slots) < room and pick_(places, 10):
@@ -10725,7 +10802,7 @@ def quiz_plan(name, fresh=False):
     if ct_:
         slots.append({'slot': 'count', 'optional': True, 'choices': six_(ct_), 'how': QUIZ_COUNT_HOW})
     # Seven of twelve straight from their posts at most, the built ones counted: the slots first in QUIZ_SLOT_FIRST stay.
-    room_ = QUIZ_FEED_MOST - sum(1 for b in built_ if b.get('about') == 'feed')
+    room_ = QUIZ_FEED_MOST - QUIZ_MOMENTS      # 12 Dec 2026: three standout moments first; built questions only fill in
     ord_ = sorted(slots, key=lambda sl_: QUIZ_SLOT_FIRST.index(sl_['slot']))
     keep_ = [sl_ for sl_ in ord_ if sl_['slot'] in ('fave', 'best', 'wisdom')]
     # The first (fave, best, wisdom when there's material), then a second best before any backup, then the backups.
@@ -10741,35 +10818,52 @@ def quiz_plan(name, fresh=False):
     if party_read() and not party_thin():      # 11 Dec 2026: a party read's first helper writes 4, whatever was built
         keep_ = ord_
     slots = [sl_ for sl_ in slots if sl_ in keep_]
-    extra_ = []      # 11 Dec 2026: a party read's trimmed slots, two of which the character step writes
+    extra_ = []      # 11 Dec 2026: a party read's trimmed slots; 12 Dec 2026: now the character step's one standout moment
     if party_read() and not party_thin():
-        # 10 Dec 2026 (asked by Jared: "let's stick to 12"): in a party read, two either/or pairs. A favourite or a best
-        # ever, never both (the favourite, when their posts name one); top saves or what they read up on, from the same
-        # counts (what they read up on, the deeper one, when their saves span six or more interests).
-        if any(sl_['slot'] == 'fave' for sl_ in slots):
-            extra_ += [sl_ for sl_ in slots if sl_['slot'] == 'best']
-            slots = [sl_ for sl_ in slots if sl_['slot'] != 'best']
-        for sl_ in slots:
-            sl_.pop('count', None) if sl_['slot'] == 'best' else None
+        # 12 Dec 2026 (asked by Jared, README "Three, five and the end step"): eight written questions and one with the
+        # character. The first helper is the quick one: two standout moments and their favourite or best ever (the
+        # favourite when their posts name one). The second: two searched questions (three with no hard or happy moment)
+        # from their own words, a milestone year and a count, their hard or happy moment, spot the fake and one deep cut
+        # or wildcard. The character step: their character, motivations and a third standout moment, another moment than
+        # the first helper's (its own choices). No caption, top topics, saved posts or most-liked post in a party read.
+        fb_ = [sl_ for sl_ in slots if sl_['slot'] == 'fave'][:1] or [sl_ for sl_ in slots if sl_['slot'] == 'best'][:1]
+        for sl_ in fb_:
+            sl_.pop('count', None)
         hd_ = quiz_hard(posts)
-        if hd_:      # written by the second helper, with the findings
+        sr_ = sorted([sl_ for sl_ in slots if sl_['slot'] in PARTY_SEARCHED], key=lambda sl_: PARTY_SEARCHED.index(sl_['slot']))
+        sr_ = sr_[:PARTY_SEARCHED_MOST - (1 if hd_ else 0)]
+        slots = fb_ + sr_
+        if hd_:
             slots.append({'slot': 'hard', 'choices': six_(hd_), 'how': QUIZ_HARD_HOW % ((name or 'they'), (name or 'they'))})
-        ml_ = _quiz_mliked()
-        if ml_:      # 11 Dec 2026 (asked by Jared): what their most liked post is about, by the first helper
-            slots.append({'slot': 'mliked', 'choices': [ml_], 'likes': ml_['likes'], 'how': QUIZ_MLIKED_HOW % (name or 'they')})
-        tg_ = quiz_saved_tags()
-        if len(tg_) >= QUIZ_READS_TAGS:      # written by the first helper, beside the other counted ones
-            slots = [sl_ for sl_ in slots if sl_['slot'] != 'saves']
-            slots.append({'slot': 'reads', 'tags': [{'tag': t, 'saves': n} for t, n in tg_[:12]],
-                          'how': QUIZ_READS_HOW % ((name or 'they'), (name or 'they'))})
-        pf_ = ('fave', 'best', 'wisdom', 'mliked', 'reads', 'saves')      # 11 Dec 2026: the most liked post before what they read up on
-        first_ = [sl_ for sl_ in sorted(slots, key=lambda sl_: (sl_['slot'] not in pf_, pf_.index(sl_['slot']) if sl_['slot'] in pf_ else
-                                                                   (QUIZ_SLOT_FIRST.index(sl_['slot']) if sl_['slot'] in QUIZ_SLOT_FIRST else 99)))
-                  if sl_['slot'] != 'hard'][:PARTY_HALF_MOST + (0 if hd_ else 1)]      # no hard moment: the first writes 5
-        extra_ += [sl_ for sl_ in slots if sl_ not in first_ and sl_['slot'] != 'hard']
-        if hd_ and len(hd_) >= 2:      # their other big moment: a hard one beside a happy one, or the other way round
-            extra_.append({'slot': 'hard', 'second': True, 'choices': six_(hd_), 'how': QUIZ_HARD_HOW % ((name or 'they'), (name or 'they')) + ' Another moment than the hard slot\'s question asks.'})
-        slots = [sl_ for sl_ in slots if sl_ in first_ or sl_['slot'] == 'hard']
+    # 12 Dec 2026 (asked by Jared): three standout moments, from the posts friends reacted to and those they wrote most in,
+    # in full; never a post another slot offers. Written by the first helper; in a party read two there, and every third
+    # standout kept apart for the character step's one, so the two never pick the same moment.
+    # 12 Dec 2026 (review of the party flow): in a party read a standout is held back only by a post another slot must ask
+    # (its only choice, the favourite or best, the hard moment, a milestone); the searched slots that offer several posts
+    # give up the standouts instead, so the most commented posts stay moments and no two slots offer one post.
+    pr_full_ = party_read() and not party_thin()
+    must_ = [sl_ for sl_ in slots if not pr_full_ or sl_['slot'] in ('fave', 'best', 'hard', 'year') or len(sl_.get('choices') or []) <= 1]
+    av_ = [(c['post'], c['quote']) for sl_ in must_ for c in (sl_.get('choices') or []) if isinstance(c, dict) and c.get('post')]
+    ml_ = _quiz_mliked() if party_read() and any(x.get('k') == 'liked' for x in party_friend_qs()) else None
+    if ml_:      # 12 Dec 2026: the host already asks what their most liked post is about, so it is never a moment too
+        av_.append((ml_['post'], ml_['quote']))
+    mo_ = quiz_standouts(av_)
+    if pr_full_:
+        seen_ = {(c['post'], c['quote'][:40]) for c in mo_} | {(c['post'], c['quote'][:40]) for sl_ in must_ for c in (sl_.get('choices') or []) if isinstance(c, dict) and c.get('post')}
+        for sl_ in slots:
+            if sl_ not in must_:
+                left_ = [c for c in sl_['choices'] if not (isinstance(c, dict) and (c.get('post'), str(c.get('quote') or '')[:40]) in seen_)]
+                sl_['choices'] = left_ or sl_['choices'][:1]
+                seen_ |= {(c['post'], c['quote'][:40]) for c in sl_['choices'] if isinstance(c, dict) and c.get('post')}
+    if pr_full_ and len(mo_) >= QUIZ_MOMENTS:
+        # 12 Dec 2026 (asked by Jared): the end step comes last, after both helpers, so its moment is any standout the
+        # first helper didn't pick and the second's questions don't stand on (party_end_moments).
+        slots.append({'slot': 'moments', 'count': QUIZ_MOMENTS - 1, 'choices': mo_, 'how': QUIZ_MOMENTS_HOW % (QUIZ_MOMENTS - 1, name or 'they')})
+        end_ = party_end_moments(mo_)
+        if end_:
+            extra_.append({'slot': 'moment', 'count': 1, 'choices': end_, 'how': QUIZ_MOMENTS_HOW.replace('Pick %d different moments', 'Pick one moment') % (name or 'they')})
+    elif len(mo_) >= QUIZ_MOMENTS and not party_thin():
+        slots.append({'slot': 'moments', 'count': QUIZ_MOMENTS, 'choices': mo_, 'how': QUIZ_MOMENTS_HOW % (QUIZ_MOMENTS, name or 'they')})
     host_qs_ = party_friend_qs() if party_read() else []
     if host_qs_:      # 10 Dec 2026: what the host already asks about them isn't asked again (its kinds, and its answers below)
         avoid_ = {sl_ for x in host_qs_ for sl_ in FRIEND_KIND_SLOTS.get(x['k'], ())}
@@ -10778,11 +10872,11 @@ def quiz_plan(name, fresh=False):
     # Release 292 (README "Nothing marks the answer"): no list of words to avoid (it left only things unlike them, so the
     # answer was the one that sounded like them); everyday ideas instead, none true of them.
     # Release 292: spot the fake first; a deep cut and a wildcard only when the twelve leave room (backups).
-    n_f = max(1, min(6, QUIZ_MAX - len(built_) - sum(sl_.get('count', 1) for sl_ in slots)))
+    n_f = max(1, min(6, QUIZ_MAX - sum(1 for b in built_ if b['kind'] in QUIZ_BUILT_ALWAYS) - sum(sl_.get('count', 1) for sl_ in slots)))
     pr_eo_ = party_read() and not party_thin()
-    if pr_eo_:      # 11 Dec 2026: spot the fake, a deep cut and a wildcard, so the second helper writes 4 with the hard moment
-        n_f = 3
-    slots.append({'slot': 'findings', 'count': str(n_f), 'kinds': ['fake'] + (['niche', 'free'] if n_f > 1 else []),
+    if pr_eo_:      # 12 Dec 2026: spot the fake and one deep cut or wildcard, beside the second helper's searched and hard
+        n_f = 2
+    slots.append({'slot': 'findings', 'count': str(n_f), 'kinds': ['fake'] + (['niche', 'free'] if n_f > 1 else []), **({'oneOf': ['niche', 'free']} if pr_eo_ else {}),
                   'how': (QUIZ_BY_TYPE_HOW if party_read() and not rep_ else '')
                          + 'The spot-the-fake fake, when no post of theirs can be twisted for it, is one of fakeIdeas, worded like the three true ones.'
                          + (' Wrong options of a deep cut or wildcard: everyday things people like them love, like wrongIdeas, the same kind and style as the answer.' if n_f > 1 else '')
@@ -10804,7 +10898,7 @@ def quiz_plan(name, fresh=False):
     if party_read() and not party_fresh():
         out['notes'] = out['notes'].replace(' lastQuiz: the right answers of the quiz they made last; ask about other things this time.', '')
     if extra_:
-        out['extra'] = [sl_ for sl_ in extra_ if not host_qs_ or sl_['slot'] not in avoid_][:4]
+        out['extra'] = extra_[:1]
     if host_qs_:
         out['askedByHost'] = [x['a'] for x in host_qs_]
         out['notes'] += ' askedByHost: right answers the host\'s questions about them already use; never one of these.'
@@ -10840,7 +10934,7 @@ def quiz_expand(xs, name):
             # Release 248 (README "The answer from the counts, the rest clearly not"): the answer is one of their top three
             # topics, written as a phrase; the wrong options are vivid things that are clearly not them, naming none of their topics.
             pool = [(t['term'], t['posts']) for t in sl['topics']]
-            x['_probs'] = quiz_top_vivid(x, pool, 'slot top ("Which of these does %s post about most?")' % name)
+            x['_probs'] = quiz_top_vivid(x, pool, 'slot top ("Which of these does %s post about most?")' % name, sl.get('wrongTopics') or ())
             right = str(x.get('term') or '').lower()
             n_ = dict(pool).get(right, 0)
             x = dict({'kind': 'favourite', 'about': 'feed', 'top': right, 'source': 'numbers mostMentioned', 'counted': True,      # checked here
@@ -10887,13 +10981,9 @@ def quiz_expand(xs, name):
         elif sl.get('choices') and 0 <= pick < len(sl['choices']):
             c = sl['choices'][pick]
             base = {'about': 'feed', 'source': 'post ' + c['post'], 'quote': c['quote']}
-            if x['slot'] == 'year':
-                # Release 278 (README "A year they did it"): the answer is the year of their post, so the question asks
-                # when they did it, never when something began or what they said ("In what year did Jared say the most
-                # iconic bookstore in Paris started?" had 2023 as its answer, the bookstore's own year in the post).
-                said_ = re.search(r"\b(say|said|says|tell|told|claim\w*|mention\w*|wrote|learn\w*|hear|heard|founded|established|was built|were built)\b", str(x.get('q') or ''), re.I)
-                if said_:
-                    x['_probs'] = list(x.get('_probs') or []) + ['the year question: "%s" asks about "%s". Its answer is the year of their post, so ask when %s did it, in the post\'s own terms: "In what year did %s visit …?", "… try …?", "… go …?"' % (str(x.get('q'))[:80], said_.group(1), name, name)]
+            if x['slot'] in ('moments', 'moment'):      # 12 Dec 2026: a standout moment, its year given, what, where or who asked
+                x = dict(base, kind='then', **x)
+            elif x['slot'] == 'year' and sl.get('milestone'):      # 12 Dec 2026: a big life event, asked by its year
                 ys = _quiz_years(int(c['post'][:4]), now)
                 x = dict(base, kind='year', o=[str(v) for v in ys], a=ys.index(int(c['post'][:4])), **{k: v for k, v in x.items() if k not in ('o', 'a')})
             elif x['slot'] == 'caption':
@@ -10918,7 +11008,15 @@ def quiz_expand(xs, name):
     # 11 Dec 2026 (asked by Jared: the saved party quiz was half built filler): in a party read with posts to write from,
     # the hashtags they like and what they do most for fun aren't added; the quick questions already started the game.
     skip_ = ('likes', 'habit') if party_read() and not party_thin() else ()
-    return out + [b for b in quiz_built(name) if b['kind'] not in skip_ and (b['kind'] not in kinds or b['kind'] == 'finale' and 'finale' not in kinds)]
+    # 12 Dec 2026 (asked by Jared: built questions "deprioritised if there are already other muse questions"): the finale and
+    # what drives them always (a pop quiz has no group rounds); the rest only to make up the quiz's least (quiz_min: 6 in a
+    # party read, so its written questions are never padded to 10: asked by Jared, "no need to fill up to 10, can exceed 10").
+    more_ = [b for b in quiz_built(name) if b['kind'] not in skip_ and (b['kind'] not in kinds or b['kind'] == 'finale' and 'finale' not in kinds)]
+    keep_ = [b for b in more_ if b['kind'] in QUIZ_BUILT_ALWAYS]
+    for b in more_:
+        if b['kind'] not in QUIZ_BUILT_ALWAYS and len(out) + len(keep_) < quiz_min():
+            keep_.append(b)
+    return out + keep_
 
 
 def quiz_log(step, probs):
@@ -11042,7 +11140,7 @@ def quiz_linked(items, total):
 # answer alone with a "…", an emoji, "The", a capital or lower-case start, end punctuation or quote marks, or much longer
 # or shorter than the rest, is picked by a stranger: Jared's quizzes were easy for this. Built questions, years, counts
 # and the finale have options that are all theirs or all alike, so they are not checked.
-QUIZ_STYLED = ('caption', 'niche', 'free', 'place', 'fake', 'favourite', 'fave', 'best', 'wisdom', 'hard', 'reads', 'mliked')      # release 292: and the new written kinds
+QUIZ_STYLED = ('caption', 'niche', 'free', 'place', 'fake', 'favourite', 'fave', 'best', 'wisdom', 'hard', 'reads', 'mliked', 'then')      # release 292: and the new written kinds
 QUIZ_EMOJI = re.compile('[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u2190-\u21FF\u2300-\u23FF]')
 QUIZ_TELLS = (
     ('a "…" or "..."', lambda t: '\u2026' in t or '...' in t),
@@ -11101,7 +11199,7 @@ def quiz_grounded(items, total, facts, words):
             continue
         how, what = m.group(1).lower(), m.group(2).strip()
         right = x['o'][x['a']] if isinstance(x['a'], int) and 0 <= x['a'] < len(x['o']) else ''
-        want = {'year': 'post', 'caption': 'post', 'place': 'post', 'numbers': 'numbers', 'rather': 'report', 'never': 'report', 'drive': 'report',
+        want = {'year': 'post', 'then': 'post', 'caption': 'post', 'place': 'post', 'numbers': 'numbers', 'rather': 'report', 'never': 'report', 'drive': 'report',
                 'fave': 'post', 'best': 'post', 'wisdom': 'post', 'count': 'post', 'spelling': 'numbers', 'likes': 'numbers', 'habit': 'numbers'}.get(x['kind'])
         if want and how != want:
             probs.append('%s: a %s question stands on a %s, so its source is "%s"' % (label, x['kind'], {'post': 'dated post or story', 'numbers': 'count in instagramInNumbers', 'report': 'finding the report states'}[want],
@@ -11136,6 +11234,13 @@ def quiz_grounded(items, total, facts, words):
                 probs.append('%s: "%s" isn\'t the caption of their post on %s. The right option is their own caption, as posted.' % (label, right, day))
             # Release 292 (README "Faves, bests and their own words"): the answer is what their post names, the count it gives.
             st4 = lambda t: {_quiz_fold(w_)[:4] for w_ in re.findall(r"[a-z]{3,}", t.lower()) if w_ not in QUIZ_STOP}
+            if x['kind'] == 'then' and quote:      # 12 Dec 2026: the post's year given, its thing the answer
+                if day[:4] not in (x.get('q') or ''):
+                    probs.append('%s: give the year of their post (%s) in the question, and ask what, where or who it names: "Where did they say in %s …?"' % (label, day[:4], day[:4]))
+                if re.search(r'\b(?:what|which) year\b|\bwhen\b', str(x.get('q') or ''), re.I) or re.fullmatch(r'\s*(?:19|20)\d\d\s*', str(right)):
+                    probs.append('%s: ask what, where or who the post names, never when: the year is in the question, not an option.' % label)
+                elif not st4(right) & st4(quote):
+                    probs.append('%s: "%s" isn\'t what their post names ("%s"). The answer is the thing the post names, in its words.' % (label, right, quote))
             if x['kind'] == 'hard' and quote and not st4(right) & st4(quote):
                 probs.append('%s: "%s" isn\'t the moment their post tells ("%s"). The answer names it in the post\'s words.' % (label, right, quote))
             if x['kind'] == 'mliked' and quote and not st4(right) & st4(quote):
@@ -11358,7 +11463,9 @@ QUIZ_TRUE_PLAIN = set(('plan plans planned planning take takes took make makes m
                        ' something someone together always never often still really thing better best good great little big small'
                        ' properly carefully learn learns course decide decides himself herself themselves'
                        ' show shows spot spots open opens write writes writing written collect collects collecting'
-                       ' help helps hand hands turn turns stay stays move moves change changes finish finishes').split())
+                       ' help helps hand hands turn turns stay stays move moves change changes finish finishes'
+                       ' find finds found finding look looks looking come comes going')      # 12 Dec 2026: "find" in six posts said nothing
+                       .split())
 
 
 def _quiz_word(w):
@@ -11424,7 +11531,7 @@ def quiz_true_of_them(option, texts, report, question=''):
 # Release 273 (README "Two halves, even, again"): with year and place, the findings half took 4¼ minutes to its first
 # write (the slots half 1⅓) and the slots helper waited; both go back to the slots half, as on the 14:30 quiz, where
 # the two halves were written at the same moment.
-QUIZ_HALVES = {'slots': ('top', 'saves', 'year', 'caption', 'place', 'fave', 'best', 'wisdom', 'count'), 'findings': ('niche', 'fake', 'free')}      # release 292: and the new slots
+QUIZ_HALVES = {'slots': ('top', 'saves', 'year', 'caption', 'place', 'fave', 'best', 'wisdom', 'count', 'moments'), 'findings': ('niche', 'fake', 'free')}      # release 292: and the new slots
 # Release 296 (asked by Jared: "instead of the revelation method … done by question type"): a party read, with no report,
 # writes its findings half straight from their posts, one kind at a time, with no revelations step.
 QUIZ_BY_TYPE_HOW = ('No report and no revelations here (a party read): write each kind straight from their posts. For each, find the posts that '
@@ -11432,7 +11539,7 @@ QUIZ_BY_TYPE_HOW = ('No report and no revelations here (a party read): write eac
                     'source the dated post the answer stands on and quote its words as written; no revelation. Ask about the one specific '
                     'thing (the odd thing they hunted one night, never "a hobby"), with one wrong option a casual friend would pick that a '
                     'post of theirs rules out. ')
-QUIZ_HALF_SIZE = {'slots': (1, 8), 'findings': (1, 6)}      # release 292: more from their posts, findings from three
+QUIZ_HALF_SIZE = {'slots': (1, 10), 'findings': (1, 6)}      # 12 Dec 2026: slots up to 10, with the three moments      # release 292: more from their posts, findings from three
 # 9 Dec 2026 (asked by Jared: "split the job between the helpers more equally"): in a party read the second helper also
 # writes the favourite, the best ever and their own words (in a gap), so each helper writes about half; Jared's first
 # helper took 5.5 minutes, his second 2. A full quiz keeps its halves; a thin party read skips the slots half anyway.
@@ -11443,12 +11550,17 @@ QUIZ_HALF_SIZE = {'slots': (1, 8), 'findings': (1, 6)}      # release 292: more 
 # 11 Dec 2026 (the host's fifth run: both helpers wrote a hard moment): the hard slot goes to the second helper only.
 PARTY_MOVED = ('hard',)
 PARTY_HALF_MOST = 4
+# 12 Dec 2026 (asked by Jared, README "Three, five and the end step"): the second helper's searched questions, in this
+# order: their own words, a milestone year, a count, then a caption or a place only when those are missing. Three of
+# them, or two beside a hard or happy moment.
+PARTY_SEARCHED = ('wisdom', 'year', 'count', 'caption', 'place')
+PARTY_SEARCHED_MOST = 3
 HALF_ITEMS = {}      # the last checked half's questions, in their final form (party_early sends the findings half's)
 
 
 def quiz_halves():
     if party_read() and not party_thin():
-        return {'slots': QUIZ_HALVES['slots'] + ('reads',), 'findings': QUIZ_HALVES['findings'] + ('hard',)}
+        return {'slots': ('moments', 'fave', 'best'), 'findings': QUIZ_HALVES['findings'] + ('hard',) + PARTY_SEARCHED}
     return QUIZ_HALVES
 
 
@@ -11464,6 +11576,28 @@ def quiz_half_size(name):
 # 11 Dec 2026 (Jared's third host run: 20 minutes, the save held at exactly 6 so no question could be left out): a party
 # read saves with 3 or more; the party has its quick questions and the character step's two beside them.
 PARTY_READ_MIN, PARTY_THIN_MIN, PARTY_THIN_POSTS = 3, 2, 5
+
+
+def party_end_moments(mo_):
+    """12 Dec 2026 (asked by Jared): the end step's standouts: the plan's moments less the ones the first helper picked
+    (work/quiz-slots.json) and any post the second helper's questions stand on (work/quiz-findings.json: a source's date
+    or its quote's opening)."""
+    a_ = [x for x in ((_load(quiz_half_path('slots')) or {}).get('questions') or []) if isinstance(x, dict) and x.get('slot') == 'moments']
+    used_ = {mo_[x['pick']]['post'] for x in a_ if isinstance(x.get('pick'), int) and not isinstance(x.get('pick'), bool) and 0 <= x['pick'] < len(mo_)}
+    b_ = [x for x in ((_load(quiz_half_path('findings')) or {}).get('questions') or []) if isinstance(x, dict)]
+    said_ = ' '.join(str(x.get('source') or '') + ' ' + str(x.get('quote') or '') for x in b_)
+    return [c for c in mo_ if c['post'] not in used_ and c['post'] not in said_ and c['quote'][:40] not in said_]
+
+
+def party_slots_empty():
+    """12 Dec 2026 (review of the party flow): a full party read whose plan has nothing for the first helper (no standout
+    moments, no favourite or best ever): its half is skipped, as a thin read's is, rather than asked for a question."""
+    if not party_read() or party_thin():
+        return False
+    try:
+        return not [sl_ for sl_ in quiz_plan((party_read().get('name') or 'they').split(' ')[0])['slots'] if sl_['slot'] in quiz_halves()['slots']]
+    except Exception:
+        return False
 
 
 def party_thin():
@@ -11497,13 +11631,18 @@ def quiz_half_check(name):
     probs = []
     halves_ = quiz_halves()
     lo, hi = quiz_half_size(name)
-    thin_ = name == 'slots' and party_thin()
+    thin_ = name == 'slots' and (party_thin() or party_slots_empty())      # 12 Dec 2026: or a plan with nothing for the first helper
     if thin_:
         lo = 0      # a thin party read: the slots half is skipped
     if not lo <= len(xs) <= hi:
         probs.append('work/quiz-%s.json has %d to %d questions, not %d' % (name, lo, hi, len(xs)))
+    end_post_ = (read_first([PARTY_CHAR]) or {}).get('mpost') if name == 'slots' and party_read() else None
+    mo_ch_ = next((sl_['choices'] for sl_ in quiz_plan((str((kept_me() or {}).get('name') or '').split(' ') or [''])[0][:30] or 'they')['slots']
+                   if sl_['slot'] == 'moments'), []) if end_post_ else []
     for i, x in enumerate(xs, 1):
         what = (x.get('slot') or x.get('kind')) if isinstance(x, dict) else None
+        if end_post_ and what == 'moments' and isinstance(x.get('pick'), int) and 0 <= x['pick'] < len(mo_ch_) and mo_ch_[x['pick']]['post'] == end_post_:
+            probs.append('question %d of work/quiz-%s.json: that moment is already their last question: pick another' % (i, name))      # 12 Dec 2026
         # 11 Dec 2026: a party read has one plan for both helpers: a question from the other half's slots is welcome
         # (each question goes into the party alone, and a repeat of one already there is refused below).
         if what not in halves_[name] and not (party_read() and any(what in v_ for v_ in halves_.values())):
@@ -11519,10 +11658,16 @@ def quiz_half_check(name):
         pl_ = quiz_plan(first_)['slots']
         gone = [sl['slot'] for sl in pl_ if sl['slot'] in halves_[name] and (full_ or sl['slot'] in QUIZ_HALVES['slots'])
                 and sl['slot'] not in have and sl['slot'] not in dropped_ and not sl.get('optional')] if not thin_ else []      # a thin party read: none
+        if full_ and not thin_:      # 12 Dec 2026: a slot with a count (the two standout moments) needs that many
+            gone += ['%s (%d of %d)' % (sl['slot'], have.count(sl['slot']), sl['count']) for sl in pl_ if sl['slot'] in halves_[name]
+                     and isinstance(sl.get('count'), int) and 0 < have.count(sl['slot']) < sl['count'] and sl['slot'] not in dropped_]
         if full_ and name == 'findings':
             kinds_ = [k for sl in pl_ if sl['slot'] == 'findings' for k in (sl.get('kinds') or [])]
+            one_ = [k for sl in pl_ if sl['slot'] == 'findings' for k in (sl.get('oneOf') or [])]      # 12 Dec 2026: a deep cut or a wildcard
             have_k = [x.get('kind') or x.get('slot') for x in xs if isinstance(x, dict)]
-            gone += [k for k in kinds_ if k not in have_k and k not in dropped_]
+            gone += [k for k in kinds_ if k not in one_ and k not in have_k and k not in dropped_]
+            if one_ and not any(k in have_k or k in dropped_ for k in one_):
+                gone.append(' or '.join(one_))
         if gone:
             probs.append('work/quiz-%s.json needs one question for each slot the plan offers it; missing: %s' % (name, ', '.join(gone)))
     if probs:
@@ -11554,7 +11699,7 @@ def quiz_half_check(name):
             **({'leftOut': dropped_n} if dropped_n else {})}
 
 
-PARTY_WRITTEN = 10      # 11 Dec 2026: the written questions a party read aims for (the party asks 6 a game at most)
+PARTY_WRITTEN = 8      # 11 Dec 2026: the written questions a party read aims for (the party asks 6 a game at most); 12 Dec 2026: 8, three and five
 PARTY_FIX_ROUNDS = 2      # 11 Dec 2026 (Jared's third host run: 4 of 5 left out after one round): two rounds of fixes first
 
 
@@ -12050,17 +12195,17 @@ def quiz_save(raw, dry=False, _left=0):
         # Release 234 (README "A structure that holds"): six kinds always (when there's data for them), the rest Muse's choice.
         planned = [sl['slot'] for sl in quiz_plan(first_)['slots']] if QUIZ_ONE_PICK else ['year']      # release 274: as the plan offers
         best_n = next((sl['count'] for sl in quiz_plan(first_)['slots'] if sl['slot'] == 'best' and isinstance(sl.get('count'), int)), 0) if QUIZ_ONE_PICK else 0
-        need = {'year': 1 if posted and 'year' in planned else 0, 'numbers': 1 if facts.get('peakHours') or facts.get('howTheyChanged') else 0, 'fake': 1, 'best': best_n,
+        need = {'year': 1 if posted and 'year' in planned else 0, 'then': next((sl.get('count', QUIZ_MOMENTS) for sl in quiz_plan(first_)['slots'] if sl['slot'] == 'moments'), 0), 'numbers': 1 if facts.get('peakHours') or facts.get('howTheyChanged') else 0, 'fake': 1, 'best': best_n,
                 'favourite': 1 if quiz_top_ok() and ('top' in planned or not QUIZ_ONE_PICK) else 0, 'finale': 1}     # release 247: when the plan offers its slot (292: and keeps it)
         if party_thin() or (party_read() and _left):
             need = {'finale': 1}      # 9 Dec 2026: a thin party read asks only what its few posts answer (10 Dec: or one with some left out)
-        over = ['%s (%d)' % (w_, kinds.count(w_)) for w_, most in (('rather', 1), ('year', 1), ('numbers', 1), ('niche', 2), ('place', 1), ('free', 2), ('drive', 2), ('caption', 1), ('never', 1), ('fake', 1), ('favourite', 2), ('liked', 1), ('fave', 1), ('best', 2), ('wisdom', 1), ('count', 1), ('hard', 1), ('mliked', 1), ('reads', 1), ('spelling', 1), ('likes', 1), ('habit', 1), ('passion', 1)) if kinds.count(w_) > most]
+        over = ['%s (%d)' % (w_, kinds.count(w_)) for w_, most in (('rather', 1), ('year', 1), ('then', QUIZ_MOMENTS), ('numbers', 1), ('niche', 2), ('place', 1), ('free', 2), ('drive', 2), ('caption', 1), ('never', 1), ('fake', 1), ('favourite', 2), ('liked', 1), ('fave', 1), ('best', 2), ('wisdom', 1), ('count', 1), ('hard', 1), ('mliked', 1), ('reads', 1), ('spelling', 1), ('likes', 1), ('habit', 1), ('passion', 1)) if kinds.count(w_) > most]
         if party_read() and not party_thin() and 'niche' in kinds and 'free' in kinds:      # 10 Dec 2026: one or the other
             over.append('a deep cut and a wildcard (a party read has one of the two)')
         if party_read():
             # 11 Dec 2026: a party read never sends the set back over counts: the later of two of one kind is left out
             # (quiz_left_out), and only its finale is required, which quiz-save adds itself.
-            need, lim_ = {'finale': 1}, dict(r_ for r_ in (('rather', 1), ('year', 1), ('numbers', 1), ('niche', 2), ('place', 1), ('free', 2), ('drive', 2), ('caption', 1), ('never', 1), ('fake', 1), ('favourite', 2), ('liked', 1), ('fave', 1), ('best', 2), ('wisdom', 1), ('count', 1), ('hard', 1), ('mliked', 1), ('reads', 1), ('spelling', 1), ('likes', 1), ('habit', 1), ('passion', 1)))
+            need, lim_ = {'finale': 1}, dict(r_ for r_ in (('rather', 1), ('year', 1), ('then', QUIZ_MOMENTS), ('numbers', 1), ('niche', 2), ('place', 1), ('free', 2), ('drive', 2), ('caption', 1), ('never', 1), ('fake', 1), ('favourite', 2), ('liked', 1), ('fave', 1), ('best', 2), ('wisdom', 1), ('count', 1), ('hard', 1), ('mliked', 1), ('reads', 1), ('spelling', 1), ('likes', 1), ('habit', 1), ('passion', 1)))
             seen_k = {}
             for i_, k_ in enumerate(kinds):
                 seen_k[k_] = seen_k.get(k_, 0) + 1
@@ -12332,7 +12477,6 @@ PARTY_SHARES = ('Shared with this party\'s players only: your quiz questions, fi
 # Release 296 (Jared's party audit): a party read makes no character, so its line doesn't name one.
 PARTY_SHARES_READ = 'Shared with this party\'s players only: your questions, first name and character, locked so PsycheAI can\'t read them.'
 PARTY_QUIZ_SAY = 'Getting your Psyche Party questions ready: a few minutes.'
-PARTY_FRIENDS_OFFER = 'Before you start: gift questions to the friends who are coming, from their Instagram handles.'
 
 
 PARTY_READ = os.path.join(KEEP, 'party-read.json')
@@ -12428,7 +12572,8 @@ def party_box():
               for x in quiz_.get('questions') or [] if isinstance(x, dict) and x.get('q') and isinstance(x.get('o'), list)]
     qs = [{k: x[k] for k in ('q', 'o', 'a', 'k', 'f') if k in x} for x in qs or []
           if isinstance(x, dict) and isinstance(x.get('o'), list) and 2 <= len(x['o']) <= 4 and isinstance(x.get('a'), int) and 0 <= x['a'] < len(x['o'])
-          and x.get('k') not in ('finale', 'liked', 'habit')]      # the finale's answer is their character, which the party shows as their picture;
+          and x.get('k') not in ('finale', 'liked', 'habit', 'drive')]      # the finale's answer is their character, which the party shows as their picture;
+    # 12 Dec 2026 (asked by Jared): nor what drives them: the party's group round asks everyone's motivation.
     # 11 Dec 2026 (asked by Jared): nor which post got the most likes or what they do most for fun, from a pop quiz brought along
     here_ = {_ans_key(a_) for a_ in party_asked_here()} - {''}
     if here_:      # 11 Dec 2026: different questions asked for mid-game: none the party already has (a built one comes back the same)
@@ -12474,6 +12619,16 @@ def party_box():
     return out
 
 
+# 11 Dec 2026 (asked by Jared: "make the … link have an image"): the party's picture above its link, the picture itself a
+# link to the same page, so the tap target is big; the text link stays for a chat that shows no pictures.
+PARTY_PIC = BASE + '/party/open.jpg'
+
+
+def _pic(say):
+    m = re.search(r'\[Open Psyche Party\]\((\S+?)\)', say or '')
+    return ('[![Psyche Party](%s)](%s)\n\n' % (PARTY_PIC, m.group(1)) + say) if m else say
+
+
 PARTY_THIN_NOTE = (' Your Instagram has only a few posts, so there are fewer questions about you. '
                    'Type more on the party page.')
 
@@ -12488,7 +12643,9 @@ def _friends_step(lead=''):
     have = ['@' + f['h'] for f in party_friends_kept()['friends'] if isinstance(f, dict) and f.get('h')]
     if have:
         return _step(lead + 'Questions about %s are in too.' % _and(have), ([PARTY_FRIENDS_MORE] if len(have) < PARTY_FRIENDS_MOST else []) + ['Back to the menu'])
-    return _step(lead + PARTY_FRIENDS_OFFER, [PARTY_FRIENDS_ADD, 'Back to the menu'])
+    st_ = _step(lead + FRIENDS_TYPE_SAY % PARTY_FRIENDS_MOST, ['Back to the menu'])      # 11 Dec 2026: no tap first
+    st_['askHandles'] = True
+    return st_
 
 
 def party_result(kept):
@@ -12498,13 +12655,13 @@ def party_result(kept):
         # Started on the website (release 295): their page is open, and questions about friends come next.
         return {'party': {'play': play, 'host': True},
                 # Release 296 (Jared's party audit): the game hasn't started, and their paste's reply already said what's shared.
-                'say': 'Your questions are in your Psyche Party 🎉 [Open Psyche Party](%s)' % play + _thin_note(),
+                'say': _pic('Your questions are in your Psyche Party 🎉 [Open Psyche Party](%s)' % play) + _thin_note(),
                 'nextStep': _friends_step()}
     if kept.get('role') == 'host':
         # The invite line is on the party page's lobby, to copy or share from there: install words in a result were
         # stopped by Muse's safety check (releases 212 and 213), and SKILL.md's install read has no room for a rule.
         return {'party': {'play': play, 'host': True},
-                'say': 'Your Psyche Party is open 🎉 [Open Psyche Party](%s). Invite friends from its lobby.' % play + _thin_note(),
+                'say': _pic('Your Psyche Party is open 🎉 [Open Psyche Party](%s). Invite friends from its lobby.' % play) + _thin_note(),
                 'nextStep': _friends_step(PARTY_SHARES + '\n\n')}
     host = kept.get('host') or 'your friend'
     after_ = _step(PARTY_SHARES_READ + '\n\n' + PARTY_AFTER[0], party_after_buttons()) if party_read() else _step(PARTY_SHARES, ['Back to the menu'])
@@ -12513,7 +12670,7 @@ def party_result(kept):
                 'say': 'Your questions are in %s\'s Psyche Party 🎉 [Back to the party](%s)' % (host, play) + _thin_note(),
                 'nextStep': after_}
     return {'party': {'play': play, 'host': False},
-            'say': 'You\'re in %s\'s Psyche Party! 🎉 [Open Psyche Party](%s)' % (host, play),
+            'say': _pic('You\'re in %s\'s Psyche Party! 🎉 [Open Psyche Party](%s)' % (host, play)),
             'nextStep': _step(PARTY_SHARES, ['Back to the menu'])}
 
 
@@ -12565,7 +12722,7 @@ PARTY_FRIENDS_MORE = 'Add more friends'      # release 296: once some are in
 # 11 Dec 2026 (asked by Jared): for a friend, what their most liked post is about, what they're into lately, where they
 # were, their real caption and a story highlight, four at most, in that order; the year of their first post only when
 # fewer are there. No emoji: 30 captions are too few to count.
-PARTY_FRIENDS_MOST, PARTY_FRIEND_QS = 8, 4
+PARTY_FRIENDS_MOST, PARTY_FRIEND_QS = 8, 6      # 12 Dec 2026 (asked by Jared): six questions a friend (was four)
 FRIENDS_TASK = os.path.join(WORK, 'friends-task.json')
 FRIENDS_POSTS = os.path.join(WORK, 'friends-posts.json')
 FRIENDS_PLAN = os.path.join(WORK, 'friends-plan.json')
@@ -12584,7 +12741,10 @@ FRIEND_HL_HOW = ('hwrong: three highlight titles they don\'t have, about everyda
 FRIEND_ACTIVITIES = ('Street food tour|Sunset hike|Beach day|Café hopping|Night market food crawl|Kayaking trip|Museum day|Cooking class|'
                      'Cycling tour|Snorkelling trip|Rooftop dinner|Old town walking tour|Waterfall hike|Live music night|Island hopping|'
                      'Hot spring day|Bookshop crawl|Farmers market morning|Pottery class|Food market brunch').split('|')
-FRIENDS_ASK_SAY = 'Who\'s coming? Type up to %d Instagram handles, like @mia.tan @kai.lim.\n\nUp to 4 questions about each. You play too, so you won\'t see them.'
+FRIENDS_ASK_SAY = 'Who\'s coming? Type up to %d Instagram handles, like @mia.tan @kai.lim.\n\nUp to 6 questions about each. You play too, so you won\'t see them.'
+# 11 Dec 2026 (asked by Jared): the host isn't asked to tap first; the offer is the question.
+FRIENDS_TYPE_SAY = ('🎁 To gift questions to friends who are coming, type their Instagram handles here (up to %d), like @mia.tan @kai.lim. '
+                    'Up to 6 questions about each; you play too, so you won\'t see them.')
 
 
 PARTY_FRIENDS_KEEP = 12 * 3600      # 11 Dec 2026 (asked by Jared): friends' data on the host's phone, at most this long
@@ -13003,17 +13163,20 @@ def party_friends_plan():
             continue
         posts = f.get('posts') if isinstance(f.get('posts'), list) else []
         stories_ = [x for x in f.get('highlightStories') or [] if isinstance(x, dict)] if isinstance(f.get('highlightStories'), list) else []
-        caps, longer = _friend_caps(posts + stories_)      # 11 Dec 2026: the stories in their highlights are their words too
         one = {'handle': h, 'name': _friend_first(f.get('name'), h)}
         # 11 Dec 2026 (asked by Jared): their most liked post and what they're into lately, first.
         lk_ = _friend_liked(f)
         if lk_:
             one['liked'] = lk_
-        rc_ = _friend_recent(f)
+        # 12 Dec 2026 (asked by Jared: "make sure they don't overlap or get repeated"): the most liked post is asked
+        # about once, so their caption, where they were and what they're into lately come from their other posts.
+        other_ = [x for x in posts + stories_ if not (lk_ and isinstance(x, dict) and str(x.get('date') or '')[:10] == lk_['post'])]
+        caps, longer = _friend_caps(other_)      # 11 Dec 2026: the stories in their highlights are their words too
+        rc_ = [x for x in _friend_recent(f) if not (lk_ and str(x.get('date') or '')[:10] == lk_['post'])]
         if len(rc_) >= 2 or any(x.get('text') for x in rc_):
             one['lately'] = rc_
         # 11 Dec 2026 (asked by Jared): "where were they" in place of "what did they post about that month".
-        wh_ = _friend_where(posts, now)
+        wh_ = _friend_where([x for x in other_ if x in posts], now)
         if wh_:
             one['where'] = wh_
         if caps:
@@ -13254,7 +13417,7 @@ def party_friends_save(raw):
         say += '\n\nLeft out: ' + '; '.join('%s (%s)' % (s['handle'], s['why']) for s in skipped) + '.'
     play = PARTY_SITE + '/party#%s.%s.%s' % (code, live['pid'], live['tok'])
     return {'saved': True, 'say': say, 'party': {'play': play, 'host': True},
-            'nextStep': _step('[Open Psyche Party](%s)' % play, ([PARTY_FRIENDS_MORE] if len(have) < PARTY_FRIENDS_MOST else []) + ['Back to the menu'])}
+            'nextStep': _step(_pic('[Open Psyche Party](%s)' % play), ([PARTY_FRIENDS_MORE] if len(have) < PARTY_FRIENDS_MOST else []) + ['Back to the menu'])}
 
 
 def party_seat():
@@ -13377,15 +13540,17 @@ def party_go():
                 play = PARTY_SITE + '/party#%s.%s.%s' % (pend_['code'], pend_.get('pid') or 'p1', pend_['tok'])
                 out['say'] = ('Your Psyche Party is open 🎉 [Open Psyche Party](%s) and invite friends from its lobby. '
                               'Your questions join you there in a few minutes.') % play
+                out['say'] = _pic(out['say'])
                 out['party'] = {'play': play, 'host': True}
                 write_private([PARTY_PENDING], dict(pend_, shown=True))      # the link is given: the questions' result says they're in
             if seat:
                 play = PARTY_SITE + '/party#%s.%s.%s' % (seat['code'], seat['pid'], seat['tok'])
                 out['say'] = ('You\'re in %s\'s Psyche Party 🎉 [Open Psyche Party](%s) to start guessing. '
                               'Your questions join you there in a few minutes.') % (seat.get('name') or 'your friend', play)
+                out['say'] = _pic(out['say'])
                 out['party'] = {'play': play, 'host': False}
             out['forParty'] = True
-            if party_thin():      # 9 Dec 2026: too few posts for the slots half: it is skipped
+            if party_thin() or party_slots_empty():      # 9 Dec 2026: too few posts for the slots half: it is skipped (12 Dec 2026: or nothing in it)
                 with open(quiz_half_path('slots'), 'w', encoding='utf-8') as f:
                     json.dump({'questions': []}, f)
                 out['slotsDone'] = True
@@ -13411,7 +13576,7 @@ def party_quick():
           and not (x.get('kind') == 'likes' and not party_thin())][:PARTY_QUICK_MOST]      # 11 Dec 2026: hashtags they like read as filler
     wh_ = quiz_where(name) if not any(x['k'] == 'month' for x in party_friend_qs()) else None
     if wh_:
-        qs = [{'q': wh_['q'], 'o': wh_['o'], 'a': wh_['a'], 'k': 'place', 'f': wh_['fact']}] + qs[:PARTY_QUICK_MOST - 1]
+        qs = [{'q': wh_['q'], 'o': wh_['o'], 'a': wh_['a'], 'k': 'where', 'f': wh_['fact']}] + qs[:PARTY_QUICK_MOST - 1]      # 12 Dec 2026: "where", built
     if len(qs) < PARTY_MIN_Q:
         return None
     write_private([PARTY_QUICK], {'qs': qs, 'code': pend_['code'], 'at': int(time.time())})
@@ -13432,6 +13597,15 @@ QUIZ_WHERE_DULL = re.compile(r"\b(?:home|house|office|hdb|condo|apartment|airpor
                              r"starbucks|mcdonald'?s|7-eleven|ikea|singapore|malaysia|london|world|earth|somewhere|everywhere)\b", re.I)
 
 
+# 12 Dec 2026 (two fresh host sets: "Sevilla" beside "Cloud 39" and "PL Tower"): a city is never among venues, nor a
+# venue among cities, so the kind of place doesn't give the answer away. A venue names its kind or carries a number.
+QUIZ_VENUE = re.compile(r"\d|\b(?:bar|bars|pub|tower|hotel|hostel|resort|cafe|café|coffee|restaurant|bistro|kitchen|club|lounge|rooftop|mall|"
+                        r"market|museum|gallery|park|garden|gardens|beach|airport|station|terminal|temple|church|shrine|cathedral|mosque|"
+                        r"cave|bridge|mount|mt|square|plaza|building|centre|center|stadium|arena|studio|spa|hall|theatre|theater|cinema|school|"
+                        r"university|college|office|street|road|lane|house|villa|palace|castle|tavern|brewery|winery|bakery|deli|grill|"
+                        r"golf|court|courts|gym|pool|zoo|aquarium|mountain|lake|falls|island|bay|harbour|harbor|pier|port|trail)\b", re.I)
+
+
 def quiz_where(name):
     """{'q', 'o', 'a', 'kind': 'place', 'fact'} or None: "Where was Jared in May 2023?" from the places they tagged."""
     rows = []
@@ -13447,7 +13621,8 @@ def quiz_where(name):
     top = sorted(seen, key=lambda k: -len(seen[k]))[:2]
     top_w = {w_.lower() for t in top for w_ in re.findall(r"[A-Za-z]{4,}", t)}
     rare = [pl for pl, ds in seen.items() if len(ds) <= 2 and pl not in top and len(pl) >= 4 and not QUIZ_WHERE_DULL.search(pl)
-            and not ({w_.lower() for w_ in re.findall(r"[A-Za-z]{4,}", pl)} & top_w) and not QUIZ_IDENT.search(pl)]
+            and not ({w_.lower() for w_ in re.findall(r"[A-Za-z]{4,}", pl)} & top_w) and not QUIZ_IDENT.search(pl)
+            and not re.search(r'[\[\]]', pl)]      # 11 Dec 2026: never "[name]", the digest's stand-in for a person's name
     if len(rare) < 4:
         return None
     key_ = lambda t: hashlib.sha256((str(name) + t).encode('utf-8')).hexdigest()
@@ -13459,7 +13634,7 @@ def quiz_where(name):
         day = sorted(seen[ans])[0]
         mon = time.strftime('%B %Y', time.strptime(day, '%Y-%m-%d'))
         pool = [pl for pl in sorted(rare, key=key_) if pl != ans and all(d[:7] != day[:7] for d in seen[pl])
-                and shown[pl].lower() != shown[ans].lower()]
+                and shown[pl].lower() != shown[ans].lower() and bool(QUIZ_VENUE.search(pl)) == bool(QUIZ_VENUE.search(ans))]
         wrong = sorted(pool, key=lambda pl: abs(len(shown[pl]) - len(shown[ans])))[:3]
         if len(wrong) < 3:
             continue
@@ -13589,19 +13764,8 @@ def party_half_done(name, got_):
     each one and refuses a repeat of one in the party). The second half to pass closes their place; the first half's
     result is the message, with their link. A findings file's "character" is checked here too."""
     done_f = quiz_half_path(name + '-done')
-    if name == 'findings' and got_.get('ok') and not os.path.exists(done_f) and party_read():
-        # 11 Dec 2026 (Jared's fourth host run: the findings file had no character, and it passed): checked first, so
-        # a findings file without one is sent back before its questions go in, and the finale always has theirs.
-        ch_ = (_load(quiz_half_path(name)) or {}).get('character')
-        if not isinstance(ch_, dict):
-            return dict(got_, ok=False, problems=['character: work/quiz-findings.json has no "character" beside "questions": add it as '
-                                                  'work/quiz-task-findings.json\'s character says, then run quiz-part-check findings again'])
-        cf_ = os.path.join(WORK, 'character.json')
-        with open(cf_, 'w', encoding='utf-8') as f:
-            json.dump(ch_, f, ensure_ascii=False)
-        c_ = party_character('@' + cf_)
-        if not c_.get('ok'):
-            return dict(got_, ok=False, problems=['character: %s' % p_ for p_ in (c_.get('problems') or [c_.get('error') or 'not saved'])])
+    # 12 Dec 2026 (asked by Jared): the character is no longer in the findings file: the second helper writes it next, on
+    # its own (party-character-task, then party-character), after its questions are in.
     if got_.get('ok') and not os.path.exists(done_f):
         try:      # 9 Dec 2026 (asked by Jared): a party read's half joins their place as soon as it passes (10 Dec: either)
             party_early(HALF_ITEMS.get(name) or [])
@@ -13692,10 +13856,12 @@ def party_character_task():
     # 11 Dec 2026 (asked by Jared: 10 questions from their posts, the last 2 with the character): two more from the slots the
     # plan trimmed, written as the halves are, while the party is already playing; one that fails is left out.
     ex_ = [{k: v for k, v in sl.items() if k != 'second'} for sl in (quiz_plan((pr_.get('name') or 'they').split(' ')[0]).get('extra') or [])]
+    # 12 Dec 2026 (asked by Jared, README "Three, five and the end step"): one standout moment instead, from standouts the
+    # first helper's moments never offer, so it is always another moment.
     if ex_:
-        out['shape']['questions'] = 'two more questions, as guide.json\'s quiz writes slots ({"slot", "pick", …}), from two different slots of extra'
+        out['shape']['questions'] = 'one more question, as guide.json\'s quiz writes slots ({"slot": "moment", "pick", …}), from extra'
         out['extra'] = ex_
-        out['rules'].append('The two questions: as guide.json\'s quiz says, each slot as its how says, about other things than their questions so far.')
+        out['rules'].append('The question: as guide.json\'s quiz says, the slot as its how says.')
     return out
 
 
@@ -13706,7 +13872,7 @@ def party_extra(xs, first_):
         return [], []
     have_ = {str(x.get('q') or '') for x in (read_first([QUIZ_KEPT, QUIZ_KEPT_SPARE]) or {}).get('questions') or [] if isinstance(x, dict)}
     out, all_ = [], []
-    for x in xs[:2]:
+    for x in xs[:1]:      # 12 Dec 2026: one, the standout moment
         if not isinstance(x, dict):
             continue
         try:
@@ -13763,7 +13929,13 @@ def party_character(raw):
     if eprobs_ and not _load(tries_f):      # one round of fixes for the two extra questions, then any still failing is left out
         write_private([tries_f], {'n': 1})
         return {'ok': False, 'problems': eprobs_}
-    write_private([PARTY_CHAR], dict({'code': code, 'character': ch, 'why': why, 'mv': mv_, 'at': int(time.time())}, **({'qs': extra_} if extra_ else {})))
+    # 12 Dec 2026: the end step's moment's post, kept here only (never in the party), so a first helper still writing
+    # never picks the same one (quiz-part-check slots refuses it).
+    ex_ch_ = next((sl_['choices'] for sl_ in (quiz_plan((pr_.get('name') or 'they').split(' ')[0]).get('extra') or []) if sl_['slot'] == 'moment'), [])
+    mp_ = [ex_ch_[x['pick']]['post'] for x in (got.get('questions') or [])[:1] if extra_ and isinstance(x, dict) and isinstance(x.get('pick'), int)
+           and not isinstance(x.get('pick'), bool) and 0 <= x['pick'] < len(ex_ch_)]
+    write_private([PARTY_CHAR], dict({'code': code, 'character': ch, 'why': why, 'mv': mv_, 'at': int(time.time())}, **({'qs': extra_} if extra_ else {}),
+                                     **({'mpost': mp_[0]} if mp_ else {})))
     # Their questions already in (the first helper finished first): their place gets the character now.
     if not pend_ and kept_.get('code') == code:
         box = party_box()
@@ -13799,7 +13971,7 @@ def party_home():
     out = {'buttons': []}
     if kept:
         play = PARTY_SITE + '/party#%s.%s.%s' % (kept['code'], kept['pid'], kept['tok'])
-        out['say'] = 'Your Psyche Party 🎉 [Open Psyche Party](%s)' % play
+        out['say'] = _pic('Your Psyche Party 🎉 [Open Psyche Party](%s)' % play)
         out['party'] = {'play': play, 'host': kept.get('role') == 'host'}
     else:
         out['say'] = ('No Psyche Party on this phone right now. Start one at %s/party, or paste the line a party page gives you here.' % site)
@@ -13825,6 +13997,7 @@ def party_menu(out):
     out['say'] = ('Your Psyche Party 🎉 [Open Psyche Party](%s)\n\n'
                   'When you\'re ready, your full Psyche: a personality study from your Instagram, '
                   'with your messages if you like. It takes about 5 minutes.') % play
+    out['say'] = _pic(out['say'])
     out.pop('reel', None)
     out['party'] = {'play': play, 'host': kept.get('role') == 'host'}
     return out
