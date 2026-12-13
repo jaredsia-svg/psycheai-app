@@ -107,7 +107,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 408
+RELEASE = 412
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -3094,6 +3094,9 @@ def account():
             save(kept)  # put back whichever copy was missing
         return kept
     status, body = post('/skill/account', {})
+    if status == 503:      # 13 Dec 2026 (a new player's first status failed once, then worked): a dropped first connection gets one more try
+        time.sleep(5)
+        status, body = post('/skill/account', {})
     if status != 200 or not body.get('access_token'):
         sys.exit('PsycheAI could not make an account just now (%s). Try again in a minute.' % status)
     save(body)
@@ -11273,6 +11276,7 @@ QUIZ_TELLS = (
     ('a "…" or "..."', lambda t: '\u2026' in t or '...' in t),
     ('an emoji', lambda t: bool(QUIZ_EMOJI.search(t))),
     ('"The" at its start', lambda t: bool(re.match(r'the\s', t, re.I))),
+    ('"A" or "An" at its start', lambda t: bool(re.match(r'an?\s', t, re.I))),      # 13 Dec 2026: "Canal Pride parade" beside "a marathon finish"
     ('a lower-case first letter', lambda t: bool(re.match(r'[^A-Za-z]*[a-z]', t))),
     ('"!" or "?" at its end', lambda t: t.rstrip()[-1:] in ('!', '?')),
     ('a full stop at its end', lambda t: t.rstrip().endswith('.') and not t.rstrip().endswith('...')),
@@ -12973,9 +12977,20 @@ def _thin_note():
 def _friends_step(lead=''):
     """The step after a host's own questions (11 Dec 2026, Jared's host run): offer questions about friends, or, when
     some are already in this party, say so and offer more."""
+    # 13 Dec 2026 (Jared's host run: the gift offer came again after he had typed the handles, because his own questions
+    # landed before the gift was saved): while a gift is being written (its task file, under ten minutes old), say so.
+    try:
+        busy_ = (read_first([FRIENDS_TASK]) or {}).get('handles') if time.time() - os.path.getmtime(FRIENDS_TASK) < 600 else None
+    except OSError:
+        busy_ = None
+    if busy_:
+        return _step(lead + 'Your gift for %s is on its way.' % _and(['@' + str(h).lstrip('@') for h in busy_]), ['Back to the menu'])
     have = ['@' + f['h'] for f in party_friends_kept()['friends'] if isinstance(f, dict) and f.get('h')]
     if have:
-        return _step(lead + 'Questions about %s are in too.' % _and(have), ([PARTY_FRIENDS_MORE] if len(have) < PARTY_FRIENDS_MOST else []) + ['Back to the menu'])
+        st_ = _step(lead + 'Questions about %s are in too.' % _and(have) + (PARTY_FRIENDS_MORE_SAY if len(have) < PARTY_FRIENDS_MOST else ''), ['Back to the menu'])
+        if len(have) < PARTY_FRIENDS_MOST:      # 13 Dec 2026 (asked by Jared): no "Add more friends" button, they just type
+            st_['askHandles'] = True
+        return st_
     st_ = _step(lead + FRIENDS_TYPE_SAY % PARTY_FRIENDS_MOST, ['Back to the menu'])      # 11 Dec 2026: no tap first
     st_['askHandles'] = True
     return st_
@@ -13051,7 +13066,8 @@ def party_start():
 # box; the host matches each handle to a friend on the party page (11 Dec 2026). Kept here only for the party.
 PARTY_FRIENDS = os.path.join(KEEP, 'party-friends.json')
 PARTY_FRIENDS_ADD = 'Gift questions to friends'      # 11 Dec 2026 (asked by Jared): was "Add questions about friends", still a tap
-PARTY_FRIENDS_MORE = 'Add more friends'      # release 296: once some are in
+PARTY_FRIENDS_MORE = 'Add more friends'      # release 296: once some are in; since 13 Dec 2026 only an old tap's name
+PARTY_FRIENDS_MORE_SAY = ' To gift questions to more friends, type their Instagram handles here.'
 # 11 Dec 2026 (asked by Jared): for a friend, what their most liked post is about, what they're into lately, where they
 # were, their real caption and a story highlight, four at most, in that order; the year of their first post only when
 # fewer are there. No emoji: 30 captions are too few to count.
@@ -13319,6 +13335,8 @@ def _friend_topic_probs(label, x, texts, about, words_most, dates=None):
     kw2 = lambda t: {_quiz_fold(w_)[:5] for w_ in re.findall(r"[a-z]{3,}", str(t).lower()) if w_ not in FRIEND_TOPIC_STOP}      # "a first day at work"
     if not probs and not (kw2(x['right']) & kw2(' '.join(about))):
         probs.append('%s, right ("%s") isn\'t in what %s: take it from there' % (label, x['right'], 'that post says' if dates is None else 'the posts in from say'))
+    if not probs:      # 13 Dec 2026 (from Jared's gifted questions): the answer never told apart by its style
+        probs += quiz_style({'kind': 'free', 'o': [re.sub(r'\s+', ' ', str(o)).strip() for o in opts], 'a': 0}, label)
     return probs
 
 
@@ -13527,11 +13545,16 @@ def _friend_standouts(f, used, loose=False):
             continue
         likes = int(p.get('likes') or 0) if str(p.get('likes') or '0').isdigit() else 0
         rows.append(((0, -likes) if src == 'post' and likes else (1, -n_), d, dict({'post': d, 'text': own}, **({'photo': ph} if ph else {}))))
-    out, seen = [], set()
+    out, seen, tags_ = [], set(), set()
     for _, d, x in sorted(rows, key=lambda r: (r[0], r[1])):
-        if d not in seen:
+        # 13 Dec 2026 (from Jared's gifted questions: two "tiny planet" posts from 2017): one per moment or series, never two
+        # within a week of each other or sharing a hashtag.
+        tg_ = {t.lower() for t in re.findall(r'#(\w{3,})', x['text'])}
+        near_ = any(abs((datetime.strptime(d, '%Y-%m-%d') - datetime.strptime(e, '%Y-%m-%d')).days) <= 7 for e in seen)
+        if d not in seen and not near_ and not (tg_ & tags_):
             out.append(x)
             seen.add(d)
+            tags_ |= tg_
     return out[:FRIEND_STANDOUTS]
 
 
@@ -13613,10 +13636,13 @@ def party_friends_plan():
             one['count'] = ct_[0]
             used_.add(ct_[0]['post'])
         caps, longer = _friend_caps([x for x in posts + stories_ if str(x.get('date') or '')[:10] not in used_])
-        fin_ = next((c for c in quiz_wisdom(lines_) if c['post'] not in used_ and len(c['quote'].split()) >= 8), None) \
-            or (longer[0] if longer else None) or next((c for c in caps if len(c['quote'].split()) >= 8), None)
+        # 13 Dec 2026 (from Jared's gifted questions: "#kinderdijk #windmills #boomerang" as the gap): hashtags and handles
+        # come out of the line first, and it still needs 8 words.
+        bare_ = lambda c: re.sub(r'\s+', ' ', re.sub(r'[#@][\w.]+', ' ', c['quote'])).strip()
+        fin_ = next((c for c in quiz_wisdom(lines_) if c['post'] not in used_ and len(bare_(c).split()) >= 8), None) \
+            or next((c for c in longer if len(bare_(c).split()) >= 8), None) or next((c for c in caps if len(bare_(c).split()) >= 8), None)
         if fin_:
-            words = fin_['quote'].split()
+            words = bare_(fin_).split()
             start_ = words[:-3]      # the last dozen words before the gap, so the question stays short
             one['finish'] = {'post': fin_['post'], 'shown': ('…' if len(start_) > 12 else '') + ' '.join(start_[-12:]), 'blank': ' '.join(words[-3:])}
             used_.add(fin_['post'])
@@ -13884,7 +13910,8 @@ def party_friends_save(raw):
         say += '\n\nLeft out: ' + '; '.join('%s (%s)' % (s['handle'], s['why']) for s in skipped) + '.'
     play = PARTY_SITE + '/party#%s.%s.%s' % (code, live['pid'], live['tok'])
     return {'saved': True, 'say': say, 'party': {'play': play, 'host': True},
-            'nextStep': _step(_pic('[Open Psyche Party](%s)' % play), ([PARTY_FRIENDS_MORE] if len(have) < PARTY_FRIENDS_MOST else []) + ['Back to the menu'])}
+            'nextStep': dict(_step(_pic('[Open Psyche Party](%s)' % play) + (PARTY_FRIENDS_MORE_SAY if len(have) < PARTY_FRIENDS_MOST else ''), ['Back to the menu']),
+                             **({'askHandles': True} if len(have) < PARTY_FRIENDS_MOST else {}))}      # 13 Dec 2026: they just type more
 
 
 def party_seat():

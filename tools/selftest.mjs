@@ -3087,7 +3087,7 @@ print(json.dumps(out))
           /seatName/.test(py) && /seat_name/.test(py), '');
       check('The finale opens with its own moment, once a game, before any pick: "THE FINALE · Who\'s who?" with confetti, and their own character and why with "Guess the others →" (auto-closing only for someone without one); no note under Play again',
         /function ww\(st,box,fresh\)\{var cards=st\.ww\|\|\[\],mine=null;finaleFx\(st\);/.test(pj) && /if\(finSeen===k\)return;finSeen=k;/.test(pj) && pj.includes("'THE FINALE'") &&
-          pj.includes("'Before you guess: meet your character'") && pj.includes("'Which character are you?'") && !/Who\\'s who/.test(pj) && pj.includes("btn('Guess the others →',close)") && /else\{o\.appendChild\(el\('div','p-fin-s'/.test(pj) &&
+          !pj.includes("'Before you guess: meet your character'") && pj.includes("'Which character are you?'") && !/Who\\'s who/.test(pj) && !pj.includes("btn('Guess the others →',close)") && pj.includes("o.appendChild(el('div','p-fin-s','Match each character to a player. One of them might be you!'));") &&
           !pj.includes('Same friends, new scores'), '');
     }
     {
@@ -7237,7 +7237,7 @@ print(json.dumps(out))`, dirF], { timeout: 30000 }).toString());
         F.plan.friends.length === 2 && /^In 2024, what did Mia finally try/.test(qs[1].q) && qs[5].q === 'Finish Mia\'s line: “Surfing lessons all week, finally stood up ___”' && qs[5].o[qs[5].a] === 'on the board!' &&
         F.plan.skipped.some(s => s.handle === '@zed') && F.plan.skipped.some(s => s.handle === '@f0') &&
         F.bad.saved === false && F.bad.problems.some(p => /@mia\.tan, moment 1: q .* gives the post's year, 2024/.test(p)) && F.bad.problems.some(p => /@mia\.tan, moment 2, wrong 1 \("jigsaw puzzles"\) is in a post of theirs/.test(p)) && F.bad.problems.some(p => /@mia\.tan, wrong 1 .*too close to a post of theirs/.test(p)) && F.bad.problems.some(p => /@mia\.tan, wrong 2 .*calls to action/.test(p)) && F.bad.problems.some(p => /@kai\.lim, fave: the four options are all different/.test(p)) &&
-        F.good.saved === true && /^Your gift for @mia\.tan and @kai\.lim is ready 🎁 When they join, you pick which player they are on the party page\./.test(F.good.say) && /Left out: @zed \(not found\)/.test(F.good.say) && F.good.nextStep.buttons[0] === 'Add more friends' && /PARTY_SHARES_READ = 'Shared with this party\\'s players only: your questions, first name and character, locked/.test(pySrc294) && /_step\(PARTY_SHARES_READ \+ /.test(pySrc294) && !/Keep playing/.test(F.webHost.say) && !/locked so PsycheAI/.test(F.webHost.nextStep.say) &&
+        F.good.saved === true && /^Your gift for @mia\.tan and @kai\.lim is ready 🎁 When they join, you pick which player they are on the party page\./.test(F.good.say) && /Left out: @zed \(not found\)/.test(F.good.say) && !F.good.nextStep.buttons.includes('Add more friends') && F.good.nextStep.askHandles === true && /type their Instagram handles here\./.test(F.good.nextStep.say) && /PARTY_SHARES_READ = 'Shared with this party\\'s players only: your questions, first name and character, locked/.test(pySrc294) && /_step\(PARTY_SHARES_READ \+ /.test(pySrc294) && !/Keep playing/.test(F.webHost.say) && !/locked so PsycheAI/.test(F.webHost.nextStep.say) &&
         JSON.stringify(F.sent) === '["party_friends",[6,1],true]' && F.box.friends.map(f => f.h + ':' + f.nm).join() === 'mia.tan:Mia,kai.lim:Kai' &&
         // Release 294 (asked by Jared): what they posted about in a month comes first, as "<activity> in <place>"; the year only when one is missing.
         qs[0].q === 'What is Mia\'s most liked post about?' && qs[0].o[qs[0].a] === 'a pottery class' &&
@@ -7282,8 +7282,8 @@ out = {'liked0': m._friend_liked({'mostLiked': {'date': '2025-02-24', 'caption':
 out['plan'] = m.party_friends_plan()
 w = {'handle': 'drew.ng', 'ending': ['under the floodlights', 'in the pouring rain', 'until the sun set'],
      'moments': [{'post': '2023-05-01', 'q': 'In 2023, what did Drew finally finish?', 'right': 'law school', 'wrong': ['art school', 'flight school', 'cooking school']}]}
-out['bad'] = m.party_friends_save(json.dumps({'friends': [dict(w, liked={'right': 'A beach holiday', 'wrong': ['A new puppy', 'A marathon', 'A road trip']})]}))
-out['good'] = m.party_friends_save(json.dumps({'friends': [dict(w, liked={'right': 'A first day at work', 'wrong': ['A new puppy', 'A marathon', 'A road trip']})]}))
+out['bad'] = m.party_friends_save(json.dumps({'friends': [dict(w, liked={'right': 'A beach holiday', 'wrong': ['A new puppy at home', 'A big marathon finish', 'A long road trip']})]}))
+out['good'] = m.party_friends_save(json.dumps({'friends': [dict(w, liked={'right': 'A first day at work', 'wrong': ['A new puppy at home', 'A big marathon finish', 'A long road trip']})]}))
 out['box'] = m.e2e_open(calls[-1][1]['e2e']['box'], m.e2e_key('party', code)) if calls else None
 print(json.dumps(out))`, dirN], { timeout: 30000 }).toString());
     } catch (e) { nerr = String(e.stderr || e.message).slice(-800); }
@@ -7419,8 +7419,9 @@ print(json.dumps(out))`, dirM], { timeout: 30000 }).toString());
       check('No light or deep turns (12 Dec 2026): the question drawn stays when it is written, picked on the hot seat\'s phone; two cards a game, both round the room with no points: one on their Instagram from 40% in, the real-talk one from the last quarter',
         first === null && second === null && keep === null && fine === null && /a === 'pick' && st\.phase === 'question' && me\.pid === st\.hot/.test(src) &&
           src.includes("leftK: st.phase === 'question' && st.hot ? unasked(") &&
-          src.includes("const cardDue = !st.roomed && !st.talked && done_ >= CARD_AT * turns_, talkDue = cardDue && pick(2) === 1") &&
-          src.includes("st.talked = true; st.roomed = st.history.length || 1;      // one a game") && src.includes('const CARD_AT = 0.5;') && !/CARD_EVERY && /.test(src) &&
+          src.includes("if (!wasFinal && !st.roomed && !st.talked && there.size >= 2) {") && !src.includes('CARD_AT') &&
+          src.includes("st.talked = true; st.roomed = st.history.length || 1;      // one a game") && !/CARD_EVERY && /.test(src) &&
+          src.includes("const i = dealCard(room, other_, st.card.i) ?? dealCard(room, kind_, st.card.i);") &&
           talk.length >= 8 && talk.every(t => /^Round the room, \{who\} first: /.test(t) && t.endsWith('?')) &&
           pj.includes("el('span','p-kick',GR+(st.card.i>=NORMAL") && !pj.includes("'💬 Real talk'") && !pj.includes("btn('💛 Shared (+1)'") && /\['rule', 'room', 'talk'\]/.test(src), JSON.stringify({ first, second, keep, fine }));
     }
@@ -7680,7 +7681,7 @@ print(json.dumps(out))`, dirM], { timeout: 30000 }).toString());
         !/'[^'\n]*Which one is you/.test(partypage.JS) && /function matchPop\(s,un,key\)/.test(partypage.JS) && /btn\('Not here yet',close,'ghost'\)/.test(partypage.JS) && /act\('friend',\{s:s,p:x\.pid\}\)/.test(partypage.JS) &&
         /'Not matched yet'/.test(partypage.JS) && /el\('button','p-fr-m','Match'\)/.test(partypage.JS) &&
         !/fkeep|questions about you are ready|Their questions become yours/.test(partypage.JS) && /el\('b',null,'🎁 Friends you gifted questions'\)/.test(partypage.JS) && /function handleOf\(s\)\{return '@'\+String\(\(friendsL\[s\]\|\|\{\}\)\.h\|\|''\);\}/.test(partypage.JS) &&
-        partypage.JS.indexOf("'Start the party 🎉'") < partypage.JS.indexOf("join as they\\'re ready.'));}") && partypage.JS.indexOf("join as they\\'re ready.'));}") < partypage.JS.indexOf("'⚙️ Options ▴'") && partypage.JS.indexOf("'⚙️ Options ▴'") < partypage.JS.indexOf(" friendsList($('p-invited'));") && /var w=el\('div','q-glass p-invited'\)/.test(partypage.JS) && /if\(isHost\(\)&&data\.state\.phase==='lobby'\)ol\.appendChild\(el\('li',null,'Then type their Instagram handles in Muse\.'\)\)/.test(partypage.JS) &&
+        partypage.JS.indexOf("'Start the party 🎉'") < partypage.JS.indexOf("join as they\\'re ready.'));}") && partypage.JS.indexOf("join as they\\'re ready.'));}") < partypage.JS.indexOf("'⚙️ Options ▴'") && partypage.JS.indexOf("'⚙️ Options ▴'") < partypage.JS.indexOf(" friendsList($('p-invited'));") && /var w=el\('div','q-glass p-invited'\)/.test(partypage.JS) && !/Then type their Instagram handles in Muse/.test(partypage.JS) &&
         /act\('unfriend',s\)/.test(partypage.JS) &&
         /k>=FRIEND_AT\?friendQ\(pid,k-FRIEND_AT\)/.test(partypage.JS) && /a==='friend'\|\|a==='unfriend'\|\|a==='copied'\)shownVer=-1/.test(partypage.JS) && /\(p\\d\{1,4\}\)/.test(partypage.JS),
       JSON.stringify({ webHostOk, left: dF.players.map(p => p.left), wJoin, wFriends, wAgainHost: wAgain.host, wPage: !!wPage.ok, notHost, nine, three, added, shrunk, more, hostPick, pick2, taken, second, pick3, undo, repick, noKeepStep, wStart, wJoin, wFriends, wAgain, wPage, f: dF.friends && { n: dF.friends.n, by: dF.friends.by, keep: dF.friends.keep }, p2Hot, p3Hot, undoLate, many: many.filter(x => !x.ok).slice(0, 2) }).slice(0, 1500));
@@ -7844,6 +7845,8 @@ print(json.dumps({'a': a, 'rep_mv': (r or {}).get('mv'), 'b_mv': (b or {}).get('
         }
       } else { if (st.phase === 'card') R.cards = (R.cards || []).concat(st.card.i); ga('p1', 'next'); }
     }
+    // 13 Dec 2026: the one group question comes last, before the finale, so start the finale to see it.
+    if (!R.cards) { ga('p1', 'finale'); const st2 = party.data(gid, gnow).state; seenPh.push(st2.phase); if (st2.phase === 'card') R.cards = [st2.card.i]; }
     const last = R.whoAfter && R.whoAfter.history[R.whoAfter.history.length - 1];
     const all = deck.ROUNDS.concat(deck.ROUNDS_SPICY), text = all.map(r => r[0] === 'crowd' ? r[1] + ' / ' + r[2].join(' / ') : r[0] === 'guess' ? r[1] : r.slice(1).join(' / '));
     const gd = party.groupScorers;
@@ -8091,11 +8094,13 @@ print(json.dumps({'a': a, 'rep_mv': (r or {}).get('mv'), 'b_mv': (b or {}).get('
       } else if (st.phase === 'card') fa('p1', 'next');
       else break;
     }
+    fa('p1', 'finale');      // 13 Dec 2026: the one group question comes last, when the host starts the finale
+    const finPh = party.data(fid, T + 4).state.phase;
     const gs = party.groupScorers, gi = deck.ROUNDS.findIndex(r => r[0] === 'guess'), ci = deck.ROUNDS.findIndex(r => r[0] === 'crowd');
     const js = partypage.JS;
     check('Psyche Party fillers and two new group rounds (release 293): with no questions loaded (a party started on the website) the game plays group rounds and wild cards, never ending by itself, its two cards a game counted by group rounds (10 Dec 2026); "who here" only with three or more; "think like the room" (six choices) scores whoever picked the most popular, two or more of them; "closest guess" takes two whole numbers (their own, and the room\'s average) and scores the guess nearest the average; the page names only the highest number',
       phases[0] === 'vote' && !phases.includes('end') && !fk.includes('who') && fk.length >= 6 && JSON.stringify(fk.slice(0, 3)) === '["guess","guess","guess"]' && fk.slice(3).every(k => k === 'rather') &&      // 12 Dec 2026: with two, closest guess alone
-        phases.includes('card') && phases.indexOf('card') === 2 && phases.filter(p => p === 'card').length === 1 &&      // 12 Dec 2026: one a game
+        !phases.includes('card') && finPh === 'card' &&      // 13 Dec 2026: one a game, last, before the finale
         /whole numbers/.test(badNum || '') && guessHist && JSON.stringify(guessHist.by) === '{"p1":[4,6],"p2":[8,7]}' && JSON.stringify(gs(guessHist)) === '["p1"]' &&
         JSON.stringify(gs({ g: gi, by: { p1: [4, 5], p2: [8, 7] } })) === '["p1","p2"]' && JSON.stringify(gs({ g: ci, by: { p1: '1', p2: '2', p3: '1' } })) === '["p1","p3"]' && JSON.stringify(gs({ g: ci, by: { p1: '1', p2: '2' } })) === '[]' &&
         deck.ROUNDS.filter(r => r[0] === 'guess').every(r => Number.isInteger(r[2]) && /\{who\}/.test(r[3]) && /\{n\}/.test(r[3])) &&
@@ -8286,7 +8291,7 @@ print(json.dumps({'site': m.PARTY_SITE, 'base': m.BASE, 'min': m.QUIZ_SERVER_MIN
       /if\(canMuse\(\)&&!mine_\(\)\.coming\)igPop\(true\);else act\('start'\);/.test(pj) && pj.includes("'📸 Load yours before you start'") && pj.includes("'Start without mine'") &&
       got.min === 5 && /const MIN_Q = 5\b/.test(require('node:fs').readFileSync('lib/quiz.js', 'utf8')) &&
       py.includes("if party_pending() and len(chosen) < QUIZ_SERVER_MIN:\n        out = {}") &&
-      py.includes("return _step(lead + 'Questions about %s are in too.' % _and(have)") && !py.includes("BASE + '/party#") &&
+      py.includes("st_ = _step(lead + 'Questions about %s are in too.' % _and(have)") && !py.includes("BASE + '/party#") &&
       (got.base !== 'https://app.psycheai.io' || got.site === 'https://psycheai.io'),
     JSON.stringify(got));
 }
@@ -8482,7 +8487,7 @@ print(json.dumps([f(t) for t in ['He spotted one carved on a temple wall built i
     py.includes('if last and (not party_read() or party_fresh()):') && py.includes('party_asked_snapshot()') &&
       py.includes("out['askedHere'] = here_") && py.includes('already one of their questions in this party (askedHere)') &&
       py.includes("qs = [x for x in qs if _ans_key(x['o'][x['a']]) not in here_]") &&
-      pj.includes("c.appendChild(btn('➕ More questions',function(){close();musePop(true);}));"), '');
+      pj.includes("var mq=el('button','p-small','➕ More questions');mq.onclick=function(){close();musePop(true);};c.appendChild(mq);"), '');
 }
 {
   // 11 Dec 2026 (asked by Jared: "Think from first principles … any requirement not needed should be removed"): a party
@@ -8675,9 +8680,9 @@ m._digest_section = lambda h: dig
 print(json.dumps({'pic': m._pic('Your Psyche Party 🎉 [Open Psyche Party](https://psycheai.io/party#a.p1.t)'), 'where': m.quiz_where('Jared'),
                   'fakes': [x.strip() for x in m.QUIZ_FAKE_IDEAS.replace('\\n', '').split('|')], 'step': m._friends_step()}))`, require('node:path').join(process.cwd(), 'skill', 'bin', 'psyche.py')]).toString());
   check('Psyche Party, from Jared\'s next host run: the party\'s picture on its link (12 Dec 2026: the page\'s og:image, no markdown picture); the host is asked for handles at once (askHandles, no tap); "Friends you gifted questions"; the night-owl chart alone with full first names; phones redraw when a question settles by time and a check gives up after 20 s; fakes are things done once; "[name]" is never a place; every wrong option fits the question',
-    got.pic === 'Your Psyche Party 🎉 [Open Psyche Party](https://psycheai.io/party#a.p1.t)' && require('../lib/partypage.js').page().includes('<meta property="og:image" content="https://app.psycheai.io/party/open.jpg">') && srv.includes("'/party/open.jpg'") && require('node:fs').existsSync('marketing/psyche-party-open.jpg') &&
+    got.pic === 'Your Psyche Party 🎉 [Open Psyche Party](https://psycheai.io/party#a.p1.t)' && ((h) => h.includes('<meta property="og:image" content="https://psycheai.io/party/open.jpg">') && h.indexOf('og:image') < 2000 && h.indexOf('og:image') < h.indexOf('<style>'))(require('../lib/partypage.js').page()) && srv.includes("'/party/open.jpg'") && require('node:fs').existsSync('marketing/psyche-party-open.jpg') &&
       got.step.askHandles === true && /type their Instagram handles here/.test(got.step.say) && !/Gift questions to friends/.test(JSON.stringify(got.step.buttons)) &&
-      py.includes("'askHandles': True}") && pj.includes("'🎁 Friends you gifted questions'") && !pj.includes('📸 Invited') && pj.includes('Then type their Instagram handles in Muse.') &&
+      py.includes("'askHandles': True}") && pj.includes("'🎁 Friends you gifted questions'") && !pj.includes('📸 Invited') && !pj.includes('Then type their Instagram handles in Muse.') &&
       !pj.includes('Your group\\\'s rhythm') && !pj.includes('is the night owl') && !pj.includes('numsLater') && require('node:fs').readFileSync('lib/partypage.js', 'utf8').includes('.p-rhy-row b{width:76px') &&
       pj.includes("!was.settled&&d.state.settled") && pj.includes("if(data&&data.state.phase==='question')draw();") && pj.includes('setTimeout(function(){if(ac)ac.abort();},20000)') &&
       got.fakes.length >= 30 && !got.fakes.some(f => /\bevery\b|^(Goes|Plays|Takes|Does|Has)\b/.test(f)) &&
@@ -8983,7 +8988,7 @@ print(json.dumps(out))`, dirM], { timeout: 30000 }).toString());
       M.noRead === null && M.more.partyMore === true && M.more.account.account_id === 'acc123' && /after the ones you have/.test(M.more.say) &&
       JSON.stringify(M.pend) === '[true,"fresh","p3",true]' && JSON.stringify(M.quick) === '["Q0","Q1","Q2"]' && M.collect.skipped === true && M.char.skip === true &&
       M.hard.slice(0, 3).includes('2023-06-01') &&
-      pj.includes("ask('Remove this question?','It won\\'t be asked in this party.','Remove','Keep it',") && pj.includes("if(!done[k]){var del=btn('🗑 Remove'") &&
+      pj.includes("ask('Remove this question?','It won\\'t be asked in this party.','Remove','Keep it',") && pj.includes("if(!done[k]){var del=el('button','p-x','✕');") &&
       pj.includes("return out.filter(function(e){return dr.indexOf(e[1])<0;});") && pj.includes("seat.claim+(more?'.more':'')") &&
       src.includes("const own = who === me && Number.isInteger(k) && ((k >= 0 && k < (me.n || 0))") && src.includes('const MIN_Q = 1, MAX_Q = 30;') &&
       /\*\*`partyMore`\*\* \(they tapped More questions on the party page, and their Instagram is already read on this phone\): send its say, start PARTY HELPERS below with its `account`/.test(md),
@@ -9115,6 +9120,67 @@ print(json.dumps(out))`, dirP], { timeout: 30000 }).toString());
   check('the end screen counts the game\'s one group question as a group round, and never the finale (13 Dec 2026)',
     ps13.includes('grouped: !!st.roomed,') && pj13.includes('gn=st.history.filter(function(r){return r.g!==undefined;}).length+(st.grouped?1:0);'));
 }
+{
+  // 13 Dec 2026 (asked by Jared): a wrong or ended party link offers a way back to the Psyche Party page.
+  const pj14 = require('../lib/partypage.js').JS;
+  check('a wrong, ended or closed party link shows a button back to the Psyche Party page (13 Dec 2026)',
+    pj14.includes("function homeBtn(){return btn('🎉 Go to Psyche Party',function(){location.href=location.pathname;});}")
+    && pj14.includes("m.appendChild(el('p','p-note',msg));m.appendChild(homeBtn());")
+    && pj14.includes("Ask them for the new link.');$('p-main').appendChild(homeBtn());"));
+}
+{
+  // 13 Dec 2026 (from Jared's host and gifted questions): style check on gifted topics, one standout per series, no hashtag gap.
+  const py15 = require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8'), pj15 = require('../lib/partypage.js').JS;
+  const r15 = require('node:child_process').spawnSync('python3', ['-c', `
+import importlib.util,sys,json;sys.argv=['x']
+s=importlib.util.spec_from_file_location('p','skill/bin/psyche.py');m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
+st=m.quiz_style({'kind':'free','o':['Canal Pride parade','a housewarming party','a diving certification trip','a marathon finish'],'a':0},'liked')
+f={'posts':[{'date':'2017-07-01','caption':'Copenhagen harbour spun into a tiny world, loving it #tinyplanet #cph','likes':40},{'date':'2017-07-20','caption':'The old city wall in a tiny world, what a view #tinyplanet #wall','likes':30},{'date':'2019-03-02','caption':'Finally finished my first ever half marathon in the rain today','likes':20}]}
+print(json.dumps({'st':len(st),'so':[x['post'] for x in m._friend_standouts(f,set())]}))`], { encoding: 'utf8' });
+  let o15 = {}; try { o15 = JSON.parse(r15.stdout.trim().split('\n').pop()); } catch (e) {}
+  check('gifted questions: the answer never told apart by its style, one standout per series, no hashtags in a line to finish, and Preview\'s ✕ and small More questions (13 Dec 2026)',
+    o15.st >= 1 && JSON.stringify(o15.so) === '["2017-07-01","2019-03-02"]' && py15.includes("('\"A\" or \"An\" at its start',")
+    && py15.includes("bare_ = lambda c: re.sub(r'\\s+', ' ', re.sub(r'[#@][\\w.]+', ' ', c['quote'])).strip()")
+    && require('../lib/quizguide.js').spec.includes('nor another carmaker\'s car for "Which car did Tesla launch…?"')
+    && require("../lib/partypage.js").CSS.includes(".p-x{position:absolute;top:0;right:0;"), r15.stderr.slice(-300));
+}
+{
+  // 13 Dec 2026 (asked by Jared): the finale's own character is theirs to guess; anyone can be picked in a motivation round; WhatsApp's tags first.
+  const pj16 = require('../lib/partypage.js').JS, ps16 = require('node:fs').readFileSync('lib/party.js', 'utf8');
+  const wm16 = new Function('people', pj16.slice(pj16.indexOf('function wwMarks('), pj16.indexOf('function charImg(')) + '; return wwMarks;')({ me: { character: 'Odysseus' }, jo: { character: 'Mulan' } });
+  const own16 = wm16({ ww: ['me', 'jo'], a: { me: ['me', 'jo'] } }, 'me'), none16 = wm16({ ww: ['me', 'jo'], a: { me: [null, 'jo'] } }, 'me'), wrong16 = wm16({ ww: ['me', 'jo'], a: { me: ['jo', 'me'] } }, 'me');
+  check('the finale: everyone guesses every character, their own too (picking themselves scores), their own shown first at the reveal; a motivation round offers every player (13 Dec 2026)',
+    JSON.stringify(own16) === '[true,true]' && JSON.stringify(none16) === '[null,true]' && JSON.stringify(wrong16) === '[false,false]' &&
+    ps16.includes("const v = Array.isArray(body.v) ? body.v : null, ok = pid => playing(room).some(p => p.pid === pid);") &&
+    ps16.includes("p.nums || /^mot/.test((ROUNDS[st.g] || [])[1] || '')") && pj16.includes("var all=data.players.filter(function(p){return !p.gone;});") &&
+    pj16.includes("wwPick=cards.map(function(){return undefined;});") && pj16.includes("'✓ You knew it! '") && !pj16.includes("b.disabled=p.pid===me;"),
+    JSON.stringify({ own16, none16, wrong16 }));
+}
+{
+  // 13 Dec 2026 (Jared's host run): while a gift is being written, the host's next step says so instead of offering it again.
+  const r17 = require('node:child_process').spawnSync('python3', ['-c', `
+import importlib.util,sys,json,os,tempfile;sys.argv=['x']
+s=importlib.util.spec_from_file_location('p','skill/bin/psyche.py');m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
+d=tempfile.mkdtemp();m.FRIENDS_TASK=os.path.join(d,'friends-task.json');m.party_friends_kept=lambda: {'friends': []}
+a=m._friends_step('Lead. ')
+open(m.FRIENDS_TASK,'w').write(json.dumps({'handles':['a.friend','maya.k']}))
+b=m._friends_step('Lead. ')
+os.utime(m.FRIENDS_TASK,(1,1));c=m._friends_step('Lead. ')
+print(json.dumps({'a':a,'b':b,'c':c}))`], { encoding: 'utf8' });
+  let o17 = {}; try { o17 = JSON.parse(r17.stdout.trim().split('\n').pop()); } catch (e) {}
+  check('the host\'s next step never offers the gift again while one is being written (13 Dec 2026, Jared\'s host run)',
+    !!o17.a && o17.a.askHandles === true && !!o17.b && o17.b.say === 'Lead. Your gift for @a.friend and @maya.k is on its way.' && !o17.b.askHandles &&
+    JSON.stringify(o17.b.buttons) === '["Back to the menu"]' && !!o17.c && o17.c.askHandles === true, JSON.stringify(o17).slice(0, 400) + r17.stderr.slice(-300));
+}
+{
+  // 13 Dec 2026 (a new player's run): a 503 on the first account call gets one more try after 5 s.
+  const py_ = require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8');
+  const i_ = py_.indexOf("status, body = post('/skill/account', {})");
+  const w_ = py_.slice(i_, i_ + 400);
+  check("a new player's first account call: a 503 is tried once more after 5 s",
+    i_ > 0 && /if status == 503:/.test(w_) && /time\.sleep\(5\)/.test(w_) && (w_.match(/post\('\/skill\/account', \{\}\)/g) || []).length === 2, w_.slice(0, 200));
+}
+
 // ---------- summary ----------
 
 console.log(`${passed} passed, ${failures.length} failed`);
