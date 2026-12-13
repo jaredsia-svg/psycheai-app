@@ -86,6 +86,7 @@ body{font-family:Inter,'Noto Color Emoji',sans-serif;color:#1d1b26;position:rela
 .scan{position:absolute;left:0;width:540px;height:90px;background:linear-gradient(180deg,transparent,rgba(139,92,246,.28) 70%,rgba(236,72,153,.9) 98%,transparent);pointer-events:none;z-index:2}
 .end .muse2{margin-top:18px;font-size:17px;font-weight:800;opacity:.95;display:flex;align-items:center;gap:8px}
 .end .muse2 i{width:24px;height:24px;border-radius:50%;background:linear-gradient(135deg,#3b82f6,#8b5cf6 60%,#ec4899);display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:13px}
+.priv{position:absolute;left:0;right:0;margin:0 auto;width:max-content;top:790px;background:rgba(20,10,40,.55);color:#fff;border-radius:999px;padding:9px 18px;font-weight:800;font-size:18px;white-space:nowrap;z-index:3}
 .post{position:absolute;left:78px;right:78px;top:190px;background:#fff;border-radius:24px;overflow:hidden;box-shadow:0 24px 60px rgba(30,5,50,.5)}
 .post .ph{height:480px}.post .ph svg{width:100%;height:100%;display:block}
 .post p{padding:14px 18px;font-weight:700;font-size:18px}.post p b{font-weight:900}
@@ -227,7 +228,8 @@ const ig = H(`<div class="ig"><div class="top"><span>‹</span>jake.wanders<span
 // 10 Dec 2026 (asked by Jared): the profile on a phone, about two thirds of the screen wide.
 const igPhone = H(`<div class="igph"><div class="igsc"></div></div>`); igPhone.firstChild.appendChild(ig); ig.style.transform = 'scale(.663)';
 const vanTile = ig.querySelectorAll('.tile')[0];
-const muse = H(`<div class="muse"><i>✨</i>Reading in Meta Muse…</div>`);
+const muse = H(`<div class="muse"><i>✨</i>Reading in your own Muse…</div>`);
+const priv = H(`<div class="priv">🔒 Read in your Muse · private to you</div>`);
 const scan = H(`<div class="scan"></div>`);
 const post = H(`<div class="post"><div class="ph">${svg('iceland')}</div><p><b>jake.wanders</b> Ring Road, day 4. Best trip of my life 🇮🇸</p></div>`);
 
@@ -299,7 +301,7 @@ share.remove();
 const end = H(`<div class="end"><div class="endavs">${['av-emily.png','av-ethan.png','av-leo.png','av-maya.png'].map((a,i)=>`<img src="${a}" style="border-color:${['#fc4a8a','#4facfe','#2fd08a','#b07cf0'][i]}">`).join('')}</div>
  <div class="endmark">${LOGO}</div><h1>Psyche Party</h1><div class="free">FREE</div>
  <small>The party game that's about you</small>
- <div class="endpanel"><div class="url">psycheai.io/party</div><div class="stats"><div><small>PLAYERS</small>👥 2–20+</div><div><small>TIME</small>⏱ ~30 min</div><div class="w"><small>BEST WITH</small>📸 Instagram & Muse ✨</div></div></div></div>`);
+ <div class="endpanel"><div class="url">psycheai.io/party</div><div class="stats"><div><small>PLAYERS</small>👥 2–20+</div><div><small>TIME</small>⏱ ~30 min</div><div class="w"><small>BEST WITH</small>📸 Instagram & Muse ✨</div></div><div class="endrow">🔒 Read in your own Muse. Private to you.</div></div></div>`);
 
 const conf = Array.from({ length: 36 }, (_, i) => H(`<div class="fx" style="font-size:22px">${['🎉', '✨', '🎊', '⭐'][i % 4]}</div>`));
 
@@ -342,9 +344,13 @@ function iceAnim(t) {
   q('ic-rd', e => e.setAttribute('stroke-dashoffset', (t * 9).toFixed(2)));
   q('ic-van', e => e.setAttribute('transform', `translate(4 ${(Math.sin(t * 9) * .25).toFixed(2)})`));
 }
-const HOLD = 1.2; // 10 Dec 2026: 1.2s on the motivation radar
+const HOLD = 1.2; // 10 Dec 2026: 1.2s more on the motivation radar
+// 13 Dec 2026 (asked by Jared: "an awkward pause at 23 seconds"): the 1.2s is no longer a freeze (the confetti stopped
+// in mid-air) but slow motion over Leo's win, 22.6 to 25.2 on the video's clock, so everything keeps moving while the
+// radar draws. From 25.2 on, every scene, the music and the beat land exactly where they did.
+const SL0 = 22.6, SL1 = 24.0;
 function render(tR) {
-  const t0 = tR <= 23.3 ? tR : tR < 23.3 + HOLD ? 23.3 : tR - HOLD;
+  const t0 = tR <= SL0 ? tR : tR < SL1 + HOLD ? SL0 + (tR - SL0) * (SL1 - SL0) / (SL1 - SL0 + HOLD) : tR - HOLD;
   iceAnim(t0);
   { const rv = t0 >= 29; document.querySelectorAll('.av').forEach((a) => { const n = a.dataset.n; a.style.background = fill(n); a.textContent = n[0]; });
     document.querySelectorAll('.ch').forEach((c) => { c.style.visibility = rv ? 'visible' : 'hidden'; }); }
@@ -385,6 +391,7 @@ function render(tR) {
   show(muse, t, 7.05, 9.0, { s: .6, y: 0, d: .4 });
   scan.style.top = (216 + 718 * seg(t, 7.15, 8.45) - 60) + 'px'; scan.style.left = '91px'; scan.style.width = '358px'; scan.style.opacity = seg(t, 7.1, 7.25) * (1 - seg(t, 8.3, 8.5));
   vanTile.style.position = 'relative'; vanTile.style.zIndex = 1; vanTile.style.outline = t > 8.45 ? '8px solid #f97316' : 'none'; vanTile.style.outlineOffset = '-8px';
+  show(priv, t, 8.9, 10.3, { s: .4, y: 0, d: .5 });
   show(post, t, 8.9, 10.6, { s: .4, y: 0, d: .5 }); if (t > 10.3) { const z = seg(t, 10.3, 10.6); post.style.transform = `scale(${1 + .5 * z})`; post.style.opacity = 1 - z; }
   runQ(q2, u, 8.6, 13.4, { Maya: 9.6, Leo: 10.1, Emily: 10.5 }, REV[0], 2, [0, 3]);
   show(bub3, u, 11.9, 13.4, { s: .8 });
