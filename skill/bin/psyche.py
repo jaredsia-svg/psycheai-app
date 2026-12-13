@@ -107,7 +107,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 414
+RELEASE = 424
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -4130,6 +4130,7 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
     m_account = str(messages_account or account).strip()
     items, notes, stopped = [], [], None
     hl_ids, no_caption, engaged, described, liked_all, short_cap = {}, [], [], [], [], []
+    img_of = {}      # 14 Dec 2026: a post's own image address, in memory only (party_look_save)
     talked_all, fave_ids = [], []      # 12 Dec 2026 (README "Standouts and favourites, described"): for a party read
     own_handle = ['']
     meta = {'me': me or '', 'messages': bool(with_messages), 'counts': {}, 'interests': [], 'complete': [], 'sources': 'instagram'}
@@ -4217,6 +4218,9 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                                         liked_all.append((lk, pid, t, bool(pid) and no_words(caption_of(p))))
                                     if pid and kind == 'post' and cm:
                                         talked_all.append((cm, pid, t))
+                                    img_ = p.get('thumbnail_url') or p.get('display_url') or p.get('image_url')
+                                    if pid and kind == 'post' and isinstance(img_, str) and img_.startswith('https://'):
+                                        img_of[pid] = img_
                                     if pid and kind == 'post' and (QUIZ_FAVE.search(str(caption_of(p) or '')) or QUIZ_BEST.search(str(caption_of(p) or ''))):
                                         fave_ids.append((pid, t))
                                     items.append(it_)
@@ -4414,6 +4418,8 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                             x['seen'] = said_by[x['pid']]
                         if x.get('pid') in placed_by and not x.get('place'):      # release 288
                             x['place'] = placed_by[x['pid']]
+                    if party_read():      # 14 Dec 2026: their undescribed top posts, for the second helper
+                        party_look_save(items, liked_all, talked_all, img_of)
                     # Free labels (release 257): stories Instagram already described, on top of the photos read above.
                     ph_ = meta.setdefault('photos', {'tried': 0, 'labelled': 0, 'labels': {}})
                     ph_['described'] = 0
@@ -8928,7 +8934,7 @@ QUIZ_TWO = ('rather', 'first')         # the kinds with exactly two options
 # Release 228 (README "Fourteen, and the obscure"): a deep cut into a lesser-known passion, spot the fake among three true
 # things, and which caption they really posted, for fourteen questions.
 QUIZ_ALL = re.compile(r'^(all|none|both|neither) of (the above|these|them)$|^(both|neither)$', re.I)
-# What a question can never be about (README "The quiz, what it asks"). Religion, kids and marriage are stated-only
+# What a question can never be about (README "The quiz, what it asks"). Kids and marriage left this list on 14 Dec 2026. Religion, kids and marriage were stated-only
 # (CLAUDE.md), so since release 227, with no beliefs group, they're never asked at all. 11 Dec 2026 (asked by Jared:
 # "political and world-news stories. Dont exclude these"): news and world events they posted about may be asked, in their
 # own words, as any other post; never which side or party they're on, which stays stated-only.
@@ -8944,8 +8950,8 @@ QUIZ_NEVER = [
     # 11 Dec 2026 (asked by Jared: "Allow religion ... allow a user's own beliefs to be asked"): religion and their own
     # beliefs may be asked about, from their own words only (every question quotes the post that says it; the guide says
     # never from a place or a photo).
-    (re.compile(r'\b(kids?|child(ren)?|bab(y|ies)|marr\w*|wedding\w*|spouse)\b', re.I),
-     'kids or marriage'),
+    # 14 Dec 2026 (asked by Jared: "just all kids and marriage in any occasion ... this is about family, which the game is
+    # all about"): their children, their wedding and their family may be asked about from their own posts, as any moment.
     (re.compile(r'\b(left-wing|right-wing|liberals?|conservatives?|democrats?|republicans?|which (side|party)|(their|his|her) (side|party|vote))\b', re.I),
      'which side they are on in politics'),
 ]
@@ -9637,8 +9643,6 @@ def _quiz_item(x, n, total=QUIZ_MAX):
         for name, text, word in found:
             probs.append('%s, %s ("%s"): "%s" %s' % (label, name, text, word, why))
     for rx, topic_ in QUIZ_NEVER:
-        if topic_ == 'kids or marriage' and kind == 'year' and QUIZ_MILESTONE.search(str(x.get('quote') or '')):
-            continue      # 12 Dec 2026 (asked by Jared): their own wedding or child, asked by its year, from their own post
         say(hits(rx), 'is about %s, which a quiz question can never be about. Reword it.' % topic_)
     say(hits(QUIZ_MESSAGES), 'points at their messages. Nothing from their messages is quoted or described: reword it without that word.')
     # Release 273 (README "A quiz that waits less"): a fact may quote their own post, as it appears in that post (the
@@ -9884,7 +9888,7 @@ def quiz_one(choices, avoid, name_words=()):
     gone = set().union(*[key(a) for a in avoid]) if avoid else set()
     # Release 274 (README "A post the quiz can ask about"): never one on a topic a question can't be about (QUIZ_NEVER):
     # the 21:31 quiz's year post was, so its question was refused, left out, and the save sent it back.
-    choices = [c for c in choices if not any(rx.search(str(c.get('quote') or '')) for rx, t_ in QUIZ_NEVER if not (c.get('milestone') and t_ == 'kids or marriage'))]
+    choices = [c for c in choices if not any(rx.search(str(c.get('quote') or '')) for rx, _ in QUIZ_NEVER)]
     fresh = [c for c in choices if not (key(c.get('quote')) & gone)] or list(choices)
     return sorted(fresh, key=lambda c: (-len(key(c.get('quote')) - set(name_words)), str(c.get('post'))))[:1]
 
@@ -10671,9 +10675,9 @@ QUIZ_COUNT_HOW = ('Only when one counts something they did themselves (never a f
 # 12 Dec 2026 (asked by Jared: "shortlist up to about 30 posts/stories ... kept in full"): the posts their friends reacted
 # to, then the highlights and posts they wrote most in, then long stories. Three questions are written from these
 # ("moments"); the faves, bests, milestones and counts still search every post, since a favourite isn't always a standout.
-QUIZ_STANDOUTS_MOST, QUIZ_STANDOUT_WORDS, QUIZ_STANDOUT_POST_WORDS = 30, 12, 20
+QUIZ_STANDOUTS_MOST, QUIZ_STANDOUT_WORDS, QUIZ_STANDOUT_POST_WORDS = 30, 12, 20      # 14 Dec 2026: a party read has no word count (asked by Jared); a pop quiz keeps these
+QUIZ_STANDOUT_LIKED_WORDS = 8      # 12 Dec 2026, Jared's task file; since 14 Dec 2026 for a pop quiz only
 QUIZ_MOMENTS = 3
-QUIZ_STANDOUT_LIKED_WORDS = 8      # 12 Dec 2026, Jared's task file: "Just keep building." and "1.6/10 on 1MDb" were standouts
 # Standouts (12 Dec 2026, Jared's task file; asked by Jared): their own caption is what counts, news they passed on
 # included, and war and politics may stay; never abuse (a child, a rape, a kidnapping, a murder, a suicide), and never their
 # own sales pitch (a discount, a download, a link below). Their words alone are counted, never Instagram's photo description.
@@ -10706,33 +10710,43 @@ def quiz_story_context(day, quote):
 
 def quiz_standouts(avoid=(), loose=False):
     """Up to QUIZ_STANDOUTS_MOST of their posts and stories, in full, as [{post, quote}]: the most commented, the ones that
-    stood out for their year, the most liked (posts with words; ten each in the digest's header), then up to six highlights of
-    QUIZ_STANDOUT_WORDS words or more, up to four posts of QUIZ_STANDOUT_POST_WORDS or more, and stories of QUIZ_STANDOUT_WORDS or more, the most worded first. One per moment:
+    stood out for their year, the most liked (ten each in the digest's header), then up to six highlights, up to four posts
+    and the stories, the most worded first; any length, with words of their own or a described photo. One per moment:
     never two from the same day, nor two within a week that share two key words. Never a post in avoid (date, text)."""
     rows = []
     for line in _digest_section('## Posts and stories').splitlines():
         m = re.match(r'(\d{4}-\d{2}-\d{2})\s*(?:\d{1,2}:\d{2}\s*)?\[([a-z]+)\]\s*(.*)', line.strip())
-        if m and _no_photo(m.group(3)):
+        if m and (_no_photo(m.group(3)) or '(photo: ' in m.group(3)):
             t = re.sub(r'\s+', ' ', _no_photo(m.group(3))).strip()
             # 12 Dec 2026 (asked by Jared, README "A light read"): a light read also takes a post that tags or names someone,
             # counting only its other words; the person is never asked about (the digest holds no names: "[name]").
             bare_ = re.sub(r'\s+', ' ', re.sub(r'@[\w.]+|\[(?:name|handle)\]', ' ', t)).strip() if loose else t
-            if (t and (loose or not QUIZ_PLACEHOLDER.search(t)) and not QUIZ_IDENT.search(bare_ if loose else t) and not QUIZ_HEAVY.search(t)
+            if ((t or '(photo: ' in m.group(3)) and (loose or not QUIZ_PLACEHOLDER.search(t)) and not QUIZ_IDENT.search(bare_ if loose else t) and not QUIZ_HEAVY.search(t)
                     and not QUIZ_SALE.search(t) and not any(rx.search(t) for rx, _ in QUIZ_NEVER)):
                 rows.append((m.group(1), m.group(2), t, _line_words('x] ' + bare_)))
     # 12 Dec 2026 (Jared's latest host run: the hard moment quoted one sentence of the Hiroshima post, a standout in full):
     # a post is held back when another slot offers it whole or any part of it, matched by date and words.
     gone_ = [(d, re.sub(r'\s+', ' ', str(t)).strip().rstrip('…')[:40]) for d, t in avoid]
     rows = [r_ for r_ in rows if not any(d == r_[0] and g_ and (g_ in r_[2] or r_[2][:40] in str(g_)) for d, g_ in gone_)]
-    dates = lambda txt: [d for d, w in re.findall(r'(\d{4}-\d\d-\d\d) \d+(?: \([^)]*\))*?( \(no words\))?(?:,|$)', txt) if not w]
     liked_line = _digest_header('likes: ')
     liked = liked_line.split('most liked: ', 1)[1].split(' · ')[0] if 'most liked: ' in liked_line else ''
     order = []
-    for d in dates(_digest_header('most comments: ')) + dates(_digest_header('stood out for their year: ')) + dates(liked):
-        order += [r_ for r_ in rows if r_[0] == d and r_[1] == 'post' and r_[3] >= QUIZ_STANDOUT_LIKED_WORDS]
-    order += sorted([r_ for r_ in rows if r_[1] == 'highlight' and r_[3] >= QUIZ_STANDOUT_WORDS], key=lambda r_: (-r_[3], r_[0]))[:QUIZ_STANDOUT_HIGHLIGHTS]
-    order += sorted([r_ for r_ in rows if r_[1] == 'post' and r_[3] >= QUIZ_STANDOUT_POST_WORDS], key=lambda r_: (-r_[3], r_[0]))[:QUIZ_STANDOUT_POSTS]
-    order += sorted([r_ for r_ in rows if r_[1] == 'story' and r_[3] >= QUIZ_STANDOUT_WORDS], key=lambda r_: (-r_[3], r_[0]))
+    # 14 Dec 2026 (asked by Jared: a newborn post, the most liked and most commented, had a three-word caption and was never
+    # asked; then "for all the standout post criteria, no filter for caption length"): no list needs a word count. A post
+    # needs words of its own or Instagram's description of its photo (a party read describes the most liked and commented),
+    # and the lists keep their order: the most commented, the ones that stood out for their year, the most liked, then the
+    # highlights, posts and stories they wrote most in.
+    # A pop quiz keeps its word counts (QUIZ_STANDOUT_*_WORDS, posts with words only): Psyche Party comes first, and the
+    # pop quiz follows it once Jared says so.
+    free_ = bool(party_read())
+    every_ = (lambda txt: re.findall(r'(\d{4}-\d\d-\d\d) \d+', txt)) if free_ else (lambda txt: [d for d, w in re.findall(
+        r'(\d{4}-\d\d-\d\d) \d+(?: \([^)]*\))*?( \(no words\))?(?:,|$)', txt) if not w])
+    has_ = lambda r_, n_: (r_[3] > 0 or bool(_quiz_day_photo(r_[0]))) if free_ else r_[3] >= n_
+    for d in every_(_digest_header('most comments: ')) + every_(_digest_header('stood out for their year: ')) + every_(liked):
+        order += [r_ for r_ in rows if r_[0] == d and r_[1] == 'post' and has_(r_, QUIZ_STANDOUT_LIKED_WORDS)]
+    order += sorted([r_ for r_ in rows if r_[1] == 'highlight' and has_(r_, QUIZ_STANDOUT_WORDS)], key=lambda r_: (-r_[3], r_[0]))[:QUIZ_STANDOUT_HIGHLIGHTS]
+    order += sorted([r_ for r_ in rows if r_[1] == 'post' and has_(r_, QUIZ_STANDOUT_POST_WORDS)], key=lambda r_: (-r_[3], r_[0]))[:QUIZ_STANDOUT_POSTS]
+    order += sorted([r_ for r_ in rows if r_[1] == 'story' and has_(r_, QUIZ_STANDOUT_WORDS)], key=lambda r_: (-r_[3], r_[0]))
     key = lambda t: {w_ for w_ in re.findall(r"[a-z]{4,}", t.lower()) if w_ not in QUIZ_STOP and w_ not in QUIZ_COMMON and w_ not in QUIZ_GENERIC}
     day = lambda d: time.mktime(time.strptime(d, '%Y-%m-%d')) / 86400
     out = []
@@ -10754,7 +10768,7 @@ QUIZ_MOMENTS_HOW = ('Their standout posts, kept in full: the ones their friends 
 
 # 12 Dec 2026 (asked by Jared): "which year" only for a big life event of their own, in their own post: a wedding or
 # engagement, a child, a graduation, a move, a new job, a business, a home, retiring. Never someone else's ("congrats on
-# your wedding" has no "our", "my", "we" or "I"), never a plan or a guess. Kids and marriage are allowed here alone.
+# your wedding" has no "our", "my", "we" or "I"), never a plan or a guess. (Kids and marriage may be asked anywhere since 14 Dec 2026.)
 QUIZ_MILESTONE = re.compile(r"\b(?:(?:we|i) (?:just |finally )?got (?:married|engaged)|(?:our|my) (?:wedding|engagement)|(?:we|i) (?:just )?tied the knot|"
                             r"(?:welcomed?|welcoming) (?:our|my) (?:baby|son|daughter|little)|(?:our|my) (?:baby (?:girl|boy)|baby|son|daughter|little one)(?: \w+)? (?:was|is) born|"
                             r"became (?:a )?(?:dad|father|mum|mom|mother|parents?)|(?:i|we) (?:just |finally )?graduated|my graduation|"
@@ -10977,11 +10991,16 @@ def quiz_plan(name, fresh=False):
             extra_.append({'slot': 'moment', 'count': 1, 'choices': end_, 'how': QUIZ_MOMENTS_HOW.replace('Pick %d different moments', 'Pick one moment') % (name or 'they')})
     elif len(mo_) >= QUIZ_MOMENTS and not party_thin():
         slots.append({'slot': 'moments', 'count': QUIZ_MOMENTS, 'choices': mo_, 'how': QUIZ_MOMENTS_HOW % (QUIZ_MOMENTS, name or 'they')})
+    if party_look():      # 14 Dec 2026: their top posts with no description, for the second helper to look at
+        lk_ = party_look()
+        slots.append({'slot': 'looked', 'half': 'findings', 'count': len(lk_), 'choices': lk_, 'how': PARTY_LOOK_HOW % (len(lk_), name or 'they')})
     if party_read() and party_light():
         # 12 Dec 2026 (asked by Jared, README "A light read"): to make six, photo questions from the few photos described at
         # read time (the first helper), then what most of their saved posts are about (the second).
         short_ = max(0, PARTY_LIGHT_QS - party_expect())
-        ph_ = quiz_photo_moments(av_ + [(c['post'], c['quote']) for c in mo_])
+        # 14 Dec 2026: a photo-only standout is left out here only when a moments slot asks about it
+        used_ = mo_ if any(sl_['slot'] == 'moments' for sl_ in slots) else []
+        ph_ = quiz_photo_moments(av_ + [(c['post'], c['quote']) for c in used_])
         if ph_ and short_:
             slots.append({'slot': 'photos', 'count': min(len(ph_), short_, 3), 'choices': ph_, 'how': PARTY_PHOTOS_HOW % (min(len(ph_), short_, 3), name or 'they', name or 'they')})
         tg_ = quiz_saved_tags()
@@ -11113,6 +11132,16 @@ def quiz_expand(xs, name):
                 x = dict(base, kind='then', **x)
             elif x['slot'] == 'photos':      # 12 Dec 2026 (README "A light read"): a photo's topic, its month and year given
                 x = dict({'about': 'feed', 'source': 'photo ' + c['post'], 'quote': c.get('words') or '', 'photo': c['photo']}, kind='photo', **x)
+            elif x['slot'] == 'looked':      # 14 Dec 2026: what the helper saw in their own top photo, checked as a photo question
+                seen_ = re.sub(r'\s+', ' ', str(x.get('seen') or '')).strip()[:200]
+                pr_ = []
+                if not seen_:
+                    pr_.append('slot looked: seen is one line, what the image shows at topic level')
+                elif PARTY_PHOTO_LOOKS.search(seen_) or TASTE_CTA.search(seen_) or _quiz_sensitive(seen_):
+                    pr_.append('slot looked: seen says what the photo is of or what they were doing, never a face, a body, looks or clothes')
+                x = dict({'about': 'feed', 'source': 'photo ' + c['post'], 'quote': '', 'photo': '' if pr_ else seen_}, kind='photo',
+                         **{k: v for k, v in x.items() if k != 'seen'})
+                x['_probs'] = list(x.get('_probs') or []) + pr_
             elif x['slot'] == 'year' and sl.get('milestone'):      # 12 Dec 2026: a big life event, asked by its year
                 ys = _quiz_years(int(c['post'][:4]), now)
                 x = dict(base, kind='year', o=[str(v) for v in ys], a=ys.index(int(c['post'][:4])), **{k: v for k, v in x.items() if k not in ('o', 'a')})
@@ -11385,7 +11414,7 @@ def quiz_grounded(items, total, facts, words):
             # Release 292 (README "Faves, bests and their own words"): the answer is what their post names, the count it gives.
             st4 = lambda t: {_quiz_fold(w_)[:4] for w_ in re.findall(r"[a-z]{3,}", t.lower()) if w_ not in QUIZ_STOP}
             ph_ = _quiz_day_photo(day) if party_read() and x['kind'] in ('then', 'fave', 'best') else ''      # 12 Dec 2026 (README "Standouts and favourites, described")
-            if x['kind'] == 'then' and quote:      # 12 Dec 2026: the post's year given, its thing the answer
+            if x['kind'] == 'then' and (quote or ph_):      # 12 Dec 2026: the post's year given, its thing the answer (14 Dec: or its photo, with no words)
                 if day[:4] not in (x.get('q') or ''):
                     probs.append('%s: give the year of their post (%s) in the question, and ask what, where or who it names: "Where did they say in %s …?"' % (label, day[:4], day[:4]))
                 if re.search(r'\b(?:what|which) year\b|\bwhen\b', str(x.get('q') or ''), re.I) or re.fullmatch(r'\s*(?:19|20)\d\d\s*', str(right)):
@@ -11694,7 +11723,7 @@ def quiz_true_of_them(option, texts, report, question=''):
 # Release 273 (README "Two halves, even, again"): with year and place, the findings half took 4¼ minutes to its first
 # write (the slots half 1⅓) and the slots helper waited; both go back to the slots half, as on the 14:30 quiz, where
 # the two halves were written at the same moment.
-QUIZ_HALVES = {'slots': ('top', 'saves', 'year', 'caption', 'place', 'fave', 'best', 'wisdom', 'count', 'moments', 'photos'), 'findings': ('niche', 'fake', 'free', 'reads')}      # release 292: and the new slots
+QUIZ_HALVES = {'slots': ('top', 'saves', 'year', 'caption', 'place', 'fave', 'best', 'wisdom', 'count', 'moments', 'photos'), 'findings': ('niche', 'fake', 'free', 'reads', 'looked')}      # release 292: and the new slots
 # Release 296 (asked by Jared: "instead of the revelation method … done by question type"): a party read, with no report,
 # writes its findings half straight from their posts, one kind at a time, with no revelations step.
 QUIZ_BY_TYPE_HOW = ('No report and no revelations here (a party read): write each kind straight from their posts. For each, find the posts that '
@@ -11721,7 +11750,7 @@ PARTY_SEARCHED_MOST = 3
 PARTY_A_MOMENTS = 12      # 12 Dec 2026: the first helper's moments to choose from (the plan keeps up to 30 for the end step)
 PARTY_A_QUICK = ('wisdom', 'year', 'count')      # 12 Dec 2026 (asked by Jared): the first helper's one quick question
 PARTY_B_SEARCHED = ('caption', 'place')
-PARTY_B_SLOTS = PARTY_MOVED + ('fave', 'best') + PARTY_B_SEARCHED      # the second helper's slots in a party read
+PARTY_B_SLOTS = PARTY_MOVED + ('fave', 'best') + PARTY_B_SEARCHED + ('looked',)      # the second helper's slots in a party read
 HALF_ITEMS = {}      # the last checked half's questions, in their final form (party_early sends the findings half's)
 
 
@@ -11772,6 +11801,48 @@ def party_photo_picks(liked_all, talked_all, fave_ids, had):
     for _, pid, t, _w in sorted([e for e in liked_all if e[0] > 0], key=lambda e: -e[0] / max(1, med.get(e[2].year, 1)))[:5]:
         add(pid, t)
     return out
+
+
+# 14 Dec 2026 (asked by Jared, README "Their top photos, looked at"): the last resort for a party read's top posts with no
+# description from Instagram. Up to three of their own most liked or most commented posts are listed, with their own image
+# address, for the second helper to open and describe at topic level. Only their own posts, never a gifted friend's.
+PARTY_LOOK_MOST, PARTY_LOOK_TOP = 3, 3
+PARTY_LOOK = os.path.join(KEEP, 'party-look.json')
+PARTY_LOOK_HOW = ('Their own top posts with no description from Instagram: open each image (image, their own post) yourself and '
+                  'write seen: one line, what it shows at topic level (the place, the activity, the thing, or a life event of theirs such as '
+                  'a new baby or a wedding), never a face, a body, looks or clothes, never a judgement of the photo. Then, for up to %d of them '
+                  '(pick: its index), a question giving its month and year ("In March 2024, what was %s up to?"): o, the answer from seen '
+                  '(1 to 5 words) and three others of the same kind; a; fact. Leave out any image you can\'t open or that shows nothing to ask about.')
+
+
+def party_look_save(items, liked_all, talked_all, img_of):
+    """Their top three most liked and most commented posts that Instagram didn't describe, with their image address,
+    kept on this phone for the second helper. Nothing is kept when every one of them is described."""
+    by_pid = {x.get('pid'): x for x in items if x.get('pid')}
+    top_ = [pid for _l, pid, _t, _w in sorted([e for e in liked_all if e[0] > 0], key=lambda e: (-e[0], e[2]))[:PARTY_LOOK_TOP]]
+    top_ += [pid for _c, pid, _t in sorted(talked_all, key=lambda e: (-e[0], e[2]))[:PARTY_LOOK_TOP]]
+    look, seen_ = [], set()
+    for pid in top_:
+        x = by_pid.get(pid)
+        if pid in seen_ or not x or x.get('seen') or not img_of.get(pid):
+            continue
+        seen_.add(pid)
+        look.append({'post': x['date'][:10], 'image': img_of[pid]})
+    if look[:PARTY_LOOK_MOST]:
+        write_private([PARTY_LOOK], {'at': int(time.time()), 'account': ((party_read() or {}).get('account') or {}).get('account_id'), 'look': look[:PARTY_LOOK_MOST]})
+    elif os.path.exists(PARTY_LOOK):
+        os.remove(PARTY_LOOK)
+
+
+def party_look():
+    """The posts party_look_save kept, for this party read only."""
+    if not party_read():
+        return []
+    got = read_first([PARTY_LOOK]) or {}
+    if got.get('account') != ((party_read() or {}).get('account') or {}).get('account_id'):      # another read's: never used
+        return []
+    return [c for c in got.get('look') or [] if isinstance(c, dict) and re.fullmatch(r'\d{4}-\d\d-\d\d', str(c.get('post') or ''))
+            and str(c.get('image') or '').startswith('https://')]
 
 
 PARTY_LIGHT_PHOTOS = 10          # photos described for a light read: one media-understanding call
@@ -11826,7 +11897,7 @@ def quiz_photo_add(slots):
 
 
 PARTY_PHOTO_CTX = (' A choice\'s photo is Instagram\'s description of its picture: its answer may be what the photo shows, at topic level '
-                   '(the dish, the place, the thing), never a person, a face, a body or looks, what they wear, and never the description quoted.')
+                   '(the dish, the place, the thing, or a life event of theirs it shows, such as a new baby or a wedding), never who a person is, a face, a body or looks, what they wear, and never the description quoted.')
 
 
 def quiz_bio():
@@ -13074,6 +13145,7 @@ PARTY_FRIENDS_MORE_SAY = ' To gift questions to more friends, type their Instagr
 PARTY_FRIENDS_MOST, PARTY_FRIEND_QS = 8, 6      # 12 Dec 2026 (asked by Jared): six questions a friend (was four)
 FRIENDS_TASK = os.path.join(WORK, 'friends-task.json')
 FRIENDS_POSTS = os.path.join(WORK, 'friends-posts.json')
+FRIEND_LOOK_MOST = 3      # 14 Dec 2026 (asked by Jared): a gifted friend's top posts with few words and no description, looked at by the helper
 FRIENDS_PLAN = os.path.join(WORK, 'friends-plan.json')
 FRIEND_HANDLE = re.compile(r'@?([A-Za-z0-9._]{1,30})')
 FRIEND_FINISH_MAX = 160      # a longer caption, for its end to finish
@@ -13214,9 +13286,13 @@ def party_friends(raw):
                      'one posts read of theirs, up to 50, one page, no paging further: the latest %d of their own posts and reels (date, caption, tagged place, '
                      'like count), the most liked post of all it returns (the same), the titles of their story highlights, and the stories in those highlights (date and caption, newest %d); '
                      'then media-understanding for those posts and the most liked, ten IDs a call, all at once: each one\'s stored description, as photo '
-                     '(empty when none). Nothing else: no messages, comments, tags, likers or other people\'s posts.' % (FRIEND_POSTS_READ, FRIEND_STORIES_READ)),
-            'write': ('work/friends-posts.json: [{"handle": "...", "name": "<full name>", "posts": [{"date": "YYYY-MM-DD", "caption": "...", "place": "...", "likes": 0, "photo": "..."}], '
-                      '"mostLiked": {"date": "YYYY-MM-DD", "caption": "...", "likes": 0, "photo": "..."}, "highlightStories": [{"date": "YYYY-MM-DD", "caption": "..."}], '
+                     '(empty when none). Last, for at most %d of their posts, their most liked first, whose caption has fewer than 6 words '
+                     'and whose description came back empty: open that post\'s own image (thumbnail_url) yourself and write photo as one line of '
+                     'what it shows at topic level (the place, the activity, the thing, or a life event such as a new baby or a wedding), never a '
+                     'face, a body, looks or clothes, with "looked": true on that post. Nothing else: no messages, comments, tags, likers or other '
+                     'people\'s posts.' % (FRIEND_POSTS_READ, FRIEND_STORIES_READ, FRIEND_LOOK_MOST)),
+            'write': ('work/friends-posts.json: [{"handle": "...", "name": "<full name>", "posts": [{"date": "YYYY-MM-DD", "caption": "...", "place": "...", "likes": 0, "photo": "...", "looked": false}], '
+                      '"mostLiked": {"date": "YYYY-MM-DD", "caption": "...", "likes": 0, "photo": "...", "looked": false}, "highlightStories": [{"date": "YYYY-MM-DD", "caption": "..."}], '
                       '"highlights": ["<title>", ...], "allRead": true}] (allRead true only when they have %d posts or fewer, so the last one read is their first; '
                       '"place": the post\'s tagged location name, when it has one; "highlights": their highlights\' titles, when the tool gives them). '
                       'A handle the tool can\'t read: {"handle": "...", "error": "<why>"}.' % FRIEND_POSTS_READ),
@@ -13254,7 +13330,7 @@ def _friend_caps(posts):
 FRIEND_PHOTO_MAX = 400
 FRIEND_TOPIC_STOP = {'the', 'and', 'for', 'with', 'from', 'their', 'they', 'this', 'that', 'into', 'about', 'some', 'new', 'all', 'our', 'out', 'people', 'person', 'group', 'one', 'two'}
 FRIEND_LATELY_DAYS = 400      # "lately": the last thirteen months or so
-FRIEND_TOPIC_HOW = ('2 to 6 words, a topic (an event, a place, a hobby, a milestone, a trip) said plainly, never a hint or a '
+FRIEND_TOPIC_HOW = ('2 to 6 words, a topic (an event, a place, a hobby, a milestone such as a new baby or a wedding, a trip) said plainly, never a hint or a '
                     'euphemism ("a long-awaited arrival"), never a person, a face, a body or looks, '
                     'never their health, religion or politics')      # 12 Dec 2026, from Yvonne's gifted questions
 FRIEND_LIKED_HOW = ('liked: {"right": the one thing this post is about, from its caption or photo, never two joined with "and", %s; "wrong": three other topics of the same kind '
@@ -13266,8 +13342,10 @@ FRIEND_LATELY_HOW = ('lately: {"right": one activity they have been into lately,
                      'for them, never a stock list, never a variation of right, none in any of their posts}, or null when nothing stands out; never a person, a face, a body or looks, their health, religion or politics.')
 
 
-def _friend_photo(t):
+def _friend_photo(t, looked=False):
     t = re.sub(r'\s+', ' ', scrub(str(t or ''))).strip()
+    if looked and (PARTY_PHOTO_LOOKS.search(t) or TASTE_CTA.search(t) or _quiz_sensitive(t)):      # 14 Dec 2026: the helper's own look, topic only
+        return ''
     return t[:FRIEND_PHOTO_MAX] if len(t) >= 20 else ''
 
 
@@ -13281,7 +13359,7 @@ def _friend_liked(f):
     m = f.get('mostLiked') if isinstance(f.get('mostLiked'), dict) else None
     if not m or not re.match(r'^\d{4}-\d{2}-\d{2}$', str(m.get('date') or '')[:10]):
         return None
-    cap, ph = _friend_own(m.get('caption')), _friend_photo(m.get('photo'))
+    cap, ph = _friend_own(m.get('caption')), _friend_photo(m.get('photo'), m.get('looked') is True)
     if not cap and not ph:
         return None      # nothing says what it is about: no question (asked by Jared)
     return {'post': str(m['date'])[:10], 'likes': int(m.get('likes') or 0) if str(m.get('likes') or '0').isdigit() else 0, 'caption': cap, 'photo': ph}
@@ -13301,7 +13379,7 @@ def _friend_recent(f, today=None):
         d = str(p.get('date') or '')[:10]
         if not re.match(r'^\d{4}-\d{2}-\d{2}$', d) or d < cut:
             continue
-        x = {'date': d, 'text': _friend_own(p.get('caption')), 'photo': _friend_photo(p.get('photo'))}
+        x = {'date': d, 'text': _friend_own(p.get('caption')), 'photo': _friend_photo(p.get('photo'), p.get('looked') is True)}
         if x['text'] or x['photo']:
             out.append({k: v for k, v in x.items() if v})
     return sorted(out, key=lambda x: x['date'], reverse=True)[:25]
@@ -13497,7 +13575,6 @@ def _friend_month_probs(f, mo, got):
 # posts as a player's do: their most liked post, then two more of their most liked and the stories in their highlights and
 # posts with the most words of their own; then a favourite or best, a count and a line to finish, each from a different post.
 FRIEND_STANDOUTS = 6
-FRIEND_STANDOUT_WORDS = 6      # their own words a standout needs, or Instagram's description of the photo (a topic only)
 FRIEND_ANS_HOW = ('"right": the answer as that post says it, 1 to 6 words; "wrong": three others of the same kind, as specific and as many '
                   'words, none in any of their posts; a topic said plainly, never a person, a face, a body or looks, never their health, religion or politics')
 FRIEND_MOMENT_HOW = ('moments: two, each about a different one of standouts: {"post": its date, "q": the question, giving its year and asking what, '
@@ -13537,9 +13614,13 @@ def _friend_standouts(f, used, loose=False):
         cap_ = str(p.get('caption') or '')
         if loose:
             cap_ = re.sub(r'\s+', ' ', QUIZ_PLACEHOLDER.sub(' ', re.sub(r'@[\w.]+', ' ', scrub(cap_)))).strip()
-        own, ph = _friend_own(cap_), _friend_photo(p.get('photo'))
+        # 14 Dec 2026 (asked by Jared: "for all the standout post criteria, no filter for caption length"): any words of
+        # their own, or a described photo, is enough; the most liked and the most worded still come first.
+        own = re.sub(r'\s+', ' ', _no_photo(cap_)).strip()[:200]
+        own = own if re.search(r'[A-Za-z]{2,}', own) and not TASTE_CTA.search(own) else ''
+        ph = _friend_photo(p.get('photo'), p.get('looked') is True)
         n_ = len(re.findall(r"[A-Za-z]{2,}", own))
-        if not re.match(r'^\d{4}-\d{2}-\d{2}$', d) or d in used or (n_ < FRIEND_STANDOUT_WORDS and not (ph and (n_ >= 3 or loose))):
+        if not re.match(r'^\d{4}-\d{2}-\d{2}$', d) or d in used or not (own or ph):
             continue
         if any(rx.search(own + ' ' + (ph if loose else '')) for rx in (QUIZ_HEAVY, QUIZ_SALE)) or _quiz_sensitive(own) or QUIZ_IDENT.search(own) or QUIZ_PLACEHOLDER.search(scrub(own)):
             continue
@@ -13682,7 +13763,7 @@ def party_friends_plan():
         if p.get('liked'):
             a_.update({'liked': p['liked'], 'lhow': FRIEND_LIKED_HOW})
         if p.get('moments'):
-            a_.update({'standouts': p['moments'], 'mhow': FRIEND_MOMENT_HOW + (FRIEND_PHOTO_NOTE if p.get('thin') else '')})
+            a_.update({'standouts': p['moments'], 'mhow': FRIEND_MOMENT_HOW + (FRIEND_PHOTO_NOTE if p.get('thin') or any(not c.get('text') and c.get('photo') for c in p['moments']) else '')})      # 14 Dec 2026: the photo note goes with any photo-only standout
         if p.get('fave'):
             a_.update({'faves': p['fave'], 'fhow': FRIEND_FAVE_HOW})
         if p.get('count'):

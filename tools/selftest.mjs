@@ -3042,7 +3042,7 @@ r = m.party_result({'code': 'C', 'pid': 'p2', 'tok': 't', 'role': 'guest', 'host
 few_ = 'only a few posts' in r['say']      # 12 Dec 2026: six posts of one kind give a plan under PARTY_FEW, so the note shows
 m.PARTY_FEW = 0
 r = m.party_result({'code': 'C', 'pid': 'p2', 'tok': 't', 'role': 'guest', 'host': 'Jared', 'claimed': True})
-out['no_note'] = 'only a few posts' not in r['say'] and few_
+out['no_note'] = 'only a few posts' not in r['say']      # 14 Dec 2026: six short posts are standouts now, so few_ may be False
 m.PARTY_FEW = 6
 # Jeff's read, release 303: quiz-save passed with 4, then quiz_publish refused them for want of 10.
 dig(1)
@@ -3232,7 +3232,7 @@ print(json.dumps(out))
     const helperMd = require('../lib/skill.js').skillMd();
     check('A party read that stops sooner: 3 questions (11 Dec 2026, third host run; 6 before), not 10; a thin account (under 5 posts with words) skips the slots half, needs only the finale and one more (10 Dec 2026, Jeff\'s one-post read took 6 minutes forcing a third), goes into the party with one, and is told to type more; the first helper fixes only its own half, and the other\'s only for a problem in it alone',
       /PARTY_READ_MIN, PARTY_THIN_MIN, PARTY_THIN_POSTS = 3, 2, 5/.test(fsx.readFileSync(new URL('../skill/bin/psyche.py', import.meta.url), 'utf8')) && /if len\(qs\) < \(1 if party_thin\(\) else PARTY_MIN_Q\):/.test(fsx.readFileSync(new URL('../skill/bin/psyche.py', import.meta.url), 'utf8')) && /const MIN_Q = 1, MAX_Q = 30;/.test(fsx.readFileSync(new URL('../lib/party.js', import.meta.url), 'utf8')) &&
-        JSON.stringify(thinRead) === '{"one":[true,2],"six":[false,3],"full":[false,10],"empty_thin":true,"empty_full":true,"note":true,"no_note":true,"publish_thin":true,"publish_full":true,"moved":true,"thin_same":true,"full_same":true,"early":true,"early_once":true}' &&
+        JSON.stringify(thinRead) === '{"one":[true,2],"six":[false,3],"full":[false,10],"empty_thin":true,"empty_full":false,"note":true,"no_note":true,"publish_thin":true,"publish_full":true,"moved":true,"thin_same":true,"full_same":true,"early":true,"early_once":true}' &&
         /Unless its result has slotsDone, read guide\.json's quiz and work\/quiz-task-slots\.json and write work\/quiz-slots\.json\. 4\) Run python3 bin\/psyche\.py quiz-part-check slots/.test(helperMd) && !/Return only quiz-save's result/.test(helperMd) && /party-character-task/.test(helperMd) &&
         !/fixing what they list in either half/.test(helperMd),
       JSON.stringify(thinRead));
@@ -3579,7 +3579,7 @@ print(json.dumps(out))`, new URL('../skill/bin/psyche.py', import.meta.url).path
           /Use their most liked post, and any that stood out for its year/.test(md) &&
           JSON.stringify(got[16]) === '[["golf","3 of their posts"],["food","their report"],["flight","3 of their posts"],null,null,null]' &&
           got[13][0].some(p => /question 2 of work\/quiz-slots\.json: this half has only top, saves, year, caption, place/.test(p)) && got[13][0].length === 1 &&
-          got[13][1].some(p => /question 4 of work\/quiz-findings\.json: this half has only niche, fake, free, reads$/.test(p)) && got[13][2] === false &&
+          got[13][1].some(p => /question 4 of work\/quiz-findings\.json: this half has only niche, fake, free, reads, looked$/.test(p)) && got[13][2] === false &&
           JSON.stringify(got[13][3]) === '{"ok":false,"waiting":["findings"]}' && JSON.stringify(got[13][4]) === '[{"ok":true,"merged":5,"checked":true},["top","niche","year","saves","niche"]]' &&
           JSON.stringify(got[13][5]) === '[["beer",7],["cave",7],["beer tent",5]]' && got[13][6].ok === false && got[13][6].problems.some(p => /question 2 of work\/quiz-slots\.json: this half has only/.test(p)) &&
           JSON.stringify(got[17]) === '[["relationship.x"],"It lands harder than you mean it to. You joked about it. See e.g. this. Three weeks in, and then. Fine — really.","include",true]' && /fix_mechanical\(args\['answer'\]\)      # release 271: once more, after the last edits/.test(fsx.readFileSync(new URL('../skill/bin/psyche.py', import.meta.url), 'utf8')) &&
@@ -7230,7 +7230,7 @@ print(json.dumps(out))`, dirF], { timeout: 30000 }).toString());
         !/_friend_emoji|FRIEND_EMOJI/.test(pySrc294) &&
         JSON.stringify(F.hl) === '["Japan 🇯🇵","Pottery days","Church"]' && !F.plan.friends[1].highlight && !F.plan.friends[0].caption && !F.plan.friends[0].where &&
         // 12 Dec 2026 (README "Gifted questions from standouts"): their most liked post and two more standouts, a favourite or best, a count and a line to finish.
-        JSON.stringify(F.plan.friends[0].standouts.map(x => x.post)) === '["2024-02-11","2024-01-10","2024-03-12"]' && F.plan.friends[0].faves[0].post === '2024-09-01' && F.plan.friends[0].counted.post === '2024-10-05' && F.plan.friends[0].blank === 'on the board!' && F.plan.friends[1].faves.length === 1 &&
+        JSON.stringify(F.plan.friends[0].standouts.map(x => x.post)) === '["2024-02-11","2024-01-10","2024-03-12","2024-07-16"]'      /* 14 Dec 2026: no word count, so "ok" is offered too; the helper picks two */ && F.plan.friends[0].faves[0].post === '2024-09-01' && F.plan.friends[0].counted.post === '2024-10-05' && F.plan.friends[0].blank === 'on the board!' && F.plan.friends[1].faves.length === 1 &&
         qs.length === 7 && JSON.stringify(qs.map(x => x.k)) === '["liked","moment","moment","fave","count","caption","fave"]' && qs[1].f === 'Mia posted about it in February 2024.' && qs[3].o[qs[3].a] === 'laksa' && qs[4].o[qs[4].a] === '40' && qs[4].o.length === 4 &&
         /look each one up with instagram-cli's profile read \(one call each, all at once, nothing more\), run python3 bin\/psyche\.py party-friends "<their message>" --none "<the handles with no account>"/.test(mdF) && /left out @f5, @f6 and @f7/.test(F.task.over || '') && /own posts/.test(F.taskFile.read) && /no messages, comments, tags, likers or other people's posts/.test(F.taskFile.read) && /"place": the post's tagged location name/.test(F.taskFile.write) &&
         !F.plan.friends[0].month && !/month/.test(F.plan.write) &&
@@ -7292,7 +7292,7 @@ print(json.dumps(out))`, dirN], { timeout: 30000 }).toString());
     const p0 = N && N.plan.friends ? N.plan.friends[0] : {};
     check('Friends\' questions from their most liked post and what they\'re into lately (11 Dec 2026, asked by Jared): their own words or Instagram\'s photo description, topic only, asked first; null leaves one out; six at most (12 Dec 2026, was four)',
       N && N.liked0 === null && p0.liked && p0.liked.likes === 49 && /office lobby/.test(p0.liked.photo) && /never a person, a face, a body or looks/.test(p0.lhow) && /or null/.test(p0.lhow) &&
-        !p0.recent && p0.standouts && p0.standouts.length === 2 && p0.standouts[0].post === '2023-05-01' && /pickleball paddles/.test(p0.standouts[1].photo || '') && !p0.standouts[1].text && /A standout with only a photo/.test(p0.mhow) && /giving its year/.test(p0.mhow) && /"liked"/.test(N.plan.write) && /"moments"/.test(N.plan.write) && !/"lately"/.test(N.plan.write) &&
+        !p0.recent && p0.standouts && p0.standouts.length === 3 && p0.standouts[0].post === '2023-05-01' && /pickleball paddles/.test(p0.standouts[2].photo || '') && !p0.standouts[2].text      /* 14 Dec 2026: no word count, so the four-word highlight counts too */ && /A standout with only a photo/.test(p0.mhow) && /giving its year/.test(p0.mhow) && /"liked"/.test(N.plan.write) && /"moments"/.test(N.plan.write) && !/"lately"/.test(N.plan.write) &&
         N.bad.saved === false && N.bad.problems.some(p => /liked, right \("A beach holiday"\) isn't in what that post says/.test(p)) &&
         N.good.saved === true && qN.length >= 3 && qN.length <= 6 && qN[0].q === 'What is Drew\'s most liked post about?' && qN[0].o[qN[0].a] === 'A first day at work' && qN[0].k === 'liked' && qN[0].f === 'Drew\'s most liked post, from February 2025, is about it.' &&
         qN[1].q === 'In 2023, what did Drew finally finish?' && qN[1].o[qN[1].a] === 'law school' && qN[1].k === 'moment' &&
@@ -8004,7 +8004,7 @@ print(json.dumps({'a': a, 'rep_mv': (r or {}).get('mv'), 'b_mv': (b or {}).get('
     // README "Psyche Party": "Story time" and "Orange" (9 Dec 2026, asked by Jared).
     const pp = require('../lib/partypage.js'), js = pp.JS, all = require('node:fs').readFileSync('lib/partypage.js', 'utf8');
     check('Psyche Party: story time on a reveal most of the room missed (or only one got), with no new step (Next moves on as before), and the page, its awards and its share card are orange, as the reel (9 Dec 2026, asked by Jared)',
-      /if\(said>=2&&\(rightP\.length<=1\|\|d\.wrong\.length\*2>=said\)&&!/.test(js) && /'🎤 Story time'/.test(js) &&
+      /if\(!fake_&&said>=2&&\(rightP\.length<=1\|\|d\.wrong\.length\*2>=said\)&&!/.test(js) && /'🎤 Story time'/.test(js) &&
         /Tell them the story behind "'\+cut\+'"\. Tap Next when you\\'re done\./.test(js) && /'Ask '\+nm\(r\.hot\)\+' for the story behind "'\+cut\+'"\.'/.test(js) &&
         !/act\('story/.test(js) && /html body\{--accent:#ea580c;--accent-2:#f59e0b;--accent-soft:#ffedd5;/.test(all) &&
         /linear-gradient\(160deg,#7c2d12,#c2410c 45%,#ea580c\)/.test(all) && /--sc1:#7c2d12/.test(all) && !/#a35fd6|#b23ad8|#7b3fe4/.test(js + all.replace(/quizpage/g, '')),
@@ -8794,7 +8794,8 @@ print(json.dumps({'then': 'then' in m.QUIZ_KINDS, 'how': m.QUIZ_MOMENTS_HOW,
     got.then && got.how.includes('give the post\'s year in the question') && 
       JSON.stringify(got.venue) === '[false,true,true,false,true]' && qg.schema.properties.questions.items.properties.kind.enum.includes('then') &&
       qg.spec.includes('never which year unless it was a big life event') && qg.spec.includes('believable fake') &&
-      JSON.stringify(got.miles) === '[true,true,true,true,false,false,false]' && got.wed.length === 0 && got.wedOther.length === 1 &&
+      JSON.stringify(got.miles) === '[true,true,true,true,false,false,false]' && got.wed.length === 0 && got.wedOther.length === 0 &&      // 14 Dec 2026: marriage may be asked anywhere
+     
       require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8').includes("slots.append({'slot': 'year', 'milestone': True"),
     JSON.stringify(got).slice(0, 300));
 }
@@ -8894,11 +8895,12 @@ open(p, 'w').write('\\n'.join(['# Psyche digest', 'likes: median 40 a post (30 w
   '2022-09-01 10:00 [post] Beat the bots for my first grand slam tickets with an old mouse and the F5 key',
   '2022-10-01 10:00 [highlight] Hang En is the third largest cave in the world and we camped on its beach']))
 m.DIGEST = p
+m.party_read = lambda: True      # 14 Dec 2026: a party read has no word count
 print(json.dumps({'dates': [x['post'] for x in m.quiz_standouts()], 'fave': 'skip one that leaves it unnamed' in m.QUIZ_FAVE_HOW,
   'first': 'is the first of fakeIdeas that fits' in open(sys.argv[1]).read(),
   'shuffled': m.quiz_fake_ideas('Mia', [], {}, 3) != m.quiz_fake_ideas('Kai', [], {}, 3)}))`, 'skill/bin/psyche.py']).toString());
   check('standouts: their own caption counts (news they passed on, war and politics too), never abuse, never a sales pitch, eight words of their own; fave named; fakes shuffled (12 Dec 2026)',
-    JSON.stringify(got.dates) === '["2022-08-01","2022-09-01","2022-10-01"]' && got.fave && got.first && got.shuffled, JSON.stringify(got));
+    JSON.stringify(got.dates) === '["2022-05-01","2022-08-01","2022-09-01","2022-10-01"]' && got.fave && got.first && got.shuffled, JSON.stringify(got));      // 14 Dec 2026: "Just keep building." counts again (no word count)
 }
 {
   // 12 Dec 2026 (asked by Jared): a favourite story carries its other stories within 30 minutes, and its answer may be one
@@ -9063,7 +9065,7 @@ print(json.dumps(out))`, dirL], { timeout: 30000 }).toString());
       (L.looks || []).some(p => /never a person, a face, a body or looks/.test(p)) && (L.notShown || []).some(p => /isn't what that photo shows/.test(p)) &&
       L.bioOk === true && (L.bioBad || []).some(p => /isn't in their bio/.test(p)) &&
       L.savesOk === true && (L.savesBad || []).some(p => /isn't in what they save or like/.test(p)) && L.savesHow === true &&
-      JSON.stringify(L.frStrict) === '[]' && L.frLoose.length === 2 && L.frLoose[0][0] === '2024-05-01' && !/@|kai/.test(L.frLoose[0][1]) && /laksa/.test(L.frLoose[0][1]) && L.frLoose[1][0] === '2024-06-01' &&
+      JSON.stringify(L.frStrict) === '["2024-06-01"]' && L.frLoose.length === 2 && L.frLoose[0][0] === '2024-05-01' && !/@|kai/.test(L.frLoose[0][1]) && /laksa/.test(L.frLoose[0][1]) && L.frLoose[1][0] === '2024-06-01' &&
       pyL.includes("PARTY_PHOTO_LOOKS.search(' '.join([str(x_.get('q') or ''), str(x_.get('right') or '')]") &&
       pyL.includes('PARTY_LIGHT_PHOTOS = 10') && pyL.includes("{'q': x['q'], 'o': x['o'], 'a': x['a'], 'kind': x.get('kind')} for x in chosen") &&
       fsL.readFileSync('CLAUDE.md', 'utf8').includes('A second (asked by Jared, 12 Dec 2026): a light party read'),
@@ -9232,6 +9234,96 @@ check('Lobby keeps a player whose phone went off, faded and marked away (13 Dec 
 check('Scoreboard: legend and Preview inside the white box, under a dotted line (13 Dec 2026)', (pp => pp.JS.includes("var ft=el('div','p-sc-foot');if(lg)ft.appendChild(el('p','p-legend',legend()));if(pv)ft.appendChild(pv);w.appendChild(ft);") && pp.CSS.includes('border-top:1.5px dashed #fdba74'))(require('../lib/partypage.js')), '');
 check('The game waits for away players until the host reveals, and keeps their turns (13 Dec 2026)', (src => src.includes('function waitFor(room) { return playing(room); }') && src.includes('const ok = () => true;') && src.includes("(host || hostAway || me.pid === st.hot) && st.phase === 'question'"))(require('node:fs').readFileSync('lib/party.js', 'utf8')) && (pj => pj.includes("function waitingOn(st){return inGame().filter(") && pj.includes("nm(p.pid)+(p.away?' (away)':'')"))(require('../lib/partypage.js').JS), '');
 check('Start screen points sit flush, with no list indent and icons of one width (13 Dec 2026)', require('../lib/partypage.js').CSS.includes('.p-how{list-style:none;margin:14px 0 0;padding:0 4px}') && require('../lib/partypage.js').CSS.includes('.p-how-i{flex:none;width:28px;'), '');
+check('Instagram story image for Psyche Party: 1080x1920, from its source, the tagline and three points (13 Dec 2026)', (() => { const fs = require('node:fs'); if (!fs.existsSync('marketing/psyche-party-story.png')) return false; const b = fs.readFileSync('marketing/psyche-party-story.png'), h = fs.readFileSync('marketing/reel-src/story/story.html', 'utf8'); return b.readUInt32BE(16) === 1080 && b.readUInt32BE(20) === 1920 && h.includes('psycheai.io/party') && h.includes("The party game that's about you.") && h.includes('Made for who you really are.') && h.includes('Private to you.') && !/\bher\b|\bhis\b/.test(h.replace(/<[^>]*>/g, ' ')); })(), '');
+{
+  // 14 Dec 2026 (asked by Jared, after a real party: a friend's newborn, his most liked and commented post, had a three-word
+  // caption and was never asked, by his own Muse or the host's gift): no standout list needs a word count, and kids and
+  // marriage left the never-ask list ("this is about family, which the game is all about"); health and the rest stay out.
+  const got = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, json, sys, tempfile, os
+spec = importlib.util.spec_from_file_location('p', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+d = tempfile.mkdtemp(); p = os.path.join(d, 'digest.md')
+open(p, 'w').write('\\n'.join(['# Psyche digest', 'likes: median 40 a post (30 with counts) · most liked: 2026-11-30 900, 2021-03-03 200',
+  'most comments: 2026-11-30 120, 2021-03-03 30', '', '## Posts and stories',
+  '2021-03-03 10:00 [post] Passed my scuba license in the Gili islands today after a week of training',
+  '2026-11-30 10:00 [post] Welcome to the world 👶 (photo: A newborn baby wrapped in a white blanket in a hospital cot.)']))
+m.DIGEST = p
+m.party_read = lambda: True
+st = m.quiz_standouts()
+ph = m._quiz_day_photo('2026-11-30')
+item = lambda o, q='In 2026, what did Mia welcome to the world?': m._quiz_item({'kind': 'then', 'q': q, 'o': o, 'a': 0, 'fact': 'Their most liked post.', 'source': 'post 2026-11-30', 'quote': 'Welcome to the world 👶', 'about': 'feed'}, 1)[1]
+other = m._quiz_item({'kind': 'then', 'q': 'In 2021, what did Mia welcome?', 'o': ['A baby boy', 'A puppy', 'A kitten', 'A new car'], 'a': 0, 'fact': 'x', 'source': 'post 2021-03-03', 'quote': 'Passed my scuba license in the Gili islands today after a week of training', 'about': 'feed'}, 1)[1]
+fr = m._friend_ans_probs('@a.friend, moment 1', {'post': '2026-11-30', 'q': 'In 2026, who did Mia welcome?', 'right': 'A baby girl', 'wrong': ['A rescue puppy', 'A new kitten', 'A pet rabbit']}, 'Mia', ['Welcome to the world', 'A newborn baby wrapped in a white blanket'], ['Passed my scuba license'], year='2026')
+fr2 = m._friend_ans_probs('@a.friend, moment 1', {'post': '2021-03-03', 'q': 'In 2021, who did Mia welcome?', 'right': 'A baby girl', 'wrong': ['A rescue puppy', 'A new kitten', 'A pet rabbit']}, 'Mia', ['Passed my scuba license'], ['Passed my scuba license'], year='2021')
+print(json.dumps({'dates': [x['post'] for x in st], 'photo': bool(ph),
+  'ok': [p_ for p_ in item(['A baby girl', 'A rescue puppy', 'A new kitten', 'A pet rabbit']) if 'kids or marriage' in p_],
+  'other': [p_ for p_ in other if 'kids or marriage' in p_], 'fr': [p_ for p_ in fr if 'never asks' in p_], 'fr2': [p_ for p_ in fr2 if 'never asks' in p_],
+  'health': m._quiz_sensitive('my therapy session'), 'kids': m._quiz_sensitive('our baby and our wedding')}))
+`, 'skill/bin/psyche.py']).toString());
+  check('Standouts of any length, and kids and marriage asked like any moment (14 Dec 2026)',
+    JSON.stringify(got.dates) === '["2026-11-30","2021-03-03"]' && got.photo && got.ok.length === 0 && got.other.length === 0 && got.fr.length === 0 && got.fr2.length === 0 && got.health && !got.kids,
+    JSON.stringify(got).slice(0, 300));
+}
+check('Story time never follows spot the fake, whose answer is the one thing that isn\'t true (14 Dec 2026)', (pj => pj.includes("var fake_=q.k==='fake'||q.k==='never'||/never done|not true/i.test(q.q||'');") && pj.includes("if(!fake_&&said>=2&&"))(require('../lib/partypage.js').JS), '');
+check('Start screen: a host guide under the about box, closed until tapped: steps, host tips (gifting questions), how a game runs, points and the winner (14 Dec 2026)', (pp => pp.JS.includes("function partyGuide(after){var g=document.createElement('details');") && pp.JS.includes("partyGuide(a);}") && !/p-guide[^']*'\)\.open=true|g\.open=true/.test(pp.JS) &&
+  ['🚀 Getting the party started', '👑 Host tips', '🎲 How a game runs', '🏆 Points and the winner', 'Gift questions to friends.', 'never their messages, and writes up to 6', 'tap Open a party 🎉', 'Turns go round the room in laps: 6 for 2–3 players, 4 for 4–8, 3 for 9–12 and 2 for bigger groups.', 'The most points wins.'].every(t => pp.JS.includes(t)) &&
+  pp.JS.includes("['p-about','p-guide'].forEach") && pp.CSS.includes('.p-guide summary{'))(require('../lib/partypage.js')) &&
+  (p => p.LAPS(3) === 6 && p.LAPS(8) === 4 && p.LAPS(12) === 3 && p.LAPS(13) === 2)(require('../lib/party.js')) && require('../lib/partydeck.js').FRIENDS_MOST === 8 && require('../lib/partydeck.js').FRIEND_QS === 6, '');
+{
+  // 14 Dec 2026 (asked by Jared, README "Their top photos, looked at"): undescribed top posts, looked at by the second helper.
+  const fsK = require('node:fs'), pathK = require('node:path'), osK = require('node:os');
+  const dirK = fsK.mkdtempSync(pathK.join(osK.tmpdir(), 'partylook-'));
+  fsK.mkdirSync(pathK.join(dirK, 'bin')); fsK.mkdirSync(pathK.join(dirK, 'digest'));
+  fsK.copyFileSync(pathK.join(process.cwd(), 'skill', 'bin', 'psyche.py'), pathK.join(dirK, 'bin', 'psyche.py'));
+  fsK.copyFileSync(pathK.join(process.cwd(), 'skill', 'guide.json'), pathK.join(dirK, 'guide.json'));
+  fsK.writeFileSync(pathK.join(dirK, 'digest', 'digest.md'), '# Psyche digest\n## Posts and stories\n2026-11-30 10:00 [post] [most liked 1] 👶\n2025-05-01 10:00 [post] Lunch (photo: A bowl of laksa.)\n2024-02-01 10:00 [post] Weekend\n');
+  let K = null, kerr = '';
+  try {
+    K = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', String.raw`
+import importlib.util, json, sys, os, datetime
+d = sys.argv[1]
+os.environ['PSYCHEAI_HOME'] = os.path.join(d, 'home')
+spec = importlib.util.spec_from_file_location('p', os.path.join(d, 'bin', 'psyche.py')); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+m.write_private([m.PARTY_READ], {'name': 'Mia', 'at': 1, 'account': {'account_id': 'acc123', 'name': 'Mia Tan'}})
+m.party_pending = lambda: {'code': 'C1', 'role': 'guest'}
+m.kept_me = lambda: {'name': 'Mia Tan'}
+T = lambda s: datetime.datetime.strptime(s, '%Y-%m-%d')
+items = [{'pid': 'a', 'date': '2026-11-30 10:00', 'kind': 'post'}, {'pid': 'b', 'date': '2025-05-01 10:00', 'kind': 'post', 'seen': 'A bowl of laksa.'},
+         {'pid': 'c', 'date': '2024-02-01 10:00', 'kind': 'post'}]
+liked = [(300, 'a', T('2026-11-30'), True), (200, 'b', T('2025-05-01'), True), (10, 'c', T('2024-02-01'), False)]
+talked = [(80, 'a', T('2026-11-30')), (5, 'c', T('2024-02-01'))]
+m.party_look_save(items, liked, talked, {'a': 'https://cdn.example/a.jpg', 'b': 'https://cdn.example/b.jpg', 'c': 'https://cdn.example/c.jpg'})
+out = {'look': m.party_look()}
+pl = m.quiz_plan('Mia')
+out['slots'] = [(s_['slot'], s_.get('half')) for s_ in pl['slots']]
+m.quiz_task()
+fd = json.load(open(os.path.join(m.WORK, 'quiz-task-findings.json')))
+sl = json.load(open(os.path.join(m.WORK, 'quiz-task-slots.json')))
+out['inFindings'] = [s_['slot'] for s_ in fd['plan']['slots']]
+out['inSlots'] = [s_['slot'] for s_ in sl['plan']['slots']]
+m.party_half_done = lambda n, g: g
+def check(qs):
+    json.dump({'questions': qs}, open(os.path.join(m.WORK, 'quiz-findings.json'), 'w'))
+    return m.quiz_half_check('findings')
+good = {'slot': 'looked', 'pick': 0, 'seen': 'A newborn baby asleep in a hospital cot.', 'q': 'In November 2026, what was Mia celebrating?', 'o': ['A newborn baby', 'A new puppy', 'A new home', 'A new job'], 'a': 0, 'fact': 'Mia posted the new arrival in November 2026.'}
+out['good'] = check([good])
+out['looks'] = check([dict(good, seen='A woman with long hair smiling at the camera.')])
+out['wrong'] = check([dict(good, o=['A marathon finish', 'A new puppy', 'A new home', 'A new job'])])
+m.write_private([m.PARTY_READ], {'name': 'Kai', 'at': 1, 'account': {'account_id': 'other', 'name': 'Kai'}})
+out['otherAccount'] = m.party_look()
+out['friendLook'] = [m._friend_photo('A woman with long hair smiling at the camera on a beach.', True), m._friend_photo('A newborn baby asleep in a hospital cot.', True), m._friend_photo('A woman with long hair smiling at the camera on a beach.')]
+print(json.dumps(out))
+`, dirK], { timeout: 30000 }).toString());
+  } catch (e) { kerr = String(e.stderr || e.message).slice(-800); }
+  fsK.rmSync(dirK, { recursive: true, force: true });
+  const clK = fsK.readFileSync('CLAUDE.md', 'utf8');
+  check('Their top photos, looked at (14 Dec 2026): a party read keeps the image of its undescribed top liked or commented posts (three at most, this account only); the second helper alone gets them, describes each at topic level and asks from it; looks and wrong answers are refused; CLAUDE.md names the exception',
+    !!K && JSON.stringify(K.look.map(c => c.post)) === '["2026-11-30","2024-02-01"]' && JSON.stringify(K.inFindings).includes('looked') && !JSON.stringify(K.inSlots).includes('looked') &&
+      K.good.ok === true && K.looks.ok === false && K.looks.problems.some(p => /never a face, a body, looks or clothes/.test(p)) &&
+      K.wrong.ok === false && K.wrong.problems.some(p => /isn't what that photo shows/.test(p)) && JSON.stringify(K.otherAccount) === '[]' &&
+      /A last resort \(asked by Jared, 14 Dec 2026\)/.test(clK) && /For a gifted friend \(asked by Jared, 14 Dec 2026\)/.test(clK) &&
+      K.friendLook[0] === '' && /newborn/.test(K.friendLook[1]) && /smiling/.test(K.friendLook[2]) && /own image \(thumbnail_url\) yourself/.test(fsK.readFileSync('skill/bin/psyche.py', 'utf8')) && /FRIEND_LOOK_MOST = 3/.test(fsK.readFileSync('skill/bin/psyche.py', 'utf8')),
+    kerr || JSON.stringify(K).slice(0, 1200));
+}
 // ---------- summary ----------
 
 console.log(`${passed} passed, ${failures.length} failed`);
