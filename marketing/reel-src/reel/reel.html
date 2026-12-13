@@ -256,7 +256,7 @@ const cap6 = H(`<div class="cap">Plus group rounds 😂</div>`);
 const grp = H(`<div class="card"><div style="text-align:center"><span class="chip">🎲 GROUP ROUND</span></div>
  <div class="q" style="text-align:center"><span style="display:block;font-size:.62em;font-weight:700;color:#7c6f8a;margin-bottom:6px">Based on Schwartz's 10 motivations, who's most likely to…</span>say yes to a 2am flight to Tokyo?</div>
  <div class="votes">${['Emily', 'Jake', 'Leo', 'Maya'].map(n => `<div data-n="${n}">${av(n, 54)}<span>${n}</span><span class="vd" style="position:absolute;top:8px;right:8px;display:flex;flex-direction:row;gap:4px;border:0;padding:0"></span></div>`).join('')}</div>
- <div class="result">✈️ Leo · 3 votes</div></div>`);
+ <div class="result">✈️ Leo · Stimulation 9/10</div></div>`);
 // 10 Dec 2026 (asked by Jared): a motivation round, Leo wins, with all 10 motivations on a radar.
 const VOTERS = ['Emily', 'Jake', 'Maya'];
 const jakeBox = grp.querySelector(".votes > div[data-n=\"Leo\"]");
@@ -291,7 +291,7 @@ hq.opts[1].querySelector('.dots').innerHTML = dot('Maya');
 const heroRev = H(`<div class="herorev"><img src="Odysseus.jpg"><div class="hk">JAKE IS</div><h3>Odysseus 🧭</h3><p>“Always planning the next trip, and gets everyone home in the end.”</p></div>`);
 const bub7 = H(`<div class="bubble">${av('Jake', 54)}<p>…okay, that's so me 😎</p></div>`);
 const share = H(`<div class="share"><b class="k">PSYCHE PARTY 🎉</b><div style="margin-top:22px">${av('Emily', 120)}</div><h4>Emily</h4>
- <div class="w">👑 Winner</div><div class="l">🫶 Leo knows me best · 3 of 3</div>
+ <div class="w">👑 Winner</div><div class="l">🫶 Know each other best · Emily &amp; Leo</div>
  <div class="f">How well do your friends know you?<br>Free · psycheai.io/party</div></div>`);
 
 share.remove();

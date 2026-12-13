@@ -9109,6 +9109,12 @@ print(json.dumps(out))`, dirP], { timeout: 30000 }).toString());
       fsP.readFileSync('CLAUDE.md', 'utf8').includes('a moment, favourite or best may take its answer from its own post\'s description'),
     perr || JSON.stringify(P));
 }
+{
+  // 13 Dec 2026 (review of the whole game): the end screen counts the one group question, never the finale.
+  const pj13 = require('../lib/partypage.js').JS, ps13 = require('node:fs').readFileSync('lib/party.js', 'utf8');
+  check('the end screen counts the game\'s one group question as a group round, and never the finale (13 Dec 2026)',
+    ps13.includes('grouped: !!st.roomed,') && pj13.includes('gn=st.history.filter(function(r){return r.g!==undefined;}).length+(st.grouped?1:0);'));
+}
 // ---------- summary ----------
 
 console.log(`${passed} passed, ${failures.length} failed`);

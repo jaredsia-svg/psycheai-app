@@ -49,7 +49,7 @@ s1.style.top = '132px';
 const s1tx = s1.querySelector('.tx'), s1car = s1.querySelector('.car'), startA = s1.querySelector('#startA');
 // S2 lobby (host)
 const s2 = scr(`<div class="ph-h"><span>Emily's party</span></div>
- <div class="inv"><div class="btn w lk">🔗 Copy link</div><div class="code">or room code<b>K7P2</b></div></div>
+ <div class="inv"><div class="btn w lk">🔗 Copy link</div><div class="code">or room code<b>K7P2X</b></div></div>
  <div class="circles">${NAMES.map(n => `<div data-n="${n}">${ini(n)}<span>${n}</span>${n === 'Emily' ? '<span class="crown">👑</span>' : ''}<small></small></div>`).join('')}</div>
  <div class="ldg"><b>✦</b><div><span>Muse is loading Maya's questions…</span><div class="lbar"><i></i></div></div></div>
  <div class="btn go2" style="margin-top:22px">Start the party 🎉</div>`);
@@ -59,30 +59,30 @@ const s2lk = s2.querySelector('.lk'), s2inv = s2.querySelector('.inv'), s2c = [.
 const s3 = scr(`<div class="ph-h"><span>Emily's party</span></div>
  <div class="circles" style="margin-top:14px">${NAMES.map(n => `<div>${ini(n, 50)}<span>${n}</span></div>`).join('')}</div>${LOADC('fromIG', 'From your Instagram, or type your own.')}`);
 const fromIG = s3.querySelector('#fromIG');
-const sheet = H(`<div class="sheet"><h4>Copy into Muse</h4><div class="line">Load my questions for Emily's Psyche Party: psycheai.io/party#K7P2…</div><div class="btn" id="cp">📋 Copy</div></div>`, phone);
+const sheet = H(`<div class="sheet"><h4>Copy into Muse</h4><div class="line">Load my questions for Emily's Psyche Party: psycheai.io/party#K7P2X…</div><div class="btn" id="cp">📋 Copy</div></div>`, phone);
 const cp = sheet.querySelector('#cp');
 // S4 Muse chat
 const mchat = H(`<div class="mchat"><div class="mtop"><i>✦</i><span>Muse</span></div>
- <div class="msg me" id="m1" style="top:70px"><p>Load my questions for Emily's Psyche Party: psycheai.io/party#K7P2…</p></div>
+ <div class="msg me" id="m1" style="top:70px"><p>Load my questions for Emily's Psyche Party: psycheai.io/party#K7P2X…</p></div>
  <div class="msg mu" id="m2" style="top:170px"><div class="mav">✦</div><p><span class="dotsx"><b></b><b></b><b></b></span></p></div>
  <div class="msg mu" id="m3" style="top:170px"><div class="mav">✦</div><p>On it! Writing your questions for Emily's party 🎉</p></div>
  <div class="allow"><h5>Allow psycheai.io?</h5><div class="a">Always allow this site</div><div class="b">Allow once</div></div>
  <div class="mbar"><div class="f"><span class="ph">Ask Muse anything…</span></div><div class="s">↑</div></div></div>`, phone);
 const m1 = mchat.querySelector('#m1'), m2 = mchat.querySelector('#m2'), m3 = mchat.querySelector('#m3'), allow = mchat.querySelector('.allow'), alwaysB = allow.querySelector('.a'), mf = mchat.querySelector('.f');
 // S5 question
-const s5 = scr(`<div class="ph-h"><span>Turn 1 of 12</span></div>
+const s5 = scr(`<div class="ph-h"><span>Turn 1 of 16</span></div>
  <div class="qq"><span class="k">JAKE'S TURN 🔥</span><h3>What would Jake most want to do after retiring?</h3>
  <div class="o"><i>A</i>Open a surf shack in Bali</div><div class="o"><i>B</i>Road-trip around Iceland</div><div class="o"><i>C</i>Run a vineyard in Tuscany</div><div class="o"><i>D</i>Sail around the world</div></div>`);
 const s5opts = [...s5.querySelectorAll('.o')];
 // S6 Leo mid-game
-const s6 = scr(`<div class="ph-h"><span>Turn 4 of 12</span></div>
+const s6 = scr(`<div class="ph-h"><span>Turn 4 of 16</span></div>
  <div class="qq" style="opacity:.55"><span class="k">MAYA'S TURN 🔥</span><h3>What's Maya secretly obsessed with?</h3></div>${LOADC('fromIG2', 'You haven\'t added any yet.')}`);
 const fromIG2 = s6.querySelector('#fromIG2'), man2 = s6.querySelector('#fromIG2m');
 // S7 host Muse
 const mchat2 = H(`<div class="mchat"><div class="mtop"><i>✦</i><span>Muse</span></div>
- <div class="msg mu" style="top:70px"><div class="mav">✦</div><p>Your questions are in! 🎉<br><span class="mbtn" id="addF">➕ Add questions about friends</span></p></div>
+ <div class="msg mu" style="top:70px"><div class="mav">✦</div><p>Your questions are in! 🎉<br>🎁 To gift questions to friends who are coming, <b id="addF">type their Instagram handles here</b></p></div>
  <div class="msg me" id="n1" style="top:210px"><p>@jake.wanders</p></div>
- <div class="msg mu" id="n2" style="top:280px"><div class="mav">✦</div><p>Added questions about @jake.wanders ✓</p></div>
+ <div class="msg mu" id="n2" style="top:280px"><div class="mav">✦</div><p>🎁 Your gift for @jake.wanders is in ✓</p></div>
  <div class="mbar"><div class="f"><span class="tx2"></span><span class="ph ph2">Type their handles…</span></div><div class="s">↑</div></div></div>`, phone);
 const addF = mchat2.querySelector('#addF'), n1 = mchat2.querySelector('#n1'), n2 = mchat2.querySelector('#n2'), tx2 = mchat2.querySelector('.tx2'), ph2 = mchat2.querySelector('.ph2'), msend2 = mchat2.querySelector('.s');
 
@@ -102,7 +102,7 @@ const end = H(`<div class="end"><div class="endavs">${NAMES.map(n => `<img src="
 
 // When each scene starts
 const T1 = 3.0, T2 = 7.6, T3 = 11.6, T4 = 14.8, T4B = 18.6, T5 = 22.6, T6 = 26.0, T7 = 30.6, TE = 34.6;
-const TAPS = [[6.55, () => startA], [8.4, () => s2lk], [12.4, () => fromIG], [13.7, () => cp], [17.15, () => alwaysB], [23.1, () => s2go], [27.2, () => fromIG2], [31.6, () => addF], [33.0, () => msend2]];
+const TAPS = [[6.55, () => startA], [8.4, () => s2lk], [12.4, () => fromIG], [13.7, () => cp], [17.15, () => alwaysB], [23.1, () => s2go], [27.2, () => fromIG2], [31.6, () => mchat2.querySelector('.mbar .f')], [33.0, () => msend2]];
 function tapFx(t) {
   let cur = null;
   for (const [at, f] of TAPS) if (t > at - .7 && t < at + .55) cur = [at, f()];
@@ -217,7 +217,6 @@ function render(t) {
   const h = typed('@jake.wanders', t, 31.95, 32.7); tx2.textContent = t < 33.0 ? h : ''; ph2.style.display = h && t < 33.0 ? 'none' : '';
   show(n1, t, 33.0, 99, { y: 20 });
   show(n2, t, 33.6, 99, { y: 14 });
-  addF.style.background = t > 31.65 ? '#ede9fe' : '#fff';
 
   const T = toast.querySelector('span');
   const tt = t > 28.35 && t < 30.3 ? '✍️ Or tap Manual to type your own' : t > 33.7 && t < 34.55 ? '✨ Added for Jake' : '';
