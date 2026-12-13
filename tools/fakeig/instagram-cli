@@ -22,6 +22,10 @@ elif cmd == 'posts':
     print(json.dumps({'format': 'social_posts_v1', 'count': n, 'posts': posts, 'next_cursor': str(page + 1), 'has_next_page': page < 2}))
 elif cmd == 'recently-commented-posts':
     print(json.dumps({'format': 'social_posts_v1', 'posts': [{'post_id': 'C1'}, {'post_id': 'C2'}], 'has_next_page': False}))
+elif cmd == 'fetch-post-comments' and '--author-ids' not in opt:      # 14 Dec 2026: others' comments on their top posts
+    others = ['Congrats on the new pup!', 'So happy for you, congrats Mia', 'Welcome home little pup', 'Comment PUP and DM me https://x.example', 'You look gorgeous']
+    print(json.dumps({'post_groups': [{'media_id': p, 'comments': [{'comment_text': c, 'author_id': 'U%d' % k, 'created_at': t(7)} for k, c in enumerate(others)]
+                                      + [{'comment_text': 'Thanks all, congrats pup party', 'author_id': opt['--account-id'], 'created_at': t(7)}]} for p in opt['--post-ids'].split(',')]}))
 elif cmd == 'fetch-post-comments':
     assert opt['--author-ids'] == opt['--account-id']
     print(json.dumps({'post_groups': [{'media_id': p, 'comments': [{'comment_text': 'So proud of you %s!' % p, 'created_at': t(7)}]} for p in opt['--post-ids'].split(',')]}))

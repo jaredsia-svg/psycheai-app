@@ -107,7 +107,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 424
+RELEASE = 425
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -3389,10 +3389,12 @@ def build_digest(given=None, given_meta=None):
         place_ = place_name(x.get('place'))
         if place_:
             text = (text + ' ' if own else '') + '(place: %s)' % place_
+        if x.get('gist'):      # 14 Dec 2026: what others commented, as counted words (comment_gist)
+            text = (text + ' ' if (own or place_) else '') + '(comments: %s)' % x['gist']
         if said_ and not TASTE_CTA.search(said_) and not re.search(r'psyche\s*ai', said_, re.I):
-            text = (text + ' ' if (own or place_) else '') + '(photo: %s)' % scrub(said_)
+            text = (text + ' ' if (own or place_ or x.get('gist')) else '') + '(photo: %s)' % scrub(said_)
         # Only tags ("[handle] [handle]") is a story without words: nothing of theirs to read.
-        if not own and not text.startswith(('(photo: ', '(place: ')):
+        if not own and not text.startswith(('(photo: ', '(place: ', '(comments: ')):
             no_words[x['t'].year] = no_words.get(x['t'].year, 0) + 1
             continue
         key = norm_text(text) + stamp(x)[:10]
@@ -4009,6 +4011,55 @@ def _described(v, out=None):
     return out
 
 
+# 14 Dec 2026 (asked by Jared, README "What friends said, as a gist"): other people's comments on their top posts are
+# never kept as written. Each post keeps only the words that come up in two or more comments, counted once a comment,
+# with handles, links, calls to action, names and emoji-only comments out: "congrats 14 · baby 9 · welcome 6".
+COMMENT_GIST_TOP, COMMENT_GIST_READ, COMMENT_GIST_WORDS = 10, 30, 5
+COMMENT_GIST_SKIP = set('''you your yours the and for are was were this that have has had with not but all just like love loved
+lovely so too very much more most what when where who how can will would could should its it's it's our ours they them their
+there here then than from into out one get got omg wow yes yay haha hahaha lol lmao ok okay aww awww nice cool great good
+best amazing beautiful pretty cute gorgeous stunning sexy hot handsome looks look looking hair face body smile'''.split())
+
+
+def comment_gist(texts, owner_names=()):
+    """The words that keep coming up in other people's comments on one post, counted once a comment: never a whole
+    comment, a name, a handle, a link or a call to action. '' when fewer than two comments share a word."""
+    counts, skip = {}, COMMENT_GIST_SKIP | QUIZ_STOP | {str(n).lower() for n in owner_names}
+    for t in texts[:COMMENT_GIST_READ]:
+        t = str(t or '')
+        if not t.strip() or TASTE_CTA.search(t):
+            continue
+        t = re.sub(r'@[\w.]+|https?://\S+|\S+\.(?:com|io|net|org|sg)\S*', ' ', t)
+        caps = {w.lower() for w in re.findall(r'(?<![.!?]\s)(?<!^)\b[A-Z][a-z]{2,}', t)}      # a capital mid-sentence reads as a name
+        words = {w for w in re.findall(r"[a-z]{3,}", t.lower()) if w not in skip and w not in caps and not PARTY_PHOTO_LOOKS.search(w)}
+        for w in words:
+            counts[w] = counts.get(w, 0) + 1
+    top = sorted(((n, w) for w, n in counts.items() if n >= 2), key=lambda e: (-e[0], e[1]))[:COMMENT_GIST_WORDS]
+    return ' · '.join('%s %d' % (w, n) for n, w in top)
+
+
+def comment_gists(igc, account, liked_all, talked_all):
+    """{post id: gist} for their top COMMENT_GIST_TOP most commented and most liked posts, ten a call."""
+    ids = []
+    for _c, pid, _t in sorted(talked_all, key=lambda e: (-e[0], e[2]))[:COMMENT_GIST_TOP]:
+        if pid and pid not in ids:
+            ids.append(pid)
+    for _l, pid, _t, _w in sorted([e for e in liked_all if e[0] > 0], key=lambda e: (-e[0], e[2]))[:COMMENT_GIST_TOP]:
+        if pid and pid not in ids:
+            ids.append(pid)
+    out = {}
+    for i in range(0, len(ids), 10):
+        got = igc(IG_CLI, 'fetch-post-comments', '--account-id', account, '--post-ids', ','.join(ids[i:i + 10]))
+        for group in (got.get('post_groups') if isinstance(got, dict) else None) or []:
+            pid = str(group.get('media_id') or group.get('post_id') or '')
+            texts = [str(c.get('comment_text') or '') for c in group.get('comments') or [] if isinstance(c, dict)
+                     and str(c.get('author_id') or c.get('user_id') or (c.get('user') if isinstance(c.get('user'), dict) else {}).get('id') or '') != str(account)]
+            g_ = comment_gist(texts)
+            if pid and g_:
+                out[pid] = g_
+    return out
+
+
 def describe_ids(igc, account, ids, with_extra=False):
     """{id: description} for up to PHOTO_PER_CALL IDs in one call. When the answer can't be matched to its IDs (results
     without an ID), or the call fails, each ID is asked alone, as before release 285, so one photo never takes another's words."""
@@ -4312,6 +4363,15 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                                     read['comments'] += 1
                 except RuntimeError as err:
                     note('comments', err)
+                # 14 Dec 2026 (asked by Jared, README "What friends said, as a gist"): on their top posts, what others
+                # commented, kept only as the words that keep coming up, counted (comment_gist).
+                try:
+                    gist_of = comment_gists(igc, account, liked_all, talked_all)
+                    for x in items:
+                        if x.get('pid') in gist_of:
+                            x['gist'] = gist_of[x['pid']]
+                except RuntimeError as err:
+                    note('comments on their top posts', err)
                 # Their interests (topics only); then what they save and like, below.
                 try:
                     got = igc(IG_CLI, 'current-interests', '--account-id', account)
@@ -9034,6 +9094,7 @@ def _no_photo(text):
     """A digest line's words without Instagram's description of its picture (release 260) or its tagged place (release
     288): never their words, so never a caption, a quote or a topic in the quiz, and never counted as their writing."""
     t = re.sub(r'\s*\(photo: .*\)\s*$', '', str(text or ''))
+    t = re.sub(r'\s*\(comments: [^()]*\)\s*$', '', t)      # 14 Dec 2026: what others commented, never theirs
     return re.sub(r'\s*\(place: [^()]*\)\s*$', '', t).strip()
 
 
@@ -10716,12 +10777,12 @@ def quiz_standouts(avoid=(), loose=False):
     rows = []
     for line in _digest_section('## Posts and stories').splitlines():
         m = re.match(r'(\d{4}-\d{2}-\d{2})\s*(?:\d{1,2}:\d{2}\s*)?\[([a-z]+)\]\s*(.*)', line.strip())
-        if m and (_no_photo(m.group(3)) or '(photo: ' in m.group(3)):
+        if m and (_no_photo(m.group(3)) or '(photo: ' in m.group(3) or '(comments: ' in m.group(3)):
             t = re.sub(r'\s+', ' ', _no_photo(m.group(3))).strip()
             # 12 Dec 2026 (asked by Jared, README "A light read"): a light read also takes a post that tags or names someone,
             # counting only its other words; the person is never asked about (the digest holds no names: "[name]").
             bare_ = re.sub(r'\s+', ' ', re.sub(r'@[\w.]+|\[(?:name|handle)\]', ' ', t)).strip() if loose else t
-            if ((t or '(photo: ' in m.group(3)) and (loose or not QUIZ_PLACEHOLDER.search(t)) and not QUIZ_IDENT.search(bare_ if loose else t) and not QUIZ_HEAVY.search(t)
+            if ((t or '(photo: ' in m.group(3) or '(comments: ' in m.group(3)) and (loose or not QUIZ_PLACEHOLDER.search(t)) and not QUIZ_IDENT.search(bare_ if loose else t) and not QUIZ_HEAVY.search(t)
                     and not QUIZ_SALE.search(t) and not any(rx.search(t) for rx, _ in QUIZ_NEVER)):
                 rows.append((m.group(1), m.group(2), t, _line_words('x] ' + bare_)))
     # 12 Dec 2026 (Jared's latest host run: the hard moment quoted one sentence of the Hiroshima post, a standout in full):
@@ -10741,7 +10802,7 @@ def quiz_standouts(avoid=(), loose=False):
     free_ = bool(party_read())
     every_ = (lambda txt: re.findall(r'(\d{4}-\d\d-\d\d) \d+', txt)) if free_ else (lambda txt: [d for d, w in re.findall(
         r'(\d{4}-\d\d-\d\d) \d+(?: \([^)]*\))*?( \(no words\))?(?:,|$)', txt) if not w])
-    has_ = lambda r_, n_: (r_[3] > 0 or bool(_quiz_day_photo(r_[0]))) if free_ else r_[3] >= n_
+    has_ = lambda r_, n_: (r_[3] > 0 or bool(_quiz_day_photo(r_[0])) or bool(_quiz_day_gist(r_[0]))) if free_ else r_[3] >= n_
     for d in every_(_digest_header('most comments: ')) + every_(_digest_header('stood out for their year: ')) + every_(liked):
         order += [r_ for r_ in rows if r_[0] == d and r_[1] == 'post' and has_(r_, QUIZ_STANDOUT_LIKED_WORDS)]
     order += sorted([r_ for r_ in rows if r_[1] == 'highlight' and has_(r_, QUIZ_STANDOUT_WORDS)], key=lambda r_: (-r_[3], r_[0]))[:QUIZ_STANDOUT_HIGHLIGHTS]
@@ -11413,7 +11474,7 @@ def quiz_grounded(items, total, facts, words):
                 probs.append('%s: "%s" isn\'t the caption of their post on %s. The right option is their own caption, as posted.' % (label, right, day))
             # Release 292 (README "Faves, bests and their own words"): the answer is what their post names, the count it gives.
             st4 = lambda t: {_quiz_fold(w_)[:4] for w_ in re.findall(r"[a-z]{3,}", t.lower()) if w_ not in QUIZ_STOP}
-            ph_ = _quiz_day_photo(day) if party_read() and x['kind'] in ('then', 'fave', 'best') else ''      # 12 Dec 2026 (README "Standouts and favourites, described")
+            ph_ = (_quiz_day_photo(day) + ' ' + _quiz_day_gist(day)).strip() if party_read() and x['kind'] in ('then', 'fave', 'best') else ''      # 12 Dec 2026 (README "Standouts and favourites, described")
             if x['kind'] == 'then' and (quote or ph_):      # 12 Dec 2026: the post's year given, its thing the answer (14 Dec: or its photo, with no words)
                 if day[:4] not in (x.get('q') or ''):
                     probs.append('%s: give the year of their post (%s) in the question, and ask what, where or who it names: "Where did they say in %s …?"' % (label, day[:4], day[:4]))
@@ -11883,6 +11944,17 @@ def _quiz_day_photo(day):
     return ''
 
 
+def _quiz_day_gist(day):
+    """14 Dec 2026 (README "What friends said, as a gist"): the counted words others' comments keep using on their post
+    on day, or ''."""
+    for line in _digest_section('## Posts and stories').splitlines():
+        if line.startswith(day):
+            m = re.search(r'\(comments: ([^()]*)\)', line)
+            if m:
+                return m.group(1).strip()[:200]
+    return ''
+
+
 def quiz_photo_add(slots):
     """12 Dec 2026: a party read's moment, favourite and best choices carry their photo's description (photo), when Instagram
     has one, so a short caption ("my all-time fave 😍") can still be asked about."""
@@ -11892,10 +11964,17 @@ def quiz_photo_add(slots):
                 ph_ = _quiz_day_photo(str(c_.get('post') or '')[:10]) if isinstance(c_, dict) and c_.get('post') else ''
                 if ph_:
                     c_['photo'] = ph_
+                gi_ = _quiz_day_gist(str(c_.get('post') or '')[:10]) if isinstance(c_, dict) and c_.get('post') else ''
+                if gi_:
+                    c_['comments'] = gi_
+            if any(isinstance(c_, dict) and c_.get('comments') for c_ in sl_.get('choices') or []) and PARTY_GIST_CTX not in (sl_.get('how') or ''):
+                sl_['how'] = (sl_.get('how') or '') + PARTY_GIST_CTX
             if any(isinstance(c_, dict) and c_.get('photo') for c_ in sl_.get('choices') or []) and PARTY_PHOTO_CTX not in (sl_.get('how') or ''):
                 sl_['how'] = (sl_.get('how') or '') + PARTY_PHOTO_CTX
 
 
+PARTY_GIST_CTX = (' A choice\'s comments are the words other people\'s comments on it keep using, counted ("congrats 14 · baby 9"): '
+                  'they may confirm what it is about, at topic level, never quoted and never who wrote them.')
 PARTY_PHOTO_CTX = (' A choice\'s photo is Instagram\'s description of its picture: its answer may be what the photo shows, at topic level '
                    '(the dish, the place, the thing, or a life event of theirs it shows, such as a new baby or a wedding), never who a person is, a face, a body or looks, what they wear, and never the description quoted.')
 
@@ -13145,6 +13224,7 @@ PARTY_FRIENDS_MORE_SAY = ' To gift questions to more friends, type their Instagr
 PARTY_FRIENDS_MOST, PARTY_FRIEND_QS = 8, 6      # 12 Dec 2026 (asked by Jared): six questions a friend (was four)
 FRIENDS_TASK = os.path.join(WORK, 'friends-task.json')
 FRIENDS_POSTS = os.path.join(WORK, 'friends-posts.json')
+FRIEND_GIST_TOP = 3      # 14 Dec 2026: a gifted friend's top posts whose comments are counted as a gist
 FRIEND_LOOK_MOST = 3      # 14 Dec 2026 (asked by Jared): a gifted friend's top posts with few words and no description, looked at by the helper
 FRIENDS_PLAN = os.path.join(WORK, 'friends-plan.json')
 FRIEND_HANDLE = re.compile(r'@?([A-Za-z0-9._]{1,30})')
@@ -13289,10 +13369,12 @@ def party_friends(raw):
                      '(empty when none). Last, for at most %d of their posts, their most liked first, whose caption has fewer than 6 words '
                      'and whose description came back empty: open that post\'s own image (thumbnail_url) yourself and write photo as one line of '
                      'what it shows at topic level (the place, the activity, the thing, or a life event such as a new baby or a wedding), never a '
-                     'face, a body, looks or clothes, with "looked": true on that post. Nothing else: no messages, comments, tags, likers or other '
-                     'people\'s posts.' % (FRIEND_POSTS_READ, FRIEND_STORIES_READ, FRIEND_LOOK_MOST)),
-            'write': ('work/friends-posts.json: [{"handle": "...", "name": "<full name>", "posts": [{"date": "YYYY-MM-DD", "caption": "...", "place": "...", "likes": 0, "photo": "...", "looked": false}], '
-                      '"mostLiked": {"date": "YYYY-MM-DD", "caption": "...", "likes": 0, "photo": "...", "looked": false}, "highlightStories": [{"date": "YYYY-MM-DD", "caption": "..."}], '
+                     'face, a body, looks or clothes, with "looked": true on that post. And for their %d most liked posts (the most liked of all '
+                     'first): fetch-post-comments, one call, up to %d comments each, as comments: a list of the comment texts (PsycheAI keeps only '
+                     'the words that come up again, counted, and drops the comments). Nothing else: no messages, tags, likers or other people\'s posts.'
+                     % (FRIEND_POSTS_READ, FRIEND_STORIES_READ, FRIEND_LOOK_MOST, FRIEND_GIST_TOP, COMMENT_GIST_READ)),
+            'write': ('work/friends-posts.json: [{"handle": "...", "name": "<full name>", "posts": [{"date": "YYYY-MM-DD", "caption": "...", "place": "...", "likes": 0, "photo": "...", "looked": false, "comments": ["..."]}], '
+                      '"mostLiked": {"date": "YYYY-MM-DD", "caption": "...", "likes": 0, "photo": "...", "looked": false, "comments": ["..."]}, "highlightStories": [{"date": "YYYY-MM-DD", "caption": "..."}], '
                       '"highlights": ["<title>", ...], "allRead": true}] (allRead true only when they have %d posts or fewer, so the last one read is their first; '
                       '"place": the post\'s tagged location name, when it has one; "highlights": their highlights\' titles, when the tool gives them). '
                       'A handle the tool can\'t read: {"handle": "...", "error": "<why>"}.' % FRIEND_POSTS_READ),
@@ -13360,9 +13442,18 @@ def _friend_liked(f):
     if not m or not re.match(r'^\d{4}-\d{2}-\d{2}$', str(m.get('date') or '')[:10]):
         return None
     cap, ph = _friend_own(m.get('caption')), _friend_photo(m.get('photo'), m.get('looked') is True)
-    if not cap and not ph:
+    gi = _friend_gist(m)
+    if not cap and not ph and not gi:
         return None      # nothing says what it is about: no question (asked by Jared)
-    return {'post': str(m['date'])[:10], 'likes': int(m.get('likes') or 0) if str(m.get('likes') or '0').isdigit() else 0, 'caption': cap, 'photo': ph}
+    return dict({'post': str(m['date'])[:10], 'likes': int(m.get('likes') or 0) if str(m.get('likes') or '0').isdigit() else 0, 'caption': cap, 'photo': ph},
+                **({'comments': gi} if gi else {}))
+
+
+def _friend_gist(p):
+    """14 Dec 2026 (README "What friends said, as a gist"): the counted words of others' comments on a friend's top post;
+    the comments themselves are never kept past this."""
+    cs = p.get('comments') if isinstance(p.get('comments'), list) else []
+    return comment_gist([str(c) for c in cs if isinstance(c, str)])
 
 
 def _friend_recent(f, today=None):
@@ -13619,13 +13710,14 @@ def _friend_standouts(f, used, loose=False):
         own = re.sub(r'\s+', ' ', _no_photo(cap_)).strip()[:200]
         own = own if re.search(r'[A-Za-z]{2,}', own) and not TASTE_CTA.search(own) else ''
         ph = _friend_photo(p.get('photo'), p.get('looked') is True)
+        gi = _friend_gist(p)
         n_ = len(re.findall(r"[A-Za-z]{2,}", own))
-        if not re.match(r'^\d{4}-\d{2}-\d{2}$', d) or d in used or not (own or ph):
+        if not re.match(r'^\d{4}-\d{2}-\d{2}$', d) or d in used or not (own or ph or gi):
             continue
         if any(rx.search(own + ' ' + (ph if loose else '')) for rx in (QUIZ_HEAVY, QUIZ_SALE)) or _quiz_sensitive(own) or QUIZ_IDENT.search(own) or QUIZ_PLACEHOLDER.search(scrub(own)):
             continue
         likes = int(p.get('likes') or 0) if str(p.get('likes') or '0').isdigit() else 0
-        rows.append(((0, -likes) if src == 'post' and likes else (1, -n_), d, dict({'post': d, 'text': own}, **({'photo': ph} if ph else {}))))
+        rows.append(((0, -likes) if src == 'post' and likes else (1, -n_), d, dict({'post': d, 'text': own}, **({'photo': ph} if ph else {}), **({'comments': gi} if gi else {}))))
     out, seen, tags_ = [], set(), set()
     for _, d, x in sorted(rows, key=lambda r: (r[0], r[1])):
         # 13 Dec 2026 (from Jared's gifted questions: two "tiny planet" posts from 2017): one per moment or series, never two
@@ -13885,7 +13977,7 @@ def party_friends_save(raw):
                   + ([raw_['mostLiked']] if isinstance(raw_.get('mostLiked'), dict) else []) if isinstance(x, dict)]
         if f.get('liked') and mine_.get('liked') is not None and len(qs) < PARTY_FRIEND_QS:      # null: left out
             x_ = mine_.get('liked')
-            p_ = _friend_topic_probs('@%s, liked' % f['handle'], x_, texts_, [f['liked'].get('caption') or '', f['liked'].get('photo') or ''], 6)
+            p_ = _friend_topic_probs('@%s, liked' % f['handle'], x_, texts_, [f['liked'].get('caption') or '', f['liked'].get('photo') or '', f['liked'].get('comments') or ''], 6)
             if p_:
                 probs += p_
                 continue
@@ -13916,7 +14008,7 @@ def party_friends_save(raw):
             if not ch_ or ch_['post'] in took_:
                 probs.append('@%s, moment %d: post is the date of one of standouts, a different one each' % (f['handle'], n_))
                 continue
-            p_ = _friend_ans_probs('@%s, moment %d' % (f['handle'], n_), x_, nm, [ch_.get('text', ''), ch_.get('photo', '')], texts_, year=ch_['post'][:4])
+            p_ = _friend_ans_probs('@%s, moment %d' % (f['handle'], n_), x_, nm, [ch_.get('text', ''), ch_.get('photo', ''), ch_.get('comments', '')], texts_, year=ch_['post'][:4])
             if not p_ and ch_.get('photo') and PARTY_PHOTO_LOOKS.search(' '.join([str(x_.get('q') or ''), str(x_.get('right') or '')] + [str(w_) for w_ in x_.get('wrong') or []])):
                 p_ = ['@%s, moment %d: never a person, a face, a body or looks, nor what they wear: ask what the photo is of or what they were doing' % (f['handle'], n_)]
             if p_:

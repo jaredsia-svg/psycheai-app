@@ -7232,7 +7232,7 @@ print(json.dumps(out))`, dirF], { timeout: 30000 }).toString());
         // 12 Dec 2026 (README "Gifted questions from standouts"): their most liked post and two more standouts, a favourite or best, a count and a line to finish.
         JSON.stringify(F.plan.friends[0].standouts.map(x => x.post)) === '["2024-02-11","2024-01-10","2024-03-12","2024-07-16"]'      /* 14 Dec 2026: no word count, so "ok" is offered too; the helper picks two */ && F.plan.friends[0].faves[0].post === '2024-09-01' && F.plan.friends[0].counted.post === '2024-10-05' && F.plan.friends[0].blank === 'on the board!' && F.plan.friends[1].faves.length === 1 &&
         qs.length === 7 && JSON.stringify(qs.map(x => x.k)) === '["liked","moment","moment","fave","count","caption","fave"]' && qs[1].f === 'Mia posted about it in February 2024.' && qs[3].o[qs[3].a] === 'laksa' && qs[4].o[qs[4].a] === '40' && qs[4].o.length === 4 &&
-        /look each one up with instagram-cli's profile read \(one call each, all at once, nothing more\), run python3 bin\/psyche\.py party-friends "<their message>" --none "<the handles with no account>"/.test(mdF) && /left out @f5, @f6 and @f7/.test(F.task.over || '') && /own posts/.test(F.taskFile.read) && /no messages, comments, tags, likers or other people's posts/.test(F.taskFile.read) && /"place": the post's tagged location name/.test(F.taskFile.write) &&
+        /look each one up with instagram-cli's profile read \(one call each, all at once, nothing more\), run python3 bin\/psyche\.py party-friends "<their message>" --none "<the handles with no account>"/.test(mdF) && /left out @f5, @f6 and @f7/.test(F.task.over || '') && /own posts/.test(F.taskFile.read) && /no messages, tags, likers or other people's posts/.test(F.taskFile.read) && /fetch-post-comments, one call, up to 30 comments each/.test(F.taskFile.read)      /* 14 Dec 2026: comments on their 3 most liked, kept as a gist */ && /"place": the post's tagged location name/.test(F.taskFile.write) &&
         !F.plan.friends[0].month && !/month/.test(F.plan.write) &&
         F.plan.friends.length === 2 && /^In 2024, what did Mia finally try/.test(qs[1].q) && qs[5].q === 'Finish Mia\'s line: “Surfing lessons all week, finally stood up ___”' && qs[5].o[qs[5].a] === 'on the board!' &&
         F.plan.skipped.some(s => s.handle === '@zed') && F.plan.skipped.some(s => s.handle === '@f0') &&
@@ -9323,6 +9323,37 @@ print(json.dumps(out))
       /A last resort \(asked by Jared, 14 Dec 2026\)/.test(clK) && /For a gifted friend \(asked by Jared, 14 Dec 2026\)/.test(clK) &&
       K.friendLook[0] === '' && /newborn/.test(K.friendLook[1]) && /smiling/.test(K.friendLook[2]) && /own image \(thumbnail_url\) yourself/.test(fsK.readFileSync('skill/bin/psyche.py', 'utf8')) && /FRIEND_LOOK_MOST = 3/.test(fsK.readFileSync('skill/bin/psyche.py', 'utf8')),
     kerr || JSON.stringify(K).slice(0, 1200));
+}
+check('Host guide keeps group rounds high-level (14 Dec 2026, asked by Jared): no round names in How a game runs or in the points, the finale still named',
+  (() => { const g = require('../lib/partypage.js').JS; const i = g.indexOf('function guideData'), t = g.slice(i, g.indexOf('function partyGuide', i));
+    return t.includes("about the whole group") && t.includes('+1</b> for a good answer in group rounds.') && t.includes('The finale.') &&
+      !/Who here|Closest guess|night owl|Round the room|Real talk/.test(t); })(), '');
+{
+  // 14 Dec 2026 (asked by Jared, README "What friends said, as a gist")
+  let G = null, gerr = '';
+  try {
+    G = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', String.raw`
+import importlib.util, json, sys, os, tempfile
+spec = importlib.util.spec_from_file_location('p', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+out = {'gist': m.comment_gist(['Congrats on the baby girl!!', 'Welcome to the world little one, congrats Sarah', 'So happy for you, congrats! Baby is adorable',
+                               'DM me for a discount https://x.co', '@kai.lim the baby', 'Congratulations Sarah and Tom, welcome baby', 'you look so pretty'])}
+out['strip'] = m._no_photo('Our girl (comments: baby 4 · congrats 3) (photo: A newborn baby in a cot.)')
+out['friend'] = m._friend_liked({'mostLiked': {'date': '2026-11-30', 'caption': '👶', 'likes': 90, 'comments': ['Congrats on the baby!', 'baby is so tiny, congrats', 'welcome baby']}})
+fakes = sys.argv[2]
+m.IG_CLI, m.IGM_CLI = os.path.join(fakes, 'instagram-cli'), os.path.join(fakes, 'instagram-messages-cli')
+d = tempfile.mkdtemp(); os.environ['FAKEIG_LOG'] = d + '/calls.log'; open(d + '/calls.log', 'w').close()
+m.ITEMS, m.META, m.DIGEST = d + '/work/items.jsonl', d + '/work/meta.json', d + '/digest/digest.md'
+m.collect('ACC1')
+dg = open(m.DIGEST).read()
+out['lines'] = [l for l in dg.splitlines() if '(comments: ' in l]
+out['calls'] = [l for l in open(d + '/calls.log').read().splitlines() if l.startswith('fetch-post-comments') and '--author-ids' not in l]
+print(json.dumps(out))`, 'skill/bin/psyche.py', require('node:path').join(process.cwd(), 'tools', 'fakeig')], { timeout: 60000, env: { ...process.env, PSYCHEAI_HOME: require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'gist-')) } }).toString());
+  } catch (e) { gerr = String(e.stderr || e.message).slice(-800); }
+  check('What friends said, as a gist (14 Dec 2026): others\' comments on their top posts kept only as counted words (no names, handles, links, calls to action or looks), on the post\'s line before its photo, never counted as their words; their own replies left out; a gifted friend\'s top post too',
+    !!G && G.gist === 'baby 4 · congrats 3 · welcome 2' && G.strip === 'Our girl' && G.friend && G.friend.comments === 'baby 3 · congrats 2' &&
+      G.lines.length > 0 && G.lines.every(l => /\(comments: [a-z]+ \d+(?: · [a-z]+ \d+)*\) \(photo: /.test(l) && !/gorgeous|mia|https|dm/i.test(l.split('(comments: ')[1].split(')')[0])) &&
+      /\(comments: congrats 2 · pup 2\)/.test(G.lines[0]) && G.calls.length === 1,
+    gerr || JSON.stringify(G).slice(0, 1200));
 }
 // ---------- summary ----------
 
