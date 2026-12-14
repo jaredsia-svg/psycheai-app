@@ -8164,7 +8164,7 @@ print(json.dumps({'a': a, 'rep_mv': (r or {}).get('mv'), 'b_mv': (b or {}).get('
         s3.state.phase === 'vote' &&
         deck.PROMPTS.length === 18 && deck.HAND_MAX === 40 && deck.PROMPTS.every(r => r.length === 5 && /\{name\}/.test(r[2]) && /\{a\}/.test(r[3]) && Array.isArray(r[4]) && r[4].length >= 3) &&
         /function handQ\(pid,j\)/.test(js) && /k<HAND_AT\?/.test(js) && /p\.at\|\|0\)<=at/.test(js) && /\(p\.hs\[i\]\|\|0\)<at/.test(js) && /inp\.maxLength=HAND_MAX/.test(js) &&
-        /btn\('✍️ Type one',function\(\)\{close\(\);handPop\(\);\},'ghost'\)/.test(js) && /function addPop\(\)\{if\(!canMuse\(\)\)\{handPop\(\);return;\}/.test(js) && !/'🚫 Remove this question'/.test(js) &&
+        /btn\('✍️ Type one',function\(\)\{handPop\(\);\},'ghost'\)/.test(js) && /function addPop\(\)\{if\(!canMuse\(\)\)\{handPop\(\);return;\}/.test(js) && !/'🚫 Remove this question'/.test(js) &&
         /others\.length>=3&&hash32/.test(js) && /function secret\(st\)/.test(js) && /'🕵️ Who among us\?'/.test(js) && /'Waiting for '\+waiting\.length\+' more…'/.test(js) && /p\.pid===st\.hot&&!secret\(st\)&&\(st\.phase==='question'/.test(js) &&
         /function hasQs\(\)/.test(js) && /if\(n>0\|\|data\.state\.phase==='end'\|\|mine_\(\)\.gone\|\|data\.state\.final\|\|lastWw\(\)\)return;/.test(js) && /more\?'🔥 Get more turns':'🔥 Load your questions'/.test(js) && /'🔥 Load your questions'/.test(js) && /btn\('📸 Instagram through Muse',function\(\)\{musePop\(\);\},'p-muse'\)/.test(js) && /p-help p-help-go q-glass/.test(js) && !/museOpen|navigator\.share|Want questions about you/.test(js.replace(/function shareCard\([\s\S]*?\nfunction lobby\(/, 'function lobby(')) && /'🔥 Load your questions'/.test(js) && /btn\('✅ Done \(\+1\)'/.test(js) && /btn\('Skip \(−1\)'/.test(js) && !/Guess right \+1/.test(js),      // release 294 (asked by Jared): no rules up front; the points show as they're won
       JSON.stringify({ added, fewer, tooMany, tooBig, notYet, P2, s1, hostDrop, s2, ownDrop, badDrop, s3: s3.state }));
@@ -8407,7 +8407,7 @@ check('The host, before the game, sees Muse\'s steps and one Copy button in "Loa
   check('Psyche Party: one question is enough to go in and take a turn, as the game already allows',
     py.includes('PARTY_MIN_Q, PARTY_MAX_Q = 1, 30') && src.includes('const MIN_Q = 1, MAX_Q = 30;'));
   check('Psyche Party: My questions is its own small box under the scoreboard (14 Dec 2026, no Preview buttons), never on a TV; a tap opens the list, ticking the ones already asked',
-    pj.includes("var h=el('button','p-score-h p-mq-h'+(mqOpen&&q?' open':''))") && pj.includes("h.onclick=function(){if(q){mqOpen=!mqOpen;if(mqOpen){scoreOpen=false;hostOpen=false;}draw();}else if(canMuse())musePop();else handPop();}") && !pj.includes('Preview my questions') &&
+    pj.includes("var h=el('button','p-score-h p-mq-h'+(mqOpen&&q?' open':''))") && pj.includes("h.onclick=function(){if(q){mqOpen=!mqOpen;if(mqOpen){scoreOpen=false;hostOpen=false;shutGuide();}draw();}else if(canMuse())musePop();else handPop();}") && !pj.includes('Preview my questions') &&
       pj.includes("if(x.hot===me&&x.g===undefined&&!x.ww)done[x.q]=1;") && pj.includes("(done[k]?' · ✓ asked':'')"));
 }
 check('The invite line names psycheai.io, not app.psycheai.io (11 Dec 2026)',
@@ -8510,7 +8510,7 @@ print(json.dumps([f(t) for t in ['He spotted one carved on a temple wall built i
     py.includes('if last and (not party_read() or party_fresh()):') && py.includes('party_asked_snapshot()') &&
       py.includes("out['askedHere'] = here_") && py.includes('already one of their questions in this party (askedHere)') &&
       py.includes("qs = [x for x in qs if _ans_key(x['o'][x['a']]) not in here_]") &&
-      pj.includes("if(mine_().web)row.appendChild(btn('➕ More from Instagram',function(){close();musePop(true);}));row.appendChild(btn('✍️ Type one',function(){close();handPop();},'ghost'));"), '');
+      pj.includes("if(mine_().web)row.appendChild(btn('➕ More from Instagram',function(){musePop(true);}));row.appendChild(btn('✍️ Type one',function(){handPop();},'ghost'));"), '');
 }
 {
   // 11 Dec 2026 (asked by Jared: "Think from first principles … any requirement not needed should be removed"): a party
@@ -9435,7 +9435,7 @@ check('The party page\'s phone top bar is orange, other pages keep PsycheAI\'s c
 }
 
 check('Host guide in the party too, and Options names the mode (14 Dec 2026): the guide at the bottom in the lobby, in the Host box once the game starts; the Options button says Friends, Family, Colleagues or Couples', (pj => pj.includes("function hostGuide(){var g=$('p-guide');if(TV||!isHost()||!data||data.state.phase!=='lobby'){if(g)g.remove();return;}if(g)return;") && pj.includes("if(olk)olk.remove();hostGuide();") &&
-  pj.includes("var g=partyGuide(null);g.id='p-guide-h';g.open=guideOpen;") &&
+  pj.includes("if(guideOpen){var g=partyGuide(null);g.id='p-guide-h';g.setAttribute('open','');") &&
   pj.includes("'⚙️ Options'+({family:' · 👨‍👩‍👧 Family',work:' · 💼 Colleagues',couple:' · 💞 Couples'}[data.mode]||' · 🎉 Friends')+stageLbl()+(showOpts?' ▴':' ▾')"))(require('../lib/partypage.js').JS), '');
 {
   // 14 Dec 2026 (asked by Jared): the page's buttons, organised, on today's design.
@@ -9525,8 +9525,8 @@ print(json.dumps([t('nevertheless happy with the results ☺️'), t('so happy w
 
 check('One section open at a time (15 Dec 2026): opening the scoreboard, My questions or the Host panel closes the others; the host\'s options are smaller', (P_ => {
   const pj = P_.JS, css = P_.CSS;
-  return pj.includes("h.onclick=function(){scoreOpen=!scoreOpen;if(scoreOpen){mqOpen=false;hostOpen=false;}draw();}") &&
-    pj.includes("h.onclick=function(){if(q){mqOpen=!mqOpen;if(mqOpen){scoreOpen=false;hostOpen=false;}draw();}") &&
+  return pj.includes("h.onclick=function(){scoreOpen=!scoreOpen;if(scoreOpen){mqOpen=false;hostOpen=false;shutGuide();}draw();}") &&
+    pj.includes("h.onclick=function(){if(q){mqOpen=!mqOpen;if(mqOpen){scoreOpen=false;hostOpen=false;shutGuide();}draw();}") &&
     pj.includes("h.onclick=function(){hostOpen=!hostOpen;if(hostOpen){scoreOpen=false;mqOpen=false;}draw();}") &&
     /\.p-toggle small\{display:none\}/.test(css) && /\.p-mode\{padding:7px 6px!important/.test(css);
 })(require('../lib/partypage.js')), '');
@@ -9534,6 +9534,8 @@ check('One section open at a time (15 Dec 2026): opening the scoreboard, My ques
 check('New party starts from scratch (15 Dec 2026): it ends this party for everyone and takes the host to the Psyche Party page', (pj => pj.includes("function(){act('end');leaving=true;setTimeout(function(){location.href=location.origin+location.pathname;},600);},true);") && !/btn\('New party',[^\n]*act\('again'\)/.test(pj))(require('../lib/partypage.js').JS));
 check('Room code box (15 Dec 2026): placeholder CODE with no spacing, and the line above fits on one line', (P_ => P_.JS.includes("ci.placeholder='CODE';") && P_.JS.includes('Type its code here.') && /\.p-or2\{[^}]*white-space:nowrap/.test(P_.CSS) && /\.p-code::placeholder\{letter-spacing:normal\}/.test(P_.CSS))(require('../lib/partypage.js')));
 check('The logo goes to the party start page from the first screen (15 Dec 2026)', require('../lib/partypage.js').JS.includes('var leaving=false;brandHome();'));
+check('Host guide pill (15 Dec 2026): the first pill under Game, lit while the guide is open; in the lobby the guide and My questions close each other', (pj => pj.includes("var gp=btn('Host guide',function(){guideOpen=!guideOpen;draw();},'ghost');if(guideOpen)gp.className+=' on';ga.appendChild(gp);") && pj.includes("n.addEventListener('toggle',function(){if(n.open&&(mqOpen||scoreOpen)){mqOpen=false;scoreOpen=false;draw();}});") && pj.includes("function shutGuide(){var g=$('p-guide');if(g)g.open=false;}"))(require('../lib/partypage.js').JS));
+check('My questions stays open behind its pop-ups (15 Dec 2026)', (pj => pj.includes("row.appendChild(btn('➕ More from Instagram',function(){musePop(true);}));row.appendChild(btn('✍️ Type one',function(){handPop();},'ghost'));"))(require('../lib/partypage.js').JS));
 // 14 Dec 2026 (asked by Jared): a couples party says where they are; the Us rounds and talk cards suit that stage.
 {
   const deckS = require('../lib/partydeck.js'), partyS = require('../lib/party.js'), pjS = require('../lib/partypage.js').JS;
