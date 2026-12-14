@@ -107,7 +107,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 427
+RELEASE = 428
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -13240,6 +13240,22 @@ FRIEND_LOOK_MOST = 3      # 14 Dec 2026 (asked by Jared): a gifted friend's top 
 FRIENDS_PLAN = os.path.join(WORK, 'friends-plan.json')
 FRIEND_HANDLE = re.compile(r'@?([A-Za-z0-9._]{1,30})')
 FRIEND_FINISH_MAX = 160      # a longer caption, for its end to finish
+# 14 Dec 2026 (asked by Jared): endings that say nothing about them, so never the gap of a line to finish.
+FRIEND_GAP_DULL = {'result', 'results', 'score', 'scores', 'outcome', 'outcomes', 'it', 'this', 'that', 'everything', 'things', 'stuff',
+                   'went', 'all', 'today', 'day', 'life', 'them', 'lol', 'haha', 'much', 'so', 'too', 'again', 'well', 'though'}
+FRIEND_GAP_STOP = {'the', 'a', 'an', 'how', 'with', 'my', 'our', 'of', 'to', 'and', 'for', 'in', 'on', 'at', 'is', 'was', 'be', 'very', 'really'}
+
+
+def _gap_telling(gap):
+    """Whether the last words of a line say something: one word left that isn't small or generic (FRIEND_GAP_DULL)."""
+    ws = [re.sub(r'[^\w\']', '', w).lower() for w in gap]
+    return any(w and not w.isdigit() and w not in FRIEND_GAP_DULL and w not in FRIEND_GAP_STOP for w in ws)
+
+
+def cut_on(start, shown):
+    """Whether shown begins a sentence of start (so no "…" before it)."""
+    i = len(start) - len(shown)
+    return i > 0 and bool(re.search(r'[.!?…]$', start[i - 1]))
 FRIEND_END_MAX = 40          # the words to finish it with
 FRIEND_POSTS_READ = 30       # release 295: their latest posts, one page
 FRIEND_STORIES_READ = 20     # 11 Dec 2026: the stories in their highlights, newest first
@@ -13679,13 +13695,14 @@ def _friend_month_probs(f, mo, got):
 FRIEND_STANDOUTS = 6
 FRIEND_ANS_HOW = ('"right": the answer as that post says it, 1 to 6 words; "wrong": three others of the same kind, as specific and as many '
                   'words, none in any of their posts; a topic said plainly, never a person, a face, a body or looks, never their health, religion or politics')
-FRIEND_MOMENT_HOW = ('moments: two, each about a different one of standouts: {"post": its date, "q": the question, giving its year and asking what, '
-                     'where or who ("In 2024, what did Mia finally learn to cook?"), never naming the answer, %s}; leave one out that can\'t be asked that way.' % FRIEND_ANS_HOW)
+FRIEND_MOMENT_HOW = ('moments: two, each about a different one of standouts: {"post": its date, "q": the question, giving its month and year and asking what, '
+                     'where or who ("In March 2024, what did Mia finally learn to cook?"), never naming the answer, %s}; leave one out that can\'t be asked that way.' % FRIEND_ANS_HOW)
 FRIEND_PHOTO_NOTE = (' A standout with only a photo: ask what it shows them doing, where, or what it is of, at topic level, from photo; '
                      'never a person, a face, a body or looks, what they wear, and never the description quoted.')
 FRIEND_FAVE_HOW = ('fave: {"post": the date of one of faves, "q": the question ("What is Mia\'s favourite …?", "What did Mia call the best … ever?"), '
                    'never naming the answer, %s}, or null when none names the thing itself.' % FRIEND_ANS_HOW)
-FRIEND_COUNT_HOW = ('count: {"q": "How many … did Mia …?", in counted\'s own terms, never the number}, or null when the number isn\'t something they did. '
+FRIEND_COUNT_HOW = ('count: {"q": "As of <month year>, how many … did Mia …?", saying what is counted and when, in counted\'s own terms, never the number}, '
+                    'or null when the number isn\'t something they did, or is about their health. '
                     'PsycheAI makes the four numbers.')
 FRIEND_END_HOW = ('ending: three other endings (%d characters at most each) that fit start just as well and read as theirs, about as long as blank; '
                   'never what the caption says.' % FRIEND_END_MAX)
@@ -13823,12 +13840,19 @@ def party_friends_plan():
         # 13 Dec 2026 (from Jared's gifted questions: "#kinderdijk #windmills #boomerang" as the gap): hashtags and handles
         # come out of the line first, and it still needs 8 words.
         bare_ = lambda c: re.sub(r'\s+', ' ', re.sub(r'[#@][\w.]+', ' ', c['quote'])).strip()
-        fin_ = next((c for c in quiz_wisdom(lines_) if c['post'] not in used_ and len(bare_(c).split()) >= 8), None) \
-            or next((c for c in longer if len(bare_(c).split()) >= 8), None) or next((c for c in caps if len(bare_(c).split()) >= 8), None)
+        # 14 Dec 2026 (from Jared's gifted questions: "happy with ___" → "the results ☺️"): the gap must be telling, never
+        # a generic ending (FRIEND_GAP_DULL), and the line starts at a sentence where it can.
+        ok_ = lambda c: len(bare_(c).split()) >= 8 and _gap_telling(bare_(c).split()[-3:])
+        fin_ = next((c for c in quiz_wisdom(lines_) if c['post'] not in used_ and ok_(c)), None) \
+            or next((c for c in longer if ok_(c)), None) or next((c for c in caps if ok_(c)), None)
         if fin_:
             words = bare_(fin_).split()
             start_ = words[:-3]      # the last dozen words before the gap, so the question stays short
-            one['finish'] = {'post': fin_['post'], 'shown': ('…' if len(start_) > 12 else '') + ' '.join(start_[-12:]), 'blank': ' '.join(words[-3:])}
+            shown_ = start_[-12:]
+            if len(start_) > 12:
+                cut_ = next((i + 1 for i, w in enumerate(shown_[:-5]) if re.search(r'[.!?…]$', w)), 0)
+                shown_ = shown_[cut_:]
+            one['finish'] = {'post': fin_['post'], 'shown': ('…' if len(start_) > len(shown_) and not cut_on(start_, shown_) else '') + ' '.join(shown_), 'blank': ' '.join(words[-3:])}
             used_.add(fin_['post'])
         mo_ = _friend_standouts(f, used_)
         main_ = int(bool(lk_)) + min(2, len(mo_)) + int(bool(fv_)) + int(bool(ct_)) + int(bool(fin_))
