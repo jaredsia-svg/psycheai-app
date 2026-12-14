@@ -7378,7 +7378,7 @@ print(json.dumps(out))`, dirM], { timeout: 30000 }).toString());
       const pj = require('../lib/partypage.js').JS, css = require('node:fs').readFileSync('lib/partypage.js', 'utf8');
       check('Party page layout: code and Join on one row, "Load your questions" 2/3 Instagram and 1/3 Manual, psycheai.io/party as the address, a link home at the end',
         pj.includes("var cr=el('div','p-coderow');cr.appendChild(ci);") && pj.includes('cr.appendChild(jb);') && css.includes('.p-row-21 button:first-child{flex:2 1 0!important}') &&
-          pj.includes("var r2=el('div','p-row p-row-21');r2.appendChild(btn('📸 Instagram through Muse',function(){musePop();},'p-muse'));r2.appendChild(btn('✍️ Manual',handPop,'ghost'));") &&
+          pj.includes("function museRow(){var r2=el('div','p-row p-row-21');r2.appendChild(btn('📸 Instagram through Muse',function(){musePop();},'p-muse'));r2.appendChild(btn('✍️ Manual',handPop,'ghost'));return r2;}") &&
           css.includes('.p-help-go{border:2px solid color-mix(in srgb,var(--accent) 45%,transparent);') && !css.includes('#f97316,#ec4899') &&
           !pj.includes('Type them') && !pj.includes('Get questions about you') && pj.includes("'https://psycheai.io/party':location.origin+'/party'") &&
           !/location\.host\+'\/party'/.test(pj) && pj.includes("var so=el('button','p-small p-restart p-host','🔄 Start over');") && pj.includes("if(st.phase==='end'&&st.over){") && /if \(st\.phase === 'lobby'\) st\.over = true;/.test(require('node:fs').readFileSync('lib/party.js', 'utf8')) && pj.includes("var hm=el('a','p-home','Psyche Party · psycheai.io/party');hm.href=partyHome();") && !pj.includes('Psyche Party home'), '');
@@ -7723,7 +7723,7 @@ print(json.dumps(out))`, dirM], { timeout: 30000 }).toString());
       !/\bPlus\b|price|upgrade/i.test(html) && cards.every(c => c[0] === 'room' && typeof c[1] === 'string') &&
       !cards.some(c => /\b(sex|sexual|naked|nude|kiss|drug|weed|drive|driving|vomit|weight|fat|ugly|sexy|body|religio)/i.test(c[1])) &&
       /var pm=\/\^#party\\\\\.\(\[A-Za-z0-9_-\]\{22\}\)/.test(require('node:fs').readFileSync(require('node:path').join(process.cwd(), 'server.js'), 'utf8')) &&
-      !/hot seat drinks/.test(partypage.JS) && /'🔥 Load your questions'/.test(partypage.JS) && !/'[^'\n]*hot seat[^'\n]*'/.test(partypage.JS.replace(/\/\/[^\n]*/g, '')) && /function later\(box,label\)\{var v=drawN;setTimeout\(function\(\)\{if\(drawN!==v\)return;/.test(partypage.JS) && /id="p-more"/.test(require('node:fs').readFileSync('lib/partypage.js', 'utf8')) && /more\.appendChild\(g\)/.test(partypage.JS) && !/st\.phase==='lobby'\)\)invite\(box\);/.test(partypage.JS) && /\.p-help \.p-line\{font-weight:400;font-size:\.8rem/.test(partypage.CSS) && /Paste it into a new Muse chat\./.test(partypage.JS) && /Tap "Always allow this site" if Muse asks\./.test(partypage.JS) && /s='Loading'/.test(partypage.JS) && /'Rejoin 🎉'/.test(partypage.JS) && /'\/party\/data\/'\+id\+'\?p='\+me/.test(partypage.JS) && /sendBeacon\('\/party\/act\/'\+id,JSON\.stringify\(\{pid:me,tok:tok,act:'bye'\}\)\)/.test(partypage.JS) && /function scoreboard\(st\)/.test(partypage.JS) && /scoreboard\(st\);myQs\(st\);hostBox\(st\);\n \/\/ Last, small/.test(partypage.JS) && /return !p\.gone&&!p\.away;/.test(partypage.JS) && !/👀 guessing/.test(partypage.JS) && /invite\(s1,true\)/.test(partypage.JS) && /links\.appendChild\(l\)/.test(partypage.JS) && /Game on: join and guess\./.test(partypage.JS) && /later\(box,'Move on ▶'\)/.test(partypage.JS) && /if\(d\.state\.phase==='end'\)\{fail\(/.test(partypage.JS) &&
+      !/hot seat drinks/.test(partypage.JS) && /'🔥 Load your questions'/.test(partypage.JS) && !/'[^'\n]*hot seat[^'\n]*'/.test(partypage.JS.replace(/\/\/[^\n]*/g, '')) && /function later\(box,label\)\{var v=drawN;setTimeout\(function\(\)\{if\(drawN!==v\)return;/.test(partypage.JS) && /id="p-more"/.test(require('node:fs').readFileSync('lib/partypage.js', 'utf8')) && /more\.appendChild\(g\)/.test(partypage.JS) && !/st\.phase==='lobby'\)\)invite\(box\);/.test(partypage.JS) && /\.p-help \.p-line\{font-weight:400;font-size:\.8rem/.test(partypage.CSS) && /Paste it into a new Muse side chat\./.test(partypage.JS) && /Tap "Always allow this site"\./.test(partypage.JS) && /s='Loading'/.test(partypage.JS) && /'Rejoin 🎉'/.test(partypage.JS) && /'\/party\/data\/'\+id\+'\?p='\+me/.test(partypage.JS) && /sendBeacon\('\/party\/act\/'\+id,JSON\.stringify\(\{pid:me,tok:tok,act:'bye'\}\)\)/.test(partypage.JS) && /function scoreboard\(st\)/.test(partypage.JS) && /scoreboard\(st\);myQs\(st\);hostBox\(st\);\n \/\/ Last, small/.test(partypage.JS) && /return !p\.gone&&!p\.away;/.test(partypage.JS) && !/👀 guessing/.test(partypage.JS) && /invite\(s1,true\)/.test(partypage.JS) && /links\.appendChild\(l\)/.test(partypage.JS) && /Game on: join and guess\./.test(partypage.JS) && /later\(box,'Move on ▶'\)/.test(partypage.JS) && /if\(d\.state\.phase==='end'\)\{fail\(/.test(partypage.JS) &&
       (partypage.JS.match(/people_\(/g) || []).length === 3 && /fetch\(API\+'\/party\/join\/'/.test(partypage.JS) &&
       /line=inviteLine\(seat\.pid===me&&seat\.claim\?'\.'\+me\+'\.'\+seat\.claim\+\(more\?'\.more':''\):''\)/.test(partypage.JS) &&
       /PARTY INVITE \(release 282\), for step 4: only when show ready's nextStep has `partyWith`[^\n]*before the ready message, in that same turn and with no tap, run python3 bin\/psyche\.py tap "<nextStep's first button>"; the ready message ends with that result's say in place of "What's next\?" and its buttons/.test(skillMd281) && /and \(party_pending\(\) or \{\}\)\.get\('role'\) != 'guest':/.test(require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8')) && /out\['stepOne'\] = 'Your messages are connected\. ' \+ out\['stepOne'\]/.test(require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8')) &&
@@ -7895,7 +7895,7 @@ print(json.dumps({'a': a, 'rep_mv': (r or {}).get('mv'), 'b_mv': (b or {}).get('
         JSON.stringify(gd({ g: gR, d: 'a', by: { p1: 'a', p2: 'a', p3: 'b' } })) === '["p1","p2"]' && JSON.stringify(gd({ g: gR, d: 'b', by: { p1: 'a', p2: 'a', p3: 'b' } })) === '["p3"]' &&
         JSON.stringify(gd({ g: gR, d: 'small', by: { p1: 'a', p2: 'b' } })) === '["p1","p2"]' && JSON.stringify(gd({ g: gR, d: 'small', by: { p1: 'a', p2: 'a' } })) === '[]' && JSON.stringify(gd({ g: gR, d: 'big', by: { p1: 'a', p2: 'a' } })) === '["p1","p2"]' &&
         !/Which will most people pick|everyone who called it scores|voteK=\{own:x\[0\]/.test(partypage.JS) &&
-        /Which side scores is revealed once everyone answers\./.test(partypage.JS) && /'🐑 Twist: the bigger side scores\.'/.test(partypage.JS) && /var hb=\$\('p-helpbox'\);hb\.innerHTML='';finaleBanner\(hb\);if\(!friendCard\(hb\)\)help\(hb\);/.test(partypage.JS) && /el\('div','p-help q-glass'\)/.test(partypage.JS) &&
+        /'Pick one\. Everyone sees who picked what\.'/.test(partypage.JS) && /'🐑 Twist: the bigger side scores\.'/.test(partypage.JS) && /var hb=\$\('p-helpbox'\);hb\.innerHTML='';finaleBanner\(hb\);if\(!friendCard\(hb\)\)help\(hb\);/.test(partypage.JS) && /el\('div','p-help q-glass'\)/.test(partypage.JS) &&
         JSON.stringify(party.topVoted({ p1: 2, p2: 2, p3: 1 })) === '["p1","p2"]' &&
         deck.KINDS.every(k => deck.ROUNDS.filter(r => r[0] === k).length >= { who: 18, rather: 14, crowd: 14, guess: 6 }[k]) &&
         all.every(r => ({ who: 2, rather: 3, crowd: 3, guess: 4 })[r[0]] === r.length) && all.every(r => r[0] !== 'crowd' || r[2].length === 6) &&
@@ -7995,7 +7995,7 @@ print(json.dumps({'a': a, 'rep_mv': (r or {}).get('mv'), 'b_mv': (b or {}).get('
         party.COMING_MS === 20 * 60 * 1000 &&
         !js.includes('Loading your questions from Muse') && js.includes('this card keeps the\n // line to copy, in case they lost it.') &&
         /if\(mine_\(\)\.stale\)w\.appendChild\(el\('p','p-note','Muse couldn\\'t finish\. Paste the line again, or type them\.'\)\)/.test(js) &&
-        /else if\(!p\.n&&\(!p\.web\|\|p\.coming\)\)s='Loading';/.test(js) && js.includes("if(!p.n&&(!p.web||p.coming))c.appendChild(el('em','p-loading','Loading'))") && !js.includes('getting ready') && js.includes("'Your questions appear here when they\\'re in. Keep playing meanwhile.'") && !js.includes('hidden till then') && !js.includes('type one meanwhile'),
+        /else if\(!p\.n&&\(!p\.web\|\|p\.coming\)\)s='Loading';/.test(js) && js.includes("if(!p.n&&(!p.web||p.coming))c.appendChild(el('em','p-loading','Loading'))") && !js.includes('getting ready') && js.includes("They appear here when they\\'re in, so keep playing meanwhile.") && !js.includes('hidden till then') && !js.includes('type one meanwhile'),
       JSON.stringify({ badClaim, marked, seen, phases, lapsed, quick, afterQuick, full, afterFull }));
   }
   {
@@ -8130,7 +8130,7 @@ print(json.dumps({'a': a, 'rep_mv': (r or {}).get('mv'), 'b_mv': (b or {}).get('
         /whole numbers/.test(badNum || '') && guessHist && JSON.stringify(guessHist.by) === '{"p1":[4,6],"p2":[8,7]}' && JSON.stringify(gs(guessHist)) === '["p1"]' &&
         JSON.stringify(gs({ g: gi, by: { p1: [4, 5], p2: [8, 7] } })) === '["p1","p2"]' && JSON.stringify(gs({ g: ci, by: { p1: '1', p2: '2', p3: '1' } })) === '["p1","p3"]' && JSON.stringify(gs({ g: ci, by: { p1: '1', p2: '2' } })) === '[]' &&
         deck.ROUNDS.filter(r => r[0] === 'guess').every(r => Number.isInteger(r[2]) && /\{who\}/.test(r[3]) && /\{n\}/.test(r[3])) &&
-        /head\(GR,'Pick what most of the room will pick\./.test(js) && /Only the highest number is named\./.test(js) && /function avgOf\(r\)/.test(js) && /function typing\(d\)/.test(js) && /!typing\(d\)\)redraw\(\)/.test(js),
+        /head\(GR,'Pick what most of the room will pick\./.test(js) && js.includes("Yours stays private: only the highest is named.") && /function avgOf\(r\)/.test(js) && /function typing\(d\)/.test(js) && /!typing\(d\)\)redraw\(\)/.test(js),
       JSON.stringify({ phases, fk, badNum, guessHist }));
   }
   {
@@ -8168,7 +8168,7 @@ print(json.dumps({'a': a, 'rep_mv': (r or {}).get('mv'), 'b_mv': (b or {}).get('
         /function handQ\(pid,j\)/.test(js) && /k<HAND_AT\?/.test(js) && /p\.at\|\|0\)<=at/.test(js) && /\(p\.hs\[i\]\|\|0\)<at/.test(js) && /inp\.maxLength=HAND_MAX/.test(js) &&
         /btn\('✍️ Type one',function\(\)\{handPop\(\);\},'ghost'\)/.test(js) && /function addPop\(\)\{if\(!canMuse\(\)\)\{handPop\(\);return;\}/.test(js) && !/'🚫 Remove this question'/.test(js) &&
         /others\.length>=3&&hash32/.test(js) && /function secret\(st\)/.test(js) && /'🕵️ Who among us\?'/.test(js) && /'Waiting for '\+waiting\.length\+' more…'/.test(js) && /p\.pid===st\.hot&&!secret\(st\)&&\(st\.phase==='question'/.test(js) &&
-        /function hasQs\(\)/.test(js) && /if\(n>0\|\|data\.state\.phase==='end'\|\|mine_\(\)\.gone\|\|data\.state\.final\|\|lastWw\(\)\)return;/.test(js) && /more\?'🔥 Get more turns':'🔥 Load your questions'/.test(js) && /'🔥 Load your questions'/.test(js) && /btn\('📸 Instagram through Muse',function\(\)\{musePop\(\);\},'p-muse'\)/.test(js) && /p-help p-help-go q-glass/.test(js) && !/museOpen|navigator\.share|Want questions about you/.test(js.replace(/function shareCard\([\s\S]*?\nfunction lobby\(/, 'function lobby(')) && /'🔥 Load your questions'/.test(js) && /btn\('✅ Done \(\+1\)'/.test(js) && /btn\('Skip \(−1\)'/.test(js) && !/Guess right \+1/.test(js),      // release 294 (asked by Jared): no rules up front; the points show as they're won
+        /function hasQs\(\)/.test(js) && /if\(n>0\|\|data\.state\.phase==='end'\|\|mine_\(\)\.gone\|\|data\.state\.final\|\|lastWw\(\)\)return;/.test(js) && /more\?'🔥 Load more questions':'🔥 Load your questions'/.test(js) && /'🔥 Load your questions'/.test(js) && /btn\('📸 Instagram through Muse',function\(\)\{musePop\(\);\},'p-muse'\)/.test(js) && /p-help p-help-go q-glass/.test(js) && !/museOpen|navigator\.share|Want questions about you/.test(js.replace(/function shareCard\([\s\S]*?\nfunction lobby\(/, 'function lobby(')) && /'🔥 Load your questions'/.test(js) && /btn\('✅ Done \(\+1\)'/.test(js) && /btn\('Skip \(−1\)'/.test(js) && !/Guess right \+1/.test(js),      // release 294 (asked by Jared): no rules up front; the points show as they're won
       JSON.stringify({ added, fewer, tooMany, tooBig, notYet, P2, s1, hostDrop, s2, ownDrop, badDrop, s3: s3.state }));
   }
   {
@@ -8349,7 +8349,7 @@ check('The host, before the game, sees Muse\'s steps and one Copy button in "Loa
     /a === 'swapcard' && host && st\.phase === 'card' && st\.card/.test(ps) && /a === 'swapg' && host && st\.phase === 'vote' && !Object\.keys\(st\.answers \|\| \{\}\)\.length && kindOf\(st\.g\) !== 'nums'/.test(ps) &&
       ps.includes("if (st.answers[me.pid] !== undefined) return { error: 'Your numbers are locked in.'") && /a === 'copied' && me\.web && !me\.n/.test(ps) &&
       /coming: coming\(p, now\) \|\| \(!!p\.copied && !p\.n && now - p\.copied < 600000\)/.test(ps) &&
-      pj.split("btn('Swap question',function(){act('swapg');}").length === 2 && pj.split("btn('Swap question',function(){act('swapcard');}").length === 2 && pj.includes("'Lock in 🔒'") && !pj.includes('Update 🔒') && pj.includes("act('copied')") &&
+      pj.split("btn('Swap question',function(){act('swapg');}").length === 2 && pj.split("btn('Swap question',function(){act('swapcard');}").length === 2 && pj.includes("'Done ✓'") && !pj.includes('Update 🔒') && pj.includes("act('copied')") &&
       py.includes("pr_, pend_ = party_read(), party_pending() or (read_first([PARTY_KEPT]) or {}).get('code')"), '');
 }
 {
@@ -8587,7 +8587,7 @@ print(json.dumps(out, ensure_ascii=False))
       py.includes("(got.get('code') == code or party_reusing())") && py.includes("write_private([PARTY_CHAR], dict(ch_, code=pend['code']))") && /A tap whose result has `firstRun` goes as `firstRun` above\./.test(ps) &&
       py.includes("PARTY_FRIENDS_ADD = 'Gift questions to friends'") && py.includes("'Add questions about friends': 'party-friends', 'Gift questions to friends': 'party-friends',") &&
       pj.includes("(p.pid===data.host?'host':'player')+(p.pid===me?' · you':'')") && pj.includes("el('span',null,'Scoreboard')") && !/ leads with /.test(pj) &&
-      pj.includes("Math.min(m.left||0,mt)+' of '+mt+' left'") && pj.includes("nm(p.pid)+(p.pid===data.host?' (host)':'')") && pj.includes("el('li',p.pid===me?'me':null)") &&
+      pj.includes("Math.min(m.left||0,mt)+' of '+mt+' left'") && pj.includes("nmL(p.pid)+(p.pid===data.host?' (host)':'')") && pj.includes("el('li',p.pid===me?'me':null)") &&
       !/'👋 away'|'⏳ Loading'|' 🔥'\)/.test(pj),
     '');
 }
@@ -9221,8 +9221,8 @@ print(json.dumps({'a':a,'b':b,'c':c}))`], { encoding: 'utf8' });
   // 13 Dec 2026 (asked by Jared): Muse's pop-up laid out like the host's card, with a copy icon in the line's box.
   const pj_ = require('../lib/partypage.js');
   check("Muse's pop-up: \"🔥 Load your questions\", where from and how long, then what happens next above the steps; the line's box has its own copy icon (host's card too)",
-    pj_.JS.includes("c.appendChild(el('h3',null,'🔥 Load your questions'))") && pj_.JS.includes("'From your Instagram, in about 2 minutes.'") &&
-    pj_.JS.indexOf("Your questions appear here when they") < pj_.JS.indexOf("museSteps(c,more);\n") && !pj_.JS.includes("'➕ More questions about you'") &&
+    pj_.JS.includes("c.appendChild(el('h3',null,'🔥 Load your questions'))") && pj_.JS.includes("(more?'More from your Instagram':'From your Instagram')+' in about 2 minutes. They appear here") &&
+    pj_.JS.indexOf("They appear here when they") < pj_.JS.indexOf("museSteps(c,more);\n") && !pj_.JS.includes("'➕ More questions about you'") &&
     /ic\.className='p-cp'/.test(pj_.JS) && /\.p-cp\{position:absolute/.test(pj_.CSS) && !pj_.JS.includes('Preview my questions'));
 }
 
@@ -9418,7 +9418,7 @@ check('The party page\'s phone top bar is orange, other pages keep PsycheAI\'s c
     !mk('friends', Q('Which bar did Mia love?'))('p1', 0) && !mk('work', Q('Which bar did Mia love?'))('p1', 150);
   const srcC = require('node:fs').readFileSync('lib/party.js', 'utf8');
   const pageOk = /else if\(unfit\(st\.hot,st\.q\)\)act\('unfit',/.test(js) && js.includes("' · ⏸ not asked with '") && js.includes("'💞 You two are '+syncOf()+'% in sync'") &&
-    js.includes("if(data.mode==='couple')txt('💞 '+syncOf()+'% in sync',W/2,306,72,900,'#fff');else txt('Our Psyche Party'") && js.includes("head('💞 Us',k==='usf'?'Both pick. Right: +1.':'Both pick. Pick the same one: +1 each.')") &&
+    js.includes("if(data.mode==='couple')txt('💞 '+syncOf()+'% in sync',W/2,306,72,900,'#fff');else txt('Our Psyche Party'") && js.includes("head('💞 Us',k==='usf'?'From Instagram. Both pick.':'Both pick. Can you match?')") &&
     srcC.includes("a === 'unfit' && st.phase === 'question' && me.pid === st.hot") && /<b>💞 Couples<\/b> asks where you two are and makes it a date night/.test(js);
   // Never racy (release 426), in the skill's checks.
   let racy = '';
@@ -9454,11 +9454,11 @@ check('Host guide in the party too, and Options names the mode (14 Dec 2026): th
   lr(elF, faceF, () => false, x => x)(box1, st, ps); lr(elF, faceF, () => true, x => x)(box2, st, ps);
   const row1 = box1.kids[0], row2 = box2.kids[0];
   const faces = row1.kids[0].kids, lockOk = faces.length === 3 && faces.filter(f => f.classList.list.includes('off')).length === 2 &&
-    /1 of 3 locked in · b away/.test(row1.kids[1].text) && row2.kids.length === 1 && /1 of 3 locked in/.test(row2.kids[0].text);
+    /1 of 3 players have answered · b away/.test(row1.kids[1].text) && row2.kids.length === 1 && /1 of 3 players have answered/.test(row2.kids[0].text);
   check('The party page, organised (14 Dec 2026): the lobby as numbered steps (host: invite, load, then Start; player: load, wait), loading by Instagram through Muse only in the lobby (Manual beside it mid-game); Start over and the toggles under Options; who has locked in as faces and a count on every question and group round; the host\'s Swap question and Reveal now side by side in soft purple under a dotted line; My questions its own small box under the scoreboard, its list holding the privacy line, More from Instagram and Type one; once the game starts, one Host box in this order: invite more, options (spicy and TV mode, the mode set before the start), gifted friends, the finale, the guide; one orange button per screen (the Muse button dark, Copy link outlined in a step or the Host box); players keep Invite more friends and Leave; no Manual or Preview buttons left',
-    lob.includes("var s1=step(++k,n>=2?'done':'now','Invite friends'") && lob.includes('var s2=loadStep(++k,') && lob.includes("'Wait for '+nm(data.host)+' to start'") && lob.includes('optToggles(box);') &&
+    lob.includes("var s1=step(++k,n>=2?'done':'now','Invite friends'") && lob.includes('var s2=loadStep(++k,') && !lob.includes("'Wait for '+nm(data.host)+' to start'") && lob.includes('optToggles(box);') &&
       lob.includes("var so=el('button','p-small p-restart p-host','🔄 Start over')") && lob.indexOf("var so=el(") > lob.indexOf('if(isHost()&&showOpts){') &&
-      pj.includes("d.appendChild(btn('📸 Instagram through Muse',function(){musePop();},'p-muse'));return d;}") && pj.split("btn('✍️ Manual'").length === 2 && !pj.slice(pj.indexOf('function loadStep('), pj.indexOf('function optToggles(')).includes('Manual') && pj.includes("if(m.coming){var dc=step(n,'now','Loading your questions','Muse is writing them, about 2 minutes');dc.appendChild(btn('📸 Instagram through Muse',function(){musePop();},'p-muse'));return dc;}") && !pj.includes('Preview my questions') &&
+      pj.includes("d.appendChild(btn('📸 Instagram through Muse',function(){musePop();},'p-muse'));return d;}") && pj.split("btn('✍️ Manual'").length === 2 && !pj.slice(pj.indexOf('function loadStep('), pj.indexOf('function museRow(')).includes('Manual') && !pj.slice(pj.indexOf('function loadStep('), pj.indexOf('function museRow(')).includes('museRow()') && pj.includes("if(m.coming){var dc=step(n,'now','Loading your questions','Muse is writing them, about 2 minutes');dc.appendChild(btn('📸 Instagram through Muse',function(){musePop();},'p-muse'));return dc;}") && !pj.includes('Preview my questions') &&
       lockOk && (pj.match(/lockRow\(box,st,/g) || []).length >= 4 &&
       /\.p-hrow\{display:flex;gap:8px;margin-top:12px;padding-top:12px;border-top:1\.5px dashed #ddd6fe\}/.test(css) && /\.p-hrow button\{flex:1;[^}]*background:#f5f3ff!important;color:#6d28d9!important/.test(css) &&
       pj.includes("hostRow(box,hb_);}") && pj.includes("hostRow(box,[hostOnly(btn('Swap question',function(){act('swapcard');},'ghost'))]);") &&
@@ -9668,7 +9668,7 @@ check('My questions stays open behind its pop-ups (15 Dec 2026)', (pj => pj.incl
   const dk = party.data(id, T + 35, 'p1');
   check('security: the host sees who is joining by room code (their name locked to the host\'s page), and taps Let in or No', setH.ok && kn3.hpub === hp && nm1.ok && !!nm2.error && dk.hpub === hp &&
     (dk.knocks.find(x => x.k === kn3.k) || {}).nb && partypage.JS.includes("'🚪 '+(nm_||'Someone')+' is joining with the room code'") && partypage.JS.includes("el('p',null,'Let them in?')") &&
-    partypage.JS.includes("'Waiting for the host to let you in…'") && partypage.JS.includes("alert('Type your first name above, then Join.')") && partypage.JS.includes('if(nm0){inp.value=nm0;go.click();}') &&
+    partypage.JS.includes("'Waiting for the host to let you in…'") && partypage.JS.includes("c.appendChild(el('h3',null,'What\\'s your first name?'))") && partypage.JS.includes('if(nm0){inp.value=nm0;go.click();}') &&
     !/signOf|SIGNS|p-sign/.test(partypage.JS + partypage.CSS) && partypage.JS.includes('115000') && require('node:fs').readFileSync(new URL('../server.js', import.meta.url), 'utf8').includes(".knockName(partyKnock[1], partyKnock[2], body)"), JSON.stringify([setH2.ok, kn3.hpub, nm1, nm2]));
   const h1 = crypto_.createHash('sha256').update(tk1).digest('hex');
   check('security: faces need a proof of a player\'s token', party.presence(id, 'p1', h1.slice(0, 16), T) === 'p1' && party.presence(id, 'p1', '0'.repeat(16), T) === null && party.presence(id, 'p2', h1.slice(0, 16), T) === null && party.presence(id, 'p1', null, T) === null, '');
@@ -9752,7 +9752,7 @@ print(json.dumps({'ok': ok, 'kai': got['p'].get(m.us_hash('kai.k')), 'me': got['
       pySrc.includes("couple_ = got.get('mode') == 'couple'") && pySrc.includes("again_ = party_us_again(code, got, seat0_, box0_, mine)") &&
       pySrc.includes("us_ = party_us(code_) if (party_pending() or {}).get('couple') else None") &&
       pySrc.includes("if (party_pending() or {}).get('couple'):      # a date night only") &&
-      require('../lib/partypage.js').JS.includes("c.appendChild(el('h3',null,'💞 Date night is on'));c.appendChild(el('p','p-load-sub','Paste your line into Muse again, for two rounds about you two from Instagram.'));"),
+      require('../lib/partypage.js').JS.includes("c.appendChild(el('h3',null,'💞 Date night is on'));c.appendChild(el('p','p-note p-load-note','Paste your line into Muse again'+', for two rounds about you two from Instagram.'));"),
     JSON.stringify(R2 || rErr));
   // The page: who posts whom from both boxes (Kai: 2 of Mia, first Mar 2024; Mia: 1 of Kai, tagged Jul 2023 and @ Feb 2023).
   const pj = require('../lib/partypage.js').JS, grab = name => pj.match(new RegExp('function ' + name + '\\([^)]*\\)\\{[\\s\\S]*?\\n(?=function |var |//)'))[0];
@@ -9788,6 +9788,41 @@ print(json.dumps({'ok': ok, 'kai': got['p'].get(m.us_hash('kai.k')), 'me': got['
   check('Us rounds from Instagram: only the host sends which rounds have an answer (numbers only), and a date night deals them second and third',
     JSON.stringify(afterBad) === '[]' && kinds[0] === 'us' && kinds[1] === 'usf' && kinds[2] === 'usf' && kinds.filter(k => k === 'usf').length === 2 &&
       party.groupScorers({ g: deck_.US_FACT_AT, by: { p1: 'p1' } }).length === 0 && deck_.fits('g', deck_.US_FACT_AT, 'friends', false, null) === false, JSON.stringify({ kinds, afterBad, bad, byGuest }));
+}
+
+// 15 Dec 2026 (asked by Jared): beside a face, always the name, their own with " · you" in the party's orange; never "You" or "Me" alone.
+{
+  const pj = require('../lib/partypage.js').JS;
+  const labels = (pj.match(/el\('(?:span|b)',[^;]{0,40}===me\?'(?:You|Me)'/g) || []);
+  check('Party: beside a face, their own name with " · you", accented, never "You" or "Me" alone',
+    labels.length === 0 && pj.includes("function nmL(pid,short){var t=short?String(nm(pid)).split(' ')[0]:nm(pid);return pid===me?t+' · you':t;}") &&
+      pj.includes("c.appendChild(el('b',meC(pid,'p-e-name'),nmL(pid)));") && require('../lib/partypage.js').CSS.includes('.p-me{color:#c2410c!important}'), JSON.stringify(labels));
+}
+
+// 15 Dec 2026 (asked by Jared): fewer things on screen. My questions only once some are loaded (the lobby loads by
+// Muse only; Manual comes mid-game); no "2 joined" under Invite friends; no "Wait for … / Keep this page open" step for a player;
+// the +1 line under a reveal names only the others (the title already says your own point); no Group round label on
+// a reveal's card.
+{
+  const pj = require('../lib/partypage.js').JS;
+  const rv = pj.slice(pj.indexOf('function numsVoted('), pj.indexOf('function card(st,box)'));
+  check('Party: fewer things on screen (15 Dec 2026): My questions only once loaded, no "N joined", no wait step, +1 names only others, no Group round label on reveals',
+    pj.includes("if(!q&&!mt)return;      // 15 Dec 2026 (asked by Jared): only once questions are loaded") &&
+      pj.includes("'Invite friends',n>=2?'':'Send them the party link'") && !pj.includes("(n-1)+' joined'") &&
+      !pj.includes('Keep this page open') && pj.includes("if(!isHost()&&boss){var s3=step(++k,'','Start when everyone\\'s in');") &&
+      pj.includes("function ptsLine(box,sc,meS,none,ic){var o=sc.filter(function(p){return p!==me;});if(meS&&!o.length)return;") &&
+      (pj.match(/ptsLine\(box,/g) || []).length === 4 && !/'⭐ \+1: '\+sc/.test(pj) && pj.includes("var rp_=rightP.filter(function(p){return p!==me;})") &&
+      !rv.includes("'p-kick',GR)") && pj.includes('No Muse? Once the game starts, tap Manual.'), '');
+}
+
+// 15 Dec 2026 (asked by Jared, design B): the party page's own logo top left in place of PsycheAI's, letters as paths
+// (no font to load), and no "🎉 Psyche Party" pill under it.
+{
+  const pp = require('../lib/partypage.js'), logo = require('../lib/partylogo.js'), h = pp.page();
+  check('Party: the Psyche Party logo top left (paths only, no font), no Psyche Party pill, clear of the points pill',
+    h.includes('<a class="brand p-brand" href="https://psycheai.io/party"><svg ') && h.includes('aria-label="Psyche Party"') && !h.includes('<span>PsycheAI</span>') &&
+      !h.includes('🎉 Psyche Party</span>') && /^<svg [^>]*viewBox="0 -10 \d+ 160"/.test(logo) && !/<text|@font-face|url\(/.test(logo) && logo.length < 12000 &&
+      pp.CSS.includes('html body .p-brand svg{height:36px;width:auto;display:block}@media(max-width:375px){html body .p-brand svg{height:30px}}'), '');
 }
 
 // ---------- summary ----------
