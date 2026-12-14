@@ -7488,10 +7488,10 @@ print(json.dumps(out))`, dirM], { timeout: 30000 }).toString());
     const newHost = !handed.error && dH.host === 'p3' && dH.players[0].gone;
     const newCan = !H('p3', 'h23', 'spicy', 1).error && !!H('p2', 'h22', 'spicy', 1).error;
     const pj = require('../lib/partypage.js').JS;
-    const btnIn = /ga\.appendChild\(hostOnly\(fn\)\);\}\n var ng=btn\('New game'[^\n]*\n var lv=btn\('Leave game',leavePop,'ghost'\)/.test(pj) &&
-      pj.includes("c.appendChild(el('h3',null,'Leave the game?'))") && pj.includes("if(to){close();act('leave',to);}") &&
+    const btnIn = /ga\.appendChild\(hostOnly\(fn\)\);\}\n var ng=btn\('New party'[^\n]*\n var lv=btn\('Leave party',leavePop,'ghost'\)/.test(pj) &&
+      pj.includes("c.appendChild(el('h3',null,'Leave the party?'))") && pj.includes("if(to){close();act('leave',to);}") &&
       pj.includes("ask('Start the finale?'") && pj.includes("if(mine_().gone&&st.phase!=='end'){$('p-helpbox').innerHTML='';");
-    check('The host can leave mid-game (14 Dec 2026): Leave game sits under Start the finale, both ask first, and leaving needs a next host from the players still in; the host\'s buttons follow them',
+    check('The host can leave mid-game (14 Dec 2026): Leave party sits under Start the finale, both ask first, and leaving needs a next host from the players still in; the host\'s buttons follow them',
       lobbyLeave && noPick && newHost && newCan && btnIn, JSON.stringify({ lobbyLeave, noPick, newHost, newCan, btnIn, e: handed.error, host: dH.host }));
   }
   // A friend from the page: a name only, guessing until their Psyche's questions claim their place; the hot seat's own
@@ -9285,7 +9285,7 @@ print(json.dumps({'dates': [x['post'] for x in st], 'photo': bool(ph),
 }
 check('Story time never follows spot the fake, whose answer is the one thing that isn\'t true (14 Dec 2026)', (pj => pj.includes("var fake_=q.k==='fake'||q.k==='never'||/never done|not true/i.test(q.q||'');") && pj.includes("if(!fake_&&said>=2&&"))(require('../lib/partypage.js').JS), '');
 check('Start screen: a host guide under the about box, closed until tapped: steps, host tips (gifting questions), how a game runs, points and the winner (14 Dec 2026)', (pp => pp.JS.includes("function partyGuide(after){var g=document.createElement('details');") && pp.JS.includes("partyGuide(a);}") && !/p-guide[^']*'\)\.open=true|g\.open=true/.test(pp.JS) &&
-  ['🚀 Getting the party started', '👑 Host tips', '🎲 How a game runs', '🏆 Points and the winner', 'Gift questions to friends.', 'never their messages, and writes up to 6', 'tap Open a party 🎉', 'Turns go round the room in laps: 6 for 2–3 players, 4 for 4–8, 3 for 9–12 and 2 for bigger groups.', 'The most points wins.'].every(t => pp.JS.includes(t)) &&
+  ['🚀 Getting started', '👑 Host tips', '🎲 How a game runs', '🏆 Points', 'Gift questions.', 'never their messages, and writes up to 6', 'tap Open a party 🎉', 'Laps: 6 for 2–3 players, 4 for 4–8, 3 for 9–12, 2 for more.', 'Most points wins.'].every(t => pp.JS.includes(t)) &&
   pp.JS.includes("['p-about','p-guide'].forEach") && pp.CSS.includes('.p-guide summary{'))(require('../lib/partypage.js')) &&
   (p => p.LAPS(3) === 6 && p.LAPS(8) === 4 && p.LAPS(12) === 3 && p.LAPS(13) === 2)(require('../lib/party.js')) && require('../lib/partydeck.js').FRIENDS_MOST === 8 && require('../lib/partydeck.js').FRIEND_QS === 6, '');
 {
@@ -9346,7 +9346,7 @@ print(json.dumps(out))
 }
 check('Host guide keeps group rounds high-level (14 Dec 2026, asked by Jared): no round names in How a game runs or in the points, the finale still named',
   (() => { const g = require('../lib/partypage.js').JS; const i = g.indexOf('function guideData'), t = g.slice(i, g.indexOf('function partyGuide', i));
-    return t.includes("about the whole group") && t.includes('+1</b> for a good answer in group rounds.') && t.includes('The finale.') &&
+    return t.includes("for everyone at once.") && t.includes('+1</b> for a good group-round answer.') && t.includes('The finale.') &&
       !/Who here|Closest guess|night owl|Round the room|Real talk/.test(t); })(), '');
 {
   // 14 Dec 2026 (asked by Jared, README "What friends said, as a gist")
@@ -9417,7 +9417,7 @@ check('The party page\'s phone top bar is orange, other pages keep PsycheAI\'s c
   const srcC = require('node:fs').readFileSync('lib/party.js', 'utf8');
   const pageOk = /else if\(unfit\(st\.hot,st\.q\)\)act\('unfit',/.test(js) && js.includes("' · ⏸ not asked with '") && js.includes("'💞 You two are '+syncOf()+'% in sync'") &&
     js.includes("if(data.mode==='couple')txt('💞 '+syncOf()+'% in sync',W/2,306,72,900,'#fff');else txt('Our Psyche Party'") && js.includes("head('💞 Us','Both pick. Pick the same one: +1 each.')") &&
-    srcC.includes("a === 'unfit' && st.phase === 'question' && me.pid === st.hot") && /<b>💞 Couples<\/b> asks where you two are \(dating, living together, engaged or married\), then makes it a date night/.test(js);
+    srcC.includes("a === 'unfit' && st.phase === 'question' && me.pid === st.hot") && /<b>💞 Couples<\/b> asks where you two are and makes it a date night/.test(js);
   // Never racy (release 426), in the skill's checks.
   let racy = '';
   try {
@@ -9462,26 +9462,26 @@ check('Host guide in the party too, and Options names the mode (14 Dec 2026): th
       pj.includes("hostRow(box,hb_);}") && pj.includes("hostRow(box,[hostOnly(btn('Swap question',function(){act('swapcard');},'ghost'))]);") &&
       pj.includes('<div id="p-mq" class="p-score p-box2"></div>') === false && require('node:fs').readFileSync('lib/partypage.js', 'utf8').includes('<div id="p-mq" class="p-score p-box2"></div>\n<div id="p-hbox" class="p-score p-box2"></div>') &&
       pj.includes("var lk=el('button','p-lock-in','🔒 Private to this party');lk.onclick=privPop;pn.appendChild(lk);") &&
-      hb.includes("if(TV||!isHost()||st.phase==='lobby'||st.phase==='end')return;") && hb.includes("var fn=btn('Start the finale'") && hb.indexOf("'Invite more'") < hb.indexOf("'Options'") && hb.indexOf("'Options'") < hb.indexOf("'Game'") && hb.indexOf("'Game'") < hb.indexOf('partyGuide(null)') && /\.p-btn\.p-muse\{background:#1c1917;color:#fff/.test(css) && pj.includes("if(bare)cp.className+=' ghost p-soft';") && hb.includes('optToggles(b);') &&
+      hb.includes("if(TV||!isHost()||st.phase==='lobby'||st.phase==='end')return;") && hb.includes("var fn=btn('Start the finale'") && hb.indexOf("'Invite more'") < hb.indexOf("'Options'") && hb.indexOf("'Options'") < hb.indexOf("'Game'") && hb.indexOf("'Game'") < hb.indexOf('partyGuide(null)') && /\.p-btn\.p-muse\{background:#1c1917;color:#fff/.test(css) && pj.includes("if(bare&&data&&data.state.phase!=='lobby')cp.className+=' ghost p-soft';") && hb.includes('optToggles(b);') &&
       hb.includes('friendsList(b,true);') && hb.includes('invite(b,true);') && hb.includes('partyGuide(null)') && !hb.includes('Start over') &&
       links.includes("if(st.phase!=='end'&&!isHost()&&!mine_().gone){var iv=el('button','p-small',showInvite?'Hide the invite':'🔗 Invite more friends')") && links.includes("'Leave the party'") && !links.includes('Start the finale') && !links.includes('Add questions'),
     JSON.stringify({ lockOk, r1: row1 && row1.kids.map(k => k.text), r2: row2 && row2.kids.map(k => k.text) }));
 }
 
 // 14 Dec 2026 (asked by Jared): tidier: removing, undoing and leaving in dark red; My questions opens down on the page;
-// the Host panel's game moves as small buttons with New game; handles beside the count on every phone.
+// the Host panel's game moves as small buttons with New party; handles beside the count on every phone.
 {
   const pj = require('../lib/partypage.js').JS, css = require('../lib/partypage.js').CSS, src = require('node:fs').readFileSync('lib/party.js', 'utf8');
   const ok = pj.includes("var y=btn(yes,function(){close();fn();},danger?'p-danger':'');") && /\.p-btn\.p-danger\{background:#991b1b/.test(css) &&
     pj.includes("'Remove','Keep it',function(){") && /draw\(\);\}\);\},true\);\}\);/.test(pj) &&
     pj.includes("'Undo','Keep it',function(){delete matchPend[s];act('unfriend',s);},true);") &&
-    pj.includes("go=btn('Leave game',function(){if(to){close();act('leave',to);}},'p-danger');go.disabled=true;") &&
+    pj.includes("go=btn('Leave party',function(){if(to){close();act('leave',to);}},'p-danger');go.disabled=true;") &&
     pj.includes("if(mqOpen&&q){var b=el('div','p-hb p-mqb');peekIn(b);w.appendChild(b);}}") && !pj.includes('function peekPop(') &&
     pj.includes("var pn=el('p','p-note p-peek-n','Only you see these. Answers in green. ');") && /\.p-peek\{[^}]*padding-left:28px/.test(css) &&
     pj.includes("var hl=el('span',null,'Host panel');") && pj.includes("if(!bare)w.appendChild(el('b',null,'🎁 Friends you gifted questions'));") &&
-    pj.includes("var ng=btn('New game',function(){ask('Start a new game?',") && /\.p-hacts \.p-btn\{flex:0 0 auto;width:auto/.test(css) &&
+    pj.includes("var ng=btn('New party',function(){ask('Start a new party?',") && /\.p-hacts \.p-btn\{flex:0 0 auto;width:auto/.test(css) &&
     src.includes("} else if (a === 'again' && host && st.phase !== 'lobby') {");
-  check('Tidier page (14 Dec 2026): Remove, Undo, Leave and Start over in dark red; My questions opens down on the page with one short privacy line; the Host panel\'s Start the finale, New game and Leave game are small buttons that ask first (New game keeps everyone, scores back to zero); a gifted handle sits beside the question count on every phone', ok, '');
+  check('Tidier page (14 Dec 2026): Remove, Undo, Leave and Start over in dark red; My questions opens down on the page with one short privacy line; the Host panel\'s Start the finale, New party and Leave party are small buttons that ask first (New party keeps everyone, scores back to zero); a gifted handle sits beside the question count on every phone', ok, '');
 }
 
 // 14 Dec 2026 (from Jared's gifted questions): a moment gives its month and year, a count says what and as of when (and
@@ -9501,6 +9501,26 @@ print(json.dumps([t('nevertheless happy with the results ☺️'), t('so happy w
     JSON.stringify(G) === '[false,false,true,true]' && pyG.includes('"q": the question, giving its month and year and asking what') &&
       pyG.includes('"As of <month year>, how many … did Mia …?", saying what is counted and when') && pyG.includes("or is about their health.") &&
       pyG.includes("ok_ = lambda c: len(bare_(c).split()) >= 8 and _gap_telling(bare_(c).split()[-3:])"), JSON.stringify(G));
+}
+
+// 15 Dec 2026 (asked by Jared): every confirm shows its card (a comment had swallowed the line that adds it, leaving a
+// dim empty screen); one weight on every device; the brand goes to the party page and leaving a party asks first.
+{
+  const P_ = require('../lib/partypage.js'), pj = P_.JS, css = P_.CSS;
+  const src = pj.slice(pj.indexOf('function ask(title,body,yes,no,fn,danger){'), pj.indexOf('function toast('));
+  const mk = (t, c, x) => ({ t, c: c || '', kids: [], text: x || '', parentNode: null, setAttribute() {}, appendChild(k) { k.parentNode = this; this.kids.push(k); }, removeChild() {}, focus() {} });
+  const body = mk('body');
+  new Function('el', 'btn', 'document', src + '; return ask;')(mk, (t, f, c) => mk('button', 'p-btn ' + (c || ''), t), { body })('Start the finale?', 'Then the final scores.', 'Start the finale', 'Keep playing', () => {}, true);
+  const modal = body.kids[0], card = modal && modal.kids[0], row = card && card.kids[card.kids.length - 1];
+  const askOk = !!card && card.c === 'p-modal-card' && card.kids[0].text === 'Start the finale?' && row && row.kids.length === 2 && /p-danger/.test(row.kids[1].c);
+  // A line comment never swallows code: none holds a call, a class change or a closing ");".
+  const swallowed = pj.split('\n').filter(l => { const k = l.search(/(^|[^:\\'"])\/\/ /); return k >= 0 && /appendChild\(|\.className\+?=|=function\(|\w\(\w*\);/.test(l.slice(k)); });
+  const ok = swallowed.length === 0 && pj.includes("cp.className+=' ghost p-soft';row.appendChild(cp);") && askOk && !/font-weight:\s*(800|900)/.test(css) && pj.includes("function brandHome(){var a=document.querySelector('a.brand');") &&
+    pj.includes("ask('Leave this party?','You can come back with the party link.','Leave','Stay',") && pj.includes("window.addEventListener('beforeunload',function(e){if(inParty()&&!leaving)") &&
+    pj.includes('hostGuide();brandHome();') && /\.p-ls\.done\{background:#f0fdf4;box-shadow:inset 0 0 0 1\.5px #86efac\}/.test(css) && /\.p-mode\.on\{border-color:#7c3aed;background:#7c3aed/.test(css) &&
+    /\.p-switch\.on\{background:#7c3aed\}/.test(css) && /\.p-mqb \.p-peek\{max-height:none;font-size:\.82rem/.test(css) && /\.p-guide li\{margin:5px 0;line-height:1\.4;font-size:\.82rem\}/.test(css);
+  check('Party page fixes (15 Dec 2026): every confirm pop-up shows its card; weights capped at 700 so a laptop reads like a phone; the PsycheAI mark goes to the Psyche Party page and leaving a party asks first; Copy link orange in the lobby; steps outlined, green once done; the host\'s options in purple; My questions and the host guide in small plain text',
+    ok, JSON.stringify({ askOk, kids: card && card.kids.length, swallowed: swallowed.slice(0, 3) }));
 }
 
 // 14 Dec 2026 (asked by Jared): a couples party says where they are; the Us rounds and talk cards suit that stage.

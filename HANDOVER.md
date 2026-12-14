@@ -46,13 +46,13 @@ Shipped in the last two days, newest first (each has a README bullet):
 - **Gifted questions say when:** moments give month and year; counts say what and as of when, never health; a line to
   finish never blanks a dull ending (`FRIEND_GAP_DULL`) and starts at a sentence.
 - **Tidier page:** dark red confirms (Remove, Undo, Leave, Start over); My questions opens down the page (`peekIn`,
-  `mqOpen`); the **Host panel** (renamed) is compact, with Start the finale, **New game** (the server's `again`, now
-  allowed mid-game) and Leave game as small buttons; gifted handles beside the question count on every phone.
+  `mqOpen`); the **Host panel** (renamed) is compact, with Start the finale, **New party** (the server's `again`, now
+  allowed mid-game) and Leave party as small buttons; gifted handles beside the question count on every phone.
 - **Couples stage:** picking 💞 Couples asks "Where are you two?" (Dating, Living together, Engaged, Married:
   `deck.STAGES`). Us rounds (`US_STAGE`) and talk cards (`COUPLE_TALK_STAGE`) can carry stages; `deck.fits(...,stage)`
   checks them (only Us rounds and talk cards; crowd rounds keep options in the same slot). Stage is set by the host in
   the lobby (`act 'stage'`).
-- **Host can leave mid-game:** Leave game picks the next host (`room.hostPid`, `hostOf(room)`); the party's starter
+- **Host can leave mid-game:** Leave party picks the next host (`room.hostPid`, `hostOf(room)`); the party's starter
   stays `players[0]` so their Muse can still gift questions.
 - **Organised page:** lobby as steps, locked-in faces (`lockRow`), purple Swap question and Reveal now (`hostRow`),
   My questions box, Host panel once the game starts, Start over inside Options, one orange button per screen.
@@ -65,7 +65,7 @@ Shipped in the last two days, newest first (each has a README bullet):
 ## Open with Jared
 
 - **Check on a phone:** the My questions list opened down the page (not seen with real questions in a test browser),
-  Leave game handing over, and New game mid-game.
+  Leave party handing over, and New party mid-game.
 - **Re-gift the tester's questions** (the ones Jared flagged on 14 Dec) after deploy to see the release 428 rules (old gifted questions don't change).
 - **Muse prompt for tagged people** (couples "Us" questions from posts where they tag each other): Jared was given a
   prompt to check whether Instagram's answer lists who they tagged. Not answered yet; nothing built.
