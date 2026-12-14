@@ -9532,7 +9532,8 @@ check('One section open at a time (15 Dec 2026): opening the scoreboard, My ques
 })(require('../lib/partypage.js')), '');
 
 check('New party starts from scratch (15 Dec 2026): it ends this party for everyone and takes the host to the Psyche Party page', (pj => pj.includes("function(){act('end');leaving=true;setTimeout(function(){location.href=location.origin+location.pathname;},600);},true);") && !/btn\('New party',[^\n]*act\('again'\)/.test(pj))(require('../lib/partypage.js').JS));
-check('Room code box (15 Dec 2026): placeholder CODE with no spacing, and it says the code is 5 characters', (P_ => P_.JS.includes("ci.placeholder='CODE';") && P_.JS.includes('Type its 5-character code.') && /\.p-code::placeholder\{letter-spacing:normal\}/.test(P_.CSS))(require('../lib/partypage.js')));
+check('Room code box (15 Dec 2026): placeholder CODE with no spacing, and the line above fits on one line', (P_ => P_.JS.includes("ci.placeholder='CODE';") && P_.JS.includes('Type its code here.') && /\.p-or2\{[^}]*white-space:nowrap/.test(P_.CSS) && /\.p-code::placeholder\{letter-spacing:normal\}/.test(P_.CSS))(require('../lib/partypage.js')));
+check('The logo goes to the party start page from the first screen (15 Dec 2026)', require('../lib/partypage.js').JS.includes('var leaving=false;brandHome();'));
 // 14 Dec 2026 (asked by Jared): a couples party says where they are; the Us rounds and talk cards suit that stage.
 {
   const deckS = require('../lib/partydeck.js'), partyS = require('../lib/party.js'), pjS = require('../lib/partypage.js').JS;

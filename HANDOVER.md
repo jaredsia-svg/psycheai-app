@@ -1,4 +1,4 @@
-# Handover: Psyche Party (14 Dec 2026)
+# Handover: Psyche Party (15 Dec 2026)
 
 For the next Claude session working on Psyche Party, possibly from a new account. Read CLAUDE.md first. README.md is
 the design log: the Psyche Party entries are under "Psyche Party", and the newest (13 and 14 Dec 2026) are the bullets
@@ -40,9 +40,15 @@ just before "**Instagram story image**". PLAN.md is the agreed roadmap.
    "Psyche Party, a lighter read (release 293)". Restart the server after editing `lib/partypage.js` (require cache).
 4. Commit and push as above.
 
-## State at handover (release 428, commit e2d826a, pushed to the branch and main)
+## State at handover (release 428 skill; page changes up to this commit, pushed to the branch and main)
 
-Shipped in the last two days, newest first (each has a README bullet):
+Shipped in the last three days, newest first (each has a README bullet):
+- **15 Dec, page only (no skill release):** the PsycheAI logo goes to the Psyche Party start page from every screen
+  (`brandHome()` runs at load; in a party it asks first); the room-code box reads CODE and the line above
+  ("Joining a friend's party? Type its code here.", `.p-or2`) stays on one line; New party ends the party for
+  everyone and takes the host to the start page; one section open at a time (scoreboard, My questions, Host panel);
+  smaller host options; the Instagram through Muse button stays in lobby step 2 after Copy; one font weight (700 cap,
+  for Windows); confirm pop-ups fixed (a comment had swallowed code: a selftest now scans for that).
 - **Gifted questions say when:** moments give month and year; counts say what and as of when, never health; a line to
   finish never blanks a dull ending (`FRIEND_GAP_DULL`) and starts at a sentence.
 - **Tidier page:** dark red confirms (Remove, Undo, Leave, Start over); My questions opens down the page (`peekIn`,
@@ -65,7 +71,7 @@ Shipped in the last two days, newest first (each has a README bullet):
 ## Open with Jared
 
 - **Check on a phone:** the My questions list opened down the page (not seen with real questions in a test browser),
-  Leave party handing over, and New party mid-game.
+  Leave party handing over, New party ending the party, the smaller Options and one-section-at-a-time.
 - **Re-gift the tester's questions** (the ones Jared flagged on 14 Dec) after deploy to see the release 428 rules (old gifted questions don't change).
 - **Muse prompt for tagged people** (couples "Us" questions from posts where they tag each other): Jared was given a
   prompt to check whether Instagram's answer lists who they tagged. Not answered yet; nothing built.
