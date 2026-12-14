@@ -66,7 +66,7 @@ Shipped in the last two days, newest first (each has a README bullet):
 
 - **Check on a phone:** the My questions list opened down the page (not seen with real questions in a test browser),
   Leave game handing over, and New game mid-game.
-- **Re-gift Yuhan's questions** after deploy to see the release 428 rules (old gifted questions don't change).
+- **Re-gift the tester's questions** (the ones Jared flagged on 14 Dec) after deploy to see the release 428 rules (old gifted questions don't change).
 - **Muse prompt for tagged people** (couples "Us" questions from posts where they tag each other): Jared was given a
   prompt to check whether Instagram's answer lists who they tagged. Not answered yet; nothing built.
 - **WhatsApp link picture:** if a pasted party link still shows no picture after deploy, the likely cause is
