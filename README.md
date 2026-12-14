@@ -975,7 +975,7 @@ The same release, from reviewing that read. **Guesses worked out here:** its hea
     - **Tidier page** (14 Dec 2026, asked by Jared):
       - Remove, Undo, Leave and Start over confirm in dark red. Leave party asks who hosts next, then a red Leave party button.
       - **My questions** opens down on the page like the scoreboard, not as a pop-up. Its first line is short: "Only you see these. Answers in green. 🔒 Private to this party". The list's numbers show past 10, and its buttons are smaller.
-      - **Host panel** (renamed from Host) is more compact. Gifted friends has one heading. Under **Game**, Start the finale, **New party** and Leave party are small buttons that each ask first. New party keeps everyone and sets scores back to zero; questions already asked aren't asked again (the server's "Play again", now allowed mid-game).
+      - **Host panel** (renamed from Host) is more compact. Gifted friends has one heading. Under **Game**, Start the finale, **New party** and Leave party are small buttons that each ask first. New party (changed 15 Dec) ends this party for everyone, with scores as they stand, and takes the host to the Psyche Party page to start a fresh one. "Play again" on the end screen still keeps everyone.
       - A gifted handle sits after the player's question count on the scoreboard, on every phone.
     - **Gifted questions say when** (14 Dec 2026, from Jared's gifted questions):
       - A moment gives its month and year ("In March 2024, …").
@@ -987,6 +987,10 @@ The same release, from reviewing that read. **Guesses worked out here:** its hea
       - The **PsycheAI mark** at the top goes to the Psyche Party page. Leaving a party you're in (the mark, closing the tab, going back) asks first.
       - **Copy link** is orange again in the lobby. Lobby steps are outlined, and turn green once done. The host's **Options** are purple.
       - **My questions** and the **host guide** use small plain text, and the guide is shorter.
+      - After Copy, lobby step 2 (Loading your questions) keeps the black **Instagram through Muse** button, to copy the line again or see the steps.
+      - **One section open at a time:** opening the scoreboard, My questions or the Host panel closes the others. The host's options (modes, spicy, TV mode) are smaller, in the lobby and the Host panel.
+      - **New party starts from scratch:** after its dark red confirm, the party ends for everyone (they see the scores as they stand) and the host lands on the Psyche Party page, as if new.
+      - **Room code box:** reads "CODE" with no spacing, and the line above says "Type its 5-character code."
     - **Instagram story image** (13 Dec 2026, asked by Jared): marketing/psyche-party-story.png, 1080x1920, from marketing/reel-src/story (story.html, `node render.cjs`). Kept short: the tagline "The party game that's about you.", four finale characters, the start screen's three points in one line each (made for who you really are, grow closer to your people, private to you), the players/minutes/"best with IG & Muse" row (Free only once, at the top) and psycheai.io/party. No question card or players' names. The top and bottom stay clear of Instagram's own bars.
     - **Scoreboard foot** (13 Dec 2026, asked by Jared). With the scoreboard open, the questions legend and "Preview my questions" sit inside its white box, in a cream foot under a dotted line.
     - **Away in the lobby** (13 Dec 2026, asked by Jared). A player whose phone or screen goes off (their page closed, or silent for 3 minutes) stays in the lobby's list, faded and marked "away", instead of vanishing; they come back as soon as their page polls again. Only Leave takes someone off. Mid-game the scoreboard keeps them with "away". The Start button still counts only players here.

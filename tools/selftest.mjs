@@ -8407,7 +8407,7 @@ check('The host, before the game, sees Muse\'s steps and one Copy button in "Loa
   check('Psyche Party: one question is enough to go in and take a turn, as the game already allows',
     py.includes('PARTY_MIN_Q, PARTY_MAX_Q = 1, 30') && src.includes('const MIN_Q = 1, MAX_Q = 30;'));
   check('Psyche Party: My questions is its own small box under the scoreboard (14 Dec 2026, no Preview buttons), never on a TV; a tap opens the list, ticking the ones already asked',
-    pj.includes("var h=el('button','p-score-h p-mq-h'+(mqOpen&&q?' open':''))") && pj.includes("h.onclick=function(){if(q){mqOpen=!mqOpen;draw();}else if(canMuse())musePop();else handPop();}") && !pj.includes('Preview my questions') &&
+    pj.includes("var h=el('button','p-score-h p-mq-h'+(mqOpen&&q?' open':''))") && pj.includes("h.onclick=function(){if(q){mqOpen=!mqOpen;if(mqOpen){scoreOpen=false;hostOpen=false;}draw();}else if(canMuse())musePop();else handPop();}") && !pj.includes('Preview my questions') &&
       pj.includes("if(x.hot===me&&x.g===undefined&&!x.ww)done[x.q]=1;") && pj.includes("(done[k]?' · ✓ asked':'')"));
 }
 check('The invite line names psycheai.io, not app.psycheai.io (11 Dec 2026)',
@@ -9456,7 +9456,7 @@ check('Host guide in the party too, and Options names the mode (14 Dec 2026): th
   check('The party page, organised (14 Dec 2026): the lobby as numbered steps (host: invite, load, then Start; player: load, wait), loading by Instagram through Muse only in the lobby (Manual beside it mid-game); Start over and the toggles under Options; who has locked in as faces and a count on every question and group round; the host\'s Swap question and Reveal now side by side in soft purple under a dotted line; My questions its own small box under the scoreboard, its list holding the privacy line, More from Instagram and Type one; once the game starts, one Host box in this order: invite more, options (spicy and TV mode, the mode set before the start), gifted friends, the finale, the guide; one orange button per screen (the Muse button dark, Copy link outlined in a step or the Host box); players keep Invite more friends and Leave; no Manual or Preview buttons left',
     lob.includes("var s1=step(++k,n>=2?'done':'now','Invite friends'") && lob.includes('var s2=loadStep(++k,') && lob.includes("'Wait for '+nm(data.host)+' to start'") && lob.includes('optToggles(box);') &&
       lob.includes("var so=el('button','p-small p-restart p-host','🔄 Start over')") && lob.indexOf("var so=el(") > lob.indexOf('if(isHost()&&showOpts){') &&
-      pj.includes("d.appendChild(btn('📸 Instagram through Muse',function(){musePop();},'p-muse'));return d;}") && pj.split("btn('✍️ Manual'").length === 2 && !pj.slice(pj.indexOf('function loadStep('), pj.indexOf('function optToggles(')).includes('Manual') && !pj.includes('Preview my questions') &&
+      pj.includes("d.appendChild(btn('📸 Instagram through Muse',function(){musePop();},'p-muse'));return d;}") && pj.split("btn('✍️ Manual'").length === 2 && !pj.slice(pj.indexOf('function loadStep('), pj.indexOf('function optToggles(')).includes('Manual') && pj.includes("if(m.coming){var dc=step(n,'now','Loading your questions','Muse is writing them, about 2 minutes');dc.appendChild(btn('📸 Instagram through Muse',function(){musePop();},'p-muse'));return dc;}") && !pj.includes('Preview my questions') &&
       lockOk && (pj.match(/lockRow\(box,st,/g) || []).length >= 4 &&
       /\.p-hrow\{display:flex;gap:8px;margin-top:12px;padding-top:12px;border-top:1\.5px dashed #ddd6fe\}/.test(css) && /\.p-hrow button\{flex:1;[^}]*background:#f5f3ff!important;color:#6d28d9!important/.test(css) &&
       pj.includes("hostRow(box,hb_);}") && pj.includes("hostRow(box,[hostOnly(btn('Swap question',function(){act('swapcard');},'ghost'))]);") &&
@@ -9523,6 +9523,16 @@ print(json.dumps([t('nevertheless happy with the results ☺️'), t('so happy w
     ok, JSON.stringify({ askOk, kids: card && card.kids.length, swallowed: swallowed.slice(0, 3) }));
 }
 
+check('One section open at a time (15 Dec 2026): opening the scoreboard, My questions or the Host panel closes the others; the host\'s options are smaller', (P_ => {
+  const pj = P_.JS, css = P_.CSS;
+  return pj.includes("h.onclick=function(){scoreOpen=!scoreOpen;if(scoreOpen){mqOpen=false;hostOpen=false;}draw();}") &&
+    pj.includes("h.onclick=function(){if(q){mqOpen=!mqOpen;if(mqOpen){scoreOpen=false;hostOpen=false;}draw();}") &&
+    pj.includes("h.onclick=function(){hostOpen=!hostOpen;if(hostOpen){scoreOpen=false;mqOpen=false;}draw();}") &&
+    /\.p-toggle small\{display:none\}/.test(css) && /\.p-mode\{padding:7px 6px!important/.test(css);
+})(require('../lib/partypage.js')), '');
+
+check('New party starts from scratch (15 Dec 2026): it ends this party for everyone and takes the host to the Psyche Party page', (pj => pj.includes("function(){act('end');leaving=true;setTimeout(function(){location.href=location.origin+location.pathname;},600);},true);") && !/btn\('New party',[^\n]*act\('again'\)/.test(pj))(require('../lib/partypage.js').JS));
+check('Room code box (15 Dec 2026): placeholder CODE with no spacing, and it says the code is 5 characters', (P_ => P_.JS.includes("ci.placeholder='CODE';") && P_.JS.includes('Type its 5-character code.') && /\.p-code::placeholder\{letter-spacing:normal\}/.test(P_.CSS))(require('../lib/partypage.js')));
 // 14 Dec 2026 (asked by Jared): a couples party says where they are; the Us rounds and talk cards suit that stage.
 {
   const deckS = require('../lib/partydeck.js'), partyS = require('../lib/party.js'), pjS = require('../lib/partypage.js').JS;

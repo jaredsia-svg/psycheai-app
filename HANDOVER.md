@@ -46,8 +46,8 @@ Shipped in the last two days, newest first (each has a README bullet):
 - **Gifted questions say when:** moments give month and year; counts say what and as of when, never health; a line to
   finish never blanks a dull ending (`FRIEND_GAP_DULL`) and starts at a sentence.
 - **Tidier page:** dark red confirms (Remove, Undo, Leave, Start over); My questions opens down the page (`peekIn`,
-  `mqOpen`); the **Host panel** (renamed) is compact, with Start the finale, **New party** (the server's `again`, now
-  allowed mid-game) and Leave party as small buttons; gifted handles beside the question count on every phone.
+  `mqOpen`); the **Host panel** (renamed) is compact, with Start the finale, **New party** (ends the party, the server's `end`,
+  then the host goes to the party page) and Leave party as small buttons; gifted handles beside the question count on every phone.
 - **Couples stage:** picking 💞 Couples asks "Where are you two?" (Dating, Living together, Engaged, Married:
   `deck.STAGES`). Us rounds (`US_STAGE`) and talk cards (`COUPLE_TALK_STAGE`) can carry stages; `deck.fits(...,stage)`
   checks them (only Us rounds and talk cards; crowd rounds keep options in the same slot). Stage is set by the host in
