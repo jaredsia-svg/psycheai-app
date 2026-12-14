@@ -107,7 +107,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 428
+RELEASE = 429
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -3871,6 +3871,8 @@ def top_liked(posts):
 # Posts others tagged them in (release 267, README "Tagged by others"). Release 268: only those where they alone are tagged,
 # or whose caption names them (their handle, full or first name), never a group where they could be a bystander. Kept: the date, how many were tagged, the likes, the poster's words
 # (short, scrubbed, never theirs) and Instagram's own description. Never who posted it or who else was tagged.
+# 15 Dec 2026 (asked by Jared): for a date night's Us rounds only, who posted it and who was tagged with them are hashed
+# at once (us_tagged), counts and months only, never kept, shown or read as a handle.
 TAGGED_MOST, TAGGED_MAX, TAGGED_PAGES = 1, 3000, 5      # release 268: five pages, for fuller counts
 
 
@@ -3939,6 +3941,178 @@ def tagged_line(counts):
     if named:
         out += ' · named in the caption %d' % named
     return out
+
+
+# 15 Dec 2026 (asked by Jared, README "Us rounds from Instagram"): who posts whom, for a date night's Us rounds, read only
+# when the party is a date night (its line pasted then, or again once Couples is on): tagged posts and their own captions,
+# each handle hashed at once (never kept or shown), with counts and a month only. party_box hashes each again with the
+# party's code, so only the two phones can match them.
+PARTY_US = os.path.join(KEEP, 'party-us.json')
+PARTY_US_MOST = 40      # people kept at most, those with the most posts first
+US_AT_RX = re.compile(r'(?<![\w.@])@([A-Za-z0-9_.]{2,30})(?![\w])')
+
+
+def us_hash(handle):
+    h = str(handle or '').strip().lstrip('@').rstrip('.').lower()
+    return hashlib.sha256(('psyche|ig|' + h).encode()).hexdigest() if re.fullmatch(r'[a-z0-9_.]{2,30}', h) else ''
+
+
+def _handle_of(v):
+    if isinstance(v, str):
+        return v
+    if isinstance(v, dict):
+        for k in ('username', 'handle', 'user_name'):
+            if isinstance(v.get(k), str):
+                return v[k]
+        for k in ('user', 'owner', 'author'):
+            if isinstance(v.get(k), dict):
+                return _handle_of(v[k])
+    return ''
+
+
+def us_tagged(page, own, us):
+    """Adds one page of tagged-posts to us ({hash: {'by', 'b1', 'w'}}): who posted them (by, first month b1), and who
+    was tagged with them in a post of six or fewer tagged (w). Hashes only; nothing else of the post."""
+    me_ = us_hash(own)
+    for v in (page or {}).values():
+        for p in v if isinstance(v, list) else []:
+            if not isinstance(p, dict):
+                continue
+            t = local_time(p.get('post_creation_time') or p.get('created_at'), p.get('taken_at') or p.get('timestamp'))
+            if not t:
+                continue
+            mo = t.strftime('%Y-%m')
+            by_ = ''
+            for k in ('username', 'owner_username', 'author_username', 'owner', 'user', 'author'):
+                by_ = _handle_of(p.get(k)) if k in p else ''
+                if by_:
+                    break
+            h = us_hash(by_)
+            if h and h != me_:
+                e = us.setdefault(h, {})
+                e['by'] = e.get('by', 0) + 1
+                e['b1'] = min(e.get('b1') or mo, mo)
+            who = p.get('tagged_users')
+            if isinstance(who, list) and 1 <= len(who) <= 6:
+                for w_ in who:
+                    hw = us_hash(_handle_of(w_))
+                    if hw and hw != me_ and hw != h:
+                        e = us.setdefault(hw, {})
+                        e['w'] = e.get('w', 0) + 1
+
+
+def us_captions(items, own, us):
+    """Adds the @handles in their own posts' and stories' captions to us: how many posts name each (at), first month (a1)."""
+    me_ = us_hash(own)
+    for x in items:
+        if x.get('kind') not in ('post', 'story'):
+            continue
+        mo = str(x.get('date') or '')[:7]
+        for h in {us_hash(m) for m in US_AT_RX.findall(str(x.get('text') or ''))} - {'', me_}:
+            e = us.setdefault(h, {})
+            e['at'] = e.get('at', 0) + 1
+            if re.fullmatch(r'\d{4}-\d{2}', mo):
+                e['a1'] = min(e.get('a1') or mo, mo)
+
+
+def us_save(us, own):
+    me_ = us_hash(own)
+    if not me_:
+        return
+    top = sorted(us.items(), key=lambda kv: -(kv[1].get('by', 0) + kv[1].get('w', 0) + kv[1].get('at', 0)))[:PARTY_US_MOST]
+    write_private([PARTY_US], {'me': me_, 'p': dict(top), 'at': int(time.time())})
+
+
+US_PAGES = 5      # pages of tagged posts, and of their own posts (100 a page), for the short read
+
+
+def us_account():
+    """The Instagram account a short Us read uses: the party read's, else the one read last time, else the only personal
+    one. (account_id, username) or (None, None)."""
+    acc_ = ((party_read() or {}).get('account') or {}).get('account_id')
+    try:
+        every = [a for a in instagram_accounts(ig(IG_CLI, 'accounts')) if not a['professional']]
+    except (RuntimeError, RateLimited):
+        return None, None
+    last = (read_first([LAST_COLLECT]) or {}).get('account')
+    pick = next((a for a in every if acc_ and a['id'] == str(acc_)), None) or next((a for a in every if last and account_tag(a['id']) == last), None) \
+        or (every[0] if len(every) == 1 else None)
+    return (pick['id'], pick['username']) if pick else (None, None)
+
+
+def us_read():
+    """The short read for a date night's Us rounds: tagged posts and their own posts' captions, hashed into PARTY_US.
+    True when it was read."""
+    account, own = us_account()
+    if not account or not own:
+        return False
+    us, after_ = {}, None
+    try:
+        for _ in range(US_PAGES):
+            page_ = ig(IG_CLI, 'tagged-posts', '--account-id', account, *(('--after', after_) if after_ else ()))
+            us_tagged(page_, own, us)
+            nxt_ = page_.get('end_cursor') if isinstance(page_, dict) and page_.get('has_next_page') else None
+            if not nxt_ or nxt_ == after_:
+                break
+            after_ = nxt_
+        items = []
+        for page in pages(lambda after: ig(IG_CLI, 'posts', '--account-id', account, '--post-types', COLLECT_TYPES[0][0], '--sort-order', 'desc', '--limit', 100,
+                                           *(('--after', after) if after else ())),
+                          lambda p: p.get('next_cursor') if p.get('has_next_page') and p.get('posts') else None, limit=US_PAGES):
+            for p in page.get('posts') or []:
+                t = local_time(p.get('post_created_at') or p.get('created_at'), p.get('taken_at') or p.get('timestamp'))
+                if t:
+                    items.append({'kind': 'post', 'date': t.strftime('%Y-%m-%d %H:%M'), 'text': caption_of(p)})
+        us_captions(items, own, us)
+    except (RuntimeError, RateLimited):
+        return False
+    us_save(us, own)
+    return True
+
+
+def party_us(code):
+    """This player's part for Us rounds, for the party with this code: their own handle and the people who post them or
+    they post, each hashed again with the code (16 hex), with counts and months only. None with nothing kept."""
+    got = read_first([PARTY_US]) or {}
+    if not code or not isinstance(got.get('me'), str) or not isinstance(got.get('p'), dict):
+        return None
+    H = lambda h: hashlib.sha256(('psyche|us|%s|%s' % (code, h)).encode()).hexdigest()[:16]
+    rows = [[H(h), int(e.get('by') or 0), str(e.get('b1') or ''), int(e.get('w') or 0), int(e.get('at') or 0), str(e.get('a1') or '')]
+            for h, e in got['p'].items() if isinstance(e, dict) and re.fullmatch(r'[0-9a-f]{64}', h)]
+    return {'me': H(got['me']), 'p': rows[:PARTY_US_MOST]}
+
+
+def us_sent():
+    """Once a date night's Us part is in the party (15 Dec 2026, asked by Jared): the hashed file goes. Only the party's own
+    copy stays, hashed with its code, in PARTY_KEPT, replaced by the next party."""
+    try:
+        os.remove(PARTY_US)
+    except OSError:
+        pass
+
+
+US_DONE_SAY = 'Done: your two Us rounds from Instagram are in 💞 Back to your Psyche Party: [Open Psyche Party](%s)'
+
+
+def party_us_again(code, got, seat_, seat_box, kept):
+    """A date night's line pasted again by someone already in it (15 Dec 2026, asked by Jared): the short Us read, then
+    their place's own questions again with it, nothing else changed. None when it can't be done here."""
+    if not isinstance(seat_box, dict) or not seat_box.get('qs') or not us_read():
+        return None
+    us_ = party_us(code)
+    if not us_:
+        return None
+    box = dict(seat_box, us=us_)
+    args = {'e2e': {'id': e2e_key('party-id', code).hex(), 'box': e2e_seal(box, e2e_key('party', code)), 'n': int(seat_.get('n') or len(box['qs'])),
+                    **({'s': 2 if box['st'].get('mv') else 1} if isinstance(box.get('st'), dict) else {})},
+            'tok': hashlib.sha256(kept['tok'].encode()).hexdigest()}
+    out = post_tool('party_join', args)
+    if not isinstance(out, dict) or out.get('error'):
+        return None
+    write_private([PARTY_KEPT], dict(kept, us=us_))
+    us_sent()
+    play = PARTY_SITE + '/party#%s.%s.%s' % (code, kept['pid'], kept['tok'])
+    return {'partyUs': True, 'say': US_DONE_SAY % play, 'party': {'play': play}}
 
 
 def place_name(v):
@@ -4183,7 +4357,7 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
     hl_ids, no_caption, engaged, described, liked_all, short_cap = {}, [], [], [], [], []
     img_of = {}      # 14 Dec 2026: a post's own image address, in memory only (party_look_save)
     talked_all, fave_ids = [], []      # 12 Dec 2026 (README "Standouts and favourites, described"): for a party read
-    own_handle = ['']
+    own_handle, us_ = [''], {}
     meta = {'me': me or '', 'messages': bool(with_messages), 'counts': {}, 'interests': [], 'complete': [], 'sources': 'instagram'}
     read = {'posts': 0, 'stories': 0, 'comments': 0, 'threads': 0, 'own messages': 0}
 
@@ -4413,6 +4587,8 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                     for _ in range(TAGGED_PAGES):
                         page_ = igc(IG_CLI, 'tagged-posts', '--account-id', account, *(('--after', after_) if after_ else ()))
                         n_, kept_, counts_ = tagged_of(page_, own_name_rx(meta.get('me'), own_handle[0]))
+                        if (party_pending() or {}).get('couple'):
+                            us_tagged(page_, own_handle[0], us_)      # 15 Dec 2026: hashed, for a date night's Us rounds
                         tg['read'] += n_
                         tg['counts'] += counts_
                         tg['kept'] += [k for k in kept_ if not k['id'] or k['id'] not in {x['id'] for x in tg['kept']}]
@@ -4662,6 +4838,12 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
         return {'ok': False, 'read': read, 'notes': notes, 'stopped': stopped, 'problems': ['Nothing came back from Instagram to build a digest from.']}
     if started_over and items and os.path.exists(DIGEST):
         os.remove(DIGEST)
+    try:
+        if (party_pending() or {}).get('couple'):      # a date night only
+            us_captions(items, own_handle[0], us_)
+            us_save(us_, own_handle[0])
+    except Exception:
+        pass      # Us rounds are a bonus: a read never fails for them
     result = build_digest(items, meta)
     result['read'] = read
     if notes:
@@ -13099,6 +13281,13 @@ def party_box():
         st_ = party_numbers((party_pending() or {}).get('code') or (read_first([PARTY_KEPT]) or {}).get('code'))
         if st_:
             out['st'] = st_      # counts only, locked with the rest (README "By the numbers")
+        code_ = (party_pending() or {}).get('code')
+        us_ = party_us(code_) if (party_pending() or {}).get('couple') else None
+        kept_ = read_first([PARTY_KEPT]) or {}
+        if not us_ and code_ and kept_.get('code') == code_ and isinstance(kept_.get('us'), dict):
+            us_ = kept_['us']      # already sent to this party: kept with it, so ➕ More questions keeps it too
+        if us_:
+            out['us'] = us_      # 15 Dec 2026: hashed, for a date night's Us rounds (README "Us rounds from Instagram")
     return out
 
 
@@ -14827,8 +15016,11 @@ def party_finish(box=None, quick=False):
         return {'ok': True}
     kept = {'code': code, 'pid': out['pid'], 'tok': tok, 'role': role, 'host': box['name'] if role == 'host' else pend.get('name'), 'at': int(time.time()),
             **({'seatName': pend['seatName']} if pend.get('seatName') else {}),
-            **({'claimed': True} if out.get('claimed') or (pend.get('tok') and pend['role'] == 'guest') else {})}
+            **({'claimed': True} if out.get('claimed') or (pend.get('tok') and pend['role'] == 'guest') else {}),
+            **({'us': box['us']} if isinstance(box.get('us'), dict) else {})}
     write_private([PARTY_KEPT], kept)
+    if box.get('us'):
+        us_sent()      # 15 Dec 2026: the hashed file goes once it's in the party
     played_ = [c_ for c_ in (read_first([PARTY_PLAYED]) or {}).get('codes') or [] if c_ != code][-19:]      # 11 Dec 2026
     write_private([PARTY_PLAYED], {'codes': played_ + [code]})
     drop_party_pending()
@@ -14876,7 +15068,14 @@ def party_preview(code, pid=None, claim=None, more=False):
     name = re.sub(r'\s+', ' ', _letters(str((host or {}).get('name') or ''))).strip()[:30] or 'Your friend'
     has = bool(read_first([REPORT, REPORT_KEPT]))
     mine = read_first([PARTY_KEPT]) or {}
+    couple_ = got.get('mode') == 'couple'      # 15 Dec 2026: a date night reads who posts whom for its Us rounds
     if mine.get('code') == code and mine.get('pid') and not mine.get('early') and not more:
+        seat0_ = next((p_ for p_ in got['players'] if isinstance(p_, dict) and p_.get('pid') == mine['pid']), None)
+        box0_ = (e2e_open(seat0_.get('box'), e2e_key('party', code)) if seat0_ and seat0_.get('box') else None) or {}
+        if couple_ and isinstance(box0_, dict) and not box0_.get('us') and mine.get('tok'):
+            again_ = party_us_again(code, got, seat0_, box0_, mine)
+            if again_:
+                return dict(again_, partyWith=name, hasPsyche=has)
         return dict(party_result(mine), partyWith=name, hasPsyche=has, already='You\'re already in this party.')
     if not (pid and claim):
         # Release 293 (stage 5, asked by Jared): everyone joins on the party page; Muse only adds questions, from the line
@@ -14894,8 +15093,13 @@ def party_preview(code, pid=None, claim=None, more=False):
         more_ = party_more(code, pid, claim, seat_box, seat_name, name, own_)
         if more_:
             return more_
+    if couple_:
+        try:
+            us_read()      # a date night: the short read now, when the account is known here; else collect does it
+        except Exception:
+            pass
     write_private([PARTY_PENDING], dict({'role': 'guest', 'code': code, 'name': name, 'at': int(time.time())},
-                                        **({'own': True} if own_ else {}),
+                                        **({'own': True} if own_ else {}), **({'couple': True} if couple_ else {}),
                                         **({'claim': {'pid': pid, 'key': claim}} if pid and claim else {}),
                                         **({'seatName': seat_name} if seat_name else {})))
     out = {'partyWith': name, 'own': False, 'hasPsyche': has}

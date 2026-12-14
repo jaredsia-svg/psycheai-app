@@ -46,12 +46,26 @@ const BODY_LIMIT = 256 * 1024;
 // The address the edge saw, which a client can't set; the first X-Forwarded-For entry it can.
 // Through psycheai.io's Worker (tools/cloudflare-worker.js), every request comes from Cloudflare, so the
 // Worker passes the asker's address, trusted only with the shared secret (README "One name: psycheai.io").
+// 15 Dec 2026 (security review): Cloudflare's own address headers are believed only when the request really came from
+// Cloudflare (the last hop is one of its addresses); anyone reaching the server directly could otherwise send any
+// address and get round every limit by address. Cloudflare's published ranges (cloudflare.com/ips).
+const CF_V4 = ['173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18', '108.162.192.0/18',
+  '190.93.240.0/20', '188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17', '162.158.0.0/15', '104.16.0.0/13', '104.24.0.0/14',
+  '172.64.0.0/13', '131.0.72.0/22'].map(c => { const [a, n] = c.split('/'); return [a.split('.').reduce((x, o) => x * 256 + Number(o), 0), Number(n)]; });
+const CF_V6 = ['2400:cb00:', '2606:4700:', '2803:f800:', '2405:b500:', '2405:8100:', '2a06:98c', '2a06:98d', '2a06:98e', '2a06:98f', '2c0f:f248:'];
+function fromCloudflare(ip) {
+  ip = String(ip || '').replace(/^::ffff:/i, '').toLowerCase();
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ip);
+  if (m) { const v = m.slice(1).reduce((x, o) => x * 256 + Number(o), 0); return CF_V4.some(([a, n]) => Math.floor(v / 2 ** (32 - n)) === Math.floor(a / 2 ** (32 - n))); }
+  return CF_V6.some(p => ip.startsWith(p));
+}
 function clientIp(req) {
   const edge = process.env.PSYCHE_EDGE_SECRET;
   const viaEdge = edge && edge.length >= 32 && req.headers['x-psyche-edge'] === edge;
+  const hop = String(req.headers['x-forwarded-for'] || '').split(',').pop().trim() || req.socket.remoteAddress;
   return (viaEdge && String(req.headers['x-psyche-client-ip'] || '').trim())
-    || String(req.headers['cf-connecting-ip'] || req.headers['true-client-ip'] || '').trim()
-    || String(req.headers['x-forwarded-for'] || '').split(',').pop().trim() || req.socket.remoteAddress;
+    || (fromCloudflare(hop) && String(req.headers['cf-connecting-ip'] || req.headers['true-client-ip'] || '').trim())
+    || hop;
 }
 
 function readBody(req, limit = BODY_LIMIT) {
@@ -541,10 +555,12 @@ async function route(req, res) {
       return res.end(req.method === 'HEAD' ? undefined : html);
     }
     // Psyche Party (lib/party.js, lib/partypage.js): the page, the party by id, and a player's move.
-    if (/^\/party\/?$/.test(url.pathname) && (req.method === 'GET' || req.method === 'HEAD')) return send(res, 200, require('./lib/partypage').page(), 'text/html', { 'X-Robots-Tag': 'noindex' });
+    if (/^\/party\/?$/.test(url.pathname) && (req.method === 'GET' || req.method === 'HEAD')) return send(res, 200, require('./lib/partypage').page(), 'text/html', { 'X-Robots-Tag': 'noindex', 'Content-Security-Policy': require('./lib/partypage').csp(), 'Referrer-Policy': 'no-referrer' });
     const partyData = /^\/party\/data\/([0-9a-f]{64})$/.exec(url.pathname);
     if (partyData && req.method === 'GET') {
-      const pq = url.searchParams.get('p'); const out = require('./lib/party').data(partyData[1], Date.now(), /^p\d{1,4}$/.test(pq || '') ? pq : null);
+      // 15 Dec 2026 (security review): a player counts as here only with proof the page holds their link (k).
+      const pq = url.searchParams.get('p'), pv = /^p\d{1,4}$/.test(pq || '') ? require('./lib/party').presence(partyData[1], pq, url.searchParams.get('k')) : null;
+      const out = require('./lib/party').data(partyData[1], Date.now(), pv);
       // 10 Dec 2026 (asked by Jared: the game felt slower): each phone checks every second, so an unchanged game answers
       // with a few bytes (its fingerprint, h), and a changed one is gzipped when the phone takes it.
       if (out.error) return send(res, 404, out, 'application/json', { 'X-Robots-Tag': 'noindex' });
@@ -552,7 +568,7 @@ async function route(req, res) {
       // 11 Dec 2026 (asked by Jared: faster still): with w=1 an unchanged game is held here, up to 12 seconds, and answered
       // the moment it changes (every change to a party wakes it, lib/party.js setRoom; what only time changes, within 2 s),
       // so a tap on one phone shows on the others in about one round trip instead of up to a second later.
-      if (url.searchParams.get('h') === h && url.searchParams.get('w') === '1') return partyHold(req, res, partyData[1], /^p\d{1,4}$/.test(pq || '') ? pq : null, h);
+      if (url.searchParams.get('h') === h && url.searchParams.get('w') === '1') return partyHold(req, res, partyData[1], pv, h);
       if (url.searchParams.get('h') === h) return send(res, 200, { same: true, h }, 'application/json', { 'X-Robots-Tag': 'noindex' });
       const body = Buffer.from(json.slice(0, -1) + (json.length > 2 ? ',' : '') + '"h":"' + h + '"}', 'utf8');
       const gz = /\bgzip\b/.test(req.headers['accept-encoding'] || '') && body.length > 1024;
@@ -563,7 +579,7 @@ async function route(req, res) {
     const partyAct = /^\/party\/act\/([0-9a-f]{64})$/.exec(url.pathname);
     if (partyAct && req.method === 'POST') {
       let body = {};
-      try { body = JSON.parse(await readBody(req, 4096)); } catch { body = {}; }
+      try { body = JSON.parse(await readBody(req, 32768)); } catch { body = {}; }      // 15 Dec 2026: a typed-answers box can pass 4 KB
       const out = require('./lib/party').act(partyAct[1], body);
       return send(res, out.error ? 400 : 200, out, 'application/json', { 'Cache-Control': 'no-store' });
     }
@@ -581,6 +597,12 @@ async function route(req, res) {
       const out = require('./lib/party').knock(partyKnock[1], body, clientIp(req));
       return send(res, out.error ? 400 : 200, out, 'application/json', { 'Cache-Control': 'no-store' });
     }
+    if (partyKnock && req.method === 'POST' && partyKnock[2]) {
+      let body = {};
+      try { body = JSON.parse(await readBody(req, 1024)); } catch { body = {}; }
+      const out = require('./lib/party').knockName(partyKnock[1], partyKnock[2], body);
+      return send(res, out.error ? 400 : 200, out, 'application/json', { 'Cache-Control': 'no-store' });
+    }
     if (partyKnock && req.method === 'GET' && partyKnock[2]) {
       const out = require('./lib/party').knocked(partyKnock[1], partyKnock[2]);
       return send(res, out.error ? 404 : 200, out, 'application/json', { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
@@ -590,7 +612,7 @@ async function route(req, res) {
     if (partyJoin && req.method === 'POST') {
       let body = {};
       try { body = JSON.parse(await readBody(req, 4096)); } catch { body = {}; }
-      const out = require('./lib/party').webJoin(partyJoin[1], body);
+      const out = require('./lib/party').webJoin(partyJoin[1], body, Date.now(), clientIp(req));
       return send(res, out.error ? 400 : 200, out, 'application/json', { 'Cache-Control': 'no-store' });
     }
     // How well do you know me? (lib/quiz.js, lib/quizpage.js): the page, the locked quiz by id, and a friend's answers.
@@ -724,4 +746,4 @@ async function main() {
 
 if (require.main === module) main().catch(err => { console.error(err); process.exit(1); });
 
-module.exports = { createServer };
+module.exports = { createServer, clientIp, fromCloudflare };

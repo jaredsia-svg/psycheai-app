@@ -3181,7 +3181,7 @@ print(json.dumps(out))
       check('The party\'s start screen has the reel (silent on a loop while on screen, tap for sound, full screen, sized to fit a phone) and how it works, in its own white card below (only there: a join link or a party never shows it), and the reel is served with ranges',
         /aboutParty\(m0\);\}/.test(pj) && pj.includes("v.src='/party/reel.mp4'") && pj.includes("'The party game that\\'s about you'") && pj.includes('Made for who you really are.') && pj.includes("['💸','Free','Best with IG & Muse']") && !pj.includes('Everyone plays on their phone\')') && pj.includes("[['👥','2–20+','players'],['⏱','~30','minutes'],['💸','Free','Best with IG & Muse']]") && pj.includes("[['🎬 Trailer','/party/reel'],['📖 How to play','/party/how']]") &&
           pj.includes('v.muted=true;v.loop=true;') && pj.includes("v.setAttribute('playsinline','')") && /new IntersectionObserver\(function\(es\)\{on=/.test(pj) && pj.includes('🔊 Tap for sound') && pj.includes('(pointer: coarse)') && require('node:fs').readFileSync('lib/partypage.js', 'utf8').includes('calc(68vh * 9 / 16)') &&
-          (pj.match(/aboutParty\(/g) || []).length === 2 && pj.includes("el('div','q-glass p-about')") && pj.includes('m0.parentNode.insertBefore(a,m0.nextSibling)') && /function joinView\(c\)\{noAbout\(\);/.test(pj) && /function fail\(msg\)\{noAbout\(\);/.test(pj) && /if\(!h\|\|h==='#'\)\{landing\(\);return;\}/.test(pj) &&
+          (pj.match(/aboutParty\(/g) || []).length === 2 && pj.includes("el('div','q-glass p-about')") && pj.includes('m0.parentNode.insertBefore(a,m0.nextSibling)') && /function joinView\(c,nm0\)\{noAbout\(\);/.test(pj) && /function fail\(msg\)\{noAbout\(\);/.test(pj) && /if\(!h\|\|h==='#'\)\{landing\(\);return;\}/.test(pj) &&
           sv.includes("'/party/reel.mp4'") && sv.includes("'Accept-Ranges': 'bytes'") && /res\.writeHead\(206/.test(sv) &&
           require('node:fs').existsSync('marketing/psyche-party-reel.mp4') && require('node:fs').existsSync('marketing/psyche-party-reel.jpg') &&
           sv.includes("'/party/how.mp4'") && require('node:fs').existsSync('marketing/psyche-party-how-to-play.mp4') && require('node:fs').existsSync('marketing/psyche-party-how-to-play.jpg'), '');
@@ -3190,7 +3190,7 @@ print(json.dumps(out))
       // 10 Dec 2026 (asked by Jared): TV mode, a big view of the game that watches and never plays.
       const pj = require('../lib/partypage.js').JS;
       check('TV mode: #tv.<code> shows the game big with nothing to tap (no seat, never counted as here, never answers a knock); the lobby shows the QR and room code; an opt-in under the host\'s ⚙️ Options, "📺 TV mode"',
-        /var tvm=\/\^#tv\\\.\(\[A-Za-z0-9_-\]\{22\}\)\$\/\.exec\(h\);/.test(pj) && pj.includes("start(tvm[1],'tv','')") && pj.includes('function letIn(d){if(TV||') &&
+        /var tvm=\/\^#tv\\\.\(\[A-Za-z0-9_-\]\{22\}\)\$\/\.exec\(h\);/.test(pj) && pj.includes("start(tvm[1],'tv','')") && /function letIn\(d\)\{[^\n]*\n if\(TV\|\|/.test(pj) &&
           pj.includes('function draw(){if(TV)return tvDraw();') && /if\(isHost\(\)&&showOpts\)\{[\s\S]{0,4000}el\('div',null,'📺 TV mode'\)/.test(pj) && pj.includes("tvb.href=location.origin+'/party#tv.'+code") && !pj.includes('Show it on a TV') &&
           /function tvLobby\(st,box\)\{[\s\S]{0,300}qrBox\(j,link\)/.test(pj) && /function tvWw\(st,box,fresh\)\{finaleFx\(st\);/.test(pj) &&
           require('node:fs').readFileSync('lib/partypage.js', 'utf8').includes('body.p-tv #p-main button,body.p-tv #p-score button{pointer-events:none}'), '');
@@ -7419,9 +7419,9 @@ print(json.dumps(out))`, dirM], { timeout: 30000 }).toString());
       check('No light or deep turns (12 Dec 2026): the question drawn stays when it is written, picked on the hot seat\'s phone; two cards a game, both round the room with no points: one on their Instagram from 40% in, the real-talk one from the last quarter',
         first === null && second === null && keep === null && fine === null && /a === 'pick' && st\.phase === 'question' && me\.pid === st\.hot/.test(src) &&
           src.includes("leftK: st.phase === 'question' && st.hot ? unasked(") &&
-          src.includes("if (!wasFinal && !st.roomed && !st.talked && there.size >= 2) {") && !src.includes('CARD_AT') &&
+          src.includes("if (!wasFinal && !st.finaleNow && !st.roomed && !st.talked && there.size >= 2) {") && !src.includes('CARD_AT') &&
           src.includes("st.talked = true; st.roomed = st.history.length || 1;      // one a game") && !/CARD_EVERY && /.test(src) &&
-          src.includes("const i = dealCard(room, other_, st.card.i) ?? dealCard(room, kind_, st.card.i);") &&
+          src.includes(": dealCard(room, other_, st.card.i) ?? dealCard(room, kind_, st.card.i);") &&
           talk.length >= 8 && talk.every(t => /^Round the room, \{who\} first: /.test(t) && t.endsWith('?')) &&
           pj.includes("el('span','p-kick',GR+(st.card.i>=NORMAL") && !pj.includes("'💬 Real talk'") && !pj.includes("btn('💛 Shared (+1)'") && /\['rule', 'room', 'talk'\]/.test(src), JSON.stringify({ first, second, keep, fine }));
     }
@@ -7649,7 +7649,7 @@ print(json.dumps(out))`, dirM], { timeout: 30000 }).toString());
   {
     const idF = 'cf'.repeat(32), tf = { p1: 'f-one', p2: 'F2'.repeat(11), p3: 'F3'.repeat(11) };
     party.put(skillU(21), { e2e: { id: idF, box, n: 6 }, tok: party.hash(tf.p1) });
-    const fA = (pid, act, k) => party.act(idF, { pid, tok: tf[pid], act, k });
+    const fA = (pid, act, k) => party.act(idF, { pid, tok: tf[pid], act, k, box });      // 15 Dec 2026: a match carries its slot
     const fAdd = (u, n, tok = party.hash(tf.p1)) => party.friends(u, { e2e: { id: idF, box, n }, tok });
     const notHost = fAdd(skillU(22), [2, 2]), notSkill = fAdd({ id: 'party-user-21', via: 'muse' }, [2, 2]), badTokF = fAdd(skillU(21), [2, 2], party.hash('nope'));
     const nine = fAdd(skillU(21), [2, 2, 2, 2, 2, 2, 2, 2, 2]), three = fAdd(skillU(21), [2, 7]);      // 12 Dec 2026: six a friend at most
@@ -7693,16 +7693,17 @@ print(json.dumps(out))`, dirM], { timeout: 30000 }).toString());
       !!notHost.error && !!notSkill.error && !!badTokF.error && !!nine.error && !!three.error && added.ok && added.friends === 2 && !!shrunk.error && !!changedN.error && more.ok &&
         w2.pid === 'p2' && w3.pid === 'p3' && !!hostPick.error && playerPickNone && pick2.ok && !!taken.error && !!second.error && pick3.ok && undo.ok && repick.ok &&
         !!noKeepStep.error && !/'fkeep'/.test(pf) && JSON.stringify(dF.friends.n) === '[2,1,2]' && JSON.stringify(dF.friends.by) === '{"0":"p2","1":"p3"}' && JSON.stringify(dF.friends.keep) === '{"0":true,"1":true}' &&
-        dF.friends.box && !JSON.stringify(dF).includes('party-user-') &&
+        !dF.friends.box && JSON.stringify(Object.keys(dF.friends.slots)) === '["0","1"]' && !JSON.stringify(dF).includes('party-user-') &&
         JSON.stringify(p2Hot.slice(0, 2).sort()) === JSON.stringify([deck.FRIEND_AT, deck.FRIEND_AT + 1]) && p3Hot > 0 && !!undoLate.error && webHostOk &&
         // Out of questions (release 295): each player's count of questions still to ask, and the pop-up once the last is asked.
         dF.players.every(p => Number.isInteger(p.left)) && dF.players.find(p => p.pid === 'p2').left === 2 && /'🎉 That was your last question'/.test(partypage.JS) &&
         /if\(lastLeft>0&&L===0\)outDue=true;/.test(partypage.JS) && /btn\('✍️ Type one',function\(\)\{close\(\);handPop\(\);\}\)/.test(partypage.JS) && /if\(canMuse\(\)\)row\.appendChild\(btn\('📸 Instagram through Muse'/.test(partypage.JS) &&
         // 10 Dec 2026 (asked by Jared): a quarter of the way in, once, a pop-up asks anyone not loaded from Instagram; the pop-ups that open by themselves never stack, never on the TV.
         /var popOk=!TV&&!mine_\(\)\.gone&&!document\.querySelector\('\.p-modal,\.p-fin'\)/.test(partypage.JS) && /!igDone&&canMuse\(\)&&!mine_\(\)\.coming&&[^;]*st\.turns\[0\]>=st\.turns\[1\]\/4\)\{igDone=true;igPop\(\);\}/.test(partypage.JS) && /'📸 Load yours from Instagram'/.test(partypage.JS) &&
-        many.every(x => x.ok) && !/MAX_PLAYERS|party is full/.test(pf) && deck.FRIENDS_MOST === 8 && deck.FRIEND_QS === 6 &&
+        many.every(x => x.ok) && !/MAX_PLAYERS/.test(pf) && party.PLAYERS_MOST >= 40 &&      // 15 Dec 2026 (security review): 40 at most, so a party can't be flooded
+        deck.FRIENDS_MOST === 8 && deck.FRIEND_QS === 6 &&
         // The page (11 Dec 2026): the host matches each handle in a pop-up when a player joins, or from the "Invited" list; players never pick.
-        !/'[^'\n]*Which one is you/.test(partypage.JS) && /function matchPop\(s,un,key\)/.test(partypage.JS) && /btn\('Not here yet',close,'ghost'\)/.test(partypage.JS) && /act\('friend',\{s:s,p:x\.pid\}\)/.test(partypage.JS) &&
+        !/'[^'\n]*Which one is you/.test(partypage.JS) && /function matchPop\(s,un,key\)/.test(partypage.JS) && /btn\('Not here yet',close,'ghost'\)/.test(partypage.JS) && /act\('friend',\{s:s,p:pid\},bx\)/.test(partypage.JS) &&
         /'Not matched yet'/.test(partypage.JS) && /el\('button','p-fr-m','Match'\)/.test(partypage.JS) &&
         !/fkeep|questions about you are ready|Their questions become yours/.test(partypage.JS) && /el\('b',null,'🎁 Friends you gifted questions'\)/.test(partypage.JS) && /function handleOf\(s\)\{return '@'\+String\(\(friendsL\[s\]\|\|\{\}\)\.h\|\|''\);\}/.test(partypage.JS) &&
         partypage.JS.indexOf("'Start the party 🎉'") < partypage.JS.indexOf("join as they\\'re ready.'));}") && partypage.JS.indexOf("join as they\\'re ready.'));}") < partypage.JS.indexOf("'⚙️ Options'+") && partypage.JS.indexOf("'⚙️ Options'+") < partypage.JS.indexOf(" friendsList($('p-invited'));") && /var w=el\('div','q-glass p-invited'\)/.test(partypage.JS) && !/Then type their Instagram handles in Muse/.test(partypage.JS) &&
@@ -7788,7 +7789,7 @@ print(json.dumps(out))`, dirM], { timeout: 30000 }).toString());
         deck.NUMS.length === 3 && deck.NUMS_AT === deck.US_AT - 3 && !deck.NUMS.some(r => r[1] === 'places') && motQ.length === 1 &&      // 12 Dec 2026: one motivation round
        
         motQ.every(r => /^Based on Schwartz's 10 motivations, who's most likely to…$/.test(r[2])) &&
-        /function numsOf\(g\)\{/.test(pj) && /function rhythm\(box\)\{/.test(pj) && /function motChart\(box,hm\)\{/.test(pj) && /createElementNS\(NS,t\)/.test(pj) && /radarOne=pid\|\|null;paint\(\);/.test(pj) && /lines\.push\(\[clean\(ROLE\[R_\[1\]\]\),nm\(b\)\]\)/.test(pj) && /'NIGHT OWL'/.test(pj) && Object.keys(deck.ROLE).every(k => deck.ROUNDS.some(r => r[0] === 'who' && r[1] === k)) && /function rankChart\(box,key,inside\)\{/.test(pj) && !/numsLater/.test(pj) && pj.includes("'When you all post'") &&
+        /function numsOf\(g,r\)\{/.test(pj) && /function rhythm\(box\)\{/.test(pj) && /function motChart\(box,hm\)\{/.test(pj) && /createElementNS\(NS,t\)/.test(pj) && /radarOne=pid\|\|null;paint\(\);/.test(pj) && /lines\.push\(\[clean\(ROLE\[R_\[1\]\]\),nm\(b\)\]\)/.test(pj) && /'NIGHT OWL'/.test(pj) && Object.keys(deck.ROLE).every(k => deck.ROUNDS.some(r => r[0] === 'who' && r[1] === k)) && /function rankChart\(box,key,inside\)\{/.test(pj) && !/numsLater/.test(pj) && pj.includes("'When you all post'") &&
         // The tables the page reads sit at the top of its script, before anything can draw.
         pj.indexOf('var MOT={') < pj.indexOf('function draw(') && pj.indexOf('var MOT_LO={') < pj.indexOf('function draw(') &&
         /'mv': mv_/.test(py) && /def party_numbers\(code=None\):/.test(py) && /'s': 2 if box\['st'\]\.get\('mv'\) else 1/.test(py),
@@ -7870,7 +7871,8 @@ print(json.dumps({'a': a, 'rep_mv': (r or {}).get('mv'), 'b_mv': (b or {}).get('
       } else { if (st.phase === 'card') R.cards = (R.cards || []).concat(st.card.i); ga('p1', 'next'); }
     }
     // 13 Dec 2026: the one group question comes last, before the finale, so start the finale to see it.
-    if (!R.cards) { ga('p1', 'finale'); const st2 = party.data(gid, gnow).state; seenPh.push(st2.phase); if (st2.phase === 'card') R.cards = [st2.card.i]; }
+    // 15 Dec 2026 (asked by Jared): the host's finale goes straight to the characters, with no talk question first.
+    if (!R.cards) { ga('p1', 'finale'); const st2 = party.data(gid, gnow).state; seenPh.push(st2.phase); R.finaleNoCard = st2.phase !== 'card'; R.cards = []; }
     const last = R.whoAfter && R.whoAfter.history[R.whoAfter.history.length - 1];
     const all = deck.ROUNDS.concat(deck.ROUNDS_SPICY), text = all.map(r => r[0] === 'crowd' ? r[1] + ' / ' + r[2].join(' / ') : r[0] === 'guess' ? r[1] : r.slice(1).join(' / '));
     const gd = party.groupScorers;
@@ -7880,10 +7882,10 @@ print(json.dumps({'a': a, 'rep_mv': (r or {}).get('mv'), 'b_mv': (b or {}).get('
         // Best first: the top of each kind's list, and the top wild card.
         // Best first, shuffled within each five: each kind's first deal is one of its top five, the first card one of the top five.
         R.gs.length === 3 && ['who', 'guess', 'who'].every((k, i) => { const top = all.map((r, j) => [r, j]).filter(([r, j]) => r[0] === k && j < deck.ROUNDS.length).slice(0, 5).map(x => x[1]); return top.includes(R.gs[i]); }) &&
-        R.cards.length === 1 && (k => ['room', 'talk'].includes(k) && deck.ALL_CARDS.map((c, j) => [c, j]).filter(([c]) => c[0] === k).slice(0, 5).some(([, j]) => j === R.cards[0]))((deck.ALL_CARDS[R.cards[0]] || [])[0]) &&
+        (R.cards.length === 0 ? R.finaleNoCard === true : R.cards.length === 1) && (R.cards.length === 0 || (k => ['room', 'talk'].includes(k) && deck.ALL_CARDS.map((c, j) => [c, j]).filter(([c]) => c[0] === k).slice(0, 5).some(([, j]) => j === R.cards[0]))((deck.ALL_CARDS[R.cards[0]] || [])[0])) &&
         JSON.stringify(deck.interleave([0, 1, 2], [3])) === '[3,0,1,2]' && JSON.stringify(deck.interleave([0, 1], [])) === '[0,1]' &&
         /a few minutes\./.test(require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8').match(/PARTY_QUIZ_SAY = [^\n]*/)[0]) &&
-        /if own < MIN_OWN_WRITING and \(party_pending\(\) or \{\}\)\.get\('role'\) != 'guest':\n                return \{'stop': True, 'result': 'Nothing to write: too little/.test(require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8')) && JSON.stringify(kinds) === '["who","guess","who"]' && seenPh.filter(x => x === 'question').length === 9 && seenPh.filter(x => x === 'card').length === 1 &&
+        /if own < MIN_OWN_WRITING and \(party_pending\(\) or \{\}\)\.get\('role'\) != 'guest':\n                return \{'stop': True, 'result': 'Nothing to write: too little/.test(require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8')) && JSON.stringify(kinds) === '["who","guess","who"]' && seenPh.filter(x => x === 'question').length === 9 && seenPh.filter(x => x === 'card').length === 0 &&      // 15 Dec 2026: the host's finale skips the talk question
         R.selfVote === 'Pick someone else at the party.' && R.staleVote === 'The question just changed.' && /whole numbers/.test(R.badNum || '') && R.guessNext === true &&
         R.hidden.answers === null && R.hidden.answered.length === 1 && JSON.stringify(R.whoAfter.answers) === '{}' &&
         JSON.stringify(last.n) === '{"p3":2,"p2":1}' && !('a' in last) && !('by' in last) && last.who.length === 3 &&
@@ -8124,7 +8126,7 @@ print(json.dumps({'a': a, 'rep_mv': (r or {}).get('mv'), 'b_mv': (b or {}).get('
     const js = partypage.JS;
     check('Psyche Party fillers and two new group rounds (release 293): with no questions loaded (a party started on the website) the game plays group rounds and wild cards, never ending by itself, its two cards a game counted by group rounds (10 Dec 2026); "who here" only with three or more; "think like the room" (six choices) scores whoever picked the most popular, two or more of them; "closest guess" takes two whole numbers (their own, and the room\'s average) and scores the guess nearest the average; the page names only the highest number',
       phases[0] === 'vote' && !phases.includes('end') && !fk.includes('who') && fk.length >= 6 && JSON.stringify(fk.slice(0, 3)) === '["guess","guess","guess"]' && fk.slice(3).every(k => k === 'rather') &&      // 12 Dec 2026: with two, closest guess alone
-        !phases.includes('card') && finPh === 'card' &&      // 13 Dec 2026: one a game, last, before the finale
+        !phases.includes('card') && finPh !== 'card' &&      // 15 Dec 2026 (asked by Jared): the host's finale skips the talk question
         /whole numbers/.test(badNum || '') && guessHist && JSON.stringify(guessHist.by) === '{"p1":[4,6],"p2":[8,7]}' && JSON.stringify(gs(guessHist)) === '["p1"]' &&
         JSON.stringify(gs({ g: gi, by: { p1: [4, 5], p2: [8, 7] } })) === '["p1","p2"]' && JSON.stringify(gs({ g: ci, by: { p1: '1', p2: '2', p3: '1' } })) === '["p1","p3"]' && JSON.stringify(gs({ g: ci, by: { p1: '1', p2: '2' } })) === '[]' &&
         deck.ROUNDS.filter(r => r[0] === 'guess').every(r => Number.isInteger(r[2]) && /\{who\}/.test(r[3]) && /\{n\}/.test(r[3])) &&
@@ -8355,7 +8357,7 @@ check('The host, before the game, sees Muse\'s steps and one Copy button in "Loa
   const pj = require('../lib/partypage.js').JS, sv = require('node:fs').readFileSync('server.js', 'utf8');
   check('Party: an unchanged game is held up to 12 s and answered when it changes (any change to the party wakes it, from Muse too), a tap made while another is on its way is sent next, and no redraw happens under a finger',
     /url\.searchParams\.get\('w'\) === '1'\) return partyHold\(/.test(sv) && /Date\.now\(\) - started > 12000/.test(sv) && /require\('\.\/lib\/party'\)\.onChange\(id => setImmediate\(\(\) => partyWake\(id\)\)\);/.test(sv) && (require('node:fs').readFileSync('lib/party.js', 'utf8').match(/store\.kvSet\(ROOMS, /g) || []).length === 1 &&
-      /req\.on\('close'/.test(sv) && pj.includes("if(busy){if(actQ.length<3)actQ.push([a,k]);return;}") && pj.includes("var n=actQ.shift();if(n)act(n[0],n[1]);") &&
+      /req\.on\('close'/.test(sv) && pj.includes("if(busy){if(actQ.length<3)actQ.push([a,k,bx]);return;}") && pj.includes("var n=actQ.shift();if(n)act(n[0],n[1],n[2]);") &&
       pj.includes("function redraw(){if(pressing){drawDue=true;return;}drawDue=false;draw();}") && pj.includes("(w?'&w=1':'')") && !/if\(busy\)return;/.test(pj), '');
 }
 {
@@ -8400,7 +8402,7 @@ check('The host, before the game, sees Muse\'s steps and one Copy button in "Loa
       py.includes("qs = qs + [x for x in ch_['qs'] if isinstance(x, dict) and x.get('q') not in {y.get('q') for y in qs}]") &&
       py.includes("slots = {sl['slot']: sl for sl in (plan.get('extra') or []) + plan['slots'] if not sl.get('second')}"));
   check('Motivation rounds only ever ask who is highest: the second is another "most likely" on another motivation, and nobody is shown as weakest',
-    pj.includes("if(key==='motHi'){var lo=false,b=motPick(numsPeople(2),false);") && !pj.includes("' (their weakest)'") && pj.includes("return x!==null&&v.low!==b.m?M[0]+' '+x+'/10':'Top: '"));
+    pj.includes("if(key==='motHi'){var lo=false,b=motPick(numsPeople(2,ps0),false);") && !pj.includes("' (their weakest)'") && pj.includes("return x!==null&&v.low!==b.m?M[0]+' '+x+'/10':'Top: '"));
   check('Motivation rounds and the radar use Schwartz\'s own names (Hedonism, Power, Benevolence, Universalism), never a rephrasing; the round asks who scores highest on one',
     pj.includes("hedonism:['Hedonism',") && pj.includes("power:['Power',") && pj.includes("benevolence:['Benevolence',") && pj.includes("universalism:['Universalism',") &&
       !pj.includes("'Care for your people'") && pj.includes("who scores highest on '+M[0]+' ('"));
@@ -9177,7 +9179,7 @@ print(json.dumps({'st':len(st),'so':[x['post'] for x in m._friend_standouts(f,se
   check('the finale: everyone guesses every character, their own too (picking themselves scores), their own shown first at the reveal; a motivation round offers every player (13 Dec 2026)',
     JSON.stringify(own16) === '[true,true]' && JSON.stringify(none16) === '[null,true]' && JSON.stringify(wrong16) === '[false,false]' &&
     ps16.includes("const v = Array.isArray(body.v) ? body.v : null, ok = pid => playing(room).some(p => p.pid === pid);") &&
-    ps16.includes("if (k === 'nums' ? !playing(room).some(p => p.pid === v) :") && pj16.includes("var all=data.players.filter(function(p){return !p.gone;});") &&
+    ps16.includes("if (k === 'nums' ? !playing(room).some(p => p.pid === v) :") && pj16.includes("var all=data.players.filter(function(p){return ps0?ps0.indexOf(p.pid)>=0:!p.gone;});") &&
     pj16.includes("wwPick=cards.map(function(){return undefined;});") && pj16.includes("'✓ You knew it! '") && !pj16.includes("b.disabled=p.pid===me;"),
     JSON.stringify({ own16, none16, wrong16 }));
 }
@@ -9228,7 +9230,7 @@ print(json.dumps({'a':a,'b':b,'c':c}))`], { encoding: 'utf8' });
   // 13 Dec 2026 (asked by Jared): night owl and most posts list everyone, as the motivation round does.
   const pj_ = require('../lib/partypage.js').JS, ps_ = require('node:fs').readFileSync('lib/party.js', 'utf8');
   check('Night owl and Most posts: everyone in the game can be picked; a player with no numbers shows "No data" and is never the answer',
-    pj_.includes("var all_=data.players.filter(function(p){return !p.gone;});") && pj_.includes("ans:ps.filter(function(p){return (+stOf(p.pid)[f[0]]||0)===mx;})") &&
+    pj_.includes("var all_=data.players.filter(function(p){return ps0?ps0.indexOf(p.pid)>=0:!p.gone;});") && pj_.includes("ans:ps.filter(function(p){return (+stOf(p.pid)[f[0]]||0)===mx;})") &&
     pj_.includes("return s_?f[1](+s_[f[0]]||0):'No data';") && ps_.includes("if (k === 'nums' ? !playing(room).some(p => p.pid === v) :"));
 }
 
@@ -9249,8 +9251,8 @@ print(json.dumps({'a':a,'b':b,'c':c}))`], { encoding: 'utf8' });
 check('Start screen: the three points, and a laid-out players/minutes/free row (13 Dec 2026)', (pp => pp.JS.includes("'Made for who you really are.'") && pp.JS.includes("'Grow closer to your people.'") && pp.JS.includes("'Private to you.'") && !pp.JS.includes('A finale that reveals everyone.') && /\.p-stats\{display:grid;grid-template-columns:1fr 1fr 1\.55fr/.test(pp.JS + pp.CSS + (pp.page || '')))(require('../lib/partypage.js')), '');
 { const rl = require('node:fs').readFileSync('marketing/reel-src/reel/reel.html', 'utf8');
   check('Trailer says the read is in your own Muse and private (13 Dec 2026)', rl.includes('Reading in your own Muse') && rl.includes('🔒 Read in your Muse · private to you') && rl.includes('🔒 Read in your own Muse. Private to you.'), ''); }
-check('Matching gifted handles: a tapped match counts at once, so the next pop-up leaves that player out and never comes twice (13 Dec 2026)', (pj => pj.includes("function pend(){") && pj.includes("slotOf(x.pid)<0&&!pd.p[x.pid]") && pj.includes("!pd.s[k]&&matchSeen['h'+k]!==key") && pj.includes("matchPend[s]={p:x.pid,t:Date.now()};act('friend',{s:s,p:x.pid});setTimeout(function(){if(data)friendCard(null);},150);") && pj.includes("delete matchPend[s];act('unfriend',s);"))(require('../lib/partypage.js').JS), '');
-check('Lobby keeps a player whose phone went off, faded and marked away (13 Dec 2026)', (pj => pj.includes("function people_(box){var row=el('div','p-people');inGame().forEach(function(p){var c=el('div','p-person'+(p.away?' p-away':''));") && pj.includes("p.away?'away':") && pj.includes("+(inGame().length>n?' · '+(inGame().length-n)+' away':'')") && pj.includes('.p-person.p-away{opacity:.45;animation:none}'))(require('../lib/partypage.js').JS + require('../lib/partypage.js').CSS), '');
+check('Matching gifted handles: a tapped match counts at once, so the next pop-up leaves that player out and never comes twice (13 Dec 2026)', (pj => pj.includes("function pend(){") && pj.includes("slotOf(x.pid)<0&&!pd.p[x.pid]") && pj.includes("!pd.s[k]&&matchSeen['h'+k]!==key") && pj.includes("matchPend[s]={p:x.pid,t:Date.now()};matchFriend(s,x.pid);setTimeout(function(){if(data)friendCard(null);},150);") && pj.includes("delete matchPend[s];act('unfriend',s);"))(require('../lib/partypage.js').JS), '');
+check('Lobby keeps a player whose phone went off, faded and marked away (13 Dec 2026)', (pj => pj.includes("function people_(box){var row=el('div','p-people'),arrived=0;inGame().forEach(function(p){var c=el('div','p-person'+(p.away?' p-away':''));") && pj.includes("p.away?'away':") && pj.includes("+(inGame().length>n?' · '+(inGame().length-n)+' away':'')") && pj.includes('.p-person.p-away{opacity:.45;animation:none}'))(require('../lib/partypage.js').JS + require('../lib/partypage.js').CSS), '');
 check('Scoreboard: legend and Preview inside the white box, under a dotted line (13 Dec 2026)', (pp => pp.JS.includes("var ft=el('div','p-sc-foot');if(lg)ft.appendChild(el('p','p-legend',legend()));if(pv)ft.appendChild(pv);w.appendChild(ft);") && pp.CSS.includes('border-top:1.5px dashed #fdba74'))(require('../lib/partypage.js')), '');
 check('The game waits for away players until the host reveals, and keeps their turns (13 Dec 2026)', (src => src.includes('function waitFor(room) { return playing(room); }') && src.includes('const ok = () => true;') && src.includes("(host || hostAway || me.pid === st.hot) && st.phase === 'question'"))(require('node:fs').readFileSync('lib/party.js', 'utf8')) && (pj => pj.includes("function waitingOn(st){return inGame().filter(") && pj.includes("nm(p.pid)+(p.away?' (away)':'')"))(require('../lib/partypage.js').JS), '');
 check('Start screen points sit flush, with no list indent and icons of one width (13 Dec 2026)', require('../lib/partypage.js').CSS.includes('.p-how{list-style:none;margin:14px 0 0;padding:0 4px}') && require('../lib/partypage.js').CSS.includes('.p-how-i{flex:none;width:28px;'), '');
@@ -9416,7 +9418,7 @@ check('The party page\'s phone top bar is orange, other pages keep PsycheAI\'s c
     !mk('friends', Q('Which bar did Mia love?'))('p1', 0) && !mk('work', Q('Which bar did Mia love?'))('p1', 150);
   const srcC = require('node:fs').readFileSync('lib/party.js', 'utf8');
   const pageOk = /else if\(unfit\(st\.hot,st\.q\)\)act\('unfit',/.test(js) && js.includes("' · ⏸ not asked with '") && js.includes("'💞 You two are '+syncOf()+'% in sync'") &&
-    js.includes("if(data.mode==='couple')txt('💞 '+syncOf()+'% in sync',W/2,306,72,900,'#fff');else txt('Our Psyche Party'") && js.includes("head('💞 Us','Both pick. Pick the same one: +1 each.')") &&
+    js.includes("if(data.mode==='couple')txt('💞 '+syncOf()+'% in sync',W/2,306,72,900,'#fff');else txt('Our Psyche Party'") && js.includes("head('💞 Us',k==='usf'?'Both pick. Right: +1.':'Both pick. Pick the same one: +1 each.')") &&
     srcC.includes("a === 'unfit' && st.phase === 'question' && me.pid === st.hot") && /<b>💞 Couples<\/b> asks where you two are and makes it a date night/.test(js);
   // Never racy (release 426), in the skill's checks.
   let racy = '';
@@ -9531,7 +9533,7 @@ check('One section open at a time (15 Dec 2026): opening the scoreboard, My ques
     /\.p-toggle small\{display:none\}/.test(css) && /\.p-mode\{padding:7px 6px!important/.test(css);
 })(require('../lib/partypage.js')), '');
 
-check('New party starts from scratch (15 Dec 2026): it ends this party for everyone and takes the host to the Psyche Party page', (pj => pj.includes("function(){act('end');leaving=true;setTimeout(function(){location.href=location.origin+location.pathname;},600);},true);") && !/btn\('New party',[^\n]*act\('again'\)/.test(pj))(require('../lib/partypage.js').JS));
+check('New party starts from scratch (15 Dec 2026): it ends this party for everyone and takes the host to the Psyche Party page', (pj => pj.includes("function(){post('/party/act/'+id,{pid:me,tok:tok,act:'end'}).then(function(r){if(r&&r.error){alert(r.error);return;}leaving=true;location.href=location.origin+location.pathname;})") && !/btn\('New party',[^\n]*act\('again'\)/.test(pj))(require('../lib/partypage.js').JS));
 check('Room code box (15 Dec 2026): placeholder CODE with no spacing, and the line above fits on one line', (P_ => P_.JS.includes("ci.placeholder='CODE';") && P_.JS.includes('Type its code here.') && /\.p-or2\{[^}]*white-space:nowrap/.test(P_.CSS) && /\.p-code::placeholder\{letter-spacing:normal\}/.test(P_.CSS))(require('../lib/partypage.js')));
 check('The logo goes to the party start page from the first screen (15 Dec 2026)', require('../lib/partypage.js').JS.includes('var leaving=false;brandHome();'));
 check('Host guide pill (15 Dec 2026): the first pill under Game, lit while the guide is open; in the lobby the guide and My questions close each other', (pj => pj.includes("var gp=btn('Host guide',function(){guideOpen=!guideOpen;draw();},'ghost');if(guideOpen)gp.className+=' on';ga.appendChild(gp);") && pj.includes("n.addEventListener('toggle',function(){if(n.open&&(mqOpen||scoreOpen)){mqOpen=false;scoreOpen=false;draw();}});") && pj.includes("function shutGuide(){var g=$('p-guide');if(g)g.open=false;}"))(require('../lib/partypage.js').JS));
@@ -9574,6 +9576,218 @@ check('My questions stays open behind its pop-ups (15 Dec 2026)', (pj => pj.incl
   check('Couples say where they are (14 Dec 2026): 💞 Couples asks Dating, Living together, Engaged or Married; "I love you first" never plays for a couple still dating, each stage has its own Us rounds and talk cards, the stage is set in the lobby by the host only, and no index moves',
     fitsOk && cardsOk && noShift && bad && guest && kept && late && usOk && pageOk,
     JSON.stringify({ fitsOk, cardsOk, noShift, bad, guest, kept, late, usOk, n: usSeen.length, pageOk }));
+}
+
+// 15 Dec 2026 (review fixes, asked by Jared): Play again keeps each game's talk question and a date night's love card;
+// a date night's talk card swaps within its own set; the host's finale goes straight to the characters; nobody misses a
+// turn when someone leaves; the host never hands over to someone away; New party says so on the others' end screens and
+// leaves only once the party has ended; a numbers round keeps who was in the game; a couple's end screen has no winner.
+{
+  const party = require('../lib/party.js'), partypage = require('../lib/partypage.js'), deck = require('../lib/partydeck.js');
+  const T = Date.now(), bx = { v: 'e2e1', n: 'A'.repeat(22), c: 'B'.repeat(40), t: 'C'.repeat(43) };
+  let seq = 0;
+  const mk = (mode, stage, np) => {
+    const id = (seq++).toString(16).padStart(2, '0').repeat(32), tk = {};
+    for (let i = 1; i <= np; i++) tk['p' + i] = ('Rv' + i + '_' + seq).padEnd(22, 'x');
+    party.webStart({ id, box: bx, tok: tk.p1, claim: 'RvClaim_0123456789abcd' }, '10.9.' + seq + '.1', T);
+    for (let i = 2; i <= np; i++) party.webJoin(id, { box: bx, tok: tk['p' + i], claim: 'RvClaim_0123456789abcd' }, T);
+    const A = (pid, act, extra = {}, at = T + 1) => party.act(id, { pid, tok: tk[pid], act, ...extra }, at);
+    for (let i = 1; i <= np; i++) { party.data(id, T, 'p' + i); A('p' + i, 'hand', { box: bx, n: 8 }); }
+    if (mode) A('p1', 'mode', { k: mode });
+    if (stage) A('p1', 'stage', { k: stage });
+    return { id, A, ps: Object.keys(tk) };
+  };
+  const step = (g, s) => {
+    const ps = g.ps.filter(p => !party.data(g.id, T + 1).players.find(x => x.pid === p).gone);
+    if (s.phase === 'question') { g.A(s.hot, 'keep'); ps.forEach(p => p !== s.hot && g.A(p, 'answer', { k: 0, q: s.q })); }
+    else if (s.phase === 'vote') { const R = deck.ALL_ROUNDS[s.g]; ps.forEach((p, i) => { const v = R[0] === 'guess' ? { own: 3, guess: 4 } : R[0] === 'rather' ? 'a' : R[0] === 'crowd' ? '0' : R[0] === 'who' ? ps[(i + 1) % ps.length] : ps[0]; g.A(p, 'vote', { v, g: s.g }); }); }
+    else if (s.phase === 'ww') ps.forEach(p => g.A(p, 'ww', { v: s.ww.map(() => null) }));
+    else g.A('p1', 'next');
+  };
+  const play = g => { g.A('p1', 'start'); const cards = []; for (let n = 0; n < 400; n++) { const s = party.data(g.id, T + 1, 'p1').state; if (s.phase === 'end') break; if (s.phase === 'card' && s.ver !== cards.v) { const c = deck.ALL_CARDS[s.card.i]; cards.push(c[0] + (c[2] ? c[2] : '')); cards.v = s.ver; } step(g, s); } return cards; };
+  const cp = mk('couple', 'dating', 2), c1 = play(cp); cp.A('p1', 'again'); const c2 = play(cp);
+  const fr = mk('friends', null, 3), f1 = play(fr); fr.A('p1', 'again'); const f2 = play(fr);
+  // A date night's swap: the same set while one is left, never the love card.
+  const sw = mk('couple', 'dating', 2); sw.A('p1', 'start'); for (let n = 0; n < 60; n++) { const s = party.data(sw.id, T + 1, 'p1').state; if (s.phase === 'card') break; step(sw, s); }
+  const swaps = []; for (let n = 0; n < 6; n++) { const s = party.data(sw.id, T + 1, 'p1').state; const c = deck.ALL_CARDS[s.card.i]; swaps.push(c[0] + (c[2] || '')); sw.A('p1', 'swapcard'); }
+  // The host's finale: straight on, no talk card.
+  const fn = mk('friends', null, 3); fn.A('p1', 'start'); step(fn, party.data(fn.id, T + 1, 'p1').state); fn.A('p1', 'finale'); const finPh = party.data(fn.id, T + 1, 'p1').state.phase;
+  // Someone leaving during a later player's turn: the next player still gets theirs.
+  const lv = mk('friends', null, 4); lv.A('p1', 'start'); const hots = []; let left = false;
+  for (let n = 0; n < 14; n++) { const s = party.data(lv.id, T + 1, 'p1').state; if (s.phase === 'question') { hots.push(s.hot); if (s.hot === 'p3' && !left) { lv.A('p2', 'leave'); left = true; } } step(lv, s); }
+  // Leave party: never to someone away; then New party mid-game marks the end as the host's.
+  const ho = mk('friends', null, 3); ho.A('p1', 'start');
+  const later = T + party.AWAY_MS + 5000; party.data(ho.id, later, 'p1'); party.data(ho.id, later, 'p2');
+  const toAway = ho.A('p1', 'leave', { k: 'p3' }, later).error;
+  const hn = mk('friends', null, 2); hn.A('p1', 'start'); hn.A('p1', 'end'); const byHost = party.data(hn.id, T + 1).state.byHost;
+  hn.A('p1', 'again'); const againClear = party.data(hn.id, T + 1).state.byHost === false;
+  const lb = mk('friends', null, 2); lb.A('p1', 'end'); const lobbyEnd = party.data(lb.id, T + 1).state;
+  const src = require('node:fs').readFileSync('lib/party.js', 'utf8'), pj = partypage.JS;
+  check('Review fixes (15 Dec 2026): Play again keeps each game\'s talk question and the love card; a date night\'s talk card swaps within its set; the host\'s finale skips the talk question; nobody misses a turn when someone leaves; no handing over to someone away; New party says so to the others; a numbers round keeps who was in; a couple\'s end screen has no winner',
+    c1[c1.length - 1] === 'talk4' && c2[c2.length - 1] === 'talk4' && f1.length === 1 && f2.length === 1 &&
+      swaps[0] === 'talk1' && swaps.slice(0, swaps.indexOf('room') < 0 ? swaps.length : swaps.indexOf('room')).every(x => x === 'talk1') && !swaps.includes('talk4') && !swaps.includes('talk3') &&
+      finPh !== 'card' && JSON.stringify(hots.slice(0, 5)) === '["p1","p2","p3","p4","p1"]' &&
+      toAway === 'Pick who hosts next.' && byHost === true && againClear && lobbyEnd.over === true && lobbyEnd.byHost === false &&
+      src.includes("k === 'nums' ? { g: st.g, by: st.answers, who, ps: playing(room).map(p => p.pid) }") && pj.includes('function numsOf(g,r){var ps0=r&&Array.isArray(r.ps)?r.ps:null') &&
+      pj.includes("st.byHost?nm(data.host)+' ended the party.'") && pj.includes("leaving=true;location.href=location.origin+location.pathname;})") && !/setTimeout\(function\(\)\{location\.href/.test(pj) &&
+      pj.includes("playing().filter(function(p){return p.pid!==me;}).forEach(function(p){var b=btn(nm(p.pid),function(){to=p.pid;") &&
+      pj.includes("if(by!==undefined&&!askedF){") && pj.includes('every 3 turns (2 for Couples)') &&
+      pj.includes("var cpl=data.mode==='couple';") && pj.includes("if(NF.lines.length&&!cpl){") && pj.includes("lines=cpl?[]:NF.lines;"),
+    JSON.stringify({ c1, c2, f1, f2, swaps, finPh, hots, toAway, byHost, againClear, lobbyEnd: { over: lobbyEnd.over, byHost: lobbyEnd.byHost } }));
+}
+
+// 15 Dec 2026 (security review and design, asked by Jared): a join by room code needs the host's tap (No says so on the
+// knocking page); wrong codes are capped across all parties; a party holds 40 at most and one address joins 30 times at
+// most; faces and away status need a proof of a player's token; gifted questions stay on the host's phone (others get
+// their slot); Cloudflare's address header counts only from Cloudflare; the page has a CSP. And the livelier lobby and
+// reveal: arrivals pop in, the reveal shows faces first, and the scoreboard has streaks and ▲/▼ (never for a couple).
+{
+  const party = require('../lib/party.js'), partypage = require('../lib/partypage.js'), srv = require('../server.js');
+  const crypto_ = require('node:crypto');
+  const T = Date.now() + 5000, bx = { v: 'e2e1', n: 'A'.repeat(22), c: 'B'.repeat(40), t: 'C'.repeat(43) };
+  const id = '5ec1'.repeat(16), tk1 = 'SecHost_0123456789abcd', tk2 = 'SecFrnd_0123456789abcd', claim = 'SecClaim_123456789abcd';
+  const st = party.webStart({ id, box: bx, tok: tk1, claim }, '10.77.0.1', T);
+  check('security: a website party gets a room code', st.ok && /^[A-Z0-9]{5}$/.test(st.room || ''), JSON.stringify(st));
+  const j = party.webJoin(id, { box: bx, tok: tk2, claim }, T, '10.77.0.2');
+  const pub = 'P'.repeat(87);
+  const kn = party.knock(st.room, { pub }, '10.77.0.3', T);
+  const ans = { pub, box: bx };
+  const byFriend = party.act(id, { pid: 'p2', tok: tk2, act: 'letin', k: kn.k, ans }, T + 1);
+  check('security: only the host can let a room-code knock in', j.ok && kn.ok && party.knocked(st.room, kn.k, T + 2).wait === true, JSON.stringify([byFriend, party.knocked(st.room, kn.k, T + 2)]));
+  party.act(id, { pid: 'p1', tok: tk1, act: 'letin', k: kn.k, ans }, T + 3);
+  const kOk = party.knocked(st.room, kn.k, T + 4);
+  const kn2 = party.knock(st.room, { pub }, '10.77.0.3', T + 5);
+  party.act(id, { pid: 'p1', tok: tk1, act: 'deny', k: kn2.k }, T + 6);
+  const kNo = party.knocked(st.room, kn2.k, T + 7);
+  check('security: Let in answers the knock, No tells the knocking page', kOk.ok && kOk.ans && kOk.ans.pub === pub && kNo.error === "The host didn't let you in.", JSON.stringify([kOk, kNo]));
+  // The host sees the knocking friend's first name, locked to the host's page key (hpub), so the server can't read it.
+  const hp = 'H'.repeat(87);
+  const setH = party.act(id, { pid: 'p1', tok: tk1, act: 'hpub', k: hp }, T + 30), setH2 = party.act(id, { pid: 'p2', tok: tk2, act: 'hpub', k: 'X'.repeat(87) }, T + 31);
+  const kn3 = party.knock(st.room, { pub }, '10.77.0.5', T + 32);
+  const nm1 = party.knockName(st.room, kn3.k, { nb: bx }, T + 33), nm2 = party.knockName(st.room, kn3.k, { nb: bx }, T + 34);
+  const dk = party.data(id, T + 35, 'p1');
+  check('security: the host sees who is joining by room code (their name locked to the host\'s page), and taps Let in or No', setH.ok && kn3.hpub === hp && nm1.ok && !!nm2.error && dk.hpub === hp &&
+    (dk.knocks.find(x => x.k === kn3.k) || {}).nb && partypage.JS.includes("'🚪 '+(nm_||'Someone')+' is joining with the room code'") && partypage.JS.includes("el('p',null,'Let them in?')") &&
+    partypage.JS.includes("'Waiting for the host to let you in…'") && partypage.JS.includes("alert('Type your first name above, then Join.')") && partypage.JS.includes('if(nm0){inp.value=nm0;go.click();}') &&
+    !/signOf|SIGNS|p-sign/.test(partypage.JS + partypage.CSS) && partypage.JS.includes('115000') && require('node:fs').readFileSync(new URL('../server.js', import.meta.url), 'utf8').includes(".knockName(partyKnock[1], partyKnock[2], body)"), JSON.stringify([setH2.ok, kn3.hpub, nm1, nm2]));
+  const h1 = crypto_.createHash('sha256').update(tk1).digest('hex');
+  check('security: faces need a proof of a player\'s token', party.presence(id, 'p1', h1.slice(0, 16), T) === 'p1' && party.presence(id, 'p1', '0'.repeat(16), T) === null && party.presence(id, 'p2', h1.slice(0, 16), T) === null && party.presence(id, 'p1', null, T) === null, '');
+  const id2 = '5ec2'.repeat(16);
+  party.webStart({ id: id2, box: bx, tok: tk1, claim }, '10.77.1.1', T);
+  let full = null;
+  for (let i = 2; i <= party.PLAYERS_MOST + 1; i++) { const r = party.webJoin(id2, { box: bx, tok: ('SecP' + i).padEnd(22, 'x'), claim }, T, '10.77.2.' + i); if (r.error) { full = [i, r.error]; break; } }
+  check('security: a party holds 40 players at most', party.PLAYERS_MOST === 40 && full && full[0] === 41 && full[1] === 'This party is full.', JSON.stringify(full));
+  const id3 = '5ec3'.repeat(16);
+  party.webStart({ id: id3, box: bx, tok: tk1, claim }, '10.77.3.1', T);
+  let lim = null;
+  for (let i = 0; i < 31; i++) { const r = party.webJoin(id3, { box: bx, tok: ('SecQ' + i).padEnd(22, 'x'), claim }, T, '10.77.3.9'); if (r.error) { lim = [i, r.error]; break; } }
+  check('security: one address joins 30 times at most in a few minutes', lim && lim[0] === 30 && /Too many joins/.test(lim[1]), JSON.stringify(lim));
+  let capped = null;
+  for (let i = 0; i < party.BAD_KNOCKS_MOST + 2; i++) { const r = party.knock('ZZZZ' + 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[i % 31], { pub }, '10.78.' + (i >> 8) + '.' + (i & 255), T + 10); if (/right now/.test(r.error || '')) { capped = i; break; } }
+  // (Earlier checks typed wrong codes too, in the same few minutes, so the cap comes at most this many tries in.)
+  check('security: wrong room codes from every address together are capped', party.BAD_KNOCKS_MOST === 600 && capped !== null && capped > 0 && capped <= party.BAD_KNOCKS_MOST, String(capped));
+  const d = party.data(id, T + 20, 'p2');
+  const psrc = require('node:fs').readFileSync(new URL('../lib/party.js', import.meta.url), 'utf8'), pg = partypage.JS, ssrc = require('node:fs').readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+  check('security: gifted questions reach the others only as their own slot; the host\'s page fetches the list', /friends: room\.fr \? \{ v: room\.fr\.box\.t, n: room\.fr\.n, by: room\.fr\.by, keep: room\.fr\.keep, slots: room\.fr\.slots \|\| \{\} \}/.test(psrc) && psrc.includes("if (a === 'fbox') return host && room.fr ? { ok: true, box: room.fr.box }") && psrc.includes('(room.fr.slots || (room.fr.slots = {}))[k] = sb;') && psrc.includes("a === 'fslot' && room.fr && host") && pg.includes('function sealFriend(') && pg.includes('function backfill(') && !('box' in (d.friends || {})), '');
+  check('security: Cloudflare\'s address header counts only from Cloudflare', srv.fromCloudflare('173.245.48.10') && srv.fromCloudflare('2400:cb00::1') && !srv.fromCloudflare('10.0.0.1') && !srv.fromCloudflare('8.8.8.8') &&
+    srv.clientIp({ headers: { 'cf-connecting-ip': '1.2.3.4', 'x-forwarded-for': '9.9.9.9' }, socket: { remoteAddress: '127.0.0.1' } }) !== '1.2.3.4' &&
+    srv.clientIp({ headers: { 'cf-connecting-ip': '1.2.3.4', 'x-forwarded-for': '173.245.48.10' }, socket: { remoteAddress: '127.0.0.1' } }) === '1.2.3.4', '');
+  const sc = partypage.csp(), html = partypage.page();
+  const inl = (html.match(/<script>([\s\S]*?)<\/script><\/body>/) || [])[1] || '';
+  check('security: the party page has a CSP whose hash is its own script, and no referrer', /script-src 'sha256-[A-Za-z0-9+/=]+'/.test(sc) && sc.includes('sha256-' + crypto_.createHash('sha256').update(inl, 'utf8').digest('base64')) && /frame-ancestors 'none'/.test(sc) && ssrc.includes("'Content-Security-Policy': require('./lib/partypage').csp(), 'Referrer-Policy': 'no-referrer'"), sc.slice(0, 120));
+  check('security: a saved seat expires; the privacy note names who can read the party', pg.includes('SEAT_MS') && pg.includes('so only people in this party, and their own Muse, can read them.'), '');
+  check('design: a friend arriving in the lobby pops in with a burst', pg.includes("c.className+=' p-arrive';arrived++;") && pg.includes('if(arrived)setTimeout(function(){burst(45);buzz(30);},250);') && partypage.CSS.includes('@keyframes p-arr'), '');
+  check('design: the reveal shows faces on the options first, then the right one', pg.includes("head('🥁 And the answer is…')") && pg.includes('function whoPicked(r,q)') && (pg.match(/whoPicked\(r,q\)\)/g) || []).length === 2 && pg.includes('Date.now()-stagedAt<1500'), '');
+  check('design: streaks and ▲/▼ on the scoreboard, never for a couple', pg.includes("function streakOf(pid){var n=0;if(data.mode==='couple')return 0;") && pg.includes("||data.mode==='couple')return {};") && pg.includes("in a row':''") && pg.includes('em_.appendChild(moveTag(mv_))'), '');
+  // The page parses, without ${ in its source.
+  let parses = true; try { new Function(pg); } catch { parses = false; }
+  check('design: the party page still parses', parses && !pg.includes('${'), '');
+}
+
+// 15 Dec 2026 (asked by Jared, README "Us rounds from Instagram"): a date night's Us rounds from who posts whom. collect
+// keeps each handle hashed at once (tagged posts: who posted, who was tagged with them; their captions' @mentions), with
+// counts and months only; party_box hashes each again with the party's code; the phones match them; the host's page tells
+// the server only which rounds have an answer; the second and third Us rounds are these; the page scores them.
+{
+  const { execFileSync } = require('node:child_process'), fs_ = require('node:fs'), os_ = require('node:os'), path_ = require('node:path');
+  const home = fs_.mkdtempSync(path_.join(os_.tmpdir(), 'psycheai-us-'));
+  const pyUs = `import importlib.util, json, os, sys
+spec = importlib.util.spec_from_file_location('psyche', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+code = 'C' * 22
+def read(own, page, items):
+    us = {}
+    m.us_tagged(page, own, us); m.us_captions(items, own, us); m.us_save(us, own)
+    return m.party_us(code), open(m.PARTY_US).read(), oct(os.stat(m.PARTY_US).st_mode & 0o777)
+mia = read('mia.m', {'posts': [{'post_creation_time': 1710000000, 'username': 'kai.k', 'tagged_users': [{'username': 'mia.m'}]},
+                               {'post_creation_time': 1720000000, 'owner': {'username': 'kai.k'}, 'tagged_users': ['mia.m', 'leo.l']}]},
+           [{'kind': 'post', 'date': '2023-02-01 10:00', 'text': 'with @kai.k.'}, {'kind': 'comment', 'date': '2020-01-01 10:00', 'text': '@kai.k'}])
+kai = read('kai.k', {'posts': [{'post_creation_time': 1690000000, 'username': 'mia.m', 'tagged_users': ['kai.k']}]},
+           [{'kind': 'story', 'date': '2024-05-01 10:00', 'text': 'hi @mia.m'}, {'kind': 'post', 'date': '2024-06-01 10:00', 'text': '@Mia.M again'}])
+print(json.dumps({'mia': mia[0], 'kai': kai[0], 'raw': 'kai.k' in mia[1] or 'mia.m' in kai[1], 'mode': mia[2]}))`;
+  let U = null, uErr = null;
+  try { U = JSON.parse(execFileSync('python3', ['-c', pyUs, path_.join(process.cwd(), 'skill', 'bin', 'psyche.py')], { env: { ...process.env, PSYCHEAI_HOME: home }, encoding: 'utf8' })); } catch (e) { uErr = String(e).slice(0, 300); }
+  check('Us rounds from Instagram: the read keeps handles only hashed, counts and months, in a private file; the party gets them hashed again with its code',
+    U && !U.raw && U.mode === '0o600' && /^[0-9a-f]{16}$/.test(U.mia.me) && U.mia.p.length === 2 && U.mia.p.every(r => /^[0-9a-f]{16}$/.test(r[0])) &&
+      JSON.stringify(U.mia.p.find(r => r[0] === U.kai.me).slice(1)) === '[2,"2024-03",0,1,"2023-02"]' && U.mia.p.some(r => r[3] === 1 && r[1] === 0), JSON.stringify(U || uErr));
+  // The short read when the line is pasted in a date night (or again once Couples is on), with a stand-in Instagram tool.
+  const fake = path_.join(home, 'ig.py');
+  fs_.writeFileSync(fake, `#!/usr/bin/env python3
+import json, sys
+c = sys.argv[1]
+if c == 'accounts': print(json.dumps({'accounts': [{'username': 'mia.m', 'id': '111', 'is_professional': False}]}))
+elif c == 'tagged-posts': print(json.dumps({'posts': [{'post_creation_time': 1710000000, 'username': 'kai.k', 'tagged_users': ['mia.m']}], 'has_next_page': False}))
+elif c == 'posts': print(json.dumps({'posts': [{'post_id': '1', 'created_at': 1700000000, 'post_caption': 'sunset with @kai.k'}], 'has_next_page': False}))
+else: print(json.dumps({}))
+`, { mode: 0o755 });
+  const pyRead = `import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location('psyche', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+import os
+ok = m.us_read(); got = json.load(open(m.PARTY_US)); m.us_sent()
+print(json.dumps({'ok': ok, 'kai': got['p'].get(m.us_hash('kai.k')), 'me': got['me'] == m.us_hash('mia.m'), 'gone': not os.path.exists(m.PARTY_US)}))`;
+  let R2 = null, rErr = null;
+  try { R2 = JSON.parse(execFileSync('python3', ['-c', pyRead, path_.join(process.cwd(), 'skill', 'bin', 'psyche.py')], { env: { ...process.env, PSYCHEAI_HOME: fs_.mkdtempSync(path_.join(os_.tmpdir(), 'psycheai-us2-')), PSYCHEAI_IG_CLI: fake }, encoding: 'utf8' })); } catch (e) { rErr = String(e).slice(0, 300); }
+  const pySrc = fs_.readFileSync(path_.join(process.cwd(), 'skill', 'bin', 'psyche.py'), 'utf8');
+  check('Us rounds from Instagram: read only for a date night (the hashed file deleted once sent): a short read of tagged posts and their captions when its line is pasted, or pasted again once Couples is on',
+    R2 && R2.ok === true && R2.me && R2.gone === true && pySrc.includes("        us_sent()      # 15 Dec 2026: the hashed file goes once it's in the party") && pySrc.includes("    write_private([PARTY_KEPT], dict(kept, us=us_))\n    us_sent()") && JSON.stringify(R2.kai) === '{"by":1,"b1":"2024-03","at":1,"a1":"2023-11"}' &&
+      pySrc.includes("couple_ = got.get('mode') == 'couple'") && pySrc.includes("again_ = party_us_again(code, got, seat0_, box0_, mine)") &&
+      pySrc.includes("us_ = party_us(code_) if (party_pending() or {}).get('couple') else None") &&
+      pySrc.includes("if (party_pending() or {}).get('couple'):      # a date night only") &&
+      require('../lib/partypage.js').JS.includes("c.appendChild(el('h3',null,'💞 Date night is on'));c.appendChild(el('p','p-load-sub','Paste your line into Muse again, for two rounds about you two from Instagram.'));"),
+    JSON.stringify(R2 || rErr));
+  // The page: who posts whom from both boxes (Kai: 2 of Mia, first Mar 2024; Mia: 1 of Kai, tagged Jul 2023 and @ Feb 2023).
+  const pj = require('../lib/partypage.js').JS, grab = name => pj.match(new RegExp('function ' + name + '\\([^)]*\\)\\{[\\s\\S]*?\\n(?=function |var |//)'))[0];
+  const src = ['usRow', 'usPosted', 'usFacts', 'usAns'].map(grab).join('\n');
+  const deck_ = require('../lib/partydeck.js');
+  const F = U && new Function('people', 'data', 'inGame', 'ROUNDS', src + ';return {f:usFacts(),more:usAns(' + deck_.US_FACT_AT + '),first:usAns(' + (deck_.US_FACT_AT + 1) + ')};')(
+    { p1: { us: U.mia }, p2: { us: U.kai } }, { mode: 'couple' }, () => [{ pid: 'p1' }, { pid: 'p2' }], deck_.ALL_ROUNDS);
+  check('Us rounds from Instagram: the phones match the two boxes: who posted the other more, and first',
+    F && F.f.na === 1 && F.f.nb === 2 && F.f.fa === '2023-02' && F.f.fb === '2024-03' && F.more === 'p2' && F.first === 'p1' &&
+      pj.includes("function usfSync(d){if(TV||d.host!==me||d.mode!=='couple'") && pj.includes("if(kindOf(r.g)==='usf'){var ua=usAns(r.g)") && pj.includes("'💞 Us · from Instagram'") && pj.includes("'From who tagged or @mentioned whom on Instagram.'"), JSON.stringify(F));
+  // The server: only round numbers from the host's page; a date night deals them as its second and third Us rounds.
+  const party = require('../lib/party.js'), T = Date.now() + 9000, bx = { v: 'e2e1', n: 'A'.repeat(22), c: 'B'.repeat(40), t: 'C'.repeat(43) };
+  const id = '0f5a'.repeat(16), t1 = 'UsHost_0123456789abcde', t2 = 'UsFrnd_0123456789abcde', cl = 'UsClaim_0123456789abcd';
+  party.webStart({ id, box: bx, tok: t1, claim: cl }, '10.79.0.1', T); party.webJoin(id, { box: bx, tok: t2, claim: cl }, T, '10.79.0.2');
+  const A = (pid, act, extra = {}) => party.act(id, { pid, tok: pid === 'p1' ? t1 : t2, act, ...extra }, T + 1);
+  ['p1', 'p2'].forEach(p => { party.data(id, T, p); A(p, 'hand', { box: bx, n: 8 }); });
+  A('p1', 'mode', { k: 'couple' }); A('p1', 'stage', { k: 'dating' });
+  const bad = A('p1', 'usf', { k: [1] }), byGuest = A('p2', 'usf', { k: [deck_.US_FACT_AT] });
+  const afterBad = party.data(id, T + 1).usf;
+  A('p1', 'usf', { k: [deck_.US_FACT_AT, deck_.US_FACT_AT + 1] });
+  A('p1', 'start');
+  const gs = [];
+  for (let n = 0; n < 300; n++) {
+    const s = party.data(id, T + 1, 'p1').state;
+    if (s.phase === 'end') break;
+    if (s.phase === 'vote' && (gs[gs.length - 1] !== s.g || !gs.length)) gs.push(s.g);
+    if (s.phase === 'question') { A(s.hot, 'keep'); ['p1', 'p2'].forEach(p => p !== s.hot && A(p, 'answer', { k: 0, q: s.q })); }
+    else if (s.phase === 'vote') ['p1', 'p2'].forEach(p => A(p, 'vote', { v: 'p1', g: s.g }));
+    else if (s.phase === 'ww') ['p1', 'p2'].forEach(p => A(p, 'ww', { v: s.ww.map(() => null) }));
+    else A('p1', 'next');
+  }
+  const kinds = gs.map(g => deck_.ALL_ROUNDS[g][0]).filter(k => k === 'us' || k === 'usf');
+  check('Us rounds from Instagram: only the host sends which rounds have an answer (numbers only), and a date night deals them second and third',
+    JSON.stringify(afterBad) === '[]' && kinds[0] === 'us' && kinds[1] === 'usf' && kinds[2] === 'usf' && kinds.filter(k => k === 'usf').length === 2 &&
+      party.groupScorers({ g: deck_.US_FACT_AT, by: { p1: 'p1' } }).length === 0 && deck_.fits('g', deck_.US_FACT_AT, 'friends', false, null) === false, JSON.stringify({ kinds, afterBad, bad, byGuest }));
 }
 
 // ---------- summary ----------
