@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<!-- 14 Dec 2026 (asked by Jared): v4 mockup of the party page, host and player: one white card, cream boxes under it that open downwards, the lavender Host box. Not the live page. -->
+<style>*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#1c1917;color:#1c1917;padding:36px 30px 40px;width:1180px}
+h1{color:#fff;font-size:30px;font-weight:900;margin-bottom:6px;letter-spacing:-.5px}
+.lede{color:#d6d3d1;font-size:15px;margin-bottom:26px;max-width:1080px;line-height:1.5}.lede b{color:#fff}
+.row{display:flex;gap:26px;margin-bottom:34px;align-items:flex-start}
+.col{width:360px}
+.lab{color:#fff;font-weight:800;font-size:15px;margin:0 0 4px 4px}
+.lab small{display:block;color:#a8a29e;font-weight:600;font-size:12.5px;margin-top:2px;line-height:1.4}
+.ph{width:360px;min-height:740px;border-radius:40px;background:radial-gradient(120% 60% at 50% 0%,#fdba74 0%,#fb923c 30%,#ea580c 70%,#c2410c 100%);position:relative;overflow:hidden;border:6px solid #0c0a09;margin-top:10px;padding-bottom:18px}
+.ph.tall{min-height:0}
+.ph:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 12% 18%,rgba(255,255,255,.16) 0 3px,transparent 4px),radial-gradient(circle at 86% 9%,rgba(255,255,255,.14) 0 4px,transparent 5px),radial-gradient(circle at 74% 30%,rgba(255,255,255,.10) 0 3px,transparent 4px);pointer-events:none}
+.top{display:flex;justify-content:space-between;align-items:center;padding:16px 18px 6px;color:#fff;position:relative}
+.logo{font-weight:900;font-size:15px;letter-spacing:-.2px}.logo span{opacity:.8;font-weight:700}
+.pill{background:rgba(255,255,255,.2);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:800;display:flex;gap:6px;align-items:center}
+.dots{display:flex;gap:4px}.dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.4)}.dots i.on{background:#fff}
+/* the one white card */
+.card{background:#fff;border-radius:26px;margin:8px 12px;padding:16px 16px 15px;box-shadow:0 18px 40px -12px rgba(124,45,18,.55),0 2px 0 rgba(255,255,255,.6) inset;position:relative}
+.card h2{font-size:22px;font-weight:900;text-align:center;letter-spacing:-.4px}
+.sub{text-align:center;color:#78716c;font-size:13px;margin-top:3px}
+.turn{display:flex;align-items:center;gap:9px}
+.turn b{font-size:14px;font-weight:900;color:#c2410c}
+.turn .k{margin-left:auto;font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#a8a29e}
+.chip{font-size:11px;font-weight:900;letter-spacing:.8px;text-transform:uppercase;border-radius:999px;padding:4px 9px;background:#fff7ed;color:#c2410c}
+.chip.g{background:#ecfeff;color:#0e7490}
+.q{font-size:19px;font-weight:900;margin:12px 0 12px;line-height:1.28;letter-spacing:-.3px}
+.o{display:flex;align-items:center;gap:10px;border:1.5px solid #ece9e6;border-radius:15px;padding:9px 11px;font-size:14px;font-weight:700;margin-bottom:7px;background:#fff}
+.o i{font-style:normal;width:24px;height:24px;border-radius:8px;background:#f5f5f4;color:#78716c;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center;flex:none}
+.o.on{border-color:#f97316;background:#fff7ed;box-shadow:0 0 0 3px rgba(249,115,22,.12)}.o.on i{background:#f97316;color:#fff}
+.lock{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:9px;font-size:12.5px;color:#78716c;font-weight:600}
+.stack{display:flex}.stack .f{width:22px;height:22px;font-size:10px;margin-left:-5px;border-width:2px}
+.f{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12px;border:2px solid #fff;flex:none}
+.f1{background:#fde68a;color:#92400e}.f2{background:#bae6fd;color:#075985}.f3{background:#fbcfe8;color:#9d174d}.f4{background:#d9f99d;color:#3f6212}
+.f.dim{opacity:.35}
+.hrow{display:flex;gap:8px;margin-top:12px;padding-top:12px;border-top:1px dashed #ede9fe}
+.hb{flex:1;text-align:center;font-size:13px;font-weight:800;border-radius:12px;padding:9px;background:#f5f3ff;color:#6d28d9}
+.tip{background:#fefce8;border-radius:12px;padding:7px 10px;font-size:12px;color:#713f12;margin-top:10px}
+.faces{display:flex;justify-content:center;margin-top:10px}.faces .f{margin-left:-6px;width:34px;height:34px}
+.steps{margin-top:14px;display:flex;flex-direction:column;gap:8px}
+.st{border-radius:16px;padding:10px 12px;display:flex;gap:10px;align-items:flex-start;background:#fafaf9}
+.st.done{background:#f0fdf4}.st.now{background:#fff7ed;box-shadow:0 0 0 1.5px #fed7aa inset}
+.n{width:24px;height:24px;border-radius:50%;background:#e7e5e4;color:#57534e;font-weight:900;font-size:12px;display:flex;align-items:center;justify-content:center;flex:none}
+.done .n{background:#22c55e;color:#fff}.now .n{background:#f97316;color:#fff}
+.st b{font-size:14px;display:block}.st span{font-size:12.5px;color:#78716c}
+.mini{display:flex;gap:6px;margin-top:8px}
+.mini i{font-style:normal;font-size:12px;font-weight:800;border-radius:999px;padding:6px 11px;background:#fff;box-shadow:0 0 0 1.5px #fed7aa inset;color:#c2410c}
+.mini i.p{background:linear-gradient(90deg,#f59e0b,#f97316);color:#fff;box-shadow:0 4px 10px -4px rgba(234,88,12,.7)}
+.big{margin-top:14px;border-radius:16px;padding:14px;text-align:center;font-weight:900;color:#fff;background:linear-gradient(90deg,#f59e0b,#f97316);font-size:15.5px;box-shadow:0 10px 20px -8px rgba(234,88,12,.8)}
+/* the boxes under the card: a warm cream glass, not white */
+.box{background:rgba(255,247,237,.9);border-radius:20px;margin:10px 12px;overflow:hidden;box-shadow:0 1px 0 rgba(255,255,255,.7) inset}
+.bh{display:flex;align-items:center;gap:8px;padding:12px 14px;font-weight:900;font-size:14px}
+.bh small{font-weight:700;color:#9a3412;opacity:.75;font-size:12.5px}
+.bh .chev{margin-left:auto;width:24px;height:24px;border-radius:50%;background:rgba(194,65,12,.1);color:#c2410c;display:flex;align-items:center;justify-content:center;font-size:11px}
+.box.host{background:rgba(245,243,255,.94)}.box.host .bh{color:#6d28d9}.box.host .bh small{color:#6d28d9;opacity:.7}.box.host .chev{background:rgba(109,40,217,.1);color:#6d28d9}
+.sr{display:flex;align-items:center;gap:10px;padding:6px 14px;font-size:13.5px;font-weight:800}
+.sr .rk{width:16px;color:#c2410c;font-weight:900;font-size:12px}
+.sr .pts{margin-left:auto;font-weight:900;font-size:15px}
+.sr.me{background:rgba(255,255,255,.75)}
+.bar{height:6px;border-radius:9px;background:rgba(194,65,12,.12);flex:1;max-width:90px;overflow:hidden}.bar u{display:block;height:100%;background:#fb923c;border-radius:9px}
+.legend{padding:6px 14px 10px;font-size:11.5px;color:#9a3412;opacity:.7;font-weight:600}
+.foot{border-top:1.5px dashed rgba(194,65,12,.25);padding:11px 14px;display:flex;align-items:center;font-size:13.5px;font-weight:900;color:#c2410c}
+.foot small{color:#9a3412;opacity:.7;font-weight:700;margin-left:6px;font-size:12px}
+.foot .chev{margin-left:auto;font-size:13px}
+.qwrap{padding:0 12px 12px}
+.ql{background:#fff;border-radius:14px;padding:9px 11px;margin-bottom:7px;font-size:13px;font-weight:700;position:relative;padding-right:30px}
+.ql small{display:block;color:#16a34a;font-weight:700;font-size:12px;margin-top:2px}
+.ql .x{position:absolute;right:10px;top:9px;color:#a8a29e;font-size:12px}
+.ql.asked{opacity:.5}
+.two{display:flex;gap:8px;margin-top:4px}
+.two i{flex:1;text-align:center;font-style:normal;font-size:12.5px;font-weight:800;border-radius:12px;padding:10px 6px;background:#fff;color:#c2410c}
+.two i.p{background:linear-gradient(90deg,#f59e0b,#f97316);color:#fff}
+.hi{display:flex;align-items:center;padding:10px 14px;border-top:1px solid rgba(109,40,217,.08);font-size:13.5px;font-weight:800}
+.hi small{display:block;font-weight:600;color:#78716c;font-size:11.5px}
+.hi .go{margin-left:auto;color:#a78bfa;font-weight:900}.hi .r{margin-left:auto;font-size:12px;font-weight:900;color:#fff;background:#7c3aed;border-radius:999px;padding:4px 10px}
+.hi.warn{color:#b91c1c}
+.links{text-align:center;color:rgba(255,255,255,.85);font-size:12px;font-weight:700;margin:14px 0 4px}.links span{margin:0 7px}
+.load{background:linear-gradient(135deg,#fff7ed,#ffedd5);border-radius:20px;margin:10px 12px;padding:14px;box-shadow:0 0 0 2px #fdba74 inset}
+.load b{font-size:15px;font-weight:900;display:block}.load p{font-size:12.5px;color:#78716c;margin:3px 0 10px}
+.wait2{display:flex;gap:10px;align-items:center;background:#fafaf9;border-radius:14px;padding:10px 12px;margin-top:10px;font-size:12.5px;color:#57534e;font-weight:600}
+.scroll{position:absolute;right:5px;top:120px;width:4px;height:120px;border-radius:9px;background:rgba(255,255,255,.45)}
+.note{color:#e7e5e4;font-size:13px;line-height:1.5;margin-top:10px;padding:0 4px;max-width:1100px}.note b{color:#fff}
+.side{color:#e7e5e4;font-size:13.5px;line-height:1.55;width:730px;padding-top:30px}.side b{color:#fff}.side li{margin:0 0 8px 18px}</style></head><body><h1>Psyche Party: buttons, organised (v4)</h1>
+<p class="lede"><b>One white card</b> holds the moment, with lettered answers, who's locked in, and the host's purple buttons under a dotted line. Under it, <b>cream boxes</b> that open downwards (Scores with My questions as its foot) and the host's <b>lavender Host box</b>. Opening a box never covers the card: the page grows and scrolls.</p>
+<div class="row"><div class="col"><div class="lab">Host · Lobby<small>A checklist: invite, load, start. The closed Host box shows the mode.</small></div><div class="ph "><div class="top"><div class="logo">Psyche Party <span>· XYVEW</span></div><div class="pill">Lobby</div></div><div class="card"><h2>You're the host</h2><div class="faces"><div class="f f1">M</div><div class="f f2">K</div></div><p class="sub">Mia (you) · Kai</p>
+ <div class="steps">
+  <div class="st done"><div class="n">✓</div><div><b>Invite friends</b><span>1 joined</span><div class="mini"><i class="p">Copy link</i><i>QR code</i></div></div></div>
+  <div class="st now"><div class="n">2</div><div><b>Load your questions</b><span>From your Instagram, in about 2 minutes</span><div class="mini"><i class="p">Copy the line for Muse</i><i>Type them</i></div></div></div>
+  <div class="st"><div class="n">3</div><div><b>Start</b><span>Kai's questions are on the way</span></div></div>
+ </div><div class="big">Start the party</div></div><div class="box host"><div class="bh">Host<small>Friends mode · 4 players</small><span class="chev">▼</span></div></div><p class="links"><span>How to play</span>·<span>Privacy</span>·<span>Sound on</span></p></div></div><div class="col"><div class="lab">Host · Mid-game<small>Reveal and Swap on the card, in purple. Lap dots at the top.</small></div><div class="ph "><div class="top"><div class="logo">Psyche Party <span>· XYVEW</span></div><div class="pill">Lap 2 of 4 <span class="dots"><i class="on"></i><i class="on"></i><i></i><i></i></span></div></div><div class="card"><div class="turn"><div class="f f2">K</div><b>Kai's turn</b><span class="k">Guess Kai</span></div>
+ <div class="q">What did Kai invite everyone to join him for in 2021?</div>
+ <div class="o"><i>A</i>A 10-day silent retreat</div><div class="o on"><i>B</i>A month of cold plunges</div><div class="o"><i>C</i>A 21-day quarantine</div><div class="o"><i>D</i>A week without coffee</div>
+ <div class="lock"><span class="stack"><span class="f f1">M</span><span class="f f2">K</span><span class="f f3 dim">L</span><span class="f f4 dim">M</span></span>2 of 4 locked in</div><div class="hrow"><div class="hb">Reveal now</div><div class="hb">Swap question</div></div></div><div class="box"><div class="bh">Scores<small>Kai leads · you're 2nd</small><span class="chev">▼</span></div><div class="foot">My questions<small>7 left</small><span class="chev">›</span></div></div><div class="box host"><div class="bh">Host<small>Friends mode · 4 players</small><span class="chev">▼</span></div></div><p class="links"><span>How to play</span>·<span>Privacy</span>·<span>Sound on</span></p></div></div><div class="col"><div class="lab">Host · Host box open<small>The card stays whole above; the box opens below it and the page scrolls.</small></div><div class="ph tall"><div class="top"><div class="logo">Psyche Party <span>· XYVEW</span></div><div class="pill">Lap 2 of 4 <span class="dots"><i class="on"></i><i class="on"></i><i></i><i></i></span></div></div><div class="card"><div class="turn"><div class="f f2">K</div><b>Kai's turn</b><span class="k">Guess Kai</span></div>
+ <div class="q">What did Kai invite everyone to join him for in 2021?</div>
+ <div class="o"><i>A</i>A 10-day silent retreat</div><div class="o on"><i>B</i>A month of cold plunges</div><div class="o"><i>C</i>A 21-day quarantine</div><div class="o"><i>D</i>A week without coffee</div>
+ <div class="lock"><span class="stack"><span class="f f1">M</span><span class="f f2">K</span><span class="f f3 dim">L</span><span class="f f4 dim">M</span></span>2 of 4 locked in</div><div class="hrow"><div class="hb">Reveal now</div><div class="hb">Swap question</div></div></div><div class="box"><div class="bh">Scores<small>Kai leads · you're 2nd</small><span class="chev">▼</span></div><div class="foot">My questions<small>7 left</small><span class="chev">›</span></div></div><div class="box host"><div class="bh">Host<small>Friends mode · 4 players</small><span class="chev">▲</span></div>
+ <div class="hi"><div>Start the finale<small>Characters, then the end</small></div><span class="go">›</span></div>
+ <div class="hi"><div>Options<small>Friends · spicy off · TV mode off</small></div><span class="go">›</span></div>
+ <div class="hi"><div>Gifted friends<small>@leo.k matched · @maya.t not here yet</small></div><span class="r">Match</span></div>
+ <div class="hi"><div>Invite more<small>Link, QR code or XYVEW</small></div><span class="go">›</span></div>
+ <div class="hi"><div>Host guide<small>Steps, tips and rules</small></div><span class="go">›</span></div>
+ <div class="hi warn"><div>Start over<small>Closes this party for everyone</small></div></div></div><p class="links"><span>How to play</span>·<span>Privacy</span>·<span>Sound on</span></p></div></div></div>
+<div class="row"><div class="col"><div class="lab">Player · Lobby<small>Load your questions, wait for the host.</small></div><div class="ph "><div class="top"><div class="logo">Psyche Party <span>· XYVEW</span></div><div class="pill">Lobby</div></div><div class="card"><h2>You're in!</h2><div class="faces"><div class="f f1">M</div><div class="f f2">K</div><div class="f f3">L</div></div><p class="sub">Mia (host) · Kai (you) · Leo</p>
+ <div class="steps">
+  <div class="st done"><div class="n">✓</div><div><b>Joined Mia's party</b></div></div>
+  <div class="st now"><div class="n">2</div><div><b>Load your questions</b><span>From your Instagram, in about 2 minutes</span><div class="mini"><i class="p">Copy the line for Muse</i><i>Type them</i></div></div></div>
+  <div class="st"><div class="n">3</div><div><b>Wait for Mia to start</b><span>Keep this page open</span></div></div>
+ </div></div><div class="box"><div class="foot" style="border-top:none">My questions<small>none yet</small><span class="chev">›</span></div></div><p class="links"><span>How to play</span>·<span>Privacy</span>·<span>Leave the party</span></p></div></div><div class="col"><div class="lab">Player · Group round<small>A one-line tip the first time each kind of round appears.</small></div><div class="ph "><div class="top"><div class="logo">Psyche Party <span>· XYVEW</span></div><div class="pill">Lap 2 of 4 <span class="dots"><i class="on"></i><i class="on"></i><i></i><i></i></span></div></div><div class="card"><div class="turn"><span class="chip g">Group round</span><span class="k">Everyone</span></div>
+ <div class="q">Who here would you call at 3am if something went wrong?</div>
+ <div style="display:flex;gap:14px;justify-content:center;margin:6px 0 2px">
+  <div style="text-align:center;font-size:12.5px;font-weight:800"><div class="f f1" style="margin:0 auto 5px;width:52px;height:52px;font-size:18px">M</div>Mia</div>
+  <div style="text-align:center;font-size:12.5px;font-weight:800"><div class="f f2" style="margin:0 auto 5px;width:52px;height:52px;font-size:18px;box-shadow:0 0 0 3px #f97316">K</div>Kai</div>
+  <div style="text-align:center;font-size:12.5px;font-weight:800"><div class="f f4" style="margin:0 auto 5px;width:52px;height:52px;font-size:18px">M</div>Maya</div></div>
+ <div class="tip">Tap who fits. Nobody sees who voted for whom.</div>
+ <div class="lock"><span class="stack"><span class="f f1 dim">M</span><span class="f f2">K</span><span class="f f3">L</span><span class="f f4">M</span></span>3 of 4 locked in</div></div><div class="box"><div class="bh">Scores<small>Kai leads · you're 2nd</small><span class="chev">▼</span></div><div class="foot">My questions<small>7 left</small><span class="chev">›</span></div></div><p class="links"><span>How to play</span>·<span>Privacy</span>·<span>Leave the party</span></p></div></div><div class="col"><div class="lab">Player · Scores open<small>Ranks with bars, how points work, and your questions with ✕.</small></div><div class="ph tall"><div class="top"><div class="logo">Psyche Party <span>· XYVEW</span></div><div class="pill">Lap 2 of 4 <span class="dots"><i class="on"></i><i class="on"></i><i></i><i></i></span></div></div><div class="card"><div class="turn"><span class="chip g">Group round</span><span class="k">Everyone</span></div>
+ <div class="q">Who here would you call at 3am if something went wrong?</div>
+ <div style="display:flex;gap:14px;justify-content:center;margin:6px 0 2px">
+  <div style="text-align:center;font-size:12.5px;font-weight:800"><div class="f f1" style="margin:0 auto 5px;width:52px;height:52px;font-size:18px">M</div>Mia</div>
+  <div style="text-align:center;font-size:12.5px;font-weight:800"><div class="f f2" style="margin:0 auto 5px;width:52px;height:52px;font-size:18px;box-shadow:0 0 0 3px #f97316">K</div>Kai</div>
+  <div style="text-align:center;font-size:12.5px;font-weight:800"><div class="f f4" style="margin:0 auto 5px;width:52px;height:52px;font-size:18px">M</div>Maya</div></div>
+ <div class="tip">Tap who fits. Nobody sees who voted for whom.</div>
+ <div class="lock"><span class="stack"><span class="f f1 dim">M</span><span class="f f2">K</span><span class="f f3">L</span><span class="f f4">M</span></span>3 of 4 locked in</div></div><div class="box"><div class="bh">Scores<small>after 6 turns</small><span class="chev">▲</span></div>
+ <div class="sr"><span class="rk">1</span><div class="f f2" style="width:26px;height:26px">K</div>Kai<span class="bar"><u style="width:100%"></u></span><span class="pts">6</span></div>
+ <div class="sr me"><span class="rk">2</span><div class="f f3" style="width:26px;height:26px">L</div>Leo (you)<span class="bar"><u style="width:83%"></u></span><span class="pts">5</span></div>
+ <div class="sr"><span class="rk">3</span><div class="f f1" style="width:26px;height:26px">M</div>Mia<span class="bar"><u style="width:66%"></u></span><span class="pts">4</span></div>
+ <div class="sr"><span class="rk">4</span><div class="f f4" style="width:26px;height:26px">M</div>Maya<span class="bar"><u style="width:50%"></u></span><span class="pts">3</span></div>
+ <p class="legend">+1 for each right guess. Group rounds score too.</p>
+ <div class="foot">My questions<small>7 left · only you see these</small><span class="chev">▲</span></div>
+ <div class="qwrap">
+  <div class="ql asked">Which cave did Leo explore in 2023?<small>Asked</small></div>
+  <div class="ql">What is Leo's favourite cocktail?<small>Earl grey martini</small><span class="x">✕</span></div>
+  <div class="ql">How many river crossings on Leo's cave trek?<small>30</small><span class="x">✕</span></div>
+  <div class="two"><i class="p">More from Instagram</i><i>Type one</i></div></div></div><p class="links"><span>How to play</span>·<span>Privacy</span>·<span>Leave the party</span></p></div></div></div>
+<div class="row"><div class="col"><div class="lab">Player · No questions yet, mid-game<small>Plays every round; skips their own turn until theirs arrive.</small></div><div class="ph "><div class="top"><div class="logo">Psyche Party <span>· XYVEW</span></div><div class="pill">Lap 2 of 4 <span class="dots"><i class="on"></i><i class="on"></i><i></i><i></i></span></div></div><div class="card"><div class="turn"><div class="f f2">K</div><b>Kai's turn</b><span class="k">Guess Kai</span></div>
+ <div class="q">What is Kai's all-time favourite cocktail?</div>
+ <div class="o"><i>A</i>Yuzu whisky sour</div><div class="o on"><i>B</i>Earl grey martini</div><div class="o"><i>C</i>Cucumber gin fizz</div><div class="o"><i>D</i>Blood orange negroni</div>
+ <div class="lock"><span class="stack"><span class="f f1">M</span><span class="f f3">L</span><span class="f f4 dim">M</span></span>2 of 3 locked in</div></div>
+ <div class="load"><b>Get your turn in the seat</b><p>No questions about you yet. Load them and you're in the next lap, with your character in the finale.</p><div class="mini" style="margin-top:0"><i class="p">Copy the line for Muse</i><i>Type them</i></div></div><div class="box"><div class="bh">Scores<small>Kai leads · you're 3rd</small><span class="chev">▼</span></div><div class="foot">My questions<small>none yet</small><span class="chev">›</span></div></div><p class="links"><span>How to play</span>·<span>Privacy</span>·<span>Leave the party</span></p></div></div><div class="side"><b>A player with no questions yet, mid-game:</b><ul style="margin-top:10px">
+<li>They <b>play every round</b>: guessing on everyone else's turns and voting in group rounds, so they can still win points.</li>
+<li>They <b>skip their own turn in the seat</b> until they have questions. Nobody waits for them.</li>
+<li>One <b>orange card sits right under the question</b> (the only place it shows): load from Instagram through Muse, or type them. Their questions arrive mid-game and they join the next lap.</li>
+<li>Near the end it changes to <b>"Last chance"</b> so they get a character in the finale. Once their questions are in, the card goes away and My questions shows the count.</li>
+<li>A friend the host gifted questions about already has some, so they get turns even without Muse.</li></ul></div></div>
+<p class="note"><b>No overlaps:</b> scores only in the Scores box; My questions only as its foot; Options, gifts, invite, the guide and Start over only in the Host box; the lap only at the top; How to play, Privacy and Leave as quiet links at the end.</p></body></html>

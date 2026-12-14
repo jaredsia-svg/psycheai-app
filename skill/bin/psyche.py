@@ -107,7 +107,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 425
+RELEASE = 427
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -9014,7 +9014,14 @@ QUIZ_NEVER = [
     # all about"): their children, their wedding and their family may be asked about from their own posts, as any moment.
     (re.compile(r'\b(left-wing|right-wing|liberals?|conservatives?|democrats?|republicans?|which (side|party)|(their|his|her) (side|party|vote))\b', re.I),
      'which side they are on in politics'),
+    # 14 Dec 2026 (asked by Jared: "If a person's saved or liked posts are all thirst traps ... will it be revealed"):
+    # never racy, from their saves, likes, photos or posts.
+    (re.compile(r'\b(bikinis?|swimsuits?|swimwear|lingerie|underwear|boudoir|cleavage|babes?|hotties?|sexy|hot (girls?|guys?|women|men)|'
+                r'thirst\w*|fitness models?|ig ?models?|insta(gram)? ?models?|onlyfans|nsfw)\b', re.I), 'anything racy'),
 ]
+# 14 Dec 2026 (asked by Jared): a save or a like is a topic (tennis, recipes), never a person or a type of person.
+QUIZ_TASTE_Q = re.compile(r"\b(sav(e|es|ed)|liked|likes|hearts|explore)\b", re.I)
+QUIZ_TASTE_PEOPLE = re.compile(r"\b(girls?|guys?|women|men|ladies|models?|influencers?|celebrit\w*|actors?|actress\w*|creators?|people)\b", re.I)
 # Nothing from their messages is quoted or described (README "The quiz, what it asks"): a question that names them is
 # refused here, and the spec asks for words that would hold from their posts alone.
 # Release 226 (README "The quiz, a word at a time"): only words that point at their messages. "conversations" and a bare
@@ -9705,6 +9712,9 @@ def _quiz_item(x, n, total=QUIZ_MAX):
             probs.append('%s, %s ("%s"): "%s" %s' % (label, name, text, word, why))
     for rx, topic_ in QUIZ_NEVER:
         say(hits(rx), 'is about %s, which a quiz question can never be about. Reword it.' % topic_)
+    if QUIZ_TASTE_Q.search(q or ''):
+        say(hits(QUIZ_TASTE_PEOPLE),
+            'is a person or a type of person. What they save or like is asked as a topic (tennis, recipes), never as who is in it.')
     say(hits(QUIZ_MESSAGES), 'points at their messages. Nothing from their messages is quoted or described: reword it without that word.')
     # Release 273 (README "A quiz that waits less"): a fact may quote their own post, as it appears in that post (the
     # caption question shows their captions already); any other quote, a handle, link, email or number still can't stay.
@@ -10635,7 +10645,7 @@ def quiz_passion_question(name):
     return None
 
 
-QUIZ_LIKE_SKIP = re.compile(r'psyche|dating|relationship|toxic|narciss|sex|nsfw|onlyfans|thirst', re.I)
+QUIZ_LIKE_SKIP = re.compile(r'psyche|dating|relationship|toxic|narciss|sex|nsfw|onlyfans|thirst|bikini|swimsuit|swimwear|lingerie|underwear|boudoir|babe|hottie|model|influencer|girls|guys', re.I)
 
 
 def quiz_liked_kinds(likes):
@@ -11909,6 +11919,7 @@ def party_look():
 PARTY_LIGHT_PHOTOS = 10          # photos described for a light read: one media-understanding call
 PARTY_PHOTO_CHOICES = 8
 PARTY_PHOTO_LOOKS = re.compile(r"\b(?:face|faces|body|bodies|skin|hair|eyes?|smil\w*|pretty|beautiful|handsome|cute|sexy|hot|attractive|weight|"
+                               r"bikinis?|swimsuits?|swimwear|lingerie|underwear|boudoir|cleavage|shirtless|topless|"
                                r"slim|thin|fat|muscles?|abs|makeup|outfit|dress(?:ed)?|wearing|selfie|pose[sd]?|posing|looks?)\b", re.I)
 
 
