@@ -1,63 +1,89 @@
-# Handover: Psyche Party (11 Dec 2026)
+# Handover: Psyche Party (14 Dec 2026)
 
-For the next Claude session working on Psyche Party. Read CLAUDE.md first; README.md is the design log (the Psyche
-Party entries are under "Psyche Party", newest bullets near "From a test party" and after).
+For the next Claude session working on Psyche Party, possibly from a new account. Read CLAUDE.md first. README.md is
+the design log: the Psyche Party entries are under "Psyche Party", and the newest (13 and 14 Dec 2026) are the bullets
+just before "**Instagram story image**". PLAN.md is the agreed roadmap.
 
 ## Working agreements with Jared
 
-- **Push only when Jared says "push".** A stop hook asks to commit and push after every turn: decline it with
-  "I haven't committed or pushed, because you asked me to push only when you say "push". The <changes> stay
-  uncommitted until then."
-- **Branches.** psycheai-app: develop on the session's assigned branch and, on "push", also push `HEAD:main`.
-  The website repo (jaredsia-svg/psycheai) deploys from its default branch
-  `claude/instagram-personality-compatibility-oqhpa3` (Render auto-deploys it); never push its `main`, which has
-  unrelated old history.
+- **Push only when Jared says "push".** A stop hook asks to commit and push after every turn. Decline it with
+  "I haven't committed or pushed, because you asked me to push only when you say "push"." and list what stays
+  uncommitted.
+- **On "push":** `git add -A`, check the key (below), commit, push the session's branch and `HEAD:main`, then confirm
+  with `git ls-remote origin <branch> main`. Commit messages end with the Co-Authored-By and Claude-Session lines the
+  session gives.
 - **Signing key.** Never print or commit `PSYCHE_SKILL_SIGNING_KEY`. Pipe `node tools/sign-skill.mjs` through
-  `sed "s/$PSYCHE_SKILL_SIGNING_KEY/[key]/g"`, and before each commit check
-  `git diff --cached | grep -c "$PSYCHE_SKILL_SIGNING_KEY"` prints 0.
-- **No real names in the repo** (a selftest checks hashed names): write Mia, Kai, @a.friend, not testers' names.
-- Every behaviour change: a README bullet and a selftest check (added before `// ---------- summary ----------`).
+  `sed "s/$PSYCHE_SKILL_SIGNING_KEY/[key]/g"`, and before each commit check that
+  `git diff --cached | grep -c "$PSYCHE_SKILL_SIGNING_KEY"` prints 0. A new account's environment needs this
+  variable set to sign releases; without it, page and server changes still ship, skill changes don't.
+- **No real names in the repo or in examples** (a selftest checks hashed names): write Mia, Kai, Maya, Leo, @a.friend.
+  Don't assume anyone's pronouns.
+- **Every behaviour change:** a README bullet (in the 13/14 Dec block, before "    - **Instagram story image**") and a
+  selftest check (before `// ---------- summary ----------` in `tools/selftest.mjs`).
+- **Wording:** Jared prefers fewer words everywhere, as long as the message is clear. The party page never says
+  "hot seat" in its strings. The quiz guide spec stays under 9,000 characters.
+- **Before building something big, show a mockup or the wording first** when Jared asks to "see" it; he often
+  refines before saying "build".
+- The website repo (jaredsia-svg/psycheai) is reference only here; don't change it.
 
-## Release steps (psycheai-app)
+## Release steps
 
-1. If `lib/quizguide.js` changed: `node tools/pin-guide.mjs` (needs the website repo; without it, set guide.json's `quiz` to
-   `require('./lib/quizguide.js')` with the same `JSON.stringify(g, null, 1)`). The guide is about 8,200 of 11,300 characters;
-   a slot's rule goes in its how in `quiz_plan`, not the guide.
-2. `node tools/sign-skill.mjs` (bumps the release; now 364).
-3. Tests: a cloud session's network blocks app.psycheai.io, so run against a local server:
-   `(PORT=8871 timeout 700 node server.js >/dev/null 2>&1 &); sleep 3;`
-   `PSYCHEAI_BASE=http://localhost:8871 PSYCHEAI_REPO=/nonexistent node tools/selftest.mjs`.
-   Last run: 895 passed, 7 failed. The 7 need the live site (the guide.json fetch, the update and published-release
-   checks, the friends' save) and fail the same way on pushed code.
-4. `git add -A`, the key check, commit (message ends with the Co-Authored-By and Claude-Session lines), push the
-   branch and `HEAD:main`.
+1. If `lib/quizguide.js` changed: `node tools/pin-guide.mjs` (needs the website repo; without it, set guide.json's
+   `quiz` to `require('./lib/quizguide.js')` with `JSON.stringify(g, null, 1)`).
+2. If `skill/bin/psyche.py` or the guide changed: `node tools/sign-skill.mjs` (bumps the release; now **428**).
+   Page and server changes (`lib/party*.js`) need no signing.
+3. Tests, against a local server (a cloud session can't reach app.psycheai.io):
+   `(PORT=9050 timeout 900 node server.js >/dev/null 2>&1 &); sleep 3;`
+   `PSYCHEAI_BASE=http://localhost:9050 PSYCHEAI_REPO=/nonexistent node tools/selftest.mjs; git checkout -q skill/.first-run.json`
+   Last run: **958 passed, 3 failed**. The 3 need the live site and fail the same way on pushed code:
+   "No news to look for (release 208)", "Psyche Party in the skill (release 281)",
+   "Psyche Party, a lighter read (release 293)". Restart the server after editing `lib/partypage.js` (require cache).
+4. Commit and push as above.
 
-## State at handover (release 360, commit after f40026e)
+## State at handover (release 428, commit e2d826a, pushed to the branch and main)
 
-Shipped today: the finale reveal rows (player, character, your pick, Right or Wrong); ties named on the end screen;
-the "Keep playing meanwhile" pop-up; party-read checks (no "saved" without saves, one question a dated post); numbers
-rounds from any timed post with motivations kept; the hard moment for the second helper only (`PARTY_MOVED`);
-main reel v28 (wider road, end card pulsing on the kick) in `marketing/psyche-party-reel.mp4`.
+Shipped in the last two days, newest first (each has a README bullet):
+- **Gifted questions say when:** moments give month and year; counts say what and as of when, never health; a line to
+  finish never blanks a dull ending (`FRIEND_GAP_DULL`) and starts at a sentence.
+- **Tidier page:** dark red confirms (Remove, Undo, Leave, Start over); My questions opens down the page (`peekIn`,
+  `mqOpen`); the **Host panel** (renamed) is compact, with Start the finale, **New game** (the server's `again`, now
+  allowed mid-game) and Leave game as small buttons; gifted handles beside the question count on every phone.
+- **Couples stage:** picking 💞 Couples asks "Where are you two?" (Dating, Living together, Engaged, Married:
+  `deck.STAGES`). Us rounds (`US_STAGE`) and talk cards (`COUPLE_TALK_STAGE`) can carry stages; `deck.fits(...,stage)`
+  checks them (only Us rounds and talk cards; crowd rounds keep options in the same slot). Stage is set by the host in
+  the lobby (`act 'stage'`).
+- **Host can leave mid-game:** Leave game picks the next host (`room.hostPid`, `hostOf(room)`); the party's starter
+  stays `players[0]` so their Muse can still gift questions.
+- **Organised page:** lobby as steps, locked-in faces (`lockRow`), purple Swap question and Reveal now (`hostRow`),
+  My questions box, Host panel once the game starts, Start over inside Options, one orange button per screen.
+- **Release 427:** couples date night (Us rounds, three sets of talk cards, love card, in-sync score); Family,
+  Colleagues and Couples filter Instagram questions; saves and likes asked as topics, never racy.
+- Earlier on 13 and 14 Dec: away players keep their turns and the game waits for them until the host reveals; the host
+  guide on the start page; light reads and photo-described standouts; the last-resort photo look; the comment gist;
+  the Instagram story image (`marketing/psyche-party-story.png`); the trailer's privacy lines.
 
 ## Open with Jared
 
-- Release 361 (uncommitted until Jared says "push"): `quiz_where` no longer makes the longest place the answer;
-  reel v29's pulse runs on `tR` (the music's clock; `t0` skips the holds, which put it ~0.2 s early), smaller.
-  Ask Jared whether v29 lands on the beat now.
-- Psyche Together's open PLAN items: Jared will take them up another time. The "stories minutes apart" guide line:
-  not wanted.
-- A tester's gifted questions looked like another friend's (a handle matched to the wrong player on the party
-  page). Not a bug, but worth watching in the next test.
+- **Check on a phone:** the My questions list opened down the page (not seen with real questions in a test browser),
+  Leave game handing over, and New game mid-game.
+- **Re-gift Yuhan's questions** after deploy to see the release 428 rules (old gifted questions don't change).
+- **Muse prompt for tagged people** (couples "Us" questions from posts where they tag each other): Jared was given a
+  prompt to check whether Instagram's answer lists who they tagged. Not answered yet; nothing built.
+- **WhatsApp link picture:** if a pasted party link still shows no picture after deploy, the likely cause is
+  Cloudflare blocking WhatsApp's link reader.
+- **Psyche Together's PLAN items:** Jared will take them up another time.
 
 ## Where things are
 
-- Party page (client JS in a template string): `lib/partypage.js`; check it parses with
-  `node -e "new Function(require('./lib/partypage.js').JS)"`.
-- Party server: `lib/party.js`; rounds and cards: `lib/partydeck.js`.
-- Skill script: `skill/bin/psyche.py` (party read: `quiz_plan`, `_half_items`, `party_half_done`, `party_numbers`,
-  `party_character`); party skill SKILL.md: `lib/partyskill.js`; main skill: `lib/skill.js`; Muse's quiz guide:
-  `lib/quizguide.js`.
-- Reel sources: `marketing/reel-src/` (`reel/` the main reel, `reel2/` how to play, `tts/` the main reel's narration).
-  Build: replace `__LOGO__` in `reel.html` with `logo.svg`'s markup into `reel.built.html` (how to play: its
-  `reel.html` from `body.html`, `script.js` and `base.css`), `python3 music3.py audio.wav` (or `musicD.py`), then
-  `NODE_PATH=$(npm root -g) node render.cjs video` (or `stills 10.5,31.2` for checks). Playwright and ffmpeg needed.
+- Party page (client JS in a template string, so never `${`): `lib/partypage.js`. Check it parses with
+  `node -e "new Function(require('./lib/partypage.js').JS)"`. CSS goes in the exported `CSS` const, not the page's
+  `<style>`. Watch class names: `.p-pick` is the answer buttons, `.p-step` the end-screen podium.
+- Party server: `lib/party.js`; rounds and cards: `lib/partydeck.js` (new rounds and cards go at the end, so no index
+  a running party holds moves).
+- Skill script: `skill/bin/psyche.py` (party read: `quiz_plan`, `party_box`, `quiz_standouts`; gifted friends:
+  `party_friends_plan`, `party_friends_save`, the `FRIEND_*_HOW` rules). Party SKILL.md: `lib/partyskill.js`;
+  main skill: `lib/skill.js`; Muse's quiz guide: `lib/quizguide.js`.
+- Screenshots: `PORT=9040 PSYCHE_DEV=1 node server.js`, then Playwright with two pages (host clicks "Open a party",
+  fills a name; the guest joins with the room code, fills the name again, then "Join the party").
+- Mockups: `marketing/mockups/`. Reels: `marketing/reel-src/` (`reel/` main, `reel2/` how to play, `story/` the
+  Instagram story image). Build steps are in README "Reel".
