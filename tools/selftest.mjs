@@ -9355,6 +9355,8 @@ print(json.dumps(out))`, 'skill/bin/psyche.py', require('node:path').join(proces
       /\(comments: congrats 2 · pup 2\)/.test(G.lines[0]) && G.calls.length === 1,
     gerr || JSON.stringify(G).slice(0, 1200));
 }
+check('The party page\'s phone top bar is orange, other pages keep PsycheAI\'s colour (14 Dec 2026)',
+  require('../lib/partypage.js').page().includes('<meta name="theme-color" content="#c2410c">') && require('../lib/theme.js').page('x', '').includes('<meta name="theme-color" content="' + require('../lib/theme.js').LIGHT.accent + '">'), '');
 // ---------- summary ----------
 
 console.log(`${passed} passed, ${failures.length} failed`);
