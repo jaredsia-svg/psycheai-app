@@ -7601,7 +7601,7 @@ print(json.dumps(out))`, dirM], { timeout: 30000 }).toString());
     const pj = require('../lib/partypage.js').JS, ps = require('node:fs').readFileSync('lib/party.js', 'utf8'), py = require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8');
     const qg = require('../lib/quizguide.js').spec;
     check('a new turn\'s question shows once: phones wait ("⏳ Picking a question…") until the hot seat picks or keeps, or 4 seconds',
-      /settled: false, qAt: Date\.now\(\)/.test(ps) && /a === 'keep' && st\.phase === 'question' && me\.pid === st\.hot\) \{\s*st\.settled = true;/.test(ps) &&
+      /const qAt = Date\.now\(\);[^\n]*\n[^\n]*settled: false, qAt,/.test(ps) && /a === 'keep' && st\.phase === 'question' && me\.pid === st\.hot\) \{\s*st\.settled = true;/.test(ps) &&
         /settled: st\.phase !== 'question' \|\| st\.settled !== false \|\| now - \(st\.qAt \|\| 0\) > 4000/.test(ps) && pj.includes("act('keep')") && pj.includes("'⏳ Picking a question…'"), '');
     check('Spot the fake asks "never done" with actions or "NOT true" with statements, never bare nouns; the polish check takes either',
       qg.includes('"Which of these has Jared never done?" with actions') && qg.includes('never bare nouns, all four alike') && qg.length < 11300 &&
@@ -9816,7 +9816,7 @@ print(json.dumps({'ok': ok, 'kai': got['p'].get(m.us_hash('kai.k')), 'me': got['
       pj.includes("'Invite friends',n>=2?'':'Send them the party link'") && !pj.includes("(n-1)+' joined'") &&
       !pj.includes('Keep this page open') && pj.includes("if(!isHost()&&boss){var s3=step(++k,'','Start when everyone\\'s in');") &&
       pj.includes("function ptsLine(box,sc,meS,none,ic){var o=sc.filter(function(p){return p!==me;});if(meS&&!o.length)return;") &&
-      (pj.match(/ptsLine\(box,/g) || []).length === 4 && !/'⭐ \+1: '\+sc/.test(pj) && pj.includes("var rp_=rightP.filter(function(p){return p!==me;})") &&
+      (pj.match(/ptsLine\(box,/g) || []).length === 4 && !/'⭐ \+1: '\+sc/.test(pj) && pj.includes(",rp_=rightP.filter(function(p){return p!==me;})") &&
       !rv.includes("'p-kick',GR)") && pj.includes('No Muse? Once the game starts, tap Manual.'), '');
 }
 
@@ -9880,10 +9880,65 @@ print(json.dumps({'ok': ok, 'kai': got['p'].get(m.us_hash('kai.k')), 'me': got['
   // 15 Dec 2026 (asked by Jared): Psyche Party can be added to the home screen.
   const pp = require('../lib/partypage.js'), html = pp.page(), M = pp.MANIFEST, srv = require('node:fs').readFileSync('server.js', 'utf8');
   check('Party (15 Dec 2026): installable from the browser, a manifest and Psyche Party\'s own icons under /party/',
-    html.includes('<link rel="manifest" href="/party/manifest.webmanifest">') && html.includes('<link rel="apple-touch-icon" href="/party/apple-touch-icon.png">') &&
+    html.includes('<link rel="manifest" href="/party/manifest.webmanifest">') && html.includes('<link rel="icon" href="/party/favicon.png" type="image/png">') && !html.includes('href="/favicon.ico"') && html.includes('<link rel="apple-touch-icon" href="/party/apple-touch-icon.png">') &&
       M.name === 'Psyche Party' && M.start_url === '/party' && M.display === 'standalone' && M.icons.some(i => i.sizes === '512x512' && i.purpose === 'maskable') &&
-      ['party-icon-192.png', 'party-icon-512.png', 'party-icon-maskable-512.png', 'party-apple-touch-icon.png'].every(f => srv.includes("'" + f + "'") && require('node:fs').existsSync('assets/' + f)) &&
+      ['party-icon-192.png', 'party-icon-512.png', 'party-icon-maskable-512.png', 'party-apple-touch-icon.png', 'party-favicon-48.png'].every(f => srv.includes("'" + f + "'") && require('node:fs').existsSync('assets/' + f)) &&
       srv.includes("ICONS['/party/manifest.webmanifest'] = { type: 'application/manifest+json'"));
+}
+
+{
+  // 15 Dec 2026 (asked by Jared): the end screen leads to the next party.
+  const pj = require('../lib/partypage.js').JS;
+  check('Party end screen (15 Dec 2026): Copy the results (names and points, and the way to host one), and Host your own Psyche Party for everyone but the host',
+    pj.includes("+'\\nHost your own, free: psycheai.io/party';") && pj.includes("btn('📋 Copy the results',") &&
+      pj.includes("if(!isHost()){var ho=btn('🎉 Host your own Psyche Party',function(){leaving=true;location.href=location.origin+location.pathname;},'ghost');"));
+}
+
+{
+  // 15 Dec 2026: the Muse button's own rule stands alone (a stray selector before it had made it orange).
+  const css = require('../lib/partypage.js').CSS;
+  check('Party: the Muse button is dark, its CSS rule not swallowed by the one before it',
+    /\}\s*(\/\*[^*]*\*\/\s*)?\.p-btn\.p-muse\{background:#1c1917/.test(css) && !/\.p-knock-wait\s*\n/.test(css));
+}
+
+// 15 Dec 2026 (asked by Jared: "first right answer +2"): on a main question the first right answer scores +2 and every
+// other right answer +1. The server can't read the answers, so it keeps only when each came in (ms after the options
+// showed) and the page works out who was first. Group rounds and the finale have no timing, and stumping most of the
+// room stays +1.
+{
+  const party = require('../lib/party.js'), pj = require('../lib/partypage.js').JS;
+  const bx = { v: 'e2e1', n: 'A'.repeat(22), c: 'B'.repeat(40), t: 'C'.repeat(43) };
+  const P = ['p1', 'p2', 'p3', 'p4'], tk = {}, id = 'f2'.repeat(32);
+  P.forEach((p, i) => { tk[p] = ('Fst' + p + i + '_').padEnd(22, 'x'); (i ? party.join : party.put)({ id: 'fsb-' + p, via: 'skill' }, { e2e: { id, box: bx, n: 8 }, tok: party.hash(tk[p]) }); });
+  let now = Date.now(); P.forEach(p => party.data(id, now, p));
+  const A = (pid, a, x = {}) => party.act(id, { pid, tok: tk[pid], act: a, ...x }, now);
+  A('p1', 'start');
+  for (let i = 0; i < 20; i++) { const s = party.data(id, now).state; if (s.phase === 'question') break; now += 1000; A('p1', s.phase === 'vote' ? 'skip' : 'next'); }
+  let st = party.data(id, now).state; const o = P.filter(p => p !== st.hot);
+  now = Date.now() + 6000; A(o[0], 'answer', { k: 0, q: st.q });          // 2 s after the options show
+  now += 1000; A(o[1], 'answer', { k: 1, q: st.q });                       // 3 s
+  now += 2000; A(o[0], 'answer', { k: 1, q: st.q });                       // changed at 5 s: counts from 5 s
+  now += 1000; A(o[2], 'answer', { k: 1, q: st.q });                       // 6 s
+  st = party.data(id, now).state; const r = st.history[st.history.length - 1] || {};
+  const near = (v, t) => typeof v === 'number' && Math.abs(v - t) < 400;
+  const env = new Function(pj.slice(pj.indexOf('function firstRight('), pj.indexOf('\n', pj.indexOf('function firstRight('))) + ';return firstRight;')();
+  const q = { a: 1 }, h = { a: { a: 0, b: 1, c: 1 }, ms: { a: 100, b: 900, c: 400 } };
+  check('Party: the first right answer to a main question scores +2, the rest +1, but +1 when it\'s the only right one; times kept, answers never read by the server',
+    st.phase !== 'question' && r.ms && near(r.ms[o[0]], 5000) && near(r.ms[o[1]], 3000) && near(r.ms[o[2]], 6000) &&
+      env(h, q) === 'c' && env({ a: h.a }, q) === null && env({ a: { a: 0 }, ms: { a: 1 } }, q) === null &&
+      env({ a: { a: 0, b: 1 }, ms: { a: 1, b: 5 } }, q) === null &&      // the only right answer: +1, no bonus
+      pj.includes("add(pts,pid,pid===fr?2:1)") && pj.includes("'⚡ You got it first! +2'") &&
+      pj.includes("'<b>+1</b> for each right guess, <b>+2</b> if you\\'re the first to get it.'") &&
+      !/ROUND_MS|act\('time'\)/.test(pj + require('fs').readFileSync(new URL('../lib/party.js', import.meta.url), 'utf8')),
+    JSON.stringify(r));
+}
+
+// 15 Dec 2026 (asked by Jared): mid-game, the Load your questions card wears the lobby's orange step colours.
+{
+  const pc = require('../lib/partypage.js').CSS;
+  check('Party: mid-game Load your questions matches the lobby\'s orange step box',
+    pc.includes('.p-help.p-help-go{background:#fff7ed!important;border:0!important;box-shadow:inset 0 0 0 1.5px #fed7aa!important;border-radius:16px}') &&
+      pc.includes('.p-ls.now{background:#fff7ed;box-shadow:inset 0 0 0 1.5px #fed7aa}'), '');
 }
 
 // ---------- summary ----------

@@ -172,7 +172,8 @@ const ICONS = Object.fromEntries([['/favicon.ico', 'favicon.ico', 'image/x-icon'
   ['/icon-192.png', 'icon-192.png', 'image/png'], ['/apple-touch-icon.png', 'apple-touch-icon.png', 'image/png'],
   // 15 Dec 2026 (asked by Jared): Psyche Party's own icon, so "Add to Home Screen" gives an orange Psyche Party app.
   ['/party/icon-192.png', 'party-icon-192.png', 'image/png'], ['/party/icon-512.png', 'party-icon-512.png', 'image/png'],
-  ['/party/icon-maskable.png', 'party-icon-maskable-512.png', 'image/png'], ['/party/apple-touch-icon.png', 'party-apple-touch-icon.png', 'image/png']]
+  ['/party/icon-maskable.png', 'party-icon-maskable-512.png', 'image/png'], ['/party/apple-touch-icon.png', 'party-apple-touch-icon.png', 'image/png'],
+  ['/party/favicon.png', 'party-favicon-48.png', 'image/png']]      // the browser tab's icon, orange (15 Dec 2026)
   .map(([path, file, type]) => [path, { type, body: require('node:fs').readFileSync(require('node:path').join(__dirname, 'assets', file)) }]));
 ICONS['/party/manifest.webmanifest'] = { type: 'application/manifest+json', body: Buffer.from(JSON.stringify(require('./lib/partypage').MANIFEST)) };
 const REEL = { '/party/reel.mp4': { file: require('node:path').join(__dirname, 'marketing', 'psyche-party-reel.mp4'), type: 'video/mp4' },
