@@ -10236,7 +10236,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE}))
   const rows = (st && st.rows) || [];
   const read = out && out.ok && /own-archive --account-id ACC1 --type posts --count 100 --after 1/.test(calls) && /\b4 archived posts\b/.test(digest) &&
     /\[post\][^\n]*Archived post 0-0: finished my first sprint triathlon/.test(digest) && !(out.notes || []).some(n => /archived posts/.test(n)) && !/\(4 read\)/.test(digest);
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 7;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 8;
   check('Archived feed posts and Pair standouts (15 Dec 2026, one release): own-archive --type posts is read, 100 a page with --after, its posts marked and counted as archived posts (not as profile posts read); Pair\'s standouts keep more than 6 highlight items and never a post promoting something (a code, an app to try, feedback asked)',
     read && picks, JSON.stringify({ err: out && out.error, notes: out && out.notes, read, picks, st: st && (st.error || rows.map(r => r.kind + ' ' + r.text.slice(0, 30))), line: (digest.match(/^read: .*$/m) || [''])[0] }).slice(0, 900));
 }

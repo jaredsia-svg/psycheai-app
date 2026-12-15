@@ -62,16 +62,14 @@ Each field answers one matching question, and no two measure the same thing. Wha
 - **What:** up to 6 interesting facts, each one sentence (at most 100 characters) written from a standout. The user keeps 3, edits any, or writes their own. They count in matching through their topic tags, shown or not.
 - **Sources:** standouts from the last 5 years, since a fact stays true. Only if the last 5 years give none, it looks back up to 10 years. Since 16 Dec 2026 (Jared: "allow … things about me only"), also what they save or like, and posts they're tagged in with others, never naming anyone in them.
 - **Politics may be a fact** (Jared, 16 Dec 2026), as they show it, like faith: no tags, never counts, never fills the politics question.
-- **A fact is something they did, made, learned or saw in person.** Not a take on the news, not a recommendation. Something followed on a screen is an interest, except where the posts show real passion for it (Jared, 15 Dec 2026, of the Starship launch: "it shows true interest in the subject"): then the fact says that passion, with the moment, such as "Follows spaceflight closely; watched Starship V3's debut launch in 2026." It never names them.
+- **A fact is something they did, made, learned or saw in person.** A take on the news, a recommendation or a review only with a moment they took part in (Jared, 16 Dec 2026, option c): "Rode a robotaxi in Shanghai in 2025; thinks steering wheels will vanish." A take or a prediction on its own is never a fact. Something followed on a screen is an interest, except where the posts show real passion for it (Jared, 15 Dec 2026, of the Starship launch): then the fact says that passion, with the moment, such as "Follows spaceflight closely; watched Starship V3's debut launch in 2026." It never names them.
 - **It says what, not just that,** with the year for a first time, a start or a one-off, and no numbers that aren't needed.
 - **Name public things freely:** shows, books, dishes, sports, artists, cities, landmarks, and the public stories behind them.
-- **Never name:**
-  - their own work (app, company, book, award)
-  - anywhere they can be found day to day
-  - a person in their life
+- **Described, never named** (Jared, 16 Dec 2026): their own work ("Built an app that reads personality from Instagram"), and where they are day to day, by area only ("most weekends in the east"), so a match who hasn't been picked back can't find them.
+- **Never name** a person in their life.
 - **One moment per fact,** each on a different topic. Fewer, never padded.
 - **Tags, like interests:** their own words, each linked to the list. A faith fact gets none.
-- **Free words are filtered** (names, handles, web addresses, their own work, anywhere they can be found day to day), for interests and facts alike.
+- **Free words are filtered** (names, handles, web addresses), for interests and facts alike.
 
 **In a few words** (Jared, 15 Dec 2026: "let's add the short one-liner, but not the character")
 - **What:** one line for the top of their profile, who they are as their posts show it: "The" or "A", the kind of person, then something concrete they do or love ("The traveller who plans trips around cocktail bars"). 3 to 8 words, at most 50 characters. They edit it or write their own.

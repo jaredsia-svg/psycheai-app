@@ -29,7 +29,7 @@ import urllib.parse
 import urllib.request
 from datetime import date
 
-RELEASE = 7
+RELEASE = 8
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
@@ -74,15 +74,15 @@ PROMO = re.compile(r'\b(use (this|my|the) code|codes?:|referral|free tokens?|mes
                    r'any feedback|happy to get (any )?feedback|soft[- ]?launch\w*|link (below|in (my |the )?bio)|discount\w*|promo|sign[- ]?ups?|download|'
                    r'subscribe|giveaway|order now|shop now|buy now)\b', re.I)
 # Free words never carry a handle, an address, a long number or someone else's call to action (lib/pairschema.js IDENT);
-# a fact never touches the people in their life, health, looks, weight or diet or their own work (FACT_NEVER). Politics may be a
+# a fact never touches the people in their life, health, looks, weight or diet (FACT_NEVER); their own work only described, never
+# named, and a place only by area (16 Dec 2026, Jared: READ.md). Politics may be a
 # fact (Jared, 16 Dec 2026: "allow politics"), with no tags, as faith: it never counts, and never fills the politics question.
 IDENT = re.compile(r'@[a-z0-9_.]{2,}|https?://|www\.|\.(com|io|net|org|sg)\b|\b\d{6,}\b|\b(dm|follow|subscribe|link in bio|use code|click|swipe up)\b', re.I)
 FACT_NEVER = [re.compile(x, re.I) for x in (
     r'\b(wife|husband|boyfriend|girlfriend|partner|fianc[eé]e?|ex|son|daughter|baby|babies|kids?|children|mum|mom|dad|father|mother|brother|sister|cousin|grand\w*|friends?|colleagues?|boss|wedding|engage\w*|divorc\w*|pregnan\w*|funeral|passed away)\b',
     r'\b(hospital|surgery|cancer|diagnos\w*|therap\w*|depress\w*|anxiety|illness|disab\w*|rehab|medic\w*)\b',
-    r'\b(weight|kg|kilos?|pounds|lbs|diet\w*|fasting|calories|body|abs|looks?|pretty|handsome|beautiful)\b',
-    r'\b(my|our) (company|startup|app|book|brand|shop|business)\b')]
-FACT_NEVER_WHY = ['a person in their life, a family event or a relationship', 'health', 'looks, weight or diet', 'their own work']
+    r'\b(weight|kg|kilos?|pounds|lbs|diet\w*|fasting|calories|body|abs|looks?|pretty|handsome|beautiful)\b')]
+FACT_NEVER_WHY = ['a person in their life, a family event or a relationship', 'health', 'looks, weight or diet']
 POLITICS = re.compile(r'\b(politic\w*|election\w*|vot\w*|protest\w*|impeach\w*|democra\w*|parliament\w*|party member)\b', re.I)
 
 

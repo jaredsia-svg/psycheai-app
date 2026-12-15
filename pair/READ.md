@@ -25,12 +25,12 @@ Each field is `{"value", "counts" or "trips", "confidence", "source"}`: confiden
 
 ## Things about me
 Up to 6 facts. They keep up to 3 on the website. Each is one sentence of at most 100 characters that you write, about one standout from `work/pair-task.json`, or from what they save or like or a post they're tagged in, each on a different topic. Fewer is fine: never pad.
-- Something they did, made, learned or saw in person: not their take on the news, and not a recommendation or a review.
+- Something they did, made, learned or saw in person. A take on the news, a recommendation or a review only with a moment they took part in: "Rode a robotaxi in Shanghai in 2025; thinks steering wheels will vanish." A take or a prediction on its own is never a fact.
 - Something they followed on a screen (a launch, a match, a show) is an interest, unless their posts show real passion for it. Then the fact says that passion, with the moment, and never "saw" as if they were there: "Follows spaceflight closely; watched Starship V3's debut launch in 2026." Write facts without a subject or with "I"; never their name.
 - A spread: no more than 2 facts of one kind, and no more than 2 that are a visit. Say "saw", "visited" or "went to" only where the posts show they were there.
 - Say what, not just that. A first time, a start or a one-off gives its year, never a day or month. No number that isn't needed.
 - Public things may be named: shows, musicals, books, films, dishes, sports, artists, cities, countries, landmarks and the public story behind them.
-- Never their own work (an app, company, book or award of theirs), anywhere that locates them day to day (home, workplace, school, gym, a regular café or club), or a person in their life.
+- Their own work may be described, never named: "Built an app that reads personality from Instagram", never its name or address. Where they are day to day, only by area ("Plays tennis most weekends in the east"), never a named home, workplace, school, gym, café, club, street or building. Never a person in their life.
 - Travel, food, fitness, sports, culture, achievements, and their faith and politics as they show them, are all fine. Never medical or mental health, weight or diet, family events or relationships, or anyone's face, body or looks.
 - Each fact is `{"fact", "kind", "tags", "standout"}`: kind one of achievement, adventure, creative, culture, fitness and sports, caring, learning, faith; tags 1 to 3 `{"word", "item"}` as interests have (no place names; a fact about faith or politics has none); standout its number in `standouts`, or, for a fact from what they save or like or a post they're tagged in, `"from"`: saves, likes or tagged in place of standout.
 
