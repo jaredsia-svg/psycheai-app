@@ -10024,6 +10024,65 @@ print(json.dumps([ok(l) for l in ['The planner who gets everyone home', 'A night
       pj.includes("g.drawImage(imgs.__logo,64,70,380,80)") && pj.includes("g.fillText(ds,W-64,122)") && !pj.includes("txt('PsycheAI',gx+lw+16"), JSON.stringify(got));
 }
 
+{
+  // Psyche Pair from the website, build step 1 (PLAN.md, docs/pair-principles.md): six read fields and three asked ones,
+  // counted scales worked out here, free words and facts checked, Show / Match only per field, and the score.
+  const P = require('../lib/pairschema.js'), S = require('../lib/pairscore.js');
+  const M = ['excitement', 'freedom', 'enjoyment', 'fairness and the wider world', 'caring for people close to me', 'belonging and respect', 'achievement', 'influence', 'security', 'tradition'];
+  const mb = (s = 'moderate') => ({ ei: { letter: 'E', strength: s }, ns: { letter: 'N', strength: 'clear' }, tf: { letter: 'T', strength: 'slight' }, jp: { letter: 'P', strength: 'moderate' } });
+  const jared = {
+    read: {
+      motivations: { value: M, confidence: 0.7 }, mbti: { value: mb(), confidence: 0.5 },
+      // Eval 4's counts (15 Dec 2026), canyoning in for the missed day: Jared's true values are activity 4 and travel 4.
+      activity: { counts: { kinds: { tennis: 5, golf: 2, dancing: 2, canyoning: 1 }, months: 36 }, value: 1, confidence: 0.9 },
+      travel: { counts: { trips: { 2024: 4, 2025: 6, 2026: 2 } }, confidence: 0.9 },
+      interests: { value: [{ word: 'bachata', item: 'dance' }, { word: 'Tennis' }, { word: '@jared.s' }, { word: 'tennis' }, { word: 'Les Mis', item: 'musicals' }], confidence: 0.9 },
+      care: { value: ['time together', 'words', 'gifts'], confidence: 0.7 }, vibeWords: { value: ['adventurous'] },
+    },
+    stated: { pets: { have: 'none', ok: 'yes' }, work: { status: 'working', kind: 'tech' }, qualification: 'bachelor', employer: 'Acme' },
+    facts: [
+      { fact: 'Slept in a tent inside Vietnam\'s Hang En Cave in 2023.', kind: 'adventure', tags: [{ word: 'caving', item: 'hiking' }] },
+      { fact: 'Tried bachata for the first time in 2024.', kind: 'learning', tags: [{ word: 'bachata', item: 'dance' }] },
+      { fact: 'Went to Les Misérables with my girlfriend in 2026.', kind: 'culture', tags: [] },
+      { fact: 'Rode a hot air balloon over Cappadocia in 2025.', kind: 'adventure', tags: [] },
+    ],
+    share: { motivations: 'show', mbti: 'show', activity: 'show', interests: 'show', facts: 'show', travel: 'match', care: 'nonsense' },
+    handle: 'jared.s',
+  };
+  const v = P.validatePairProfile(jared), j = v.profile;
+  const keysOk = JSON.stringify(Object.keys(j)) === '["read","stated","facts","share"]' && !('vibeWords' in j.read) && !('employer' in j.stated);
+  const counted = j.read.activity.value === 4 && j.read.travel.value === 4 && P.activityFrom({ kinds: {} }) === 1 && P.activityFrom({ kinds: { a: 40, b: 40 }, months: 36 }) === 4 &&
+    P.travelFrom({ trips: { 2025: 0 } }) === 1 && P.travelFrom({ trips: { 2023: 9, 2024: 1, 2025: 1, 2026: 1 } }) === 2;
+  const words = JSON.stringify(j.read.interests.value) === '[{"word":"bachata","item":"dance"},{"word":"Tennis","item":"tennis"},{"word":"Les Mis","item":"musicals"}]' && v.problems.some(x => /@jared\.s/.test(x));
+  const facts = j.facts.length === 2 && j.facts[0].fact.startsWith('Slept') && !j.facts.some(f => /girlfriend|balloon/.test(f.fact)) &&
+    P.validatePairProfile({ facts: [{ fact: 'Rode a hot air balloon over Cappadocia in 2025.', kind: 'adventure' }] }).profile.facts.length === 1 &&
+    P.validatePairProfile({ facts: [{ fact: 'Fasted through Ramadan with friends.', kind: 'faith' }, { fact: 'Prayed at the Blue Mosque in 2024.', kind: 'faith', tags: [{ word: 'mosques', item: 'travel' }] }] }).profile.facts.map(f => f.tags.length).join() === '0' &&
+    P.validatePairProfile({ facts: [{ fact: 'x'.repeat(101), kind: 'learning' }] }).profile.facts.length === 0;
+  const care = JSON.stringify(j.read.care.value) === '["time together","words"]';
+  const refused = !P.validatePairProfile({ read: { motivations: { value: M.slice(0, 9) } } }).profile.read.motivations &&
+    !P.validatePairProfile({ read: { mbti: { value: { ei: { letter: 'E', strength: 'moderate' } } } } }).profile.read.mbti;
+  const shares = j.share.motivations === 'show' && j.share.travel === 'match' && j.share.care === 'match' && j.share.pets === 'match' && !('vibeWords' in j.share);
+  const seen = P.visible(j, 'drop'), picked = P.visible(j, 'picked');
+  const vis = JSON.stringify(seen.motivations) === '["excitement","freedom","enjoyment"]' && seen.mbti === 'ENxP' && seen.activity === 4 && !('travel' in seen) && !('care' in seen) &&
+    !('facts' in seen) && picked.facts.length === 2 && !('pets' in picked) && !JSON.stringify(picked).includes('jared.s');
+  // Scoring: the same person twice is a match, pets rule a pair out, an empty field is left out, too few fields is no score.
+  const twin = S.scorePair(j, j), again = S.scorePair(j, j);
+  const other = P.validatePairProfile({ ...jared, stated: { ...jared.stated, pets: { have: 'dog', ok: 'yes' } } }).profile;
+  const noPets = P.validatePairProfile({ ...jared, stated: { ...jared.stated, pets: { have: 'none', ok: 'no' } } }).profile;
+  const noTravel = P.validatePairProfile({ ...jared, read: { ...jared.read, travel: undefined } }).profile;
+  const thin = P.validatePairProfile({ read: { activity: jared.read.activity, travel: jared.read.travel }, stated: { work: { status: 'working' } } }).profile;
+  const scoring = twin.score === 100 && twin.fit === 100 && S.isMatch(twin) && JSON.stringify(twin) === JSON.stringify(again) &&
+    S.scorePair(noPets, other) === null && S.scorePair(other, noPets) === null && S.scorePair(noPets, j) !== null &&
+    !('travel' in S.scorePair(noTravel, j).fields) && S.scorePair(noTravel, j).used === 6 && S.scorePair(thin, j) === null &&
+    // Each word once across interests and Things about me: bachata is in both, and counts once.
+    JSON.stringify(twin.spark.words) === '["bachata","Tennis","Les Mis","caving"]' && twin.spark.points === 6 + 0 + 1 &&
+    S.mbti(mb('slight'), mb('moderate')) === 1 && S.mbti(mb('slight'), { ...mb(), ns: { letter: 'S', strength: 'clear' } }) === 0.5 &&
+    S.motivations(M, M) === 1 && S.motivations(M, [...M].reverse()) === 0;
+  check('Pair from the website, step 1: unknown fields dropped; activity and travel worked out from counts (Jared\'s give 4 and 4); interests deduped, linked to the list, handles refused; facts checked (people in their life, over 100 characters), faith facts untagged; care up to 2; Show or Match only per field; the drop shows only Show, the top 3 motivations and ENxP; facts only after a pick; scoring repeatable, pets rule out, empty fields left out, under 4 fields no score, each word once in spark, slight MBTI letters not compared',
+    keysOk && counted && words && facts && care && refused && shares && vis && scoring,
+    JSON.stringify({ keysOk, counted, words, facts, care, refused, shares, vis, scoring, twin, problems: v.problems }).slice(0, 900));
+}
+
 // ---------- summary ----------
 
 console.log(`${passed} passed, ${failures.length} failed`);

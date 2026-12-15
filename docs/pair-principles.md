@@ -12,9 +12,9 @@ Agreed with Jared, 15 December 2026. Every rule below follows from one of the fi
 4. **First-date comfortable.** Pair holds only what you'd happily say on a first date, and asks rather than guesses anything sensitive.
 5. **Every field and step earns its place.** Each one answers a question no other answers. Pair reuses what already works.
 
-## The read: eight fields *(2, 5)*
+## The read: six fields *(2, 5)*
 
-Each field answers one matching question, and no two measure the same thing.
+Each field answers one matching question, and no two measure the same thing. What posts can't show reliably is asked once on the website instead: pets (and whether they're OK with a partner's), studying or working, the kind of work, and their highest qualification.
 
 | Field | The question it answers | How it's read |
 |---|---|---|
@@ -23,9 +23,7 @@ Each field answers one matching question, and no two measure the same thing.
 | **Activity** 1–5 | How much sport and outdoors? | Counted: the kinds of sport and outdoors they did themselves, and how often. Watching never counts, and a ride or tour isn't a sport. |
 | **Travel** 1–5 | How much of life is trips? | Counted: trips per year. |
 | **Interests** | What would they do together? | 10–20 in their own words, however niche (bachata, Formula 1, Les Mis), each linked to its nearest item on a fixed list for matching. Food, cooking, cocktails, wine and animals included. |
-| **Pets** | Do they live with one? | Dog, cat, other, or not shown. |
-| **Work stage** | Where are they in life? | Studying, early career or established. |
-| **Care style** | How do they show they care? | Up to 2: time together, words, gifts, doing things for people. |
+| **Care style** | How do they show they care? | Up to 2: time together, words, gifts, doing things for people. Counts lightly, like MBTI: it barely predicts fit, but it gives the explainer something real. |
 
 **Not fields,** because another field already answers them: weekend style, vibe words, social circle, independence, food style. Going out: E/I covers it, since posts can't count evenings fairly.
 
@@ -35,7 +33,7 @@ Each field answers one matching question, and no two measure the same thing.
 - **The drop:** a weekly drop of matches at 80% fit or above, with no wildcards. An empty week says "Be patient, your match is coming."
 - **Two picks a week.** Few enough that each one is a real choice. Pair has no paid tier.
 - **Rules choose the matches:** filters, dealbreakers, the fit score.
-- **Spark from interests:** the same word on both sides counts most; the same list item counts less. An interest with no list item still shows, and matches only on the same word. A word that keeps coming up across users joins the list.
+- **Spark from interests and Things about me together,** each word counted once: the same word on both sides counts most; the same list item counts less. An interest with no list item still shows, and matches only on the same word. A word that keeps coming up across users joins the list.
 - **An empty field is left out, never held against anyone.** A match needs at least 4 of the fit fields filled on both sides, so light posters still get matched.
 - **A learned model orders them,** once there's data from picks and outcomes, never from photos.
 - **An AI explains them,** seeing only what the other person may see.
