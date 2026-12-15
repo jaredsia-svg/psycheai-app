@@ -249,13 +249,23 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 
 **Private: Match only, never shown to anyone:** independence, and the motivations beyond the top 3.
 
-**Matching**
-1. **Filters, both ways:** intent, who they want to meet, age, distance, dealbreakers, active in the last 2 weeks, blocks.
-2. **Fit:** lifestyle, motivations, life stage, how they show care, independence, and MBTI as a light signal. Each comparison counts at the lower of the two confidences, with no weak area allowed. Only 80% or above, no wildcard.
-3. **Spark:** shared interests and vibe words.
-4. **Order:** by how likely both are to say yes. One person appears in only so many drops a week. Attraction comes from picks only, never photos.
-5. **Learning:** weights refit from mutual yeses and date check-ins once there are about 200.
-- Scored only within compatible groups (city, gender, seeking, age band), with no AI on the server: fast and cheap at any size.
+**Matching: three layers**
+1. **Rules choose (now).**
+   - **Filters, both ways:** intent, who they want to meet, age, distance, dealbreakers, active in the last 2 weeks, blocks.
+   - **Fit:** lifestyle, motivations, life stage, how they show care, independence, and MBTI as a light signal. Each comparison counts at the lower of the two confidences, with no weak area allowed. Only 80% or above, no wildcard.
+   - **Spark:** shared interests and vibe words.
+   - **Scope:** scored only within compatible groups (city, gender, seeking, age band). Explainable, the same every run, cheap at any size, and checkable for fairness.
+2. **A learned model orders (once there is data).** A small statistical model, not a language model. It predicts "both say yes" and "would meet again" from the fit score, the per-area scores and behaviour (picks, passes; attraction from picks only, never photos). It orders the drop by how likely both are to say yes, and one person appears in only so many drops a week. It is refit from mutual yeses and date check-ins once there are about 200, starting from the rule weights.
+3. **An AI explainer explains (now).** It never chooses or ranks. It writes:
+   - **in the drop:** one line per match
+   - **after a pick:** "Why you two": where you click, where you balance each other, and 2 conversation starters from both people's Things about me
+   - **after a mutual yes:** a short Pair read (how you're likely to get along, what each values, a first-date idea that fits both).
+
+   **Its rules:**
+   - It sees only the fields the other person may see at that stage, de-identified, and never private fields or raw content.
+   - Positive or neutral wording only.
+   - Only for real matches: about 5 short calls per user a week.
+   - The privacy page says an AI writes the explanations from profile fields.
 
 **The Pair card** (logo B in the Pine theme, agreed 15 Dec 2026: the PsycheAI orbits with a small solid pastel red heart (`#e7b8a8`, on every background) where Psyche Party has its burst, on pine green `#1e4d3a`, sage and cream; colours away from the big dating apps' pinks, corals, yellows, purples, blues and black)
 - **In the drop:** photo, first name, age, city, intent, MBTI and top 3 motivations (if shown), vibe words, shared interests, fit ring.
@@ -277,9 +287,10 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 - [ ] 4. Screen 3: unlock, review, Share.
 - [ ] 5. The Pair card, theme and logo; matches on the website; "Be patient".
 - [ ] 6. Switch Pair off in the Muse connector (no migration).
-- [ ] 7. Active filter, compatible groups, ordering by mutual likelihood.
-- [ ] 8. Learned weights, once there is enough data.
-- [ ] 9. README entries and selftest checks for each step.
+- [ ] 7. The AI explainer: the line in the drop, Why you two, the Pair read, with the visible-fields-only input and its selftest.
+- [ ] 8. Active filter, compatible groups, ordering by mutual likelihood.
+- [ ] 9. The learned ordering model, once there is enough data.
+- [ ] 10. README entries and selftest checks for each step.
 
 **Decided (15 Dec 2026)**
 - Matches on the website; Muse only reads.
@@ -289,5 +300,22 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 - Private: independence, motivations beyond the top 3.
 - De-identified until it reaches the website; Google, Apple and email sign-in, no Meta.
 - Open straight away, no minimum; no wildcard.
+- Matching in three layers: rules choose, a learned model orders (once there is data), an AI explainer explains.
 - Logo B (orbits with a pastel red heart `#e7b8a8` at the side) in the Pine theme.
 - Everyone starts from scratch; Muse Pair users not migrated.
+
+**Positioning** (from the competitive analysis, 15 Dec 2026)
+- **Line:** "The dating app that already knows you." Built in 3 minutes from your own Instagram, a few great matches a week, and you choose what's shared.
+- **For:** 22–35, city-based, on Instagram, tired of swiping, wanting something real. Singapore first.
+- **Against:**
+  - Swipe apps (Tinder, Bumble): depth and less fatigue.
+  - Hinge and Coffee Meets Bagel: no profile writing, stricter curation.
+  - Questionnaire apps (eHarmony) and AI interview matchmakers (Known, Overtone, Sitch): about 3 minutes instead of a long questionnaire or interview, and what you do rather than what you say.
+  - Tinder Chemistry: privacy (de-identified, per-field choice, no messages).
+- **Risks to manage:**
+  - Muse and Meta dependence: the website stays home; ChatGPT and upload paths later.
+  - Incumbents copying: win on trust and depth.
+  - Too few people early on: launch through Party groups.
+  - Thin profiles for light posters.
+  - Email-only nudges: make the website installable with push later.
+  - Trust and safety: selfie verification soon.
