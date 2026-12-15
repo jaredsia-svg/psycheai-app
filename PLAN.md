@@ -208,7 +208,7 @@ Agreed with Jared, 15 December 2026. Psyche Pair is its own product: its own ski
 **Onboarding: three screens, about 3 minutes**
 1. **Sign in.** Google or Apple in one tap; email code as fallback. Three lines say what Muse reads, what never leaves Muse, and that nothing is shared until they press Share.
 2. **Copy one line into Muse.** It installs the Pair skill and carries a one-time code and the browser's key. The website keeps the key; the server keeps only the code's hash. While Muse reads (a minute or two), the same screen asks what only the user can answer: basics, intent, dealbreakers, their Instagram handle (for the mutual swap only), and photos uploaded from their phone. Muse ends with "Done. Back to the website." and no link.
-3. **Review and Share.** The browser unlocks the read and shows each field in words, never a number ("Going out: often, a big night out most weekends", not "4"), with a specific source ("from your tennis and hiking stories"). Every field counts in matching unless it is Off, whether it is shown or not. The choices: **Show** (counts and is shown), **Match only** (counts, never shown), **Off** (deleted). Private fields are Match only or Off. For Things about me, Show means shown after a pick. Tapping a value changes it, which saves it as stated. **Share** sends only what's on and deletes the locked box. Leaving, or an hour unused, deletes it too.
+3. **Review and Share.** The browser unlocks the read and shows each field in words, never a number ("Social life: out a few evenings a month", not "3"), with a specific source ("from your tennis and hiking stories"). Every field counts in matching unless it is Off, whether it is shown or not. The choices: **Show** (counts and is shown), **Match only** (counts, never shown), **Off** (deleted). Private fields are Match only or Off. For Things about me, Show means shown after a pick. Tapping a value changes it, which saves it as stated. **Share** sends only what's on and deletes the locked box. Leaving, or an hour unused, deletes it too.
 
 Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, with an email nudge. An empty week says "Be patient, your match is coming."
 
@@ -224,14 +224,14 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 - **Dealbreakers, each Must or Nice:** kids (have / want), marriage, religion and how much it matters, drinking, smoking.
 - **Optional:** height, politics, drugs, education level, work field (an area, never an employer).
 
-*Read by the Pair skill*
-- **MBTI:** a suggestion they confirm or replace.
-- **Motivations:** all 10 ranked (Schwartz, `MOTIVATORS`, in friendly words).
-- **Interests:** 10 to 20, from a fixed list.
-- **Lifestyle:** weekend style, activity level, travel, going out, food, pets, social circle, life stage.
-- **Relationship style, where the posts show it:** how they show care (up to 2: time together, words, gifts, doing things for people), and independence (a life of their own: solo trips and hobbies, or mostly shared plans). Left empty when the posts don't show it; never asked.
-- **Vibe words:** 3, from a fixed positive list.
-- **Things about me:** up to 3 interesting facts, each a full sentence written from their standouts (rules below).
+*Read by the Pair skill: nine fields, one question each* (table and rules in `docs/pair-principles.md`)
+- **Motivations** (all 10 ranked, `MOTIVATORS`), **MBTI** (E/I taken from social life, so only N/S, T/F and J/P are scored).
+- **Social life, activity, travel** (1–5 each), counted by code from what the AI labels each post as. Starting cut-offs, set so Jared's posts give his true values (social life 3, activity 4, travel 5) and checked with testers:
+  - **Social life:** evenings out at home a month, counted as days (an evening on a trip counts toward travel): under 0.5 → 1, 0.5–1 → 2, 1–2.5 → 3, 2.5–5 → 4, 5 or more → 5.
+  - **Activity:** kinds of sport and outdoors in the last 3 years: none → 1, 1 → 2, 2–3 → 3, 4–5 → 4, 6 or more → 5, one step higher if active on 2 or more days a month.
+  - **Travel:** trips a year, averaged over the last 3 years: none → 1, 1 → 2, 2 → 3, 3–4 → 4, 5 or more → 5.
+- **Interests** (10–20 from a fixed list, food, cooking and animals included; never drinking or smoking), **pets** (lives with one), **work stage** (studying, early career, established), **care style** (up to 2).
+- **Things about me:** up to 3 interesting facts, each a full sentence written from their standouts.
 
 *Learned in the app:* picks, passes, mutual yeses, whether a date happened, whether they'd meet again.
 
@@ -239,13 +239,13 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 
 **How the Pair skill reads** (15 Dec 2026, asked by Jared: "Use the same concept as how psyche party samples posts and stories for the standout moments. Dont re-invent the wheel"): Psyche Party's standouts, filters and photo descriptions, unchanged (`quiz_standouts`, `quiz_story_context`, `party_photo_picks`, `party_look`, `QUIZ_IDENT`, `QUIZ_HEAVY`, `QUIZ_SALE`, `QUIZ_NEVER`). Details in `docs/pair-principles.md`.
 
-**Private: Match only, never shown to anyone:** independence, and the motivations beyond the top 3.
+**Private: Match only, never shown to anyone:** the motivations beyond the top 3.
 
 **Matching: three layers**
 1. **Rules choose (now).**
    - **Filters, both ways:** intent, who they want to meet, age, distance, dealbreakers, active in the last 2 weeks, blocks.
-   - **Fit:** lifestyle, motivations, life stage, how they show care, independence, and MBTI as a light signal. Each comparison counts at the lower of the two confidences, with no weak area allowed. Only 80% or above, no wildcard.
-   - **Spark:** shared interests, vibe words, and shared topics and kinds in Things about me.
+   - **Fit:** social life, activity, travel, motivations, work stage, care style, pets, and MBTI (N/S, T/F, J/P) as a light signal. Each comparison counts at the lower of the two confidences, with no weak area allowed. Only 80% or above, no wildcard.
+   - **Spark:** shared interests, and shared topics and kinds in Things about me.
    - **Scope:** scored only within compatible groups (city, gender, seeking, age band). Explainable, the same every run, cheap at any size, and checkable for fairness.
 2. **A learned model orders (once there is data).** A small statistical model, not a language model. It predicts "both say yes" and "would meet again" from the fit score, the per-area scores and behaviour (picks, passes; attraction from picks only, never photos). It orders the drop by how likely both are to say yes, and one person appears in only so many drops a week. It is refit from mutual yeses and date check-ins once there are about 200, starting from the rule weights.
 3. **An AI explainer explains (now).** It never chooses or ranks. It writes:
@@ -260,7 +260,7 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
    - The privacy page says an AI writes the explanations from profile fields.
 
 **The Pair card** (logo B in the Pine theme, agreed 15 Dec 2026: the PsycheAI orbits with a small solid pastel red heart (`#e7b8a8`, on every background) where Psyche Party has its burst, on pine green `#1e4d3a`, sage and cream; colours away from the big dating apps' pinks, corals, yellows, purples, blues and black)
-- **In the drop:** photo, first name, age, city, intent, MBTI and top 3 motivations (if shown), vibe words, shared interests, fit ring.
+- **In the drop:** photo, first name, age, city, intent, MBTI and top 3 motivations (if shown), shared interests, fit ring, the explainer's one line.
 - **After a pick:** Things about me.
 - **After a mutual yes:** chat and the Instagram swap.
 
@@ -278,6 +278,12 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
   - comfort with Things about me
   - time taken
   Fields most people hide stay off the card by default.
+- **Muse evals of Jared's read (15 Dec 2026):**
+  - Steady across runs: MBTI, motivations, interests, travel, care style.
+  - Going out and activity moved between runs, then came out swapped (4 and 3 against his true 3 and 4): the AI judged the scale and counted stories rather than evenings. Hence counted scales with fixed cut-offs.
+  - Saves and likes added real interests at topic level; standouts and facts improved once public things could be named.
+  - Muse took a whole mixed highlight as one standout; a standout is one item.
+  - The field set was cut from 14 to 9 so each answers one question (below).
 
 **Safety**
 - 18+ check before matching. Delete-all removes everything. Report and block on every match page.
@@ -304,13 +310,15 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 - Its own skill and dataset; comfortable-to-share only.
 - MBTI, all 10 motivations, and Things about me written from their standouts (fitness, sports and faith allowed).
 - Every field counts in matching unless Off, shown or not; Things about me count through topic tags, never a faith fact (Jared, 15 Dec 2026).
-- No relationship-style questions: how they show care and independence come from the read where the posts show it. Attachment style, Big Five, planner or spontaneous, conflict style and texting vs meeting not collected.
-- Private: independence, motivations beyond the top 3.
+- No relationship-style questions: how they show care comes from the read where the posts show it. Attachment style, Big Five, planner or spontaneous, conflict style and texting vs meeting not collected.
+- Private: motivations beyond the top 3.
 - De-identified until it reaches the website; Google, Apple and email sign-in, no Meta.
 - Open straight away, no minimum; no wildcard.
 - Matching in three layers: rules choose, a learned model orders (once there is data), an AI explainer explains.
 - Things about me are full sentences the AI writes from standouts, not fixed prompts to complete (Jared, 15 Dec 2026).
-- Going out means evenings out versus quiet nights in; weighting the last 3 years moved Jared's from 4 to 3, which he confirmed (15 Dec 2026).
+- Nine read fields, each answering one question (Jared, 15 Dec 2026: "Can we combine as much fields as possible with no overlap. Every field needs a clear purpose"): going out and social circle became social life, which also sets MBTI's E/I; independence folded into freedom; food into interests; weekend style and vibe words dropped; life stage became work stage, since settling down and parenthood are asked, never read. Drinking and smoking are never interests.
+- Social life, activity and travel are counted by code with fixed cut-offs, set from Jared's true values (social life 3, activity 4) and checked with testers.
+- Tagged posts with other people count toward scored fields, at topic level and never who; never toward Things about me. Facts may come from standouts up to 5 years old.
 - Pair also reads the topics of what they save, like and are tagged in, never who posted them; scales are counted by code, not judged; Things about me may name public things (shows, dishes, places, public stories) but never their own work or day-to-day places (Jared, 15 Dec 2026).
 - Logo B (orbits with a pastel red heart `#e7b8a8` at the side) in the Pine theme.
 - Everyone starts from scratch; Muse Pair users not migrated.
