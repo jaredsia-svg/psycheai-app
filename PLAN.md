@@ -281,7 +281,7 @@ A dating flow that starts on psycheai.io, uses its own Pair skill in Muse once t
 - anything from messages, likes on others' posts or follow lists
 - faces, bodies, looks, other people in photos.
 
-**Private by design: Match only, never shown publicly (agreed in principle)**
+**Private by design: Match only, never shown publicly (agreed)**
 - Conflict style, together vs independence, texting vs meeting, and the full motivations ranking beyond the top 3.
 - They count in scoring but never appear on a card, a match page or anything another user sees, at any stage. The user can't switch them to Show, but can turn them Off.
 - A per-field `share` flag (`show` / `match` / `off`); private fields accept only `match` or `off`. The selftest leak scan covers every page another user can see.
@@ -349,6 +349,5 @@ A dating flow that starts on psycheai.io, uses its own Pair skill in Muse once t
 - Its own skill and dataset, only what dating needs and people are comfortable sharing (Jared, 15 Dec 2026).
 - MBTI and all 10 motivations included; Things about me from their own public posts and stories (Jared, 15 Dec 2026).
 
-**For Jared to confirm**
-- Dropping attachment style and Big Five scores from Pair, so the private list becomes conflict style, together vs independence, texting vs meeting, and the motivations beyond the top 3.
-- Things about me is short free text written from posts. CLAUDE.md's "No raw content, ever" rule needs a written exception for it (topic level, never quoted, filtered, user-approved, after a pick only), as the photo descriptions have.
+- Attachment style and Big Five scores dropped from Pair; the private list is conflict style, together vs independence, texting vs meeting, and the motivations beyond the top 3 (Jared, 15 Dec 2026: "Yes ok for both").
+- Things about me allowed as short free text under its rules, with a written exception to CLAUDE.md's "No raw content, ever" (Jared, 15 Dec 2026).
