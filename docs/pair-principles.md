@@ -56,6 +56,9 @@ Agreed with Jared, 15 December 2026. This is the single list of what Psyche Pair
 
 **Each answer:**
 - **Comes from a standout,** so it's something that mattered to them, never a one-off like a new tennis racket.
+- **Uses the best standout for that prompt:** a travel prompt takes a trip, a show prompt a show. A prompt with no fitting standout isn't drafted.
+- **Completes the prompt as a sentence.** Read the prompt and the answer aloud together: "I'm currently learning… bachata, since my first class in 2024", not "…Started learning bachata in 2024". A topic prompt ("I could talk for hours about…") takes a topic, with the moment as proof: "…space and reusable rockets: I watched one launch in 2026".
+- **Adds something.** It never repeats the prompt's own words. "The food I'd cross town for… a pizza worth crossing town for" says nothing; it says what, not just that.
 - **Is a specific moment or fact,** not an interest restated ("Started learning bachata in 2024", not "I love dancing").
 - **States the year** when it's a start, a first time, something learned or a one-off, so a reader knows how recent it is ("Tried golf for the first time in 2024"). A year only, never a day or month.
 - **Describes, never names:** "Built and launched my own app", never the app's, company's, book's or award's name. No exact figure or name that pins down a place.
@@ -66,7 +69,7 @@ Agreed with Jared, 15 December 2026. This is the single list of what Psyche Pair
 - **Fewer, not padded:** if the standouts answer only 3 prompts well, draft 3.
 
 **In matching:**
-- Each answer is tagged with 1–3 topics from the interests list and a kind (achievement, adventure, creative, fitness and sports, caring, learning). Matching scores shared topics and kinds, never the text.
+- Each answer is tagged with 1–3 topics from the interests list and a kind (achievement, adventure, creative, culture, fitness and sports, caring, learning). Matching scores shared topics and kinds, never the text.
 - A faith answer gets no tags and never counts.
 - Answers are shown only after a pick.
 
