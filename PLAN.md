@@ -201,87 +201,154 @@ Agreed 8 December 2026 with Jared. A Psyche Party can start from a website link,
 
 ## Psyche Pair from the website
 
-Drafted 15 December 2026. Agreed with Jared the same day: "Matches on website. Nothing should be done on muse except for the analysing of ig profile and doing analysis. Everything else on the website." and "sensitive matching fields like attachment style be 'Match only', not shown publicly." Agreed in full the same day: "Yes private list is right. Just open straight away, no minimum, can just say be patient for your match. No wildcard for now. Aim is to reduce dating fatigue." A dating flow that starts on psycheai.io, uses Muse once to read Instagram, and does everything else on the website. The goal: fewer steps, better insight per step, and matching that costs almost nothing to run.
+Drafted 15 December 2026, redesigned the same day with Jared. Agreed: "Matches on website. Nothing should be done on muse except for the analysing of ig profile and doing analysis. Everything else on the website."; "sensitive matching fields like attachment style be 'Match only', not shown publicly."; "Just open straight away, no minimum, can just say be patient for your match. No wildcard for now. Aim is to reduce dating fatigue."; "I would like psyche pair to develop its own data set and analysis, only those relevant for dating. And not rely on psyche card and report as the template. So similar to psyche party, where its own skill is being used."; "I only want to extract data and insights that a typical user will be comfortable sharing with an external site (even if its locked)"; "Think we should include some form of mbti, and top 10 motivations. Can also include interesting facts about someone based on public facing ig post / stories."
+
+A dating flow that starts on psycheai.io, uses its own Pair skill in Muse once to read Instagram, and does everything else on the website. Goals: less dating fatigue, fewer steps, and only data people are comfortable sharing.
 
 **Principles**
-- **Muse only reads and analyses (agreed).** Muse reads Instagram and makes the analysis, and nothing else: no sign-in for Pair, no questions, no review, no matches, picks, intros, chat or Instagram swap. All of that is on the website. AI runs once per person, in Muse. Matching on the server is arithmetic on schema fields (`lib/score.js`), with no model calls, so cost doesn't grow with the square of the pool.
-- **Reuse before building.** The install line, the read, `publish_psyche`, `lib/join.js` (a read becomes a Pair draft), `lib/pairform.js` (the stated answers as one web page), scoring, calibration and weekly drops all exist.
-- **Skip Muse when we can.** Someone who already has a Psyche never goes back to Muse: their latest read becomes the draft directly (`join.js`).
-- **Ask only what changes the match.** Every question has to earn its place: required stated fields, then the few low-confidence fields that weigh most.
-- **The user decides what crosses over,** field by field, on the website before anything goes live.
+- **Muse only reads and analyses (agreed).** No sign-in, questions, review, matches, picks, intros, chat or Instagram swap in Muse. AI runs once per person, in Muse. Matching on the server is arithmetic on schema fields, with no model calls.
+- **Its own skill and its own data (agreed).** Psyche Pair doesn't use the Psyche card or report as its template. It has its own skill, as Psyche Party does, and collects only what dating needs.
+- **Comfortable to share (agreed).** A field is collected only if it passes all three tests:
+  1. it changes who you're matched with, or helps a first conversation
+  2. a typical person would put it on a dating profile or say it on a first date
+  3. it's reliably visible in their own posts, or the user simply says it.
+  Everything that fails is never collected, not just hidden.
+- **Only what you've posted yourself.** The Pair skill reads the user's own posts, stories, highlights and bio. Never messages, follow lists, likes on other people's posts, or other people.
+- **Nothing readable leaves Muse until the user decides.** The draft is locked in Muse with a key that only the user's link holds (after the `#`, as the quiz and published reports do). The website opens it in their browser. PsycheAI receives readable fields only when they press Share, and only the ones left on.
+- **Ask only what changes the match.**
 
-**The flow: four actions at most**
-1. **Website:** "Find people who fit you" → one-tap sign-in (Google or Apple, email code as fallback). If they have a Psyche, skip to step 3.
-2. **Muse, once:** the page shows the existing install line in a code box with a one-time join code (10 minutes, stored hashed through `store.hash`). They paste it and tap Allow. The skill makes the Psyche as today and posts the card-level summary through `join.js`, tied to the code. No new wording sends anything outside that path. Muse's last message is only "Your Psyche is ready, back to the website to finish" with the link, and no chat content beside it. No questions or Pair steps in Muse.
-3. **Website, one page (the review):** `pairform` grown into a single page holding:
-   - the match card as others will see it
-   - each inferred field in plain words, with a one-line "why we use this" and its choices: **Show and match** / **Match only** / **Don't use** (deleted, not hidden). Private fields (below) offer only **Match only** / **Don't use**: they are never shown to anyone else
-   - the stated questions (who to meet, age range, city, intent, religion, kids, marriage) as taps
-   - at most 3 adaptive questions (below)
-   - one submit → live.
-4. **Weekly, on the website only (agreed):** the drop, picks, intros, the mutual reveal and chat are website pages, with the existing email nudge (`notify.note`) to bring people back. Nothing about matches appears in Muse.
+**The flow**
+1. **Website:** "Find people who fit you" → one-tap sign-in (Google or Apple, email code as fallback). A short "What happens" box:
+   - **Muse reads (inside Muse):** your own posts, stories, highlights and bio.
+   - **Never leaves Muse:** posts, captions, photos, comments, messages, other people.
+   - **Can come to PsycheAI, only if you choose:** the profile fields below, each shown to you first.
+2. **Muse, once:** the page shows the Pair skill's install line in a code box with a one-time join code (10 minutes, stored hashed through `store.hash`). They paste it and tap Allow. The Pair skill reads, writes the fields, locks them, and ends with only "Your profile is ready, back to the website to finish" and the link. No chat content beside the link, and no questions.
+3. **Website, one page (the review):** the browser unlocks the draft on their own device.
+   - **Their card** as others will see it.
+   - **Every read field** with its value and a fixed-template source note ("from your travel posts"), and its choices: **Show and match** / **Match only** / **Don't use**. Private fields offer only Match only / Don't use.
+   - **"Not me"** on any field opens its options, and the choice saves as stated. Stated always wins.
+   - **The stated questions** as taps (section A below), plus at most 3 adaptive questions.
+   - **"See exactly what will be sent"** shows the full list.
+   - **"Nothing is shared with PsycheAI until you press Share."**
+   - **Share** sends only the fields left on, deletes the locked box and goes live. **Cancel**, or an hour unused, deletes it.
+4. **Weekly, on the website only (agreed):** drop, picks, intros, mutual reveal and chat, with the email nudge (`notify.note`). An empty week says "Be patient, your match is coming".
 
-**Better insight with fewer questions**
-- **Adaptive questions.** Rank every unfilled or low-confidence field by `weight × (1 − confidence) × how much it splits the user's candidate pool`, and ask the top 3 as single taps. A field that wouldn't change who they see isn't asked.
-- **Tap to correct.** "Not me" on any inferred line opens its options and saves the choice as stated. Stated always wins, as now.
-- **Optional depth, never required:** adding WhatsApp or Google raises confidence (exists on psycheai.io).
-- **Canonical vocabularies.** Interests, appreciates and turn-offs come from fixed lists so they overlap across people (`lib/schema.js`). New words map to the nearest list entry or are dropped.
+**The Psyche Pair dataset**
 
-**The field framework (in `lib/schema.js`)**
+*A. Said by the user, on the website (about 2 minutes of taps)*
+- **Basics:** first name, age, gender, who they want to meet, age range, city and distance.
+- **Intent:** something serious / open to see / casual; timeline: ready now / taking it slow.
+- **Dealbreakers, each Must or Nice:** kids (have / want), marriage, religion and how much it matters, drinking, smoking.
+- **Optional:** height, politics, drugs, education level, work field (an area such as "healthcare", never an employer).
+- **Relationship style, 5 quick choices:**
+  - texting a lot / meeting up
+  - planner / spontaneous
+  - lots of time together / plenty of independence
+  - how they show care (pick 2)
+  - after an argument: talk it out now / cool off first
 
-| Layer | Fields | Source | Exclude? | Role |
-|---|---|---|---|---|
-| 1. Hard filters | age, gender, seeking, age range, city, intent, **+ distance radius, + availability (weeknights / weekends)** | stated | no | Removes most pairs before scoring |
-| 2. Dealbreakers | kids, kids when, marriage, religion (+ importance), smoking, drugs, custom must-haves | stated / stated only | religion no; others yes | Must = filter, nice = points |
-| 3. Compatibility | attachment, love languages, closeness, reassurance, conflict, repair, expressiveness, social, pace, ambition, money, family involvement, Big Five, motivations | observed + stated, with confidence | yes (Show / Match only / Off) | Weighted score at the weaker confidence |
-| 4. Spark | interests, values, character, patterns, appreciates and turn-offs | observed | yes | Small boost; the "you two both…" line |
-| 5. Behaviour | picks, passes, mutual yes, date happened, would meet again | the app | n/a | Tunes weights over time |
+*B. Read by the Pair skill, from their own posts, each with a confidence*
 
-- **Private by design (agreed): Match only, never shown publicly.** Attachment style, reassurance need, closeness, conflict style, repair, money, and Big Five scores. They count in scoring but never appear on a card, a match page or anything the other person sees, at any stage, and the user can't switch them to Show. The user may still turn them Off. The list can grow; it never shrinks without Jared. (List confirmed by Jared, 15 Dec 2026.)
-- New: a per-field `share` flag (`show` / `match` / `off`) on the cell; private fields accept only `match` or `off`. `match` is never drawn on a card (selftest leak scan extended). `off` deletes the cell.
-- Fields that calibration shows don't predict mutual yes or "would meet again" get dropped from the review page, so each version asks less.
+| Field | Example | Shown? |
+|---|---|---|
+| Personality type (MBTI) | ENFP | Their choice. A suggestion they confirm, or "I know mine" (stated wins) |
+| Motivations, all 10 ranked (Schwartz, `MOTIVATORS`, in friendly words) | Freedom, Adventure, Caring for others… | Top 3 their choice; the full ranking is Match only |
+| Interests (10–20, fixed list) | hiking, cooking, live music | Yes, shared ones highlighted |
+| Weekend style | outdoorsy / social / homebody / culture / mix | Yes |
+| Activity level | very active … relaxed | Yes |
+| Travel | often … rarely | Yes |
+| Going out | big nights out … quiet evenings | Yes |
+| Food | foodie, home cook | Yes |
+| Pets | dog person, has a cat | Yes |
+| Social circle | small circle … big group | Yes |
+| Life stage | studying / building a career / settled | Yes |
+| Vibe words, 3 (fixed, positive only) | adventurous, calm, playful | Yes |
+| Things about me, up to 3 | "Ran my first marathon", "Learning pottery", "Lived in Berlin for a year" | Yes, after a pick only |
 
-**The matching algorithm**
-1. **Candidate index, not every pair.** Group the pool by city × gender × seeking × age band each week, and score only within compatible groups. This takes the run from N² to roughly N × group size.
-2. **Filters both ways** (exists): seeking, age, intent, musts, turn-offs, blocks, plus the new distance and availability checks.
-3. **Score** (exists): seven dimensions, weaker-confidence weighting, coverage shrink, nice-to-haves, appreciates, the behavioural attraction bucket (`lib/attraction.js`, never photos), no weak area (`AREA_FLOOR`), calibrated to a fit % (`lib/calibrate.js`).
-4. **Rank reciprocally.** Order a drop by how likely both are to say yes, not by score alone: score × the chance each picks the other, using pick rates from behaviour only. Cap how many drops one person appears in each week, so popular profiles aren't flooded and everyone gets seen.
-5. **Learn the weights.** Once there are about 200 mutual yeses with date check-ins (`log_date`), fit the dimension weights to "mutual yes" and "would meet again", shrunk toward today's `WEIGHTS`. Re-fit monthly, and log each weight set with its date in README "Calibration".
-6. **No model on the server.** The card's "why" stays rule-based (`highlights`), so there's no per-pair AI cost.
+*Things about me: the rules*
+- Up to 6 candidates; the user keeps up to 3 and may edit them.
+- At most 60 characters each, about them only, at topic level, written fresh, never quoted.
+- Never: other people, a face, a body or looks, a home, workplace, school, gym or anywhere that locates them, exact dates, or health, religion, politics, family events or relationships.
+- Server filter as for custom questions (`lib/questions.js`): names, handles, web addresses and calls to action are dropped.
+- Shown only after a pick, not in the drop, so a stranger can't search a fact to find them before there is interest.
+- Doubles as conversation starters: "Ask me about…".
 
-**Launch: open straight away (agreed)**
-- No minimum pool and no city gate: anyone can go live as soon as they submit the review page.
-- A week with no match above the threshold shows a calm "Be patient, your match is coming" on the matches page (and no email that week), never an empty-looking list or a nudge to lower the bar. Fewer or no matches is the point: less dating fatigue.
-- Psyche Party is the main way in: after a game, "Use my Psyche for Pair" goes straight to step 3.
+*C. Learned in the app:* picks, passes, mutual yeses, date happened, would meet again.
+
+*Not collected for Pair:*
+- attachment style and Big Five scores (clinical, uncomfortable, weakly readable from posts; "together time vs independence" covers the useful part)
+- money style, the Psyche character, patterns and headline
+- anything from messages, likes on others' posts or follow lists
+- faces, bodies, looks, other people in photos.
+
+**Private by design: Match only, never shown publicly (agreed in principle)**
+- Conflict style, together vs independence, texting vs meeting, and the full motivations ranking beyond the top 3.
+- They count in scoring but never appear on a card, a match page or anything another user sees, at any stage. The user can't switch them to Show, but can turn them Off.
+- A per-field `share` flag (`show` / `match` / `off`); private fields accept only `match` or `off`. The selftest leak scan covers every page another user can see.
+
+**The matching engine**
+1. **Candidate index:** group the pool weekly by city × gender × seeking × age band; score only within compatible groups.
+2. **Filters both ways:** intent, who they want to meet, age, distance, dealbreakers, **active in the last 2 weeks**, blocks.
+3. **Compatibility:**
+   - lifestyle fit (weekend, activity, going out, travel, social circle, food, pets)
+   - motivations (by distance around Schwartz's circle, as `lib/score.js` does today) and life stage
+   - relationship style (planner / spontaneous, together / independent, conflict, care)
+   - MBTI as a light signal only (energy and planning axes), until the learned weights say otherwise
+   Each comparison counts at the weaker confidence, with the coverage shrink and no weak area (`AREA_FLOOR`), calibrated to a fit % (`lib/calibrate.js`). 80% or above only, no wildcard.
+4. **Spark:** shared interests; vibe words matching what each person appreciates.
+5. **Reciprocal ranking** by how likely both say yes, with a cap on how many drops one person appears in. The attraction bucket stays behavioural (`lib/attraction.js`), never photos.
+6. **Learned weights** from mutual yeses and date check-ins (`log_date`) once there are about 200, shrunk toward the starting weights, re-fitted monthly, logged in README "Calibration".
+7. **No model on the server.** The card's "you two both…" stays rule-based.
+
+**The Pair card**
+- Its own design, not the Psyche Card.
+- **In the drop:** photo, first name, age, city, intent, MBTI and top 3 motivations (if shown), vibe words, shared interests, the fit ring.
+- **After a pick:** + Things about me, relationship-style highlights in positive words.
+- **After a mutual yes:** + chat and the Instagram swap.
+
+**The Pair skill**
+- Its own folder, guide and signed releases, as `together/` and Psyche Party are. PsycheAI's skill neither installs it nor runs it: the user's paste does.
+- The read is lighter than a Psyche: own posts, stories, highlights and bio, then the fields above. No report.
+- Muse safety check: all new SKILL.md, guide and output wording goes to Jared before release, and no baseline is raised without asking. Every sensitive line states its own condition.
+
+**Existing users**
+- Muse Pair users keep the overlapping fields (interests, lifestyle, dealbreakers, MBTI, motivations). Attachment and Big Five data is deleted. They're asked the 5 relationship-style questions once, on the website.
+- A Psyche or Party user runs the Pair skill once (one paste); a Psyche read no longer becomes a Pair profile (`join.js` retired for Pair).
 
 **Privacy and safety**
-- Only schema fields cross into Pair, and every write path goes through `validateProfile`. Never report text, posts, captions or other people's names.
-- Stated-only and sensitive fields are asked, never inferred (unchanged). Required consent wording for special-category data (religion, orientation through seeking) on the review page.
+- Every write path goes through `validateProfile`; unknown keys dropped.
+- Stated-only and sensitive fields are asked, never inferred. Consent wording for special-category data (religion, orientation through seeking) on the review page.
 - 18+ check before matching. Delete-all removes profile, matches and chats.
-- Report and block on the web pages, reusing the reported-thread review in `lib/chat.js`.
-- Muse safety check: the install line is the existing one plus a code. Any new SKILL.md or result wording goes to Jared before release, and no baseline is raised without asking.
+- Report and block on the web pages (`lib/chat.js` review). Photo verification later.
+- The review page carries no third-party scripts; the selftest checks that only ticked fields are posted.
 - Check Meta's terms for carrying an Instagram-derived profile to our own website.
 
 **Measures**
-- Steps and time from landing to live profile (target: under 5 minutes, 4 actions).
-- Share of people who submit the review page, and share of fields set to Off.
-- Mutual-yes rate per drop, date rate, "would meet again" rate, before and after learned weights.
+- Time from landing to live profile (target under 5 minutes).
+- Share of people who press Share, and share of fields turned Off.
+- Mutual-yes rate per drop, date rate, "would meet again", before and after learned weights.
 
 **Build order**
-- [ ] 1. Join code on psycheai.io, carried in the install line; `join.js` accepts a read tied to the code. Existing Psyche holders skip Muse.
-- [ ] 2. The review page: `pairform` plus per-field Show / Match only / Off, "why we use this", tap to correct. Schema `share` flag and the private-by-design list; the selftest's card leak scan extended to `match` and to every private field on every page another user can see.
-- [ ] 3. Adaptive questions (top 3 by weight × uncertainty × pool split).
-- [ ] 4. Matches on the website: drop, pick, intro, mutual reveal, chat, report and block, email nudge.
-- [ ] 4a. Take Psyche Pair out of Muse once the website covers it: the connector's Pair tools, the Pair parts of `lib/instructions.js` and the menus (`lib/next.js`) stop offering matches, picks, intros and questions, and point to the website instead. Existing Muse Pair users keep their profile and matches, now on the website. Check the Muse safety-check phrase counts on every changed file.
-- [ ] 5. Distance radius and availability fields, with their filters.
-- [ ] 6. Candidate index and reciprocal ranking with an exposure cap.
-- [ ] 7. Learned weights from mutual yes and date check-ins, once there is enough data.
-- [ ] 8. Party → Pair hand-off; the "Be patient, your match is coming" state for an empty week.
-- [ ] 9. README design-log entries and selftest checks for each step.
+- [ ] 1. The Pair dataset in `lib/schema.js` (new fields, `share` flag, private list) and its rules in `lib/score.js`; drop attachment and Big Five from Pair.
+- [ ] 2. The Pair skill: the read, the fields, Things about me with its filter, the lock; its own guide and signing.
+- [ ] 3. Join code on the website, carried in the install line; the server keeps only the locked box.
+- [ ] 4. The review page: unlock in the browser, Show / Match only / Off, Not me, stated questions, See exactly what will be sent, Share / Cancel.
+- [ ] 5. Adaptive questions (top 3 by weight × uncertainty × pool split).
+- [ ] 6. The Pair card and matches on the website: drop, pick, intro, mutual reveal, chat, report and block, email nudge, "Be patient".
+- [ ] 7. Take Psyche Pair out of Muse: the connector's Pair tools, the Pair parts of `lib/instructions.js` and the menus point to the website. Existing users moved over. Safety-check counts checked on every changed file.
+- [ ] 8. Active-in-2-weeks filter, candidate index, reciprocal ranking with an exposure cap.
+- [ ] 9. Learned weights, once there is enough data.
+- [ ] 10. Party → Pair hand-off.
+- [ ] 11. README design-log entries and selftest checks for each step.
 
 **Decided**
 - Matches on the website only; Muse only reads and analyses (Jared, 15 Dec 2026).
 - Sensitive matching fields are Match only, never shown publicly (Jared, 15 Dec 2026).
-- Private by design: attachment, reassurance, closeness, conflict, repair, money, Big Five (Jared, 15 Dec 2026).
 - Open straight away, no minimum; an empty week says "Be patient, your match is coming" (Jared, 15 Dec 2026).
-- No wildcard below the threshold for now: the aim is less dating fatigue (Jared, 15 Dec 2026).
+- No wildcard below the threshold for now (Jared, 15 Dec 2026).
+- Its own skill and dataset, only what dating needs and people are comfortable sharing (Jared, 15 Dec 2026).
+- MBTI and all 10 motivations included; Things about me from their own public posts and stories (Jared, 15 Dec 2026).
+
+**For Jared to confirm**
+- Dropping attachment style and Big Five scores from Pair, so the private list becomes conflict style, together vs independence, texting vs meeting, and the motivations beyond the top 3.
+- Things about me is short free text written from posts. CLAUDE.md's "No raw content, ever" rule needs a written exception for it (topic level, never quoted, filtered, user-approved, after a pick only), as the photo descriptions have.
