@@ -107,7 +107,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 439
+RELEASE = 440
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
