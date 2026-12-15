@@ -318,7 +318,7 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 - Things about me are full sentences the AI writes from standouts, not fixed prompts to complete (Jared, 15 Dec 2026).
 - Nine read fields, each answering one question (Jared, 15 Dec 2026: "Can we combine as much fields as possible with no overlap. Every field needs a clear purpose"): going out and social circle became social life, which also sets MBTI's E/I; independence folded into freedom; food into interests; weekend style and vibe words dropped; life stage became work stage, since settling down and parenthood are asked, never read. Cocktails and wine can be interests (Jared, 15 Dec 2026: "Cocktails is an art"); how much they drink and whether they smoke stay asked.
 - Social life, activity and travel are counted by code with fixed cut-offs, set from Jared's true values (social life 3, activity 4) and checked with testers.
-- Tagged posts with other people count toward scored fields, at topic level and never who; never toward Things about me. Facts may come from standouts up to 5 years old.
+- Tagged posts with other people count toward scored fields, at topic level and never who; never toward Things about me. Facts come from standouts up to 5 years old, or up to 10 years if the last 5 give none (Jared, 15 Dec 2026).
 - Pair also reads the topics of what they save, like and are tagged in, never who posted them; scales are counted by code, not judged; Things about me may name public things (shows, dishes, places, public stories) but never their own work or day-to-day places (Jared, 15 Dec 2026).
 - Logo B (orbits with a pastel red heart `#e7b8a8` at the side) in the Pine theme.
 - Everyone starts from scratch; Muse Pair users not migrated.
