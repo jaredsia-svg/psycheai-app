@@ -282,7 +282,6 @@ Drafted 15 December 2026. Agreed with Jared the same day: "Matches on website. N
 **Decided**
 - Matches on the website only; Muse only reads and analyses (Jared, 15 Dec 2026).
 - Sensitive matching fields are Match only, never shown publicly (Jared, 15 Dec 2026).
-
 - Private by design: attachment, reassurance, closeness, conflict, repair, money, Big Five (Jared, 15 Dec 2026).
 - Open straight away, no minimum; an empty week says "Be patient, your match is coming" (Jared, 15 Dec 2026).
 - No wildcard below the threshold for now: the aim is less dating fatigue (Jared, 15 Dec 2026).
