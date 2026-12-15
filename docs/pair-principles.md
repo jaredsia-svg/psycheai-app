@@ -21,7 +21,7 @@ Each field answers one matching question, and no two measure the same thing.
 | **Motivations** | What drives them? Long-term fit. | All 10 ranked (Schwartz). Freedom also covers how much of a life of their own they keep. |
 | **MBTI** | How do they think and talk? | A suggestion they confirm. Its E/I letter comes from social life, and only N/S, T/F and J/P are scored, so nothing counts twice. |
 | **Social life** 1–5 | How do they spend evenings? | Counted: evenings out at home, as days per month. |
-| **Activity** 1–5 | How much sport and outdoors? | Counted: the kinds of sport and outdoors, and how often. |
+| **Activity** 1–5 | How much sport and outdoors? | Counted: the kinds of sport and outdoors they did themselves, and how often. Watching never counts, and a ride or tour isn't a sport. |
 | **Travel** 1–5 | How much of life is trips? | Counted: trips per year. |
 | **Interests** | What would they do together? | 10–20 from a fixed list; food, cooking, cocktails, wine and animals included. |
 | **Pets** | Do they live with one? | Dog, cat, other, or not shown. |

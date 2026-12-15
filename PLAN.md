@@ -226,9 +226,9 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 
 *Read by the Pair skill: nine fields, one question each* (table and rules in `docs/pair-principles.md`)
 - **Motivations** (all 10 ranked, `MOTIVATORS`), **MBTI** (E/I taken from social life, so only N/S, T/F and J/P are scored).
-- **Social life, activity, travel** (1–5 each), counted by code from what the AI labels each post as. Starting cut-offs, set so Jared's posts give his true values (social life 3, activity 4, travel 5) and checked with testers:
+- **Social life, activity, travel** (1–5 each), counted by code from what the AI labels each post as. Starting cut-offs, set so Jared's posts give his true values (social life 3, activity 4, travel 4; eval 4 gave activity 4 and travel 4 from Muse's counts) and checked with testers:
   - **Social life:** evenings out at home a month, counted as days (an evening on a trip counts toward travel): under 0.5 → 1, 0.5–1 → 2, 1–2.5 → 3, 2.5–5 → 4, 5 or more → 5.
-  - **Activity:** kinds of sport and outdoors in the last 3 years: none → 1, 1 → 2, 2–3 → 3, 4–5 → 4, 6 or more → 5, one step higher if active on 2 or more days a month.
+  - **Activity:** kinds of sport and outdoors they did themselves in the last 3 years (never watching; a ride or tour isn't one): none → 1, 1 → 2, 2–3 → 3, 4–5 → 4, 6 or more → 5, one step higher if active on 2 or more days a month.
   - **Travel:** trips a year, averaged over the last 3 years: none → 1, 1 → 2, 2 → 3, 3–4 → 4, 5 or more → 5.
 - **Interests** (10–20 from a fixed list, food, cooking, cocktails, wine and animals included; how much they drink and whether they smoke stay asked), **pets** (lives with one), **work stage** (studying, early career, established), **care style** (up to 2).
 - **Things about me:** up to 3 interesting facts, each a full sentence written from their standouts.
