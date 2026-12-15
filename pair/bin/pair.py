@@ -186,7 +186,7 @@ def _names(who):
     return [re.compile(r'\b%s\b' % re.escape(x), re.I) for x in parts + ([handle] if len(handle) >= 3 else [])]
 
 
-def problems(read, who=None):
+def problems(read, who=None, years=None):
     """Why this read can't be sent yet, or []. Only the read's own fields, in the shapes the website takes, and nothing
     that names them or anyone else: no handle, address or long number anywhere, and the rules for Things about me."""
     if not isinstance(read, dict):
@@ -243,7 +243,7 @@ def problems(read, who=None):
     c = cell('travel')
     if c is not None:
         trips = (c.get('counts') or {}).get('trips') if isinstance(c.get('counts'), dict) else None
-        years = {str(date.today().year - i) for i in range(3)}
+        years = set(years or [str(date.today().year - i) for i in range(3)])
         if not isinstance(trips, dict) or not trips or not set(trips) <= years or not all(isinstance(n, int) and 0 <= n <= 60 for n in trips.values()):
             found.append('read.travel.counts.trips must be {"<year>": <trips>} for %s.' % ', '.join(sorted(years)))
     c = cell('interests')
@@ -366,6 +366,9 @@ def reader():
     # (psyche.py release 296), so his wordless tennis and trip stories said nothing. Pair reads once, so it keeps PsycheAI's
     # own sliding scale (PHOTO_SCALE: 120 photos when their own words are few, 50, then none).
     psyche.photo_target = lambda own_chars: next((n for cap, n in psyche.PHOTO_SCALE if own_chars < cap), 0)
+    # Party's second helper opens a few undescribed top posts by their image address; Pair has no such helper, so no image
+    # address is kept on disk.
+    psyche.party_look_save = lambda *a, **k: None
     return psyche
 
 
@@ -445,20 +448,33 @@ def start(line, account=None):
     _keep(WHO, {'name': pick.get('name') or '', 'handle': pick['label'].split(' ')[0]})
     psyche = reader()
     got = psyche.collect(pick['account_id'], me=pick.get('name') or None, with_messages=False)
+    # What was read, kept beside the digest as psyche.py's own collect command keeps it (counts, notes and their offset from
+    # UTC, no ID or cursor), so `python3 bin/psyche.py last-collect` shows it here too and dates are on their own clock.
+    if got.get('read'):
+        psyche.write_private([psyche.LAST_COLLECT], dict({'at': psyche.local_now().strftime('%Y-%m-%d %H:%M'), 'account': psyche.account_tag(pick['account_id']), 'messages': False},
+                                                         **({'utcOffset': psyche.SEEN_OFFSET[0]} if psyche.SEEN_OFFSET[0] is not None else {}),
+                                                         **{k: got[k] for k in ('ok', 'read', 'notes', 'stopped', 'problems', 'characters') if k in got}))
     if not got.get('ok'):
         return out({'error': got.get('stopped') or "Your Instagram couldn't be read just now, so nothing was read.", 'problems': got.get('problems') or []})
+    # 15 Dec 2026 (Jared's first read in Muse took 19 seconds: 239 highlight stories, none of his 645 archived, 76 of 86
+    # saves): when Instagram says too many requests, the reader stops every call and still answers ok, with stopped. A read
+    # missing part of their Instagram would become their profile, so nothing goes on from it.
+    if got.get('stopped'):
+        return out({'error': 'Instagram asked to slow down partway through your read, so it would be missing parts of your Instagram. Nothing was sent. In an hour or so, open your Psyche Pair page for a new line and paste it here again.',
+                    'read': got.get('read') or {}})
     with open(psyche.DIGEST, encoding='utf-8') as f:
         digest = f.read()
-    moments, since = standouts(psyche)
+    today = psyche.local_now().date()
+    moments, since = standouts(psyche, today)
     r = got.get('read') or {}
     # 15 Dec 2026 (Jared's first read in Muse: 239 stories, his highlights, and none of the 645 in his archive): how many
     # archived stories came back, and the reader's own notes on what it couldn't read, so a short read says why.
     arch = re.search(r'(\d+) archived stories', digest)
     summary = {'posts': r.get('posts', 0), 'stories': r.get('stories', 0), 'archived stories': int(arch.group(1)) if arch else None, 'span': got.get('span')}
-    notes = [str(n)[:200] for n in (got.get('notes') or [])][:8] + ([str(got['stopped'])[:200]] if got.get('stopped') else [])
+    notes = [str(n)[:200] for n in (got.get('notes') or [])][:8]
     _keep(TASK, {'about': 'Their Instagram, read for Psyche Pair: digest/digest.md holds it; these are their standout moments for Things about me.',
-                 'today': date.today().isoformat(), 'standoutsSince': since, 'countSince': '%d-%02d' % (date.today().year - 3, date.today().month),
-                 'months': months_counted(digest), 'tripYears': [str(date.today().year - i) for i in (2, 1, 0)],
+                 'today': today.isoformat(), 'standoutsSince': since, 'countSince': '%d-%02d' % (today.year - 3, today.month),
+                 'months': months_counted(digest, today), 'tripYears': [str(today.year - i) for i in (2, 1, 0)],
                  'standouts': moments, 'summary': summary,
                  'lists': {'motivations': MOTIVATIONS, 'interests': INTEREST_ITEMS, 'kinds': FACT_KINDS, 'care': CARE}})
     return out(dict({'ok': True, 'read': summary, 'standouts': len(moments)}, **({'notes': notes} if notes else {})))
@@ -471,7 +487,8 @@ def send(arg=None):
     read = _load(arg[1:] if arg and arg.startswith('@') else (arg or READ))
     if read is None:
         return out({'error': "The read couldn't be opened as JSON, so nothing was sent."})
-    found = problems(read, _load(WHO))
+    task = _load(TASK) or {}
+    found = problems(read, _load(WHO), task.get('tripYears'))
     if found:
         return out({'error': 'Nothing was sent yet.', 'problems': found})
     try:
@@ -482,7 +499,7 @@ def send(arg=None):
     if isinstance(k, dict):
         return out(k)
     n, e = k
-    blocks = lock(n, e, json.dumps(to_send(read, _load(TASK)), ensure_ascii=False, separators=(',', ':')).encode())
+    blocks = lock(n, e, json.dumps(to_send(read, task), ensure_ascii=False, separators=(',', ':')).encode())
     got = post('/pair/web/sealed', {'code': link['code'], 'blocks': blocks})
     if got.get('error'):
         return out({'error': got['error']})

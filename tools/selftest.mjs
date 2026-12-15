@@ -10152,6 +10152,9 @@ r['work'] = sorted(os.listdir('work'))
 r['lists'] = {'MOTIVATIONS': m.MOTIVATIONS, 'INTEREST_ITEMS': m.INTEREST_ITEMS, 'FACT_KINDS': m.FACT_KINDS, 'CARE': m.CARE, 'MBTI_PAIRS': m.MBTI_PAIRS, 'STRENGTHS': m.STRENGTHS,
               'READ_FIELDS': m.READ_FIELDS, 'IDENT': m.IDENT.pattern, 'FACT_NEVER': [x.pattern for x in m.FACT_NEVER]}
 r['wrongKey'] = m.checked(m.b64d(sys.argv[2]), 'A' * 22)
+r['lastCollect'] = json.load(open('digest/last-collect.json'))
+os.environ['FAKE_429'] = 'own-stories-archive'
+r['limited'] = run(m.start, line, '@mei.t')
 print(json.dumps(r))
 `, tmp, spki, code, fp], { env, timeout: 90000, maxBuffer: 1 << 26 }).toString());
   } catch (e) { py = { error: String(e.message).slice(0, 400) }; }
@@ -10174,6 +10177,11 @@ print(json.dumps(r))
     !/mei|ACC1/i.test(JSON.stringify(opened)) && JSON.stringify(py.left) === '["READ.md","SKILL.md","bad.json","bin","calls.log","digest","good.json","work"]' && JSON.stringify(py.work) === '["pair-task.json"]' &&
     P.validatePairProfile(opened).problems.length === 0 && P.validatePairProfile(opened).profile.read.activity.value === 3;
   const files = JSON.stringify(pw.FILES) === '["SKILL.md","READ.md","bin/pair.py","bin/psyche.py"]' && pw.route('/pair/skill/bin/psyche.py', 'GET').body === fs_.readFileSync('skill/bin/psyche.py', 'utf8');
+  const lc = py.lastCollect || {}, lim = py.limited || {};
+  check('Pair from the website, release 4: a read Instagram stopped partway (too many requests) is never sent on, and says why; what was read is kept as psyche.py\'s collect command keeps it (counts, notes, their offset from UTC), so last-collect works here and dates are on their clock; no image address kept',
+    lc.ok === true && typeof lc.read === 'object' && !JSON.stringify(lc).includes('ACC1') && /slow down/.test(lim.error || '') && !('ok' in lim) && !fs_.existsSync(path_.join(tmp, 'home', 'party-look.json')) &&
+      /psyche\.party_look_save = lambda/.test(fs_.readFileSync('pair/bin/pair.py', 'utf8')),
+    JSON.stringify({ lc, lim }).slice(0, 600));
   check('Pair from the website, step 2: the skill reads with PsycheAI\'s own reader (the same psyche.py), asks which account when there are two, never messages (comments they wrote and the kinds of page they follow are read, at topic level); standouts numbered from the last 5 years with posts only they are tagged in; a read with extra keys, nine motivations, their name or a boyfriend is refused before anything leaves; the sent read carries no name, ID or standout number, opens in the browser, passes the website\'s check (activity 3 over 36 months, set by code), the line\'s code and key go while the digest stays for them to look at; the lists match lib/pairschema.js',
     reading && checking && sending && lists && files, JSON.stringify({ reading, checking, sending, lists, files, err: py.error, ask: py.ask, read: py.read, bad: bp.slice(0, 300), good: py.good, left: py.left, opened: opened && Object.keys(opened) }).slice(0, 1200));
   delete process.env.PSYCHE_PAIR_WEB;
