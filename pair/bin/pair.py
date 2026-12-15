@@ -11,7 +11,7 @@ the server can open what is sent.
         checks the line's key, reads their Instagram (posts, stories, highlights, bio, comments they wrote, the kinds
         of page they follow, and the topics of what they save, like and are tagged in; never messages), and writes work/pair-task.json beside digest/digest.md
   python3 bin/pair.py send [@work/pair-read.json]
-        checks the read, locks it with their browser's key and puts it on their page; the working files are then deleted
+        checks the read, locks it with their browser's key and puts it on their page; the digest and the read stay here
   python3 bin/pair.py version
 
 Standard-library Python. The lock is RSA-OAEP with SHA-256 (RFC 8017), done here with pow() and hashlib, in blocks,
@@ -23,14 +23,13 @@ import json
 import os
 import re
 import secrets
-import shutil
 import sys
 import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import date
 
-RELEASE = 3
+RELEASE = 4
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
@@ -363,6 +362,10 @@ def reader():
     who = _load(WHO) or {}
     psyche.party_read = lambda: {'name': (who.get('name') or 'them').split(' ')[0]}
     psyche.party_read_due = lambda: True      # the account question skips the messages account list
+    # 15 Dec 2026 (Jared's first read in Muse): a party read asks Instagram to describe no photos, to stay near two minutes
+    # (psyche.py release 296), so his wordless tennis and trip stories said nothing. Pair reads once, so it keeps PsycheAI's
+    # own sliding scale (PHOTO_SCALE: 120 photos when their own words are few, 50, then none).
+    psyche.photo_target = lambda own_chars: next((n for cap, n in psyche.PHOTO_SCALE if own_chars < cap), 0)
     return psyche
 
 
@@ -448,14 +451,17 @@ def start(line, account=None):
         digest = f.read()
     moments, since = standouts(psyche)
     r = got.get('read') or {}
-    summary = {'posts': r.get('posts', 0), 'stories': r.get('stories', 0), 'span': got.get('span')}
+    # 15 Dec 2026 (Jared's first read in Muse: 239 stories, his highlights, and none of the 645 in his archive): how many
+    # archived stories came back, and the reader's own notes on what it couldn't read, so a short read says why.
+    arch = re.search(r'(\d+) archived stories', digest)
+    summary = {'posts': r.get('posts', 0), 'stories': r.get('stories', 0), 'archived stories': int(arch.group(1)) if arch else None, 'span': got.get('span')}
+    notes = [str(n)[:200] for n in (got.get('notes') or [])][:8] + ([str(got['stopped'])[:200]] if got.get('stopped') else [])
     _keep(TASK, {'about': 'Their Instagram, read for Psyche Pair: digest/digest.md holds it; these are their standout moments for Things about me.',
                  'today': date.today().isoformat(), 'standoutsSince': since, 'countSince': '%d-%02d' % (date.today().year - 3, date.today().month),
                  'months': months_counted(digest), 'tripYears': [str(date.today().year - i) for i in (2, 1, 0)],
                  'standouts': moments, 'summary': summary,
                  'lists': {'motivations': MOTIVATIONS, 'interests': INTEREST_ITEMS, 'kinds': FACT_KINDS, 'care': CARE}})
-    return out({'ok': True, 'read': summary, 'standouts': len(moments),
-                'say': 'Read %d posts and %d stories from your Instagram. Writing your read now.' % (summary['posts'], summary['stories'])})
+    return out(dict({'ok': True, 'read': summary, 'standouts': len(moments)}, **({'notes': notes} if notes else {})))
 
 
 def send(arg=None):
@@ -480,9 +486,13 @@ def send(arg=None):
     got = post('/pair/web/sealed', {'code': link['code'], 'blocks': blocks})
     if got.get('error'):
         return out({'error': got['error']})
-    # Sent: the read's working files go, so nothing of it stays in this folder.
-    shutil.rmtree(WORK, ignore_errors=True)
-    shutil.rmtree(DIGEST_DIR, ignore_errors=True)
+    # Sent: the line's code and key go. The digest and the read stay in their own folder until their next read replaces
+    # them (asked by Jared, 15 Dec 2026: "no need to delete straight away"), so they can look at what the read came from.
+    for f in (LINK_FILE, WHO):
+        try:
+            os.remove(f)
+        except OSError:
+            pass
     return out({'ok': True, 'sent': len(blocks), 'say': 'Done. Your read is on your Psyche Pair page, locked so only your browser can open it. Nothing is shared until you choose.'})
 
 

@@ -10148,6 +10148,7 @@ r['bad'] = run(m.send, '@bad.json')
 r['good'] = run(m.send, '@good.json')
 r['blocks'] = sent.get('blocks', [])
 r['left'] = sorted(os.listdir('.'))
+r['work'] = sorted(os.listdir('work'))
 r['lists'] = {'MOTIVATIONS': m.MOTIVATIONS, 'INTEREST_ITEMS': m.INTEREST_ITEMS, 'FACT_KINDS': m.FACT_KINDS, 'CARE': m.CARE, 'MBTI_PAIRS': m.MBTI_PAIRS, 'STRENGTHS': m.STRENGTHS,
               'READ_FIELDS': m.READ_FIELDS, 'IDENT': m.IDENT.pattern, 'FACT_NEVER': [x.pattern for x in m.FACT_NEVER]}
 r['wrongKey'] = m.checked(m.b64d(sys.argv[2]), 'A' * 22)
@@ -10163,17 +10164,17 @@ print(json.dumps(r))
     JSON.stringify(L.STRENGTHS) === JSON.stringify(P.STRENGTHS) && JSON.stringify(L.READ_FIELDS) === JSON.stringify(P.READ_FIELDS) &&
     L.IDENT === P.IDENT.source.replace(/\\\//g, '/') && JSON.stringify(L.FACT_NEVER) === JSON.stringify(P.FACT_NEVER.map(x => x.source));
   const task = py.task || {}, bp = (py.bad && py.bad.problems || []).join(' | ');
-  const reading = py.ask && JSON.stringify(py.ask.buttons) === '["@mei.t","@mei.alt"]' && py.read && py.read.ok === true && !('next' in py.read) &&
+  const reading = py.ask && JSON.stringify(py.ask.buttons) === '["@mei.t","@mei.alt"]' && py.read && py.read.ok === true && !('next' in py.read) && !('say' in py.read) && typeof py.read.read['archived stories'] === 'number' &&
     Array.isArray(task.standouts) && task.standouts.length > 0 && task.standouts.every((x, i) => x.n === i + 1 && /^\d{4}-\d\d$/.test(x.when) && x.when >= task.standoutsSince.slice(0, 7)) &&
     task.standouts.some(x => x.kind === 'tagged, only them') && task.months === 36 && task.tripYears.length === 3 &&
     !/^M /m.test(calls) && /^tagged-posts/m.test(calls) && /^saved-posts/m.test(calls) && /^following/m.test(calls) && /^recently-commented/m.test(calls) &&
     /## Comments/.test(py.digest || '') && /who they follow[^\n]*pages by kind/.test(py.digest || '') && !/@\w/.test((py.digest || '').split('## Comments')[1] || '') && !/Mei Tan|@mei\.t/.test(JSON.stringify(task));
   const checking = py.bad && py.bad.error && /"name" is not part/.test(bp) && /all ten/.test(bp) && /names them/.test(bp) && /relationship/.test(bp) && !!(py.wrongKey && py.wrongKey.error);
   const sending = py.good && py.good.ok === true && opened && opened.kind === 'psyche-pair-read' && opened.read.activity.counts.months === 36 && !JSON.stringify(opened).includes('standout') &&
-    !/mei|ACC1/i.test(JSON.stringify(opened)) && JSON.stringify(py.left) === '["READ.md","SKILL.md","bad.json","bin","calls.log","good.json"]' &&
+    !/mei|ACC1/i.test(JSON.stringify(opened)) && JSON.stringify(py.left) === '["READ.md","SKILL.md","bad.json","bin","calls.log","digest","good.json","work"]' && JSON.stringify(py.work) === '["pair-task.json"]' &&
     P.validatePairProfile(opened).problems.length === 0 && P.validatePairProfile(opened).profile.read.activity.value === 3;
   const files = JSON.stringify(pw.FILES) === '["SKILL.md","READ.md","bin/pair.py","bin/psyche.py"]' && pw.route('/pair/skill/bin/psyche.py', 'GET').body === fs_.readFileSync('skill/bin/psyche.py', 'utf8');
-  check('Pair from the website, step 2: the skill reads with PsycheAI\'s own reader (the same psyche.py), asks which account when there are two, never messages (comments they wrote and the kinds of page they follow are read, at topic level); standouts numbered from the last 5 years with posts only they are tagged in; a read with extra keys, nine motivations, their name or a boyfriend is refused before anything leaves; the sent read carries no name, ID or standout number, opens in the browser, passes the website\'s check (activity 3 over 36 months, set by code), and the working files go; the lists match lib/pairschema.js',
+  check('Pair from the website, step 2: the skill reads with PsycheAI\'s own reader (the same psyche.py), asks which account when there are two, never messages (comments they wrote and the kinds of page they follow are read, at topic level); standouts numbered from the last 5 years with posts only they are tagged in; a read with extra keys, nine motivations, their name or a boyfriend is refused before anything leaves; the sent read carries no name, ID or standout number, opens in the browser, passes the website\'s check (activity 3 over 36 months, set by code), the line\'s code and key go while the digest stays for them to look at; the lists match lib/pairschema.js',
     reading && checking && sending && lists && files, JSON.stringify({ reading, checking, sending, lists, files, err: py.error, ask: py.ask, read: py.read, bad: bp.slice(0, 300), good: py.good, left: py.left, opened: opened && Object.keys(opened) }).slice(0, 1200));
   delete process.env.PSYCHE_PAIR_WEB;
 }
