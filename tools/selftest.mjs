@@ -10188,6 +10188,48 @@ print(json.dumps(r))
 }
 
 {
+  // 15 Dec 2026 (Jared's third Pair read, one release): archived feed posts are read (own-archive --type posts, 100 a page,
+  // paged with --after) for PsycheAI, Party and Pair alike, counted apart from the profile; Pair's standouts keep up to 20
+  // highlight items and 10 posts, and drop a post that promotes something before numbering.
+  const { execFileSync } = require('node:child_process'), fs_ = require('node:fs'), os_ = require('node:os'), path_ = require('node:path');
+  const fakes = path_.join(path_.dirname(new URL(import.meta.url).pathname), 'fakeig');
+  const tmp = fs_.mkdtempSync(path_.join(os_.tmpdir(), 'archposts-'));
+  fs_.mkdirSync(path_.join(tmp, 'bin'));
+  fs_.copyFileSync('skill/bin/psyche.py', path_.join(tmp, 'bin', 'psyche.py'));
+  fs_.copyFileSync('pair/bin/pair.py', path_.join(tmp, 'bin', 'pair.py'));
+  const env = { ...process.env, PSYCHEAI_HOME: path_.join(tmp, 'home'), PSYCHEAI_IG_CLI: path_.join(fakes, 'instagram-cli'), PSYCHEAI_IGM_CLI: path_.join(fakes, 'instagram-messages-cli'),
+    FAKEIG_LOG: path_.join(tmp, 'calls.log'), FAKE_OWN_ARCHIVE: '1', FAKE_ARCHIVED_POSTS: '1' };
+  let out = null, digest = '', calls = '', st = null;
+  try {
+    out = JSON.parse(execFileSync('python3', ['-I', path_.join(tmp, 'bin', 'psyche.py'), 'collect', '--account-id', 'ACC1', '--no-messages', '--me', 'Mei Tan'], { env, timeout: 90000 }).toString());
+    digest = fs_.readFileSync(path_.join(tmp, 'digest', 'digest.md'), 'utf8');
+    calls = fs_.readFileSync(path_.join(tmp, 'calls.log'), 'utf8');
+  } catch (e) { out = { error: String(e.message).slice(0, 300) }; }
+  const hl = Array.from({ length: 14 }, (_, i) => `2024-${String(i % 12 + 1).padStart(2, '0')}-${String(i + 10).padStart(2, '0')} 10:00 [highlight] Walked the old town of place number ${i} and tried its famous noodle dish with friends`).join('\n');
+  const fake = `# Psyche digest\nbuilt: 2026-12-15 · span: 2021-01 to 2026-12\n## Posts and stories (all read)\n${hl}\n` +
+    `2026-10-28 14:31 [story] Use this code then we both get free tokens: G6MDAM for the new app everyone is trying\n` +
+    `2026-10-10 13:20 [story] Soft-launching my new app today, try it with your friends and family and give me any feedback please\n` +
+    `2026-08-09 14:06 [story] claude-coded a webapp that could be useful for you. Feel free to try and give me feedback, free for now\n## Comments\n`;
+  fs_.writeFileSync(path_.join(tmp, 'fake.md'), fake);
+  try {
+    st = JSON.parse(execFileSync('python3', ['-I', '-c', `
+import importlib.util, json, sys, os
+sys.argv[0] = os.path.join(sys.argv[1], 'bin', 'pair.py')
+spec = importlib.util.spec_from_file_location('pair', sys.argv[0]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+ps = m.reader(); ps.DIGEST = sys.argv[2]
+rows, since = m.standouts(ps)
+print(json.dumps({'rows': rows, 'release': m.RELEASE}))
+`, tmp, path_.join(tmp, 'fake.md')], { env, timeout: 60000 }).toString());
+  } catch (e) { st = { error: String(e.message).slice(0, 300) }; }
+  const rows = (st && st.rows) || [];
+  const read = out && out.ok && /own-archive --account-id ACC1 --type posts --count 100 --after 1/.test(calls) && /\b4 archived posts\b/.test(digest) &&
+    /\[post\][^\n]*Archived post 0-0: finished my first sprint triathlon/.test(digest) && !(out.notes || []).some(n => /archived posts/.test(n)) && !/\(4 read\)/.test(digest);
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 5;
+  check('Archived feed posts and Pair standouts (15 Dec 2026, one release): own-archive --type posts is read, 100 a page with --after, its posts marked and counted as archived posts (not as profile posts read); Pair\'s standouts keep more than 6 highlight items and never a post promoting something (a code, an app to try, feedback asked)',
+    read && picks, JSON.stringify({ err: out && out.error, notes: out && out.notes, read, picks, st: st && (st.error || rows.map(r => r.kind + ' ' + r.text.slice(0, 30))), line: (digest.match(/^read: .*$/m) || [''])[0] }).slice(0, 900));
+}
+
+{
   const py20 = require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8');
   check('light read: 20 photos described, two calls at once (15 Dec 2026)', py20.includes('PARTY_LIGHT_PHOTOS = 20') && py20.includes('PHOTO_PER_CALL, PHOTO_CALLS = 10, 4'));
 }

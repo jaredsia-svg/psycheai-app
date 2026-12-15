@@ -29,7 +29,7 @@ import urllib.parse
 import urllib.request
 from datetime import date
 
-RELEASE = 4
+RELEASE = 5
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
@@ -64,6 +64,13 @@ FROM = ['posts', 'stories', 'saves', 'likes', 'tagged']
 READ_FIELDS = ['motivations', 'mbti', 'activity', 'travel', 'interests', 'care']
 FACTS_MOST, FACT_MAX, WORD_MAX, INTERESTS_MOST, SOURCE_MAX = 6, 100, 30, 20, 80
 STANDOUT_YEARS, STANDOUT_YEARS_BACK, COUNT_MONTHS = 5, 10, 36
+# 15 Dec 2026 (Jared's third read: 239 highlight items, 0 posts, and Party's quiz caps of 6 highlights and 4 posts left half
+# the standouts to his latest stories, his app launch among them). Pair keeps more of each, and drops a post that promotes
+# something (try it, use a code, message me, give feedback, sign up) before numbering: their own work is never a fact.
+STANDOUT_HIGHLIGHTS, STANDOUT_POSTS = 20, 10
+PROMO = re.compile(r'\b(use (this|my|the) code|codes?:|referral|free tokens?|message me|dm me|try (it|this|me)|feel free to try|give me (your |any )?feedback|'
+                   r'any feedback|happy to get (any )?feedback|soft[- ]?launch\w*|link (below|in (my |the )?bio)|discount\w*|promo|sign[- ]?ups?|download|'
+                   r'subscribe|giveaway|order now|shop now|buy now)\b', re.I)
 # Free words never carry a handle, an address, a long number or someone else's call to action (lib/pairschema.js IDENT);
 # a fact never touches the people in their life, health, looks, weight or diet, politics or their own work (FACT_NEVER).
 IDENT = re.compile(r'@[a-z0-9_.]{2,}|https?://|www\.|\.(com|io|net|org|sg)\b|\b\d{6,}\b|\b(dm|follow|subscribe|link in bio|use code|click|swipe up)\b', re.I)
@@ -386,10 +393,11 @@ def standouts(psyche, today=None):
             digest = f.read()
     except OSError:
         return [], ''
-    rows = psyche.quiz_standouts()
+    psyche.QUIZ_STANDOUT_HIGHLIGHTS, psyche.QUIZ_STANDOUT_POSTS = STANDOUT_HIGHLIGHTS, STANDOUT_POSTS
+    rows = [r for r in psyche.quiz_standouts() if not PROMO.search(str(r['quote']))]
     if len(rows) < 6:
         seen = {(r['post'], r['quote']) for r in rows}
-        rows += [r for r in psyche.quiz_standouts(loose=True) if (r['post'], r['quote']) not in seen]
+        rows += [r for r in psyche.quiz_standouts(loose=True) if (r['post'], r['quote']) not in seen and not PROMO.search(str(r['quote']))]
     kinds = {}
     for line in _section(digest, '## Posts and stories').splitlines():
         m = re.match(r'(\d{4}-\d{2}-\d{2})\s*(?:\d{1,2}:\d{2}\s*)?\[([a-z]+)\]\s*(.*)', line.strip())
@@ -470,7 +478,9 @@ def start(line, account=None):
     # 15 Dec 2026 (Jared's first read in Muse: 239 stories, his highlights, and none of the 645 in his archive): how many
     # archived stories came back, and the reader's own notes on what it couldn't read, so a short read says why.
     arch = re.search(r'(\d+) archived stories', digest)
-    summary = {'posts': r.get('posts', 0), 'stories': r.get('stories', 0), 'archived stories': int(arch.group(1)) if arch else None, 'span': got.get('span')}
+    arch_p = re.search(r'(\d+) archived posts', digest)
+    summary = {'posts': r.get('posts', 0), 'stories': r.get('stories', 0), 'archived stories': int(arch.group(1)) if arch else None,
+               'archived posts': int(arch_p.group(1)) if arch_p else 0, 'span': got.get('span')}
     notes = [str(n)[:200] for n in (got.get('notes') or [])][:8]
     _keep(TASK, {'about': 'Their Instagram, read for Psyche Pair: digest/digest.md holds it; these are their standout moments for Things about me.',
                  'today': today.isoformat(), 'standoutsSince': since, 'countSince': '%d-%02d' % (today.year - 3, today.month),

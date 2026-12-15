@@ -107,7 +107,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 437
+RELEASE = 438
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -3328,6 +3328,8 @@ def what_lands(items, meta):
     if grid or any(x.get('archive') for x in items):
         got_ = ['likes on %d of %d posts' % (sum(1 for x in grid if isinstance(x.get('likes'), int)), len(grid)), '%d highlights' % len(hls),
                 '%d archived stories' % sum(1 for x in items if x.get('archive')), '%d named collections' % len(meta.get('collections') or [])]
+        if any(x.get('archived') for x in items):      # release 438: posts they took off their profile
+            got_.insert(3, '%d archived posts' % sum(1 for x in items if x.get('archived')))
         ph0 = meta.get('photos') if isinstance(meta.get('photos'), dict) else {}
         if ph0:
             got_.append('%d photos labelled of %d tried%s' % (ph0.get('labelled', 0), ph0.get('tried', 0), ', %d described by Instagram' % ph0['described'] if ph0.get('described') else ''))
@@ -3489,7 +3491,7 @@ def build_digest(given=None, given_meta=None):
     every = [x['t'] for x in items]
     counts = meta.get('counts') or {}
     head_counts = ['%d posts and stories' % (all_posts + sum(no_words.values())), '%d with words' % words, '%d comments' % len(comments)]
-    feed_read_ = sum(1 for x in items if x.get('kind') == 'post')
+    feed_read_ = sum(1 for x in items if x.get('kind') == 'post' and not x.get('archived'))      # archived posts are counted on the read line
     for k in ('conversations', 'followers', 'following', 'saved', 'liked', 'profile posts'):
         if k == 'profile posts' and isinstance(counts.get(k), int):      # 12 Dec 2026 (asked by Jared): the feed's own total, beside what was read
             head_counts.append('{:,} posts on their profile ({:,} read)'.format(counts[k], feed_read_))
@@ -4457,6 +4459,61 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                             note(label, err)
                         if not read[label]:
                             note(label, 'none on the account' if not got['returned'] else '%(returned)d returned, none with a time' % got)
+                # Their archived feed posts (release 438, 15 Dec 2026, asked by Jared: "include", "ok to include even for Party"):
+                # posts they took off their profile are still their own posts, read like the rest. own-archive --type posts, 100 a
+                # page, paged with --after while has_more; each kept once, marked archived. Read here, before the comments and the
+                # photo picks use the likes.
+                try:
+                    used_p = set()
+                    for page in pages(lambda after: igc(IG_CLI, 'own-archive', '--account-id', account, '--type', 'posts', '--count', 100, *(('--after', after) if after else ())),
+                                      lambda p: p.get('next_max_id') if p.get('has_more', True) else None, limit=40):
+                        c_ = page.get('next_max_id')
+                        if c_ and c_ in used_p:
+                            note('archived posts', 'the same page came back after %d; stopped there' % len(used_p))
+                        used_p.add(c_)
+                        for p in archive_stories(page):
+                            um = p.get('unified_media') if isinstance(p.get('unified_media'), dict) else p
+                            pid = str(p.get('id') or um.get('media_id') or p.get('post_id') or '')
+                            if pid and (pid in seen or str(um.get('media_id') or '') in seen):
+                                continue
+                            t = local_time(p.get('source_record_created_at') if isinstance(p.get('source_record_created_at'), dict) else None,
+                                           p.get('created_at') or um.get('created_at') or p.get('taken_at'))
+                            if not t:
+                                continue
+                            if pid:
+                                seen.add(pid)
+                            words = caption_of(um) or caption_of(p)
+                            it_ = {'kind': 'post', 'date': t.strftime('%Y-%m-%d %H:%M'), 'text': words, 'src': 'post', 'archived': True, 'pid': pid}
+                            loc_ = um.get('location') if isinstance(um.get('location'), dict) else None
+                            if loc_ and loc_.get('name') or p.get('tagged_location_name'):
+                                it_['place'] = str((loc_ or {}).get('name') or p.get('tagged_location_name') or '')[:80]
+                            lk = post_count(um, 'like_count', 'likes_count', 'likes', 'num_likes')
+                            lk = lk if lk is not None else post_count(p, 'like_count', 'likes_count', 'likes', 'num_likes')
+                            cm = post_count(um, 'comment_count', 'comments_count', 'comments', 'num_comments')
+                            cm = cm if cm is not None else post_count(p, 'comment_count', 'comments_count', 'comments', 'num_comments')
+                            md = post_media(um) or post_media(p)
+                            if lk is not None:
+                                it_['likes'] = lk
+                            if cm is not None:
+                                it_['comments'] = cm
+                            if md:
+                                it_['media'] = md
+                            if pid and no_words(words):
+                                no_caption.append((pid, t, 'post'))
+                            elif pid and short_words(words):
+                                short_cap.append((pid, t, 'post'))
+                            if pid and lk is not None:
+                                engaged.append((lk + (cm or 0), pid, t))
+                                liked_all.append((lk, pid, t, no_words(words)))
+                            if pid and cm:
+                                talked_all.append((cm, pid, t))
+                            if pid and (QUIZ_FAVE.search(str(words or '')) or QUIZ_BEST.search(str(words or ''))):
+                                fave_ids.append((pid, t))
+                            items.append(it_)
+                            read['posts'] += 1
+                except RuntimeError as err:
+                    if not re.search(r'unknown[^\n]*own-archive', str(err)):      # a CLI before own-archive has no archived posts to read
+                        note('archived posts', err)
                 # Their story archive (release 256, README "The story archive, and what they kept"): every story they posted,
                 # 20 a page, each kept once (a story already read in a highlight keeps its highlight). Stories that weren't
                 # kept in a highlight disappear from the live list after a day, so without this most of them were never read.
