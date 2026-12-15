@@ -33,7 +33,9 @@ Each field answers one matching question, and no two measure the same thing.
 
 **Matching** *(1)*
 - **The drop:** a weekly drop of matches at 80% fit or above, with no wildcards. An empty week says "Be patient, your match is coming."
+- **Two picks a week.** Few enough that each one is a real choice. Pair has no paid tier.
 - **Rules choose the matches:** filters, dealbreakers, the fit score.
+- **An empty field is left out, never held against anyone.** A match needs at least 4 of the fit fields filled on both sides, so light posters still get matched.
 - **A learned model orders them,** once there's data from picks and outcomes, never from photos.
 - **An AI explains them,** seeing only what the other person may see.
 
@@ -78,7 +80,7 @@ Each field answers one matching question, and no two measure the same thing.
   - attachment style, Big Five scores
 
 **Sharing** *(3)*
-- **The read leaves Muse de-identified,** locked with a key only the user's browser holds.
+- **The read leaves Muse de-identified,** locked with the public half of a key pair the user's browser made. Only the private half, which never leaves the browser, can open it: Muse and the server never hold it.
 - **On the website, every field is Show, Match only or Off.** Everything counts in matching unless it's Off.
 - **Private: motivations beyond the top 3** are never shown.
 - **What a match sees, by stage:**
