@@ -648,6 +648,15 @@ async function route(req, res) {
       const out = require('./lib/quiz').answer(quizAnswer[1], body);
       return send(res, out.error ? 400 : 200, out);
     }
+    // Psyche Pair from the website, build step 0 (lib/pairweb.js): the skill's files, the lock test page, and the locked
+    // read handed from Muse to the browser that made the key. Off unless PSYCHE_PAIR_WEB=1.
+    const pairWeb = require('./lib/pairweb');
+    if (pairWeb.handles(url.pathname)) {
+      let body = {};
+      if (req.method === 'POST') { try { body = JSON.parse(await readBody(req, 64 * 1024) || '{}'); } catch { body = {}; } }
+      const out = pairWeb.route(url.pathname, req.method, body);
+      return send(res, out.status, out.body, (out.type || 'application/json').split(';')[0], { 'X-Robots-Tag': 'noindex' });
+    }
     // Psyche Together's own skill (lib/togetherskill.js): its files and signed manifest, off unless PSYCHE_TOGETHER=1.
     const tg = require('./lib/togetherskill').route(url.pathname, req.method);
     if (tg) return send(res, tg.status, Buffer.isBuffer(tg.body) ? tg.body.toString('utf8') : tg.body, (tg.type || 'application/json').split(';')[0]);

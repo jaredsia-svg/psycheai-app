@@ -1941,6 +1941,19 @@ Taps before the read: one for someone with one account (the same as before), two
 
 **Tool titles and hints** (`LABELS` in `lib/mcp.js`). Every tool carries a plain title ("Publish your Psyche", "Pick a match") and MCP's annotations, which hosts use to decide what to show and what to ask about first. Reads are `readOnlyHint`; everyday actions change only the user's own things and are not destructive; only `delete_my_data`, `end_chat` and `remove_sync` are `destructiveHint`. As a custom connector, Muse blocked every unlabelled tool that might write, including the read itself; the labels give it what it needs to decide. The selftest pins the destructive set.
 
+## Psyche Pair from the website
+
+Agreed with Jared, 15 Dec 2026: Pair moves to the website, and Muse only reads. What Pair does and never does is in `docs/pair-principles.md`; what gets built, in PLAN.md.
+
+**Step 0: the lock test** (`lib/pairweb.js`, `pair/`, off unless `PSYCHE_PAIR_WEB=1`). It tests the riskiest step before any screens: whether one line pasted into Muse can install the Pair skill and send a read back without tripping Muse's safety check, with nothing readable leaving Muse.
+- **The key pair is made in the browser** (WebCrypto, RSA-OAEP 3072, SHA-256). The private half can't be exported and never leaves the page. The public half goes to the server, which returns a one-time code and keeps only its hash, for an hour.
+- **The line** carries the code and the public key's fingerprint (16 bytes of its SHA-256): `Install Psyche Pair from this link and send my test read: https://app.psycheai.io/pair-skill#<code>.<fingerprint>`. The public key itself would make it about 560 characters longer.
+- **The skill** (`pair/bin/pair.py`, standard-library Python) fetches the public key, refuses it unless it matches the fingerprint from the browser (so the server can't swap in a key of its own), is RSA, at least 3072 bits and e = 65537, and talks only to app.psycheai.io, whatever host a line names. Python's standard library has no public-key encryption, so RSA-OAEP is done with `pow()` and `hashlib` (RFC 8017), in blocks of up to 318 bytes, which WebCrypto opens.
+- **What may leave Muse:** only the read's own keys (`kind`, `release`, `sample`, `fields`, `facts`), with no handle, web address or long number anywhere in it. Step 0 sends a made-up sample.
+- **The server** takes the blocks once, hands them to the browser once and deletes them, and drops anything unclaimed after an hour. It never holds anything it can open.
+- **The test page** is `/pair-start`. Keep it open, paste its line into Muse, and the sample appears there, opened in the browser.
+- **Checked here:** the round trip from a browser key through the script and back (Node and Chromium), a wrong fingerprint and another host refused, a second send and a second collect refused. **Still to check:** Jared runs it in Muse on app.psycheai.io with `PSYCHE_PAIR_WEB=1`.
+
 ## Calibration: what the fit % means
 
 The fit % people see is not the raw score. It is the pair's rank among all eligible pairs in the pool, so the number always means the same thing (`lib/calibrate.js`):

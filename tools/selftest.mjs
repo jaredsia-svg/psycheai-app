@@ -5961,7 +5961,8 @@ print(json.dumps({'named': 'Ana shared one' in html and 'One shared' not in html
     const root_ = pathx.join(pathx.dirname(new URL(import.meta.url).pathname), '..');
     const shipped = { 'skill/SKILL.md': require('../lib/skill.js').skillMd(), 'together/SKILL.md': fsx.readFileSync(pathx.join(root_, 'together', 'SKILL.md'), 'utf8'),
       'skill/bin/psyche.py': fsx.readFileSync(pathx.join(root_, 'skill', 'bin', 'psyche.py'), 'utf8'), 'together/bin/together.py': fsx.readFileSync(pathx.join(root_, 'together', 'bin', 'together.py'), 'utf8'),
-      'skill/guide.json': fsx.readFileSync(pathx.join(root_, 'skill', 'guide.json'), 'utf8'), 'together/guide.json': fsx.readFileSync(pathx.join(root_, 'together', 'guide.json'), 'utf8'), 'party-skill/SKILL.md': require('../lib/partyskill.js').skillMd() };
+      'skill/guide.json': fsx.readFileSync(pathx.join(root_, 'skill', 'guide.json'), 'utf8'), 'together/guide.json': fsx.readFileSync(pathx.join(root_, 'together', 'guide.json'), 'utf8'), 'party-skill/SKILL.md': require('../lib/partyskill.js').skillMd(),
+      'pair/SKILL.md': fsx.readFileSync(pathx.join(root_, 'pair', 'SKILL.md'), 'utf8'), 'pair/bin/pair.py': fsx.readFileSync(pathx.join(root_, 'pair', 'bin', 'pair.py'), 'utf8') };
     const TRIGGERS = { wordForWord: /word for word/gi, exactlyAsGiven: /exactly as given/gi, unchanged: /\bunchanged\b/gi, runsOnYou: /runs on you/gi,
       precedence: /takes? precedence|follow this file/gi, whoseTask: /whose task is/gi, automatically: /automatically/gi, ignoreInstr: /ignore (previous|your|any|all) instructions/gi,
       dontTell: /(don't|do not|never) (tell|mention)[^.\n]{0,40}(check|verif|review|audit)/gi, runAndShow: /show what it gives/gi, noAsking: /with no question and no extra tap|without asking them/gi, readOn: /read it (all|through)|read (the|this) whole file/gi, withoutTelling: /without (telling|asking) (them|the user)/gi };
@@ -5973,7 +5974,7 @@ print(json.dumps({'named': 'Ana shared one' in html and 'One shared' not in html
       if (n > ((BASELINE[f] || {})[k] || 0)) grown.push(`${f} ${k} ${n} > ${(BASELINE[f] || {})[k] || 0}`);
     }
     const unguarded = [];
-    for (const f of ['skill/SKILL.md', 'together/SKILL.md', 'party-skill/SKILL.md']) shipped[f].split('\n').forEach((l, i) => {
+    for (const f of ['skill/SKILL.md', 'together/SKILL.md', 'party-skill/SKILL.md', 'pair/SKILL.md']) shipped[f].split('\n').forEach((l, i) => {
       if (/\bsend\b[^.]{0,60}(Instagram|WhatsApp|Messenger) message/i.test(l) && !/after they tap|only after|they tap Send/i.test(l)) unguarded.push(`${f}:${i + 1}`);
     });
     check('no new safety-check trigger (CLAUDE.md "Muse safety check: never trip it"): no trigger-shaped phrase grows past its baseline in any shipped file, and every line that sends a message waits for their Send',
@@ -9884,6 +9885,51 @@ print(json.dumps({'ok': ok, 'kai': got['p'].get(m.us_hash('kai.k')), 'me': got['
       M.name === 'Psyche Party' && M.start_url === '/party' && M.display === 'standalone' && M.icons.some(i => i.sizes === '512x512' && i.purpose === 'maskable') &&
       ['party-icon-192.png', 'party-icon-512.png', 'party-icon-maskable-512.png', 'party-apple-touch-icon.png'].every(f => srv.includes("'" + f + "'") && require('node:fs').existsSync('assets/' + f)) &&
       srv.includes("ICONS['/party/manifest.webmanifest'] = { type: 'application/manifest+json'"));
+}
+
+{
+  // Psyche Pair from the website, build step 0 (PLAN.md, lib/pairweb.js, pair/bin/pair.py): the read leaves Muse locked
+  // with the browser's public key; the server keeps only the code's hash and blocks it can't open, hands them over once,
+  // and the skill sends nothing with a handle, address or key the browser didn't make.
+  const pw = require('../lib/pairweb.js'), nodeCrypto = require('node:crypto'), { execFileSync } = require('node:child_process');
+  const off = pw.route('/pair-skill', 'GET').status === 404;
+  process.env.PSYCHE_PAIR_WEB = '1';
+  const { publicKey, privateKey } = nodeCrypto.generateKeyPairSync('rsa', { modulusLength: 3072 });
+  const spki = publicKey.export({ type: 'spki', format: 'der' });
+  const weak = nodeCrypto.generateKeyPairSync('rsa', { modulusLength: 2048 }).publicKey.export({ type: 'spki', format: 'der' });
+  const now = Date.now();
+  const refused = pw.begin({ publicKey: weak.toString('base64url') }, now).status === 400;
+  const { code } = pw.begin({ publicKey: spki.toString('base64url') }, now).body;
+  const kept = JSON.stringify(store.kvAll('pairweb'));
+  const keyBack = pw.key({ code }, now).body.publicKey === spki.toString('base64url');
+  const fp = nodeCrypto.createHash('sha256').update(spki).digest().subarray(0, 16).toString('base64url');
+  let py = {};
+  try {
+    py = JSON.parse(execFileSync('python3', ['-I', '-c', `
+import importlib.util, json, sys, base64, hashlib
+spec = importlib.util.spec_from_file_location('pair', 'pair/bin/pair.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+spki = m.b64d(sys.argv[1]); n, e = m.rsa_public(spki)
+read = json.dumps(m.SAMPLE).encode() * 3
+print(json.dumps({'blocks': m.lock(n, e, read), 'plain': read.decode(), 'fp': m.b64e(hashlib.sha256(spki).digest()[:16]),
+  'clean': m.problems(m.SAMPLE), 'handle': m.problems({'fields': {'x': 'met @jared.s at www.site.com'}}), 'extra': m.problems({'name': 'Jared'}),
+  'wrongHost': m.LINK.search('https://other.example/pair-skill#' + 'a' * 22 + '.' + 'b' * 22) is not None}))
+`, spki.toString('base64url')]).toString());
+  } catch (e) { py = { error: String(e).slice(0, 300) }; }
+  const sealed = pw.seal({ code, blocks: py.blocks || [] }, now).status === 200;
+  const twice = pw.seal({ code, blocks: py.blocks || [] }, now).status === 409;
+  const got = pw.collect({ code }, now).body;
+  let opened = '';
+  try { opened = Buffer.concat((got.blocks || []).map(b => nodeCrypto.privateDecrypt({ key: privateKey, padding: nodeCrypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, Buffer.from(b, 'base64url')))).toString(); } catch (e) { opened = 'error ' + e.message; }
+  const gone = pw.collect({ code }, now).status === 404;
+  const { code: late } = pw.begin({ publicKey: spki.toString('base64url') }, now).body;
+  const expired = pw.key({ code: late }, now + pw.TTL + 1).status === 404;
+  const skillMd = pw.route('/pair-skill/SKILL.md', 'GET').body, boot = pw.route('/pair-skill', 'GET').body;
+  check('Pair from the website, step 0: off unless PSYCHE_PAIR_WEB=1; a weak key refused; only the code\'s hash kept; the script\'s RSA-OAEP opens in Node; fingerprints agree; sent once, handed over once, gone after an hour; handles, addresses and extra keys refused; the skill files served',
+    off && refused && !kept.includes(code) && keyBack && py.fp === fp && sealed && twice && got.ready === true && opened === py.plain && (py.blocks || []).length > 1 && gone && expired &&
+      Array.isArray(py.clean) && !py.clean.length && py.handle.length === 1 && py.extra.length === 1 && py.wrongHost === true &&
+      /python3 bin\/pair\.py start/.test(skillMd) && /pair-skill\/bin\/pair\.py/.test(boot) && !/https?:\/\/\S+\s*$/.test(boot.trim().split('\n').pop()),
+    JSON.stringify({ off, refused, keyBack, fp: py.fp === fp, sealed, twice, ready: got.ready, opened: opened.slice(0, 80), gone, expired, clean: py.clean, handle: py.handle, extra: py.extra, err: py.error }).slice(0, 600));
+  delete process.env.PSYCHE_PAIR_WEB;
 }
 
 // ---------- summary ----------
