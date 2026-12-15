@@ -10078,6 +10078,18 @@ print(json.dumps([ok(l) for l in ['The planner who gets everyone home', 'A night
     JSON.stringify(twin.spark.words) === '["bachata","Tennis","Les Mis","caving"]' && twin.spark.points === 6 + 0 + 1 &&
     S.mbti(mb('slight'), mb('moderate')) === 1 && S.mbti(mb('slight'), { ...mb(), ns: { letter: 'S', strength: 'clear' } }) === 0.5 &&
     S.motivations(M, M) === 1 && S.motivations(M, [...M].reverse()) === 0;
+  // The drop: straight-line scales, a floor for real mismatches, then each person's best 3 by rank.
+  const travels3 = P.validatePairProfile({ ...jared, read: { ...jared.read, travel: { counts: { trips: { 2024: 2, 2025: 2, 2026: 2 } }, confidence: 0.9 } } }).profile;
+  const couch = P.validatePairProfile({ ...jared, read: { ...jared.read, activity: { counts: { kinds: {}, months: 36 }, confidence: 0.9 } } }).profile;
+  const opposite = P.validatePairProfile({ ...jared, read: { ...jared.read, motivations: { value: [...M].reverse(), confidence: 0.7 } } }).profile;
+  const ranked = S.drop(j, [['b', couch], ['c', noTravel], ['a', j], ['d', travels3], ['e', opposite]]);
+  const dropOk = S.scorePair(travels3, j).fields.travel === 75 && S.isMatch(S.scorePair(travels3, j)) &&
+    JSON.stringify(S.scorePair(couch, j).below) === '["activity"]' && !S.isMatch(S.scorePair(couch, j)) &&
+    JSON.stringify(S.scorePair(opposite, j).below) === '["motivations"]' && !S.isMatch(S.scorePair(opposite, j)) &&
+    S.scorePair(couch, opposite).below.includes('fit') &&
+    JSON.stringify(ranked.map(x => x.id)) === '["a","c","d"]' && S.drop(j, [['b', couch], ['e', opposite]]).length === 0 && S.PER_WEEK === 3;
+  check('Pair from the website, step 1: the drop is each person\'s best 3 by rank, above a floor (one step apart is 75%; activity or travel 3 steps apart, motivations close to opposite or a fit under 70 never show; ties go to fit, then id; none clearing it is an empty drop)',
+    dropOk, JSON.stringify({ t3: S.scorePair(travels3, j), couch: S.scorePair(couch, j).below, opp: S.scorePair(opposite, j).below, ranked: ranked.map(x => [x.id, x.result.score, x.result.fit]) }).slice(0, 900));
   check('Pair from the website, step 1: unknown fields dropped; activity and travel worked out from counts (Jared\'s give 4 and 4); interests deduped, linked to the list, handles refused; facts checked (people in their life, over 100 characters), faith facts untagged; care up to 2; Show or Match only per field; the drop shows only Show, the top 3 motivations and ENxP; facts only after a pick; scoring repeatable, pets rule out, empty fields left out, under 4 fields no score, each word once in spark, slight MBTI letters not compared',
     keysOk && counted && words && facts && care && refused && shares && vis && scoring,
     JSON.stringify({ keysOk, counted, words, facts, care, refused, shares, vis, scoring, twin, problems: v.problems }).slice(0, 900));

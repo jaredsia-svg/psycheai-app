@@ -260,7 +260,7 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 **Matching: three layers**
 1. **Rules choose (now).**
    - **Filters, both ways:** intent, who they want to meet, age, distance, dealbreakers, active in the last 2 weeks, blocks.
-   - **Fit:** motivations, activity, travel, studying or working, qualification, and, lightly, care style and MBTI (the letters both are moderate or clear on). Each comparison counts at the lower of the two confidences. An empty field is left out, not counted against anyone, and a match needs at least 4 of these filled on both sides. Only 80% or above, no wildcard.
+   - **Fit:** motivations, activity, travel, studying or working, qualification, and, lightly, care style and MBTI (the letters both are moderate or clear on). Each comparison counts at the lower of the two confidences. An empty field is left out, not counted against anyone, and a match needs at least 4 of these filled on both sides. Each week, each person's best 3 by rank, above a floor (no activity or travel gap of 3 or more steps, motivations not close to opposite, fit at least 70), no wildcard. One step apart on a scale is 75%, two steps 50%.
    - **Picks:** 2 a week. No Psyche Pair Plus: Pair has no paid tier.
    - **Spark:** interests and Things about me tags together, each word once (the same word counts most, the same list item less), and shared kinds.
    - **Scope:** scored only within compatible groups (city, gender, seeking, age band). Explainable, the same every run, cheap at any size, and checkable for fairness.

@@ -30,7 +30,9 @@ Each field answers one matching question, and no two measure the same thing. Wha
 ## Rules
 
 **Matching** *(1)*
-- **The drop:** a weekly drop of matches at 80% fit or above, with no wildcards. An empty week says "Be patient, your match is coming."
+- **The drop:** each week, each person's best 3, best first, with no wildcards. Chosen by rank, not by a fixed score, so it means the same in a small pool and a big one. An empty week says "Be patient, your match is coming."
+- **A floor rules out real mismatches** an average would hide: activity or travel 3 or more steps apart, motivations close to opposite, or a fit under 70. Only pairs above it can be in a drop.
+- **Honest numbers.** One step apart on a scale is 75%, two steps 50%, so a fit reads as it sounds.
 - **Two picks a week.** Few enough that each one is a real choice. Pair has no paid tier.
 - **Rules choose the matches:** filters, dealbreakers, the fit score.
 - **Spark from interests and Things about me together,** each word counted once: the same word on both sides counts most; the same list item counts less. An interest with no list item still shows, and matches only on the same word. A word that keeps coming up across users joins the list.
