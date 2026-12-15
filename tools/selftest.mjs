@@ -3191,7 +3191,7 @@ print(json.dumps(out))
       const pj = require('../lib/partypage.js').JS;
       check('TV mode: #tv.<code> shows the game big with nothing to tap (no seat, never counted as here, never answers a knock); the lobby shows the QR and room code; an opt-in under the host\'s ⚙️ Options, "📺 TV mode"',
         /var tvm=\/\^#tv\\\.\(\[A-Za-z0-9_-\]\{22\}\)\$\/\.exec\(h\);/.test(pj) && pj.includes("start(tvm[1],'tv','')") && /function letIn\(d\)\{[^\n]*\n if\(TV\|\|/.test(pj) &&
-          pj.includes('function draw(){if(TV)return tvDraw();') && /if\(isHost\(\)&&showOpts\)\{[\s\S]{0,4000}el\('div',null,'📺 TV mode'\)/.test(pj) && pj.includes("tvb.href=location.origin+'/party#tv.'+code") && !pj.includes('Show it on a TV') &&
+          pj.includes('function draw(){if(TV)return tvDraw();') && /if\(isHost\(\)&&showOpts\)\{[\s\S]{0,5000}el\('div',null,'📺 TV mode'\)/.test(pj) && pj.includes("tvb.href=location.origin+'/party#tv.'+code") && !pj.includes('Show it on a TV') &&
           /function tvLobby\(st,box\)\{[\s\S]{0,300}qrBox\(j,link\)/.test(pj) && /function tvWw\(st,box,fresh\)\{finaleFx\(st\);/.test(pj) &&
           require('node:fs').readFileSync('lib/partypage.js', 'utf8').includes('body.p-tv #p-main button,body.p-tv #p-score button{pointer-events:none}'), '');
     }
@@ -9463,7 +9463,7 @@ check('Host guide in the party too, and Options names the mode (14 Dec 2026): th
   check('The party page, organised (14 Dec 2026): the lobby as numbered steps (host: invite, load, then Start; player: load, wait), loading by Instagram through Muse only in the lobby (Manual beside it mid-game); Start over and the toggles under Options; who has locked in as faces and a count on every question and group round; the host\'s Swap question and Reveal now side by side in soft purple under a dotted line; My questions its own small box under the scoreboard, its list holding the privacy line, More from Instagram and Type one; once the game starts, one Host box in this order: invite more, options (spicy and TV mode, the mode set before the start), gifted friends, the finale, the guide; one orange button per screen (the Muse button dark, Copy link outlined in a step or the Host box); players keep Invite more friends and Leave; no Manual or Preview buttons left',
     lob.includes("var s1=step(++k,n>=2?'done':'now','Invite friends'") && lob.includes('var s2=loadStep(++k,') && !lob.includes("'Wait for '+nm(data.host)+' to start'") && lob.includes('optToggles(box);') &&
       lob.includes("var so=el('button','p-small p-restart p-host','🔄 Start over')") && lob.indexOf("var so=el(") > lob.indexOf('if(isHost()&&showOpts){') &&
-      pj.includes("d.appendChild(btn('📸 Instagram through Muse',function(){musePop();},'p-muse'));return d;}") && pj.split("btn('✍️ Manual'").length === 2 && !pj.slice(pj.indexOf('function loadStep('), pj.indexOf('function museRow(')).includes('Manual') && !pj.slice(pj.indexOf('function loadStep('), pj.indexOf('function museRow(')).includes('museRow()') && pj.includes("if(m.coming){var dc=step(n,'now','Loading your questions','Muse is writing them, about 2 minutes');dc.appendChild(btn('📸 Instagram through Muse',function(){musePop();},'p-muse'));return dc;}") && !pj.includes('Preview my questions') &&
+      pj.includes("var mb=btn('📸 Instagram through Muse',function(){mb.className=mb.className.replace(' p-nudge','');musePop();},'p-muse');d.appendChild(mb);") && pj.split("btn('✍️ Manual'").length === 2 && !pj.slice(pj.indexOf('function loadStep('), pj.indexOf('function museRow(')).includes('Manual') && !pj.slice(pj.indexOf('function loadStep('), pj.indexOf('function museRow(')).includes('museRow()') && pj.includes("if(m.coming){var dc=step(n,'now','Loading your questions','Muse is writing them, about 2 minutes');dc.appendChild(btn('📸 Instagram through Muse',function(){musePop();},'p-muse'));return dc;}") && !pj.includes('Preview my questions') &&
       lockOk && (pj.match(/lockRow\(box,st,/g) || []).length >= 4 &&
       /\.p-hrow\{display:flex;gap:8px;margin-top:12px;padding-top:12px;border-top:1\.5px dashed #ddd6fe\}/.test(css) && /\.p-hrow button\{flex:1;[^}]*background:#f5f3ff!important;color:#6d28d9!important/.test(css) &&
       pj.includes("hostRow(box,hb_);}") && pj.includes("hostRow(box,[hostOnly(btn('Swap question',function(){act('swapcard');},'ghost'))]);") &&
@@ -9889,8 +9889,8 @@ print(json.dumps({'ok': ok, 'kai': got['p'].get(m.us_hash('kai.k')), 'me': got['
 {
   // 15 Dec 2026 (asked by Jared): the end screen leads to the next party.
   const pj = require('../lib/partypage.js').JS;
-  check('Party end screen (15 Dec 2026): Copy the results (names and points, and the way to host one), and Host your own Psyche Party for everyone but the host',
-    pj.includes("+'\\nHost your own, free: psycheai.io/party';") && pj.includes("btn('📋 Copy the results',") &&
+  check('Party end screen (15 Dec 2026): Host your own Psyche Party for everyone but the host; no Copy the results (taken out the same day)',
+    !pj.includes('Copy the results') && !pj.includes('p-copyres') &&
       pj.includes("if(!isHost()){var ho=btn('🎉 Host your own Psyche Party',function(){leaving=true;location.href=location.origin+location.pathname;},'ghost');"));
 }
 
@@ -9939,6 +9939,17 @@ print(json.dumps({'ok': ok, 'kai': got['p'].get(m.us_hash('kai.k')), 'me': got['
   check('Party: mid-game Load your questions matches the lobby\'s orange step box',
     pc.includes('.p-help.p-help-go{background:#fff7ed!important;border:0!important;box-shadow:inset 0 0 0 1.5px #fed7aa!important;border-radius:16px}') &&
       pc.includes('.p-ls.now{background:#fff7ed;box-shadow:inset 0 0 0 1.5px #fed7aa}'), '');
+}
+
+// 15 Dec 2026 (asked by Jared): in the lobby, 20 seconds without tapping Instagram through Muse, the button pulses gently
+// every few seconds until it's tapped; nothing pops up; still for reduced motion.
+{
+  const pp = require('../lib/partypage.js'), pj = pp.JS, pc = pp.CSS;
+  check('Party: the lobby\'s Muse button pulses gently after 20 seconds untapped, stops on tap, nothing pops up',
+    pj.includes("if(!lobbyAt)lobbyAt=Date.now();if(!museTapped&&!m.stale){mb.className+=' p-nudge';mb.style.animationDelay=(20000-(Date.now()-lobbyAt))+'ms';}") &&
+      pj.includes("function(){mb.className=mb.className.replace(' p-nudge','');musePop();}") && pj.includes('function musePop(more){museTapped=true;') &&
+      /\nvar lobbyAt,museTapped;/.test(pj) && /\.p-btn\.p-muse\.p-nudge\{animation:p-nudge 3\.5s ease-in-out infinite\}/.test(pc) &&
+      /prefers-reduced-motion:reduce\)\{\.p-btn\.p-muse\.p-nudge\{animation:none\}/.test(pc), '');
 }
 
 // ---------- summary ----------
