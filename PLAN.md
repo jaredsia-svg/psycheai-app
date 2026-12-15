@@ -19,6 +19,8 @@ Agreed 28–29 October 2026. README.md stays the design log of what is built. Th
 
 **Know yourself: three taps and a wait.** Add the plugin, sign in (one tap: Google or Apple, with an email code as the fallback), allow Instagram. Then one message: "Your Psyche is ready", with the card image, the report link, and "Want PsycheAI to introduce you to people who fit you? [Yes] [Not now]".
 
+*Psyche Pair and Weekly below are superseded (15 Dec 2026) by "Psyche Pair from the website": Muse only reads and analyses, and Pair happens on the website.*
+
 **Psyche Pair: one message.** On Yes, one message containing:
 - the card plus the photos Muse picked: "Does this look right?"
 - who to meet, intent, religion (required), kids and marriage, as buttons
@@ -197,12 +199,12 @@ Agreed 8 December 2026 with Jared. A Psyche Party can start from a website link,
 - [x] **7. Characters and a finale** (release 298, agreed with Jared on 9 December 2026: "Can we combine this psyche character into part of the muse questions generation?", "Yes ok" to the finale rules). The party read also picks a character and one short line (posts only, never messages, side only from what they state); players are initials on a colour until the end; the game ends with "Who's who?" (up to 5 characters, one at a time) once every question is asked and at least 12 rounds are played, after a 2-round countdown for anyone with no questions, waiting at most 5 minutes for Muse; the host can start the finale or end now.
 - [x] **8. Turns and Play again** (agreed with Jared on 9 December 2026): at most 12 turns for up to 4 players, 15 up to 6, 16 up to 8, 18 beyond; "🔁 Play again" keeps the party and carries over what wasn't asked.
 
-## Psyche Pair from the website (proposed, not yet agreed)
+## Psyche Pair from the website (agreed in part)
 
-Drafted 15 December 2026 for Jared to review. Nothing below is agreed until he says so. A dating flow that starts on psycheai.io, uses Muse once to read Instagram, and does everything else on the website. The goal: fewer steps, better insight per step, and matching that costs almost nothing to run.
+Drafted 15 December 2026. Agreed with Jared the same day: "Matches on website. Nothing should be done on muse except for the analysing of ig profile and doing analysis. Everything else on the website." and "sensitive matching fields like attachment style be 'Match only', not shown publicly." The rest is still a proposal until he says so. A dating flow that starts on psycheai.io, uses Muse once to read Instagram, and does everything else on the website. The goal: fewer steps, better insight per step, and matching that costs almost nothing to run.
 
 **Principles**
-- **Muse reads once; the website does the rest.** AI runs once per person, in Muse. Matching on the server is arithmetic on schema fields (`lib/score.js`), with no model calls, so cost doesn't grow with the square of the pool.
+- **Muse only reads and analyses (agreed).** Muse reads Instagram and makes the analysis, and nothing else: no sign-in for Pair, no questions, no review, no matches, picks, intros, chat or Instagram swap. All of that is on the website. AI runs once per person, in Muse. Matching on the server is arithmetic on schema fields (`lib/score.js`), with no model calls, so cost doesn't grow with the square of the pool.
 - **Reuse before building.** The install line, the read, `publish_psyche`, `lib/join.js` (a read becomes a Pair draft), `lib/pairform.js` (the stated answers as one web page), scoring, calibration and weekly drops all exist.
 - **Skip Muse when we can.** Someone who already has a Psyche never goes back to Muse: their latest read becomes the draft directly (`join.js`).
 - **Ask only what changes the match.** Every question has to earn its place: required stated fields, then the few low-confidence fields that weigh most.
@@ -210,14 +212,14 @@ Drafted 15 December 2026 for Jared to review. Nothing below is agreed until he s
 
 **The flow: four actions at most**
 1. **Website:** "Find people who fit you" → one-tap sign-in (Google or Apple, email code as fallback). If they have a Psyche, skip to step 3.
-2. **Muse, once:** the page shows the existing install line in a code box with a one-time join code (10 minutes, stored hashed through `store.hash`). They paste it and tap Allow. The skill makes the Psyche as today and posts the card-level summary through `join.js`, tied to the code. No new wording sends anything outside that path. Muse's last message is the usual "Your Psyche is ready" plus "Back to the website to finish", with no chat content beside the link.
+2. **Muse, once:** the page shows the existing install line in a code box with a one-time join code (10 minutes, stored hashed through `store.hash`). They paste it and tap Allow. The skill makes the Psyche as today and posts the card-level summary through `join.js`, tied to the code. No new wording sends anything outside that path. Muse's last message is only "Your Psyche is ready, back to the website to finish" with the link, and no chat content beside it. No questions or Pair steps in Muse.
 3. **Website, one page (the review):** `pairform` grown into a single page holding:
    - the match card as others will see it
-   - each inferred field in plain words, with three choices: **Show and match** / **Match only** / **Don't use** (deleted, not hidden), and a one-line "why we use this"
+   - each inferred field in plain words, with a one-line "why we use this" and its choices: **Show and match** / **Match only** / **Don't use** (deleted, not hidden). Private fields (below) offer only **Match only** / **Don't use**: they are never shown to anyone else
    - the stated questions (who to meet, age range, city, intent, religion, kids, marriage) as taps
    - at most 3 adaptive questions (below)
    - one submit → live.
-4. **Weekly:** matches on the website, plus the existing email nudge (`notify.note`). Muse remains an optional surface.
+4. **Weekly, on the website only (agreed):** the drop, picks, intros, the mutual reveal and chat are website pages, with the existing email nudge (`notify.note`) to bring people back. Nothing about matches appears in Muse.
 
 **Better insight with fewer questions**
 - **Adaptive questions.** Rank every unfilled or low-confidence field by `weight × (1 − confidence) × how much it splits the user's candidate pool`, and ask the top 3 as single taps. A field that wouldn't change who they see isn't asked.
@@ -235,7 +237,8 @@ Drafted 15 December 2026 for Jared to review. Nothing below is agreed until he s
 | 4. Spark | interests, values, character, patterns, appreciates and turn-offs | observed | yes | Small boost; the "you two both…" line |
 | 5. Behaviour | picks, passes, mutual yes, date happened, would meet again | the app | n/a | Tunes weights over time |
 
-- New: a per-field `share` flag (`show` / `match` / `off`) on the cell. `match` is never drawn on a card (selftest leak scan extended). `off` deletes the cell.
+- **Private by design (agreed): Match only, never shown publicly.** Attachment style, reassurance need, closeness, conflict style, repair, money, and Big Five scores. They count in scoring but never appear on a card, a match page or anything the other person sees, at any stage, and the user can't switch them to Show. The user may still turn them Off. The list can grow; it never shrinks without Jared.
+- New: a per-field `share` flag (`show` / `match` / `off`) on the cell; private fields accept only `match` or `off`. `match` is never drawn on a card (selftest leak scan extended). `off` deletes the cell.
 - Fields that calibration shows don't predict mutual yes or "would meet again" get dropped from the review page, so each version asks less.
 
 **The matching algorithm**
@@ -265,17 +268,21 @@ Drafted 15 December 2026 for Jared to review. Nothing below is agreed until he s
 
 **Build order**
 - [ ] 1. Join code on psycheai.io, carried in the install line; `join.js` accepts a read tied to the code. Existing Psyche holders skip Muse.
-- [ ] 2. The review page: `pairform` plus per-field Show / Match only / Off, "why we use this", tap to correct. Schema `share` flag; card leak scan extended to `match`.
+- [ ] 2. The review page: `pairform` plus per-field Show / Match only / Off, "why we use this", tap to correct. Schema `share` flag and the private-by-design list; the selftest's card leak scan extended to `match` and to every private field on every page another user can see.
 - [ ] 3. Adaptive questions (top 3 by weight × uncertainty × pool split).
-- [ ] 4. Matches on the website: drop, pick, intro, mutual reveal, report and block, email nudge.
+- [ ] 4. Matches on the website: drop, pick, intro, mutual reveal, chat, report and block, email nudge.
+- [ ] 4a. Take Psyche Pair out of Muse once the website covers it: the connector's Pair tools, the Pair parts of `lib/instructions.js` and the menus (`lib/next.js`) stop offering matches, picks, intros and questions, and point to the website instead. Existing Muse Pair users keep their profile and matches, now on the website. Check the Muse safety-check phrase counts on every changed file.
 - [ ] 5. Distance radius and availability fields, with their filters.
 - [ ] 6. Candidate index and reciprocal ranking with an exposure cap.
 - [ ] 7. Learned weights from mutual yes and date check-ins, once there is enough data.
 - [ ] 8. City-by-city opening from the waitlist; Party → Pair hand-off.
 - [ ] 9. README design-log entries and selftest checks for each step.
 
+**Decided**
+- Matches on the website only; Muse only reads and analyses (Jared, 15 Dec 2026).
+- Sensitive matching fields are Match only, never shown publicly (Jared, 15 Dec 2026).
+
 **For Jared to decide**
-- Matches on the website only, or the website and Muse both?
-- May attachment style and similar fields be "Match only", or must anything used for matching be visible?
 - The per-city size needed before opening.
 - Whether a drop may ever include one wildcard just under the threshold (helps learning, but bends the "80 or nothing" rule).
+- Whether the private-by-design list above is right (add or remove fields).
