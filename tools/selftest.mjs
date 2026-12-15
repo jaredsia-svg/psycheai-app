@@ -2972,7 +2972,7 @@ posted = []
 m.post_tool = lambda *a: posted.append(a) or {'ok': True}
 MV = {'stimulation': 9, 'benevolence': 8, 'tradition': 2}
 def run(o, mv=True):
-    o = dict(o, **({'motivations': MV} if mv is True else {'motivations': mv} if mv else {}))
+    o = dict({'line': 'The planner who gets everyone home'}, **o, **({'motivations': MV} if mv is True else {'motivations': mv} if mv else {}))      # 15 Dec 2026: the party line
     r = m.party_character(json.dumps(o)); return r.get('ok', False) and not r.get('problems')
 t = m.party_character_task()
 out = {
@@ -3082,7 +3082,8 @@ print(json.dumps(out))
       // 9 Dec 2026 round (asked by Jared): the page and deck changes, and the party name kept when Muse adds questions.
       const pj = require('../lib/partypage.js').JS, dk = JSON.stringify(require('../lib/partydeck.js')), py = require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8');
       check('Party page round: stumping 1 point, typed options capitalised, your own character shown, share image with logo and scoreboard, no pilot, "If you were single", the party name kept',
-        pj.includes('add(pts,r.hot,wrong*2>Object.keys(r.a||{}).length?1:0)') && /o:o2\.map\(cap1\)/.test(pj) && pj.includes('function myChar(') && pj.includes("'PsycheAI'") &&
+        pj.includes('add(pts,r.hot,wrong*2>Object.keys(r.a||{}).length?1:0)') && /o:o2\.map\(cap1\)/.test(pj) && pj.includes('function myChar(') && pj.includes("g.drawImage(imgs.__logo,64,70,380,80)") &&      // 15 Dec 2026: the Psyche Party logo
+
           !/hear from your pilot/i.test(dk) && dk.includes('If you were single, who would you trust to pick your next partner for you?') &&
           /seatName/.test(py) && /seat_name/.test(py), '');
       check('The finale opens with its own moment, once a game, before any pick: "THE FINALE · Who\'s who?" with confetti, and their own character and why with "Guess the others →" (auto-closing only for someone without one); no note under Play again',
@@ -7391,7 +7392,7 @@ print(json.dumps(out))`, dirM], { timeout: 30000 }).toString());
       check('"Our Psyche Party" card: every player\'s character and score, who knew each other best, the kind rounds\' winners; no question or answer on it',
         pj.includes("txt('Our Psyche Party',W/2,306,72,900,'#fff');") && body.includes("if(pp.character){g.font='600 26px '+F;") && !/'italic/.test(body) && body.includes("crown(sp[0],cy-R-28,84,GOLD)") && body.includes("lines.push(['Know each other best',") &&
           body.includes("R_[2]!=='kind'") && body.includes("'RIGHT GUESSES'") && body.includes("lines.push(['Sharpest guesser',nm(det)])") && body.includes("lines.push(['Hardest to read',nm(myst)])") &&
-          pj.includes("SERIF='Georgia,") && pj.includes("spaced(d.getDate()+' '+mo+' '+d.getFullYear()") && !/q\.q\b|q\.o\b|\.text\b/.test(body) && pj.includes("btn('🎉 Share our party',function(){shareCard(t,rank);})") && !pj.includes('My result') &&
+          pj.includes("SERIF='Georgia,") && pj.includes("var ds=d.getDate()+' '+mo+' '+d.getFullYear();") && !/q\.q\b|q\.o\b|\.text\b/.test(body) && pj.includes("btn('🎉 Share our party',function(){shareCard(t,rank);})") && !pj.includes('My result') &&
           dk.ALL_ROUNDS.filter(r => r[2] === 'kind').every(r => typeof r[3] === 'string' && r[3].length <= 32), '');
     }
     {
@@ -8369,7 +8370,7 @@ check('The host, before the game, sees Muse\'s steps and one Copy button in "Loa
   // from, each guesses the other's character from four, the same four on both phones; the reveal names the character picked.
   const pj = require('../lib/partypage.js').JS;
   check('Two players: the finale asks "Which character is …?" from four characters (theirs and three others, seeded alike on both phones), a right pick counts as theirs, the reveal says the character picked',
-    pj.includes("if(inGame().filter(function(p){return p.pid!==me;}).length<2)return ww2(st,box,cards);") && /var CHARS=\["/.test(pj) &&
+    pj.includes("if(inGame().filter(function(p){return p.pid!==me;}).length<2)return ww2(st,box,cards);") && /[ ,]CHARS=\["/.test(pj) &&
       pj.includes("var opts=[ch].concat(seeded(CHARS.filter(function(x){return x!==ch;}),code+'|ww2|'+c).slice(0,3));") &&
       pj.includes("b.onclick=function(){wwChar[i]=o;wwPick[i]=o===ch?c:false;draw();};") && pj.includes("'You said '+(wwChar[i]?wwChar[i]:g?(people[g]||{}).character||nm(g):'nobody')") &&
       pj.includes("box.appendChild(el('h3','p-ww-q','Which character is '+nm(c)+'?'));"), '');
@@ -9950,6 +9951,29 @@ print(json.dumps({'ok': ok, 'kai': got['p'].get(m.us_hash('kai.k')), 'me': got['
       pj.includes("function(){mb.className=mb.className.replace(' p-nudge','');musePop();}") && pj.includes('function musePop(more){museTapped=true;') &&
       /\nvar lobbyAt,museTapped;/.test(pj) && /\.p-btn\.p-muse\.p-nudge\{animation:p-nudge 3\.5s ease-in-out infinite\}/.test(pc) &&
       /prefers-reduced-motion:reduce\)\{\.p-btn\.p-muse\.p-nudge\{animation:none\}/.test(pc), '');
+}
+
+// 15 Dec 2026 (asked by Jared): one line about each player under their character, on the end page and the share card:
+// a party line Muse writes with their character (a noun phrase, 3 to 7 words, 40 characters at most), locked in their
+// box; the share card has the Psyche Party logo top left and the date top right.
+{
+  const pj = require('../lib/partypage.js').JS, py = require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8');
+  const fn = pj.slice(pj.indexOf('function lineOf(pid){'), pj.indexOf('function nightFacts(t,rank){'));
+  const lineOf = new Function('people', fn + ';return lineOf;')({ a: { character: 'Mulan', line: 'The planner who gets everyone home' }, b: { character: 'Elsa', why: 'Calm.' }, c: { line: 'No character' } });
+  const got = JSON.parse(require('node:child_process').execFileSync('python3', ['-I', '-c', `import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location('p', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+ok = lambda l: not m.party_line_probs(l, 'Mia Tan')
+print(json.dumps([ok(l) for l in ['The planner who gets everyone home', 'A night owl with a camera', 'Plans the trip, then talks to everyone', 'The friend who remembers every single birthday party ever', 'The girl who plans everything', 'Mia, the planner of trips']]))`, require('node:path').join(process.cwd(), 'skill', 'bin', 'psyche.py')]).toString());
+  check('Party: a party line under each player\'s character (a noun phrase Muse writes with their character, 40 characters at most); the card\'s logo top left, date top right',
+    lineOf('a') === 'The planner who gets everyone home' && lineOf('b') === '' && lineOf('c') === '' && JSON.stringify(got) === '[true,true,false,false,false,false]' &&
+      py.includes("out['writeLine'] = {'from': {'character':") && py.includes("if argv[0] == 'party-line' and len(argv) >= 2:") && py.includes("out['line'] = party_line_kept()") &&
+      require('../lib/partyskill.js').skillMd().includes('A result with `writeLine`: in that same turn, write one line about them from its `from`') &&
+      require('../lib/skill.js').skillMd().includes('PARTY LINE (15 Dec 2026): a result with `writeLine`') &&
+      (pj.match(/wwWords\(c,box\);/g) || []).length === 2 && pj.includes("function wwWords(c,box){if(lineOf(c))box.appendChild(el('p','p-ww-line',lineOf(c)));") &&
+      py.includes('never anything from their messages') &&
+      py.includes("'line': line, 'mv': mv_,") && py.includes("**({'line': pc_['line']} if pc_.get('line') else {})") && !py.includes("_at(report, 'card', 'headline')") &&
+      pj.includes("line:(b&&typeof b.line==='string'&&b.line.slice(0,80))||''") && pj.includes("c.appendChild(el('small','p-e-line',lineOf(pid)))") &&
+      pj.includes("g.drawImage(imgs.__logo,64,70,380,80)") && pj.includes("g.fillText(ds,W-64,122)") && !pj.includes("txt('PsycheAI',gx+lw+16"), JSON.stringify(got));
 }
 
 // ---------- summary ----------
