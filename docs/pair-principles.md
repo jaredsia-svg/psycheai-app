@@ -95,6 +95,8 @@ Each field answers one matching question, and no two measure the same thing. Wha
   - **In the drop:** photo, basics, the fields set to Show.
   - **After a pick:** Things about me and their line, In a few words.
   - **After a mutual yes:** chat and the Instagram swap.
+- **Off is never kept:** the browser leaves it out of Share, and the server drops it if it arrives anyway. Pets, work and qualification come only from their own answers on the website.
+- **Dealbreakers are Must or Nice:** a Must rules out anyone whose answer clashes with theirs; a Nice only shows. Height, politics and drugs are never a filter.
 - **Stated always wins over read.**
 - **Faith:** a faith fact never fills the religion field or counts in matching.
 

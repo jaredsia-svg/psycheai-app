@@ -651,6 +651,17 @@ async function route(req, res) {
     }
     // Psyche Pair from the website, build step 0 (lib/pairweb.js): the skill's files, the lock test page, and the locked
     // read handed from Muse to the browser that made the key. Off unless PSYCHE_PAIR_WEB=1.
+    // Build steps 3 and 4 (lib/pairapp.js): sign-in, the questions while Muse reads, photos, review and Share at /pair.
+    const pairApp = require('./lib/pairapp');
+    if (pairApp.handles(url.pathname)) {
+      let body = {};
+      if (req.method === 'POST') { try { body = JSON.parse(await readBody(req, pairApp.bodyLimit(url.pathname)) || '{}'); } catch { body = {}; } }
+      const out = await pairApp.route(url.pathname, req.method, body, { cookie: req.headers.cookie, query: url.searchParams });
+      const extra = { 'X-Robots-Tag': 'noindex', ...(out.cookie ? { 'Set-Cookie': out.cookie } : {}) };
+      if (out.location) { res.writeHead(out.status, { Location: out.location, 'Cache-Control': 'no-store', ...extra }); return res.end(); }
+      if (out.type === 'text/html') extra['Content-Security-Policy'] = "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'";
+      return send(res, out.status, out.html || out.body, out.html ? 'text/html' : (out.type || 'application/json'), extra);
+    }
     const pairWeb = require('./lib/pairweb');
     if (pairWeb.handles(url.pathname)) {
       let body = {};
