@@ -107,7 +107,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 436
+RELEASE = 437
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -4468,11 +4468,13 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                     # list on 8 Dec 2026, beside a new own-stories; when the archive can't be read at all, own-stories is read the same way.
                     # 15 Dec 2026 (Jared's Psyche Pair read: "unknown instagram-cli command own-stories-archive"; his help list has
                     # own-archive, which takes --type stories): own-archive first, then the old name, then own-stories.
+                    # Its help (Jared, 15 Dec 2026): "--after <AFTER>: Pagination cursor from next_max_id", "--count (1-100); defaults
+                    # to 20". --max-id is ignored there and the first page comes back again, so own-archive pages with --after, 100 a page.
                     try:
                         before = read['stories']
                         try:
                             try:
-                                archive_pages('own-archive', ('--type', 'stories'))
+                                archive_pages('own-archive', ('--type', 'stories', '--count', 100), after_flag='--after')
                             except RuntimeError:
                                 if read['stories'] > before:
                                     raise
@@ -4489,9 +4491,17 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                     except Exception as err:       # release 261: never a silent end to the archive
                         note('story archive', 'stopped: ' + type(err).__name__)
 
-                def archive_pages(cmd, extra=()):
-                        for page in pages(lambda after: igc(IG_CLI, cmd, '--account-id', account, *extra, *(('--max-id', after) if after else ())),
-                                          lambda p: p.get('next_max_id') or p.get('next_cursor') or p.get('end_cursor') or None, limit=80):
+                def archive_pages(cmd, extra=(), after_flag='--max-id'):
+                        used_ = set()
+
+                        def cursor_(p):
+                            c = p.get('next_max_id') or p.get('next_cursor') or p.get('end_cursor') or None
+                            if c and c in used_:      # the same page again: said, never a silent end (15 Dec 2026)
+                                note('story archive', 'the same page came back after %d; stopped there' % len(used_))
+                            used_.add(c)
+                            return c
+                        for page in pages(lambda after: igc(IG_CLI, cmd, '--account-id', account, *extra, *((after_flag, after) if after else ())),
+                                          cursor_, limit=80):
                             for st in archive_stories(page):
                                 um = st.get('unified_media') if isinstance(st.get('unified_media'), dict) else st      # own-stories may list them flat
                                 sid = str(st.get('id') or um.get('media_id') or '')

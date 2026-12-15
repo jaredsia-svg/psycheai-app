@@ -10224,11 +10224,12 @@ print(json.dumps(out))`, new URL('../skill/bin/psyche.py', import.meta.url).path
       return { out, calls: fs_.readFileSync(path_.join(tmp, 'calls.log'), 'utf8').split('\n').filter(l => /^own-/.test(l)) };
     } catch (e) { return { error: String(e.message).slice(0, 300) }; }
   };
-  const now = run({ FAKE_OWN_ARCHIVE: '1' }), old = run({});
-  const ok = now.out && now.out.ok && now.calls.some(l => /^own-archive --account-id ACC1 --type stories --max-id 1/.test(l)) && !now.calls.some(l => /^own-stories/.test(l)) &&
+  const now = run({ FAKE_OWN_ARCHIVE: '1' }), old = run({}), rep_ = run({ FAKE_OWN_ARCHIVE: '1', FAKE_ARCHIVE_REPEAT: '1' });
+  const ok = now.out && now.out.ok && now.calls.some(l => /^own-archive --account-id ACC1 --type stories --count 100 --after 1/.test(l)) && !now.calls.some(l => /--max-id/.test(l))
+    && rep_.out && rep_.out.ok && (rep_.out.notes || []).some(n => /story archive: the same page came back/.test(n)) && !now.calls.some(l => /^own-stories/.test(l)) &&
     !(now.out.notes || []).some(n => /story archive/.test(n)) && now.out.read.stories > 0 && old.out && old.out.read.stories === now.out.read.stories &&
     old.calls[0].startsWith('own-archive') && old.calls.some(l => /^own-stories-archive --account-id ACC1 --max-id 1/.test(l)) && !(old.out.notes || []).some(n => /story archive/.test(n));
-  check('The story archive (15 Dec 2026): own-archive --type stories first, paged with --max-id, and no fallback while it works; on a CLI without it, own-stories-archive as before, with no note; the same stories either way',
+  check('The story archive (15 Dec 2026): own-archive --type stories --count 100 first, paged with --after (its help; --max-id is ignored there), a repeated page said in a note, and no fallback while it works; on a CLI without it, own-stories-archive as before, with no note; the same stories either way',
     ok, JSON.stringify({ now: now.calls, old: old.calls, nowNotes: now.out && now.out.notes, err: now.error || old.error }).slice(0, 700));
 }
 

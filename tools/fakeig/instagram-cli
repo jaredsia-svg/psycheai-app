@@ -45,7 +45,10 @@ elif cmd in ('own-stories-archive', 'own-stories', 'own-archive'):
         print(json.dumps({'items': [], 'next_max_id': None})); sys.exit(0)
     if cmd == 'own-stories-archive' and (os.environ.get('FAKE_NO_ARCHIVE') or os.environ.get('FAKE_OWN_ARCHIVE')):
         print("error: unknown command 'own-stories-archive'", file=sys.stderr); sys.exit(2)
-    page = int(opt.get('--max-id', '0'))
+    # own-archive pages with --after and ignores --max-id, as Muse's does (15 Dec 2026); FAKE_ARCHIVE_REPEAT: it ignores both.
+    page = 0 if os.environ.get('FAKE_ARCHIVE_REPEAT') else int(opt.get('--after' if cmd == 'own-archive' else '--max-id', '0'))
+    if cmd == 'own-archive':
+        assert opt.get('--count') == '100', opt
     if not os.environ.get('FAKE_ARCHIVE'):
         print(json.dumps({'stories': [], 'next_max_id': None})); sys.exit(0)
     sts = [{'id': '9000000%d' % j if page == 0 and j == 0 else 'A%d%d' % (page, j), 'created_at': 1600000000 + page * 86400 * 200 + j * 3600,
