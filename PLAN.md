@@ -348,6 +348,5 @@ A dating flow that starts on psycheai.io, uses its own Pair skill in Muse once t
 - No wildcard below the threshold for now (Jared, 15 Dec 2026).
 - Its own skill and dataset, only what dating needs and people are comfortable sharing (Jared, 15 Dec 2026).
 - MBTI and all 10 motivations included; Things about me from their own public posts and stories (Jared, 15 Dec 2026).
-
 - Attachment style and Big Five scores dropped from Pair; the private list is conflict style, together vs independence, texting vs meeting, and the motivations beyond the top 3 (Jared, 15 Dec 2026: "Yes ok for both").
 - Things about me allowed as short free text under its rules, with a written exception to CLAUDE.md's "No raw content, ever" (Jared, 15 Dec 2026).
