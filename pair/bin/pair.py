@@ -29,7 +29,7 @@ import urllib.parse
 import urllib.request
 from datetime import date
 
-RELEASE = 6
+RELEASE = 7
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
@@ -63,6 +63,7 @@ STRENGTHS = ['slight', 'moderate', 'clear']
 FROM = ['posts', 'stories', 'saves', 'likes', 'tagged']
 READ_FIELDS = ['motivations', 'mbti', 'activity', 'travel', 'interests', 'care']
 FACTS_MOST, FACT_MAX, WORD_MAX, INTERESTS_MOST, SOURCE_MAX = 6, 100, 30, 20, 80
+FACT_FROM = ('saves', 'likes', 'tagged')      # 16 Dec 2026 (Jared): a fact may come from these, beside the standouts
 LINE_MAX, LINE_WORDS = 50, (3, 8)      # In a few words (15 Dec 2026, asked by Jared: the one-liner, no character)
 STANDOUT_YEARS, STANDOUT_YEARS_BACK, COUNT_MONTHS = 5, 10, 36
 # 15 Dec 2026 (Jared's third read: 239 highlight items, 0 posts, and Party's quiz caps of 6 highlights and 4 posts left half
@@ -73,15 +74,16 @@ PROMO = re.compile(r'\b(use (this|my|the) code|codes?:|referral|free tokens?|mes
                    r'any feedback|happy to get (any )?feedback|soft[- ]?launch\w*|link (below|in (my |the )?bio)|discount\w*|promo|sign[- ]?ups?|download|'
                    r'subscribe|giveaway|order now|shop now|buy now)\b', re.I)
 # Free words never carry a handle, an address, a long number or someone else's call to action (lib/pairschema.js IDENT);
-# a fact never touches the people in their life, health, looks, weight or diet, politics or their own work (FACT_NEVER).
+# a fact never touches the people in their life, health, looks, weight or diet or their own work (FACT_NEVER). Politics may be a
+# fact (Jared, 16 Dec 2026: "allow politics"), with no tags, as faith: it never counts, and never fills the politics question.
 IDENT = re.compile(r'@[a-z0-9_.]{2,}|https?://|www\.|\.(com|io|net|org|sg)\b|\b\d{6,}\b|\b(dm|follow|subscribe|link in bio|use code|click|swipe up)\b', re.I)
 FACT_NEVER = [re.compile(x, re.I) for x in (
     r'\b(wife|husband|boyfriend|girlfriend|partner|fianc[eé]e?|ex|son|daughter|baby|babies|kids?|children|mum|mom|dad|father|mother|brother|sister|cousin|grand\w*|friends?|colleagues?|boss|wedding|engage\w*|divorc\w*|pregnan\w*|funeral|passed away)\b',
     r'\b(hospital|surgery|cancer|diagnos\w*|therap\w*|depress\w*|anxiety|illness|disab\w*|rehab|medic\w*)\b',
     r'\b(weight|kg|kilos?|pounds|lbs|diet\w*|fasting|calories|body|abs|looks?|pretty|handsome|beautiful)\b',
-    r'\b(politic\w*|election|vot\w*|protest\w*|party member)\b',
     r'\b(my|our) (company|startup|app|book|brand|shop|business)\b')]
-FACT_NEVER_WHY = ['a person in their life, a family event or a relationship', 'health', 'looks, weight or diet', 'politics', 'their own work']
+FACT_NEVER_WHY = ['a person in their life, a family event or a relationship', 'health', 'looks, weight or diet', 'their own work']
+POLITICS = re.compile(r'\b(politic\w*|election\w*|vot\w*|protest\w*|impeach\w*|democra\w*|parliament\w*|party member)\b', re.I)
 
 
 def b64e(b):
@@ -250,10 +252,14 @@ def problems(read, who=None, years=None):
                 text_ok('read.activity.counts.kinds', str(k))
     c = cell('travel')
     if c is not None:
-        trips = (c.get('counts') or {}).get('trips') if isinstance(c.get('counts'), dict) else None
+        trips = c.get('trips')
         years = set(years or [str(date.today().year - i) for i in range(3)])
-        if not isinstance(trips, dict) or not trips or not set(trips) <= years or not all(isinstance(n, int) and 0 <= n <= 60 for n in trips.values()):
-            found.append('read.travel.counts.trips must be {"<year>": <trips>} for %s.' % ', '.join(sorted(years)))
+        if not isinstance(trips, list) or len(trips) > 60 or not all(isinstance(x, dict) and re.match(r'^(\d{4})-(0[1-9]|1[0-2])$', str(x.get('when') or ''))
+                                                                      and str(x['when'])[:4] in years and isinstance(x.get('where'), str) and 0 < len(x['where'].strip()) <= 40 for x in trips):
+            found.append('read.travel.trips must be a list of {"when": "<YYYY-MM>", "where": "<country>"}, one per journey, in %s.' % ', '.join(sorted(years)))
+        else:
+            for x in trips:
+                text_ok('read.travel.trips', x['where'])
     c = cell('interests')
     if c is not None:
         v = c.get('value')
@@ -295,9 +301,9 @@ def problems(read, who=None, years=None):
         if f.get('kind') not in FACT_KINDS:
             found.append('%s.kind must be one of %s.' % (at, ', '.join(FACT_KINDS)))
         tags = f.get('tags')
-        if f.get('kind') == 'faith':
+        if f.get('kind') == 'faith' or POLITICS.search(t):
             if tags:
-                found.append('%s is about faith, so it has no tags.' % at)
+                found.append('%s is about %s, so it has no tags.' % (at, 'faith' if f.get('kind') == 'faith' else 'politics'))
         elif not isinstance(tags, list) or not 1 <= len(tags) <= 3:
             found.append('%s.tags must be 1 to 3 {"word", "item"}.' % at)
         else:
@@ -308,8 +314,10 @@ def problems(read, who=None, years=None):
                 if x.get('item') is not None and x.get('item') not in INTEREST_ITEMS:
                     found.append('%s.tags[%d].item "%s" is not on the interests list (null when none is close).' % (at, j, x.get('item')))
                 text_ok('%s.tags[%d]' % (at, j), x['word'])
-        if not isinstance(f.get('standout'), int):
-            found.append('%s.standout must be its number in work/pair-task.json.' % at)
+        if f.get('from') in FACT_FROM:
+            pass
+        elif not isinstance(f.get('standout'), int):
+            found.append('%s.standout must be its number in work/pair-task.json, or "from": one of %s.' % (at, ', '.join(FACT_FROM)))
     if 'line' in read:
         ln = read['line'].strip() if isinstance(read['line'], str) else ''
         if not ln or len(ln) > LINE_MAX or not LINE_WORDS[0] <= len(ln.split()) <= LINE_WORDS[1]:
@@ -329,9 +337,14 @@ def to_send(read, task):
     fields = {k: dict(v) for k, v in (read.get('read') or {}).items() if k in READ_FIELDS and v is not None}
     if 'activity' in fields:
         fields['activity']['counts'] = {'kinds': fields['activity']['counts']['kinds'], 'months': (task or {}).get('months') or COUNT_MONTHS}
+    if 'travel' in fields:      # 16 Dec 2026: the model lists journeys; code counts them, a year with none as 0
+        journeys = sorted([{'when': x['when'], 'where': x['where'].strip()} for x in fields['travel'].pop('trips', None) or []], key=lambda x: x['when'])
+        years_ = (task or {}).get('tripYears') or sorted({x['when'][:4] for x in journeys})
+        fields['travel']['counts'] = {'trips': {y: sum(1 for x in journeys if x['when'][:4] == y) for y in years_}, 'journeys': journeys}
     keep = lambda c: {k: c[k] for k in ('value', 'counts', 'confidence', 'source') if k in c}
     return {'kind': 'psyche-pair-read', 'release': RELEASE, 'read': {k: keep(v) for k, v in fields.items()},
-            'facts': [{k: f[k] for k in ('fact', 'kind', 'tags') if k in f} for f in read.get('facts') or []],
+            'facts': [dict({k: f[k] for k in ('fact', 'kind', 'tags') if k in f}, **({'tags': []} if POLITICS.search(f.get('fact') or '') else {}))
+                      for f in read.get('facts') or []],
             **({'line': read['line'].strip()} if isinstance(read.get('line'), str) and read['line'].strip() else {}),
             'summary': (task or {}).get('summary') or {}}
 

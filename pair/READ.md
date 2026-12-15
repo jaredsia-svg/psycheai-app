@@ -6,7 +6,7 @@ The read is a dating profile's starting point, written from their own Instagram.
 - `digest/digest.md`: their own posts, reels, stories, highlights and bio, with dates and Instagram's descriptions of their photos; the comments they wrote; how many people and what kinds of page they follow; and the topics of posts they save and like and posts they are tagged in. It holds no messages.
 - `work/pair-task.json`: their standout moments, numbered (`standouts`), today's date, the counting windows, and the lists below.
 
-Weigh the last 3 years most; use older content only where newer content shows nothing. What they save and like, and the kinds of page they follow, show interests only, never who posted it or whom they follow. The comments they wrote are their own words, good for MBTI and care style: never quoted, never who they wrote to, and never a Thing about me. A post they're tagged in with other people counts toward the fields, never toward Things about me.
+Weigh the last 3 years most; use older content only where newer content shows nothing. What they save and like, and the kinds of page they follow, show interests, never who posted it or whom they follow. The comments they wrote are their own words, good for MBTI and care style: never quoted, never who they wrote to, and never a Thing about me. A post they're tagged in with other people counts toward the fields, and may give a Thing about me, never naming anyone in it.
 
 ## Never
 - Fill in, even as a guess: religion, politics, ethnicity, sexual orientation, gender, age, health, how much they drink, whether they smoke, or plans for kids or marriage. The website asks these.
@@ -14,28 +14,28 @@ Weigh the last 3 years most; use older content only where newer content shows no
 - Judge anyone's face, body or looks, from a photo or its description.
 
 ## The six fields
-Each field is `{"value" or "counts", "confidence", "source"}`: confidence 0.5 (a guess), 0.7 (likely) or 0.9 (clear); source a short plain phrase saying what it comes from, such as "from your tennis stories" (80 characters at most). Leave a field out when their Instagram doesn't show it.
+Each field is `{"value", "counts" or "trips", "confidence", "source"}`: confidence 0.5 (a guess), 0.7 (likely) or 0.9 (clear); source a short plain phrase saying what it comes from, such as "from your tennis stories" (80 characters at most). Leave a field out when their Instagram doesn't show it.
 
 1. **motivations**: `value` is all ten, strongest first, in these words: freedom, excitement, enjoyment, achievement, influence, security, belonging and respect, tradition, caring for people close to me, fairness and the wider world. Freedom includes how much of a life of their own they keep.
 2. **mbti**: `value` is `{"ei", "ns", "tf", "jp"}`, each `{"letter", "strength"}` with strength slight, moderate or clear. Slight means balanced: use it whenever the posts lean neither way.
 3. **activity**: `counts` is `{"kinds": {"<sport or outdoor activity>": <days>}}` since `countSince`: each kind they did themselves, with the number of different days it appears (several stories on one day count once). Watching a match never counts, and a ride or a tour isn't a sport. `{}` when none is shown. The website works out the 1 to 5 value from these counts.
-4. **travel**: `counts` is `{"trips": {"<year>": <trips>}}` for each of `tripYears`: trips away from where they live, one per journey however many places it took in.
+4. **travel**: `trips` is a list of `{"when": "<YYYY-MM>", "where": "<country>"}` in `tripYears`, one per journey away from where they live, however many places it took in (a journey across two countries is one, named by the main one). List every journey the posts show, then check the list against the places they tagged; the script counts them.
 5. **interests**: `value` is 10 to 20 `{"word", "item", "from"}`. word: a plain, common word or short name in their own terms (a show, a dish, a sport); item: the nearest entry on the interests list, or null when none is close; from: posts, stories, saves, likes or tagged. Food, cooking, cocktails, wine and animals count.
 6. **care**: `value` is 1 or 2 of: time together, words, gifts, doing things for people, only where the posts show how they look after people.
 
 ## Things about me
-Up to 6 facts. They keep up to 3 on the website. Each is one sentence of at most 100 characters that you write, about one standout from `work/pair-task.json`, each on a different topic. Fewer is fine: never pad.
+Up to 6 facts. They keep up to 3 on the website. Each is one sentence of at most 100 characters that you write, about one standout from `work/pair-task.json`, or from what they save or like or a post they're tagged in, each on a different topic. Fewer is fine: never pad.
 - Something they did, made, learned or saw in person: not their take on the news, and not a recommendation or a review.
 - Something they followed on a screen (a launch, a match, a show) is an interest, unless their posts show real passion for it. Then the fact says that passion, with the moment, and never "saw" as if they were there: "Follows spaceflight closely; watched Starship V3's debut launch in 2026." Write facts without a subject or with "I"; never their name.
 - A spread: no more than 2 facts of one kind, and no more than 2 that are a visit. Say "saw", "visited" or "went to" only where the posts show they were there.
 - Say what, not just that. A first time, a start or a one-off gives its year, never a day or month. No number that isn't needed.
 - Public things may be named: shows, musicals, books, films, dishes, sports, artists, cities, countries, landmarks and the public story behind them.
 - Never their own work (an app, company, book or award of theirs), anywhere that locates them day to day (home, workplace, school, gym, a regular café or club), or a person in their life.
-- Travel, food, fitness, sports, culture, achievements and their faith as they show it are all fine. Never medical or mental health, weight or diet, politics, family events or relationships, or anyone's face, body or looks.
-- Each fact is `{"fact", "kind", "tags", "standout"}`: kind one of achievement, adventure, creative, culture, fitness and sports, caring, learning, faith; tags 1 to 3 `{"word", "item"}` as interests have (no place names; a faith fact has none); standout its number in `standouts`.
+- Travel, food, fitness, sports, culture, achievements, and their faith and politics as they show them, are all fine. Never medical or mental health, weight or diet, family events or relationships, or anyone's face, body or looks.
+- Each fact is `{"fact", "kind", "tags", "standout"}`: kind one of achievement, adventure, creative, culture, fitness and sports, caring, learning, faith; tags 1 to 3 `{"word", "item"}` as interests have (no place names; a fact about faith or politics has none); standout its number in `standouts`, or, for a fact from what they save or like or a post they're tagged in, `"from"`: saves, likes or tagged in place of standout.
 
 ## In a few words
-One line, `line`, for the top of their profile: who they are in a few words, as their posts show it. "The" or "A", a noun for the kind of person they are, then something concrete they do or love: "The traveller who plans trips around cocktail bars", "A tennis convert with a soft spot for rescue dogs". 3 to 8 words, 50 characters at most. Never their name, "he" or "she", a quote, an abstract trait alone ("A kind soul"), their own work, or anything Things about me rule out.
+One line, `line`, for the top of their profile: who they are in a few words, as their posts show it. "The" or "A", a noun for the kind of person they are, then something concrete they do or love: "The traveller who plans trips around cocktail bars", "A tennis convert with a soft spot for rescue dogs". 3 to 8 words, 50 characters at most. It claims only what the posts show they did: one visit isn't a habit, and watching isn't going. Never their name, "he" or "she", a quote, an abstract trait alone ("A kind soul"), their own work, or anything Things about me rule out.
 
 ## The file
 Write `work/pair-read.json`:

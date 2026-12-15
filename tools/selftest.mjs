@@ -10115,9 +10115,11 @@ print(json.dumps([ok(l) for l in ['The planner who gets everyone home', 'A night
   const M = ['freedom', 'excitement', 'enjoyment', 'achievement', 'caring for people close to me', 'fairness and the wider world', 'belonging and respect', 'security', 'influence', 'tradition'];
   const good = { read: { motivations: { value: M, confidence: 0.7, source: 'from your trail stories' },
     mbti: { value: { ei: { letter: 'E', strength: 'moderate' }, ns: { letter: 'N', strength: 'slight' }, tf: { letter: 'F', strength: 'moderate' }, jp: { letter: 'P', strength: 'clear' } }, confidence: 0.6 },
-    activity: { counts: { kinds: { hiking: 9, skiing: 6 }, months: 2 }, confidence: 0.9 }, travel: { counts: { trips: { [new Date().getFullYear()]: 2 } }, confidence: 0.7 },
+    activity: { counts: { kinds: { hiking: 9, skiing: 6 }, months: 2 }, confidence: 0.9 }, travel: { trips: [{ when: new Date().getFullYear() + '-03', where: 'Japan' }, { when: new Date().getFullYear() + '-05', where: 'Malaysia' }], confidence: 0.7 },
     interests: { value: [{ word: 'onsen', item: null, from: 'posts' }, { word: 'hiking', item: 'hiking', from: 'posts' }], confidence: 0.8 }, care: { value: ['time together'], confidence: 0.5 } },
-    facts: [{ fact: 'Skied the powder of Shiga Kogen for the first time in 2022.', kind: 'adventure', tags: [{ word: 'skiing', item: 'skiing' }], standout: 1 }],
+    facts: [{ fact: 'Skied the powder of Shiga Kogen for the first time in 2022.', kind: 'adventure', tags: [{ word: 'skiing', item: 'skiing' }], standout: 1 },
+      { fact: 'Watched the impeachment vote in Seoul as it happened, in 2024.', kind: 'learning', tags: [], standout: 2 },
+      { fact: 'Saves every tennis drill video going.', kind: 'fitness and sports', tags: [{ word: 'tennis', item: 'tennis' }], from: 'saves' }],
     line: 'The hiker who plans trips around onsen' };
   const bad = { read: { motivations: { value: M.slice(0, 9), confidence: 0.7 }, interests: { value: [{ word: 'Mei', item: null, from: 'posts' }], confidence: 0.9 } },
     facts: [{ fact: 'Climbed Kinabalu with my boyfriend in 2023.', kind: 'adventure', tags: [{ word: 'climbing', item: 'climbing' }], standout: 1 }], name: 'x', line: 'She hikes' };
@@ -10178,7 +10180,12 @@ print(json.dumps(r))
   const lineOk = lineP.line === 'The hiker who plans trips around onsen' && P.visible(lineP, 'picked').line === lineP.line && !('line' in P.visible(lineP, 'drop')) &&
     !P.validatePairProfile({ line: 'The friend she always calls first' }).profile.line && !P.validatePairProfile({ line: 'A builder of things at psycheai.io' }).profile.line &&
     !P.validatePairProfile({ line: 'x '.repeat(9) }).profile.line && /In a few words/.test(fs_.readFileSync('pair/READ.md', 'utf8')) && /r\.line/.test(fs_.readFileSync('lib/pairweb.js', 'utf8'));
-  const sending = lineOk && py.good && py.good.ok === true && opened && opened.line === 'The hiker who plans trips around onsen' && opened.kind === 'psyche-pair-read' && opened.read.activity.counts.months === 36 && !JSON.stringify(opened).includes('standout') &&
+  const yNow = String(new Date().getFullYear()), tr = opened && opened.read.travel && opened.read.travel.counts || {};
+  const newRules = tr.trips && tr.trips[yNow] === 2 && Object.keys(tr.trips).length === 3 && JSON.stringify(tr.journeys.map(x => x.where)) === '["Japan","Malaysia"]' &&
+    opened.facts.length === 3 && opened.facts[1].tags.length === 0 && !('from' in opened.facts[2]) &&
+    P.validatePairProfile({ facts: [{ fact: 'Watched the impeachment vote in Seoul in 2024.', kind: 'learning', tags: [{ word: 'politics', item: null }] }] }).profile.facts[0].tags.length === 0 &&
+    P.validatePairProfile({ read: { travel: opened.read.travel } }).profile.read.travel.journeys.length === 2;
+  const sending = lineOk && newRules && py.good && py.good.ok === true && opened && opened.line === 'The hiker who plans trips around onsen' && opened.kind === 'psyche-pair-read' && opened.read.activity.counts.months === 36 && !JSON.stringify(opened).includes('standout') &&
     !/mei|ACC1/i.test(JSON.stringify(opened)) && JSON.stringify(py.left) === '["READ.md","SKILL.md","bad.json","bin","calls.log","digest","good.json","work"]' && JSON.stringify(py.work) === '["pair-task.json"]' &&
     P.validatePairProfile(opened).problems.length === 0 && P.validatePairProfile(opened).profile.read.activity.value === 3;
   const files = JSON.stringify(pw.FILES) === '["SKILL.md","READ.md","bin/pair.py","bin/psyche.py"]' && pw.route('/pair/skill/bin/psyche.py', 'GET').body === fs_.readFileSync('skill/bin/psyche.py', 'utf8');
@@ -10188,7 +10195,7 @@ print(json.dumps(r))
       /psyche\.party_look_save = lambda/.test(fs_.readFileSync('pair/bin/pair.py', 'utf8')),
     JSON.stringify({ lc, lim }).slice(0, 600));
   check('Pair from the website, step 2: the skill reads with PsycheAI\'s own reader (the same psyche.py), asks which account when there are two, never messages (comments they wrote and the kinds of page they follow are read, at topic level); standouts numbered from the last 5 years with posts only they are tagged in; a read with extra keys, nine motivations, their name or a boyfriend is refused before anything leaves; the sent read carries no name, ID or standout number, opens in the browser, passes the website\'s check (activity 3 over 36 months, set by code), the line\'s code and key go while the digest stays for them to look at; the lists match lib/pairschema.js; In a few words (one line, 3 to 8 words, no he or she, no address) is checked, sent and shown only after a pick',
-    reading && checking && sending && lists && files, JSON.stringify({ reading, checking, sending, lineOk, lists, files, err: py.error, ask: py.ask, read: py.read, bad: bp.slice(0, 300), good: py.good, left: py.left, opened: opened && Object.keys(opened) }).slice(0, 1200));
+    reading && checking && sending && lists && files, JSON.stringify({ reading, checking, sending, lineOk, newRules, tr, lists, files, err: py.error, ask: py.ask, read: py.read, bad: bp.slice(0, 300), good: py.good, left: py.left, opened: opened && Object.keys(opened) }).slice(0, 1200));
   delete process.env.PSYCHE_PAIR_WEB;
 }
 
@@ -10229,7 +10236,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE}))
   const rows = (st && st.rows) || [];
   const read = out && out.ok && /own-archive --account-id ACC1 --type posts --count 100 --after 1/.test(calls) && /\b4 archived posts\b/.test(digest) &&
     /\[post\][^\n]*Archived post 0-0: finished my first sprint triathlon/.test(digest) && !(out.notes || []).some(n => /archived posts/.test(n)) && !/\(4 read\)/.test(digest);
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 6;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 7;
   check('Archived feed posts and Pair standouts (15 Dec 2026, one release): own-archive --type posts is read, 100 a page with --after, its posts marked and counted as archived posts (not as profile posts read); Pair\'s standouts keep more than 6 highlight items and never a post promoting something (a code, an app to try, feedback asked)',
     read && picks, JSON.stringify({ err: out && out.error, notes: out && out.notes, read, picks, st: st && (st.error || rows.map(r => r.kind + ' ' + r.text.slice(0, 30))), line: (digest.match(/^read: .*$/m) || [''])[0] }).slice(0, 900));
 }

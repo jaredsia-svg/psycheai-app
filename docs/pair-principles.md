@@ -60,7 +60,8 @@ Each field answers one matching question, and no two measure the same thing. Wha
 
 **Things about me** *(2, 4)*
 - **What:** up to 6 interesting facts, each one sentence (at most 100 characters) written from a standout. The user keeps 3, edits any, or writes their own. They count in matching through their topic tags, shown or not.
-- **Sources:** standouts from the last 5 years, since a fact stays true. Only if the last 5 years give none, it looks back up to 10 years. Never from their saves, their likes, or a post they're tagged in with others: those are other people's moments.
+- **Sources:** standouts from the last 5 years, since a fact stays true. Only if the last 5 years give none, it looks back up to 10 years. Since 16 Dec 2026 (Jared: "allow … things about me only"), also what they save or like, and posts they're tagged in with others, never naming anyone in them.
+- **Politics may be a fact** (Jared, 16 Dec 2026), as they show it, like faith: no tags, never counts, never fills the politics question.
 - **A fact is something they did, made, learned or saw in person.** Not a take on the news, not a recommendation. Something followed on a screen is an interest, except where the posts show real passion for it (Jared, 15 Dec 2026, of the Starship launch: "it shows true interest in the subject"): then the fact says that passion, with the moment, such as "Follows spaceflight closely; watched Starship V3's debut launch in 2026." It never names them.
 - **It says what, not just that,** with the year for a first time, a start or a one-off, and no numbers that aren't needed.
 - **Name public things freely:** shows, books, dishes, sports, artists, cities, landmarks, and the public stories behind them.
