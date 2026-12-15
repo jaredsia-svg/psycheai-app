@@ -308,7 +308,7 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 **Measures:** time to a live profile (under 3 minutes); the share of people who press Share; mutual-yes rate, date rate and "would meet again".
 
 **Build order**
-- [ ] 0. A test of the riskiest step, before any screens: a bare Pair skill that installs from the one line, reads, locks a dummy result with the public key and posts it, checked against Muse's safety check. Built 15 Dec 2026 (README "Psyche Pair from the website"): `/pair` (also on psycheai.io/pair through the Worker), `pair/`, `lib/pairweb.js`, off unless `PSYCHE_PAIR_WEB=1`; the round trip works in Node and Chromium. Left: Jared's run in Muse.
+- [ ] 0. A test of the riskiest step, before any screens: a bare Pair skill that installs from the one line, reads, locks a dummy result with the public key and posts it, checked against Muse's safety check. Built 15 Dec 2026 (README "Psyche Pair from the website"): `/pair` (psycheai.io/pair once the website's server passes /pair on, as it does /party), `pair/`, `lib/pairweb.js`, off unless `PSYCHE_PAIR_WEB=1`; the round trip works in Node and Chromium. Left: Jared's run in Muse.
 - [ ] 1. Schema and scoring: the Pair fields, the `share` flag (`show` / `match` / `off`), the private fields, the new comparisons.
 - [ ] 2. The Pair skill: the read, the fields, Things about me, de-identified and locked with the browser's public key.
 - [ ] 3. Onboarding screens 1 and 2: sign-in, the line with code and key, the questions while Muse reads, photos and handle.
