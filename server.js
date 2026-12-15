@@ -169,8 +169,12 @@ let togetherSampleHtml = null;
 const togetherSample = () => (togetherSampleHtml = togetherSampleHtml || require('node:fs').readFileSync(require('node:path').join(__dirname, 'assets', 'together-sample.html')));
 // PsycheAI's app icon, at the addresses hosts and browsers look for it.
 const ICONS = Object.fromEntries([['/favicon.ico', 'favicon.ico', 'image/x-icon'], ['/icon.png', 'icon-512.png', 'image/png'],
-  ['/icon-192.png', 'icon-192.png', 'image/png'], ['/apple-touch-icon.png', 'apple-touch-icon.png', 'image/png']]
+  ['/icon-192.png', 'icon-192.png', 'image/png'], ['/apple-touch-icon.png', 'apple-touch-icon.png', 'image/png'],
+  // 15 Dec 2026 (asked by Jared): Psyche Party's own icon, so "Add to Home Screen" gives an orange Psyche Party app.
+  ['/party/icon-192.png', 'party-icon-192.png', 'image/png'], ['/party/icon-512.png', 'party-icon-512.png', 'image/png'],
+  ['/party/icon-maskable.png', 'party-icon-maskable-512.png', 'image/png'], ['/party/apple-touch-icon.png', 'party-apple-touch-icon.png', 'image/png']]
   .map(([path, file, type]) => [path, { type, body: require('node:fs').readFileSync(require('node:path').join(__dirname, 'assets', file)) }]));
+ICONS['/party/manifest.webmanifest'] = { type: 'application/manifest+json', body: Buffer.from(JSON.stringify(require('./lib/partypage').MANIFEST)) };
 const REEL = { '/party/reel.mp4': { file: require('node:path').join(__dirname, 'marketing', 'psyche-party-reel.mp4'), type: 'video/mp4' },
   '/party/reel.jpg': { file: require('node:path').join(__dirname, 'marketing', 'psyche-party-reel.jpg'), type: 'image/jpeg' },
   '/party/how.mp4': { file: require('node:path').join(__dirname, 'marketing', 'psyche-party-how-to-play.mp4'), type: 'video/mp4' },
@@ -555,7 +559,7 @@ async function route(req, res) {
       return res.end(req.method === 'HEAD' ? undefined : html);
     }
     // Psyche Party (lib/party.js, lib/partypage.js): the page, the party by id, and a player's move.
-    if (/^\/party\/?$/.test(url.pathname) && (req.method === 'GET' || req.method === 'HEAD')) return send(res, 200, require('./lib/partypage').page(), 'text/html', { 'X-Robots-Tag': 'noindex', 'Content-Security-Policy': require('./lib/partypage').csp(), 'Referrer-Policy': 'no-referrer' });
+    if (/^\/party\/?$/.test(url.pathname) && (req.method === 'GET' || req.method === 'HEAD')) return send(res, 200, require('./lib/partypage').page(), 'text/html', { 'Content-Security-Policy': require('./lib/partypage').csp(), 'Referrer-Policy': 'no-referrer' });      // 15 Dec 2026: indexed (lib/partypage.js page_)
     const partyData = /^\/party\/data\/([0-9a-f]{64})$/.exec(url.pathname);
     if (partyData && req.method === 'GET') {
       // 15 Dec 2026 (security review): a player counts as here only with proof the page holds their link (k).
