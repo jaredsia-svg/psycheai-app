@@ -259,6 +259,8 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 - **Answers:** at most 80 characters, about them only, written fresh, never a caption or quote, from the last 3 years where possible.
 - **Allowed:** travel, food, fitness and sports, achievements, hobbies, and their faith as they show it. A faith answer never fills the religion field and never counts in scoring.
 - **Never:** other people, a face, a body or looks, anywhere that locates them (home, work, school, gym), exact dates, medical or mental health, weight or diet, politics, family events or relationships.
+- **Worth telling:** an answer needs at least 2 stories or posts, or a highlight, behind it, so it's something that mattered rather than a one-off (the second test drafted "upgraded my tennis racket" from a single story).
+- **Not searchable:** no unique achievement that identifies them (their own company, app or book, a named award), and no exact figures or names that pin down a place (the second test drafted "built and launched my own personality app" and "a rescue home for 800-plus dogs"). The skill words these generally ("building something of my own in tech"), and the server flags any left for the user's review.
 - **Filtered** on the server as custom questions are (`lib/questions.js`).
 - **Counts in matching,** whether shown or Match only: each answer is tagged with 1–3 topics from the fixed interests list plus a kind (achievement, adventure, creative, fitness and sports, caring, learning; faith answers get no tags). Matching scores shared topics and kinds, never the text.
 - **Shown** only after a pick, so a stranger can't search an answer to find them first. Match only: the tags count and the answer is never shown.
