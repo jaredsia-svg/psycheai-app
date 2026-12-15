@@ -311,6 +311,7 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 - Matching in three layers: rules choose, a learned model orders (once there is data), an AI explainer explains.
 - Things about me are full sentences the AI writes from standouts, not fixed prompts to complete (Jared, 15 Dec 2026).
 - Going out means evenings out versus quiet nights in; weighting the last 3 years moved Jared's from 4 to 3, which he confirmed (15 Dec 2026).
+- Pair also reads the topics of what they save, like and are tagged in, never who posted them; scales are counted by code, not judged; Things about me may name public things (shows, dishes, places, public stories) but never their own work or day-to-day places (Jared, 15 Dec 2026).
 - Logo B (orbits with a pastel red heart `#e7b8a8` at the side) in the Pine theme.
 - Everyone starts from scratch; Muse Pair users not migrated.
 
