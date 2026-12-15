@@ -2955,8 +2955,9 @@ print(json.dumps([m.evidence_size(), m._no_photo('Hakuba (place: Hakuba Valley) 
         /^2019-03-02 21:11 \[story\] archived story 0-1 at the night market \(place: Shiga Kogen\) \(photo: /m.test(c[6].digest) &&
         c[7].calls.some(l => /^own-stories --account-id ACC1/.test(l)) && /archived story 1-1 at the night market/.test(c[7].digest) && (c[7].r.notes || []).some(n => /reading own-stories instead/.test(n)) &&
         !c[6].calls.some(l => /^own-stories /.test(l)) &&
-        // Who they follow: counts only, pages by kind, never a name, handle, bio or a category that reads as a link.
-        /^who they follow \(accounts that may be years old; pages are business and creator accounts\): 10 people, 6 pages · pages by kind: Athlete 4 · Restaurant 2$/m.test(c[0].digest) &&
+        // Who they follow: counts and pages by kind, never a name, handle, bio or a category that reads as a link (public pages by name
+        // have their own line since release 439, checked below).
+        /^who they follow \(accounts that may be years old; pages are business and creator accounts\): 6 people, 14 pages · pages by kind: Athlete 4 · Musician\/band 4 · Personal blog 2 · Politician 2 · Restaurant 2$/m.test(c[0].digest) &&
         c[0].calls.filter(l => /^following --account-id ACC1/.test(l)).length === 2 && !/friend\.\d|collabs|spam\.example/.test(c[0].digest))(skillState.leaving && skillState.leaving.collect) &&
       JSON.stringify(own288) === '[[6,89],"Hakuba","Nozawa Onsen","",""]',
       JSON.stringify([own288, skillState.leaving && skillState.leaving.collect && skillState.leaving.collect[7] && [skillState.leaving.collect[7].r.notes, (skillState.leaving.collect[6].digest.match(/^(places|people) .*$/gm) || [])]]));
@@ -10237,6 +10238,9 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE}))
   const read = out && out.ok && /own-archive --account-id ACC1 --type posts --count 100 --after 1/.test(calls) && /\b4 archived posts\b/.test(digest) &&
     /\[post\][^\n]*Archived post 0-0: finished my first sprint triathlon/.test(digest) && !(out.notes || []).some(n => /archived posts/.test(n)) && !/\(4 read\)/.test(digest);
   const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 8;
+  const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
+  check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a politician, a call to action or an address',
+    /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|Minister|merch|Spam/.test(digest), pubLine.slice(0, 300));
   check('Archived feed posts and Pair standouts (15 Dec 2026, one release): own-archive --type posts is read, 100 a page with --after, its posts marked and counted as archived posts (not as profile posts read); Pair\'s standouts keep more than 6 highlight items and never a post promoting something (a code, an app to try, feedback asked)',
     read && picks, JSON.stringify({ err: out && out.error, notes: out && out.notes, read, picks, st: st && (st.error || rows.map(r => r.kind + ' ' + r.text.slice(0, 30))), line: (digest.match(/^read: .*$/m) || [''])[0] }).slice(0, 900));
 }

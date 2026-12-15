@@ -107,7 +107,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 438
+RELEASE = 439
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -3298,12 +3298,16 @@ def what_lands(items, meta):
         top_ = sorted(places.items(), key=lambda kv: (-sum(kv[1].values()), kv[0]))[:15]
         out.append('places they tagged (%d posts and stories, %d places): ' % (sum(sum(v.values()) for v in places.values()), len(places)) +
                    ' · '.join('%s %d (%s)' % (k, sum(v.values()), ', '.join('%d %d' % (y, n) for y, n in sorted(v.items()))) for k, v in top_))
-    # Release 288 (README "Who they follow, by kind"): people and pages they follow, the pages by kind; never a name.
+    # Release 288 (README "Who they follow, by kind"): people and pages they follow, the pages by kind; never a person's name.
     fl = meta.get('following') if isinstance(meta.get('following'), dict) else None
     if fl and (fl.get('people') or fl.get('pages')):
         kinds = sorted((fl.get('kinds') or {}).items(), key=lambda kv: (-kv[1], kv[0]))[:20]
         out.append('who they follow (accounts that may be years old; pages are business and creator accounts): %d people, %d pages' % (fl.get('people') or 0, fl.get('pages') or 0) +
                    (' · pages by kind: ' + ' · '.join('%s %d' % (k, n) for k, n in kinds) if kinds else ''))
+        named = fl.get('named') if isinstance(fl.get('named'), dict) else {}
+        if named:      # release 439: public pages by name, never a person or a place they go
+            out.append('public pages they follow (artists, athletes, shows, media, brands and causes; never a person or a place they go): ' +
+                       ' · '.join('%s: %s' % (k, ', '.join(v)) for k, v in sorted(named.items(), key=lambda kv: (-len(kv[1]), kv[0]))))
     # Release 288: who is in their own posts, counted from the answers the image tool gave (never a name).
     ppl = (meta.get('photos') or {}).get('people') if isinstance(meta.get('photos'), dict) else None
     if isinstance(ppl, dict) and sum(ppl.values()):
@@ -4131,6 +4135,28 @@ def place_name(v):
 FOLLOWING_PAGES = 10      # release 288: pages of who they follow at most (about 200 a page)
 
 
+# Named public pages they follow (release 439, 16 Dec 2026, asked by Jared for PsycheAI, Psyche Party and Psyche Pair): the
+# following list gives a name and a category, no follower count, so "public" is the category: artists, athletes, shows,
+# media, brands, causes. Never a person (no category), never a personal or small creator kind (often a friend's own
+# account), never a place they go (a bar, a gym, a school: it would locate them), never politics or religion (asked, never read).
+PUBLIC_PAGE_KINDS = re.compile(r'^(artist|musician/band|musician|band|singer|orchestra|athlete|sports team|sports league|amateur sports team|public figure|'
+                               r'comedian|actor|entertainer|dancer|tv show|tv channel|tv network|movie|film|film director|media/news company|news & media website|'
+                               r'newspaper|magazine|broadcasting & media production company|book|book series|author|writer|video game|video creator|'
+                               r'brand|clothing \(brand\)|automotive manufacturer|car manufacturer|electronics|science website|aerospace company|'
+                               r'nonprofit organization|non-governmental organization \(ngo\)|charity organization|cause|animal rescue service|'
+                               r'animal shelter|museum|scientist|chef|entrepreneur|community organization)$', re.I)
+PUBLIC_PAGES_MOST = 60
+
+
+def public_page(u):
+    """A followed page's (kind, name) when it is a public page by its category, else None."""
+    kind = following_kind(u.get('category'))
+    name = re.sub(r'\s+', ' ', str(u.get('full_name') or u.get('name') or '')).strip()
+    if not kind or not PUBLIC_PAGE_KINDS.match(kind) or not name or len(name) > 40 or TASTE_CTA.search(name) or re.search(r'@|\d{5,}', name):
+        return None
+    return kind, name
+
+
 def following_kind(v):
     """A followed page's category, as a short kind ("Athlete", "Restaurant"), or '' for a person or anything unlike one."""
     v = re.sub(r'\s+', ' ', str(v or '')).strip()
@@ -4695,6 +4721,9 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                             if kind:
                                 fl['pages'] += 1
                                 fl['kinds'][kind] = fl['kinds'].get(kind, 0) + 1
+                                pub = public_page(u)
+                                if pub and sum(len(v) for v in fl.setdefault('named', {}).values()) < PUBLIC_PAGES_MOST and pub[1] not in fl['named'].get(pub[0], []):
+                                    fl['named'].setdefault(pub[0], []).append(pub[1])
                             else:
                                 fl['people'] += 1
                     if fl['people'] or fl['pages']:

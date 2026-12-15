@@ -76,9 +76,10 @@ elif cmd == 'tagged-posts':
                       'end_cursor': None, 'has_next_page': False, 'error': None}))
 elif cmd == 'following':
     page = int(opt.get('--after', '0'))
-    cats = [None, 'Athlete', None, 'Restaurant', 'Athlete', None, 'https://spam.example', None]
-    print(json.dumps({'users': [{'id': 'F%d%d' % (page, j), 'username': 'friend.%d.%d' % (page, j), 'full_name': 'Kai Ng', 'biography': 'DM me for collabs', 'category': c, 'profile_url': 'x'}
-                                for j, c in enumerate(cats)], 'page_info': {'has_next_page': page < 1, 'end_cursor': str(page + 1)}}))
+    cats = [(None, 'Kai Ng'), ('Athlete', 'Jannik Sinner' if page == 0 else 'Carlos Alcaraz'), (None, 'Kai Ng'), ('Restaurant', 'Burnt Ends'), ('Athlete', 'Jannik Sinner'),
+            ('Personal blog', 'Mia Lim'), ('https://spam.example', 'Spam'), ('Musician/band', 'Follow me for free merch'), ('Politician', 'A Minister'), ('Musician/band', 'Coldplay')]
+    print(json.dumps({'users': [{'id': 'F%d%d' % (page, j), 'username': 'friend.%d.%d' % (page, j), 'full_name': n, 'biography': 'DM me for collabs', 'category': c, 'profile_url': 'x'}
+                                for j, (c, n) in enumerate(cats)], 'page_info': {'has_next_page': page < 1, 'end_cursor': str(page + 1)}}))
 elif cmd == 'saved-collections':
     print(json.dumps({'collections': [{'name': 'All posts', 'count': 86}, {'name': 'Saved', 'count': 86}, {'name': 'Lol', 'count': 11}, {'name': 'Dream home', 'media_count': 24}]}))
 elif cmd == 'media-understanding':
