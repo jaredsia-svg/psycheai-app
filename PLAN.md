@@ -212,7 +212,7 @@ Agreed with Jared, 15 December 2026. Psyche Pair is its own product: its own ski
 
 **Onboarding: three screens, about 3 minutes**
 1. **Sign in.** Google or Apple in one tap; email code as fallback. Three lines say what Muse reads, what never leaves Muse, and that nothing is shared until they press Share.
-2. **Copy one line into Muse.** It installs the Pair skill and carries a one-time code and the browser's key. The website keeps the key; the server keeps only the code's hash. While Muse reads (a minute or two), the same screen asks what only the user can answer: basics, intent, dealbreakers, relationship style, their Instagram handle (for the mutual swap only), and photos uploaded from their phone. Muse ends with "Done. Back to the website." and no link.
+2. **Copy one line into Muse.** It installs the Pair skill and carries a one-time code and the browser's key. The website keeps the key; the server keeps only the code's hash. While Muse reads (a minute or two), the same screen asks what only the user can answer: basics, intent, dealbreakers, their Instagram handle (for the mutual swap only), and photos uploaded from their phone. Muse ends with "Done. Back to the website." and no link.
 3. **Review and Share.** The browser unlocks the read and shows each field with its value. Each is **Show**, **Match only** or **Off**. Private fields are Match only or Off. Tapping a value changes it, which saves it as stated. **Share** sends only what's on and deletes the locked box. Leaving, or an hour unused, deletes it too.
 
 Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, with an email nudge. An empty week says "Be patient, your match is coming."
@@ -228,13 +228,13 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 - **Intent:** something serious / open to see / casual; ready now / taking it slow.
 - **Dealbreakers, each Must or Nice:** kids (have / want), marriage, religion and how much it matters, drinking, smoking.
 - **Optional:** height, politics, drugs, education level, work field (an area, never an employer).
-- **Relationship style:** texting a lot or meeting up; lots of time together or plenty of independence; how they show care (pick 2).
 
 *Read by the Pair skill*
 - **MBTI:** a suggestion they confirm or replace.
 - **Motivations:** all 10 ranked (Schwartz, `MOTIVATORS`, in friendly words).
 - **Interests:** 10 to 20, from a fixed list.
 - **Lifestyle:** weekend style, activity level, travel, going out, food, pets, social circle, life stage.
+- **Relationship style, where the posts show it:** how they show care (up to 2: time together, words, gifts, doing things for people), and independence (a life of their own: solo trips and hobbies, or mostly shared plans). Left empty when the posts don't show it; never asked.
 - **Vibe words:** 3, from a fixed positive list.
 - **Things about me:** up to 3 (rules below).
 
@@ -247,17 +247,17 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 - **Filtered** on the server as custom questions are (`lib/questions.js`).
 - **Shown** only after a pick, so a stranger can't search a fact to find them first.
 
-**Private: Match only, never shown to anyone:** together vs independence, texting vs meeting, and the motivations beyond the top 3.
+**Private: Match only, never shown to anyone:** independence, and the motivations beyond the top 3.
 
 **Matching**
 1. **Filters, both ways:** intent, who they want to meet, age, distance, dealbreakers, active in the last 2 weeks, blocks.
-2. **Fit:** lifestyle, motivations, life stage, relationship style, and MBTI as a light signal. Each comparison counts at the lower of the two confidences, with no weak area allowed. Only 80% or above, no wildcard.
+2. **Fit:** lifestyle, motivations, life stage, how they show care, independence, and MBTI as a light signal. Each comparison counts at the lower of the two confidences, with no weak area allowed. Only 80% or above, no wildcard.
 3. **Spark:** shared interests and vibe words.
 4. **Order:** by how likely both are to say yes. One person appears in only so many drops a week. Attraction comes from picks only, never photos.
 5. **Learning:** weights refit from mutual yeses and date check-ins once there are about 200.
 - Scored only within compatible groups (city, gender, seeking, age band), with no AI on the server: fast and cheap at any size.
 
-**The Pair card** (own logo and theme)
+**The Pair card** (own logo and theme: the PsycheAI orbits with a heart, as Psyche Party adds its burst; colours away from the big dating apps' pinks, corals, yellows, purples, blues and black)
 - **In the drop:** photo, first name, age, city, intent, MBTI and top 3 motivations (if shown), vibe words, shared interests, fit ring.
 - **After a pick:** Things about me.
 - **After a mutual yes:** chat and the Instagram swap.
@@ -285,8 +285,8 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 - Matches on the website; Muse only reads.
 - Its own skill and dataset; comfortable-to-share only.
 - MBTI, all 10 motivations, Things about me (fitness, sports and faith allowed).
-- Attachment style, Big Five, planner or spontaneous and conflict style not collected.
-- Private: together vs independence, texting vs meeting, motivations beyond the top 3.
+- No relationship-style questions: how they show care and independence come from the read where the posts show it. Attachment style, Big Five, planner or spontaneous, conflict style and texting vs meeting not collected.
+- Private: independence, motivations beyond the top 3.
 - De-identified until it reaches the website; Google, Apple and email sign-in, no Meta.
 - Open straight away, no minimum; no wildcard.
 - Everyone starts from scratch; Muse Pair users not migrated.
