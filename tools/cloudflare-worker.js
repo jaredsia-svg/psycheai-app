@@ -10,6 +10,7 @@
 //   psycheai.io/sync/*
 //   psycheai.io/mcp
 //   psycheai.io/party, psycheai.io/party/* and psycheai.io/quiz/character/*   (Psyche Party, release 293: the page, its moves, room codes and players' pictures)
+//   psycheai.io/pair and psycheai.io/pair/*   (Psyche Pair from the website, lib/pairweb.js: its page, skill files and the locked hand-over)
 //
 // Nothing is logged or kept here: no request or answer body is read, and
 // Cloudflare's Workers logs stay off (they would keep addresses, which for

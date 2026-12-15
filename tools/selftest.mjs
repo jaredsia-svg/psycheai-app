@@ -9892,7 +9892,7 @@ print(json.dumps({'ok': ok, 'kai': got['p'].get(m.us_hash('kai.k')), 'me': got['
   // with the browser's public key; the server keeps only the code's hash and blocks it can't open, hands them over once,
   // and the skill sends nothing with a handle, address or key the browser didn't make.
   const pw = require('../lib/pairweb.js'), nodeCrypto = require('node:crypto'), { execFileSync } = require('node:child_process');
-  const off = pw.route('/pair-skill', 'GET').status === 404;
+  const off = pw.route('/pair/skill', 'GET').status === 404;
   process.env.PSYCHE_PAIR_WEB = '1';
   const { publicKey, privateKey } = nodeCrypto.generateKeyPairSync('rsa', { modulusLength: 3072 });
   const spki = publicKey.export({ type: 'spki', format: 'der' });
@@ -9912,7 +9912,7 @@ spki = m.b64d(sys.argv[1]); n, e = m.rsa_public(spki)
 read = json.dumps(m.SAMPLE).encode() * 3
 print(json.dumps({'blocks': m.lock(n, e, read), 'plain': read.decode(), 'fp': m.b64e(hashlib.sha256(spki).digest()[:16]),
   'clean': m.problems(m.SAMPLE), 'handle': m.problems({'fields': {'x': 'met @jared.s at www.site.com'}}), 'extra': m.problems({'name': 'Jared'}),
-  'wrongHost': m.LINK.search('https://other.example/pair-skill#' + 'a' * 22 + '.' + 'b' * 22) is not None}))
+  'wrongHost': m.LINK.search('https://other.example/pair/skill#' + 'a' * 22 + '.' + 'b' * 22) is not None}))
 `, spki.toString('base64url')]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
   const sealed = pw.seal({ code, blocks: py.blocks || [] }, now).status === 200;
@@ -9923,12 +9923,14 @@ print(json.dumps({'blocks': m.lock(n, e, read), 'plain': read.decode(), 'fp': m.
   const gone = pw.collect({ code }, now).status === 404;
   const { code: late } = pw.begin({ publicKey: spki.toString('base64url') }, now).body;
   const expired = pw.key({ code: late }, now + pw.TTL + 1).status === 404;
-  const skillMd = pw.route('/pair-skill/SKILL.md', 'GET').body, boot = pw.route('/pair-skill', 'GET').body;
+  const skillMd = pw.route('/pair/skill/SKILL.md', 'GET').body, boot = pw.route('/pair/skill', 'GET').body;
+  const routes = ['/pair', '/pair/', '/pair/skill', '/pair/skill/bin/pair.py', '/pair/web/begin'].every(pw.handles) && !pw.handles('/pair/form/abc') && !pw.handles('/pairs');
+  const hosts = JSON.parse(execFileSync('python3', ['-I', '-c', "import importlib.util, json; spec = importlib.util.spec_from_file_location('pair', 'pair/bin/pair.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); print(json.dumps(sorted(m.HOSTS)))"], { env: { ...process.env, PSYCHE_BASE_URL: 'https://app.psycheai.io' } }).toString());
   check('Pair from the website, step 0: off unless PSYCHE_PAIR_WEB=1; a weak key refused; only the code\'s hash kept; the script\'s RSA-OAEP opens in Node; fingerprints agree; sent once, handed over once, gone after an hour; handles, addresses and extra keys refused; the skill files served',
     off && refused && !kept.includes(code) && keyBack && py.fp === fp && sealed && twice && got.ready === true && opened === py.plain && (py.blocks || []).length > 1 && gone && expired &&
       Array.isArray(py.clean) && !py.clean.length && py.handle.length === 1 && py.extra.length === 1 && py.wrongHost === true &&
-      /python3 bin\/pair\.py start/.test(skillMd) && /pair-skill\/bin\/pair\.py/.test(boot) && !/https?:\/\/\S+\s*$/.test(boot.trim().split('\n').pop()),
-    JSON.stringify({ off, refused, keyBack, fp: py.fp === fp, sealed, twice, ready: got.ready, opened: opened.slice(0, 80), gone, expired, clean: py.clean, handle: py.handle, extra: py.extra, err: py.error }).slice(0, 600));
+      /python3 bin\/pair\.py start/.test(skillMd) && /pair\/skill\/bin\/pair\.py/.test(boot) && routes && JSON.stringify(hosts) === '["app.psycheai.io","psycheai.io"]' && !/https?:\/\/\S+\s*$/.test(boot.trim().split('\n').pop()),
+    JSON.stringify({ routes, hosts, off, refused, keyBack, fp: py.fp === fp, sealed, twice, ready: got.ready, opened: opened.slice(0, 80), gone, expired, clean: py.clean, handle: py.handle, extra: py.extra, err: py.error }).slice(0, 600));
   delete process.env.PSYCHE_PAIR_WEB;
 }
 

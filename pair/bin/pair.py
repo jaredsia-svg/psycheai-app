@@ -24,8 +24,11 @@ BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
 KEYFILE = os.path.join(WORK, 'pair-key.json')
-LINK = re.compile(r'(https?://[^/\s#]+)/pair-skill#([A-Za-z0-9_-]{22})\.([A-Za-z0-9_-]{22})')
+LINK = re.compile(r'(https?://[^/\s#]+)/pair/skill#([A-Za-z0-9_-]{22})\.([A-Za-z0-9_-]{22})')
 MIN_BITS = 3072
+# The line may name psycheai.io (its Worker passes /pair on to app.psycheai.io) or app.psycheai.io; the script talks only to BASE.
+_BASE_HOST = urllib.parse.urlsplit(BASE).netloc
+HOSTS = {_BASE_HOST} | ({'psycheai.io', 'app.psycheai.io'} if _BASE_HOST.endswith('psycheai.io') else set())
 
 # What the sample read holds: made-up values in the shape of the real read, nothing about anyone.
 SAMPLE = {
@@ -157,10 +160,10 @@ def start(line):
     m = LINK.search(line or '')
     if not m:
         return out({'error': "That isn't a Psyche Pair line. Copy the line from your Psyche Pair page on the website."})
-    if urllib.parse.urlsplit(m.group(1)).netloc != urllib.parse.urlsplit(BASE).netloc:
-        return out({'error': 'That line names a different website. Psyche Pair lines come only from %s.' % urllib.parse.urlsplit(BASE).netloc})
+    if urllib.parse.urlsplit(m.group(1)).netloc not in HOSTS:
+        return out({'error': 'That line names a different website. Psyche Pair lines come only from %s.' % ' or '.join(sorted(HOSTS))})
     code, fp = m.group(2), m.group(3)
-    got = post('/pair-web/key', {'code': code})
+    got = post('/pair/web/key', {'code': code})
     if got.get('error'):
         return out({'error': got['error']})
     try:
@@ -197,7 +200,7 @@ def send(arg=None):
     if found:
         return out({'error': 'Nothing was sent.', 'problems': found})
     blocks = lock(int(k['n'], 16), int(k['e']), json.dumps(read, ensure_ascii=False, separators=(',', ':')).encode())
-    got = post('/pair-web/sealed', {'code': k['code'], 'blocks': blocks})
+    got = post('/pair/web/sealed', {'code': k['code'], 'blocks': blocks})
     if got.get('error'):
         return out({'error': got['error']})
     os.remove(KEYFILE)
