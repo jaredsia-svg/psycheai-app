@@ -107,7 +107,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 434
+RELEASE = 435
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -3851,7 +3851,8 @@ PHOTO_SCALE = ((20000, 120), (30000, 50))
 
 def photo_target(own_chars):
     # Release 296 (asked by Jared: a party read in about two minutes): a party read asks Instagram about no photos.
-    if party_read():
+    # 15 Dec 2026 (asked by Jared, README "A party read's photo limit stays in the party"): only the read running now.
+    if party_read_now():
         return 0
     return next((n for cap, n in PHOTO_SCALE if own_chars < cap), 0)
 
@@ -4634,9 +4635,9 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                 must = [(pid, t_) for _, pid, t_, wordless in top_liked(liked_all) if wordless]
                 # 12 Dec 2026 (asked by Jared, README "A light read"): a party read with few posts of real words asks about a
                 # few selected photos, one call: their most liked posts and stories with no or few words of their own.
-                if party_read() and not want:
+                if party_read_now() and not want:
                     must = (must + party_photo_picks(liked_all, talked_all, fave_ids, {p_ for p_, _ in must}))[:len(must) + PARTY_STANDOUT_PHOTOS]
-                if party_read() and not want and sum(1 for x in items if x['kind'] in ('post', 'story') and len(re.findall(r"[A-Za-z]{2,}", str(x.get('text') or ''))) >= PARTY_LIGHT_WORDS) < PARTY_LIGHT_WORDY:
+                if party_read_now() and not want and sum(1 for x in items if x['kind'] in ('post', 'story') and len(re.findall(r"[A-Za-z]{2,}", str(x.get('text') or ''))) >= PARTY_LIGHT_WORDS) < PARTY_LIGHT_WORDY:
                     lk_ = {pid_: l_ for l_, pid_, _t, _w in liked_all}
                     pool_ = sorted({e_[0]: e_[1] for e_ in list(no_caption) + list(short_cap)}.items(), key=lambda kv: (-lk_.get(kv[0], 0), -kv[1].timestamp()))
                     had_ = {p_ for p_, _ in must}
@@ -4654,7 +4655,7 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                             x['seen'] = said_by[x['pid']]
                         if x.get('pid') in placed_by and not x.get('place'):      # release 288
                             x['place'] = placed_by[x['pid']]
-                    if party_read():      # 14 Dec 2026: their undescribed top posts, for the second helper
+                    if party_read_now():      # 14 Dec 2026: their undescribed top posts, for the second helper
                         party_look_save(items, liked_all, talked_all, img_of)
                     # Free labels (release 257): stories Instagram already described, on top of the photos read above.
                     ph_ = meta.setdefault('photos', {'tried': 0, 'labelled': 0, 'labels': {}})
@@ -7968,6 +7969,12 @@ def first_run_tap(label):
     write_private([READ_STARTED], {'at': time.time()})
     out = {'via': 'account', 'messagesChoice': choice, 'stepOne': kept.get('stepOne'),
            'account': {k: b.get(k) for k in ('account_id', 'messages_account_id', 'messages_connected', 'name')}}
+    if not party_read_due():
+        # 15 Dec 2026 (asked by Jared): a full read starts, so the note from an earlier party read goes.
+        try:
+            os.remove(PARTY_READ)
+        except OSError:
+            pass
     if party_read_due():
         # Release 293 (README "A lighter read for a party"): posts only, their place in the party now (to guess while
         # their questions are written), and the party's helper instead of the Psyche's.
@@ -12101,7 +12108,7 @@ def party_look():
             and str(c.get('image') or '').startswith('https://')]
 
 
-PARTY_LIGHT_PHOTOS = 10          # photos described for a light read: one media-understanding call
+PARTY_LIGHT_PHOTOS = 20          # photos described for a light read: two media-understanding calls, at once (15 Dec 2026, asked by Jared; 10 before)
 PARTY_PHOTO_CHOICES = 8
 PARTY_PHOTO_LOOKS = re.compile(r"\b(?:face|faces|body|bodies|skin|hair|eyes?|smil\w*|pretty|beautiful|handsome|cute|sexy|hot|attractive|weight|"
                                r"bikinis?|swimsuits?|swimwear|lingerie|underwear|boudoir|cleavage|shirtless|topless|"
@@ -13162,6 +13169,14 @@ def party_read():
         return None
     got = read_first([PARTY_READ])
     return got if isinstance(got, dict) and isinstance(got.get('name'), str) else None
+
+
+def party_read_now():
+    """15 Dec 2026 (asked by Jared): the party read, only when it is the read running now. A party read's note left from
+    an earlier party never makes a later read (a full Psyche read, or another app's) a party read, with its photos off."""
+    pr = party_read()
+    started = (read_first([READ_STARTED]) or {}).get('at') or 0
+    return pr if pr and int(pr.get('at') or 0) >= int(started) else None
 
 
 def party_read_due():

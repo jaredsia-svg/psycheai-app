@@ -9096,7 +9096,7 @@ print(json.dumps(out))`, dirL], { timeout: 30000 }).toString());
       L.savesOk === true && (L.savesBad || []).some(p => /isn't in what they save or like/.test(p)) && L.savesHow === true &&
       JSON.stringify(L.frStrict) === '["2024-06-01"]' && L.frLoose.length === 2 && L.frLoose[0][0] === '2024-05-01' && !/@|kai/.test(L.frLoose[0][1]) && /laksa/.test(L.frLoose[0][1]) && L.frLoose[1][0] === '2024-06-01' &&
       pyL.includes("PARTY_PHOTO_LOOKS.search(' '.join([str(x_.get('q') or ''), str(x_.get('right') or '')]") &&
-      pyL.includes('PARTY_LIGHT_PHOTOS = 10') && pyL.includes("{'q': x['q'], 'o': x['o'], 'a': x['a'], 'kind': x.get('kind')} for x in chosen") &&
+      pyL.includes('PARTY_LIGHT_PHOTOS = 20') && pyL.includes("{'q': x['q'], 'o': x['o'], 'a': x['a'], 'kind': x.get('kind')} for x in chosen") &&
       fsL.readFileSync('CLAUDE.md', 'utf8').includes('A second (asked by Jared, 12 Dec 2026): a light party read'),
     lerr || JSON.stringify(L));
 }
@@ -10185,6 +10185,28 @@ print(json.dumps(r))
   check('Pair from the website, step 2: the skill reads with PsycheAI\'s own reader (the same psyche.py), asks which account when there are two, never messages (comments they wrote and the kinds of page they follow are read, at topic level); standouts numbered from the last 5 years with posts only they are tagged in; a read with extra keys, nine motivations, their name or a boyfriend is refused before anything leaves; the sent read carries no name, ID or standout number, opens in the browser, passes the website\'s check (activity 3 over 36 months, set by code), the line\'s code and key go while the digest stays for them to look at; the lists match lib/pairschema.js',
     reading && checking && sending && lists && files, JSON.stringify({ reading, checking, sending, lists, files, err: py.error, ask: py.ask, read: py.read, bad: bp.slice(0, 300), good: py.good, left: py.left, opened: opened && Object.keys(opened) }).slice(0, 1200));
   delete process.env.PSYCHE_PAIR_WEB;
+}
+
+{
+  const py20 = require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8');
+  check('light read: 20 photos described, two calls at once (15 Dec 2026)', py20.includes('PARTY_LIGHT_PHOTOS = 20') && py20.includes('PHOTO_PER_CALL, PHOTO_CALLS = 10, 4'));
+}
+
+{
+  const v = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, sys, json, os, tempfile, time
+spec = importlib.util.spec_from_file_location('p', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+d = tempfile.mkdtemp(); m.PARTY_READ, m.READ_STARTED = os.path.join(d, 'pr.json'), os.path.join(d, 'rs.json')
+m.REPORT, m.REPORT_KEPT = os.path.join(d, 'r1.json'), os.path.join(d, 'r2.json')
+now = int(time.time()); out = []
+m.write_private([m.READ_STARTED], {'at': now}); m.write_private([m.PARTY_READ], {'name': 'Kai', 'at': now})
+out += [bool(m.party_read_now()), m.photo_target(1000)]
+m.write_private([m.READ_STARTED], {'at': now + 600})
+out += [bool(m.party_read_now()), m.photo_target(1000)]
+print(json.dumps(out))`, new URL('../skill/bin/psyche.py', import.meta.url).pathname]).toString());
+  const py0 = require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8');
+  check("a party read's photo limit stays in the party (15 Dec 2026): the read running now gets no sliding-scale photos, a later read with an old party note gets them all, and a full read deletes the note",
+    JSON.stringify(v) === JSON.stringify([true, 0, false, 120]) && /if not party_read_due\(\):\n[^\n]*\n\s*try:\n\s*os\.remove\(PARTY_READ\)/.test(py0) &&
+    !/if party_read\(\) and not want/.test(py0), JSON.stringify(v));
 }
 
 // ---------- summary ----------
