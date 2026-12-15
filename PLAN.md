@@ -203,12 +203,7 @@ Agreed 8 December 2026 with Jared. A Psyche Party can start from a website link,
 
 Agreed with Jared, 15 December 2026. Psyche Pair is its own product: its own skill reads Instagram in Muse, and everything else happens on the website. Every step and rule below is here for one of three reasons: **less dating fatigue, faster onboarding, or the user's control over their data.** Anything that serves none of them is left out.
 
-**Rules**
-- **Muse only reads.** Sign-in, questions, review, matches, picks and chat are on the website.
-- **Only what people are comfortable sharing.** A field must change who you're matched with or help a first conversation, be something you'd say on a first date, and come from your own posts or your own answer.
-- **Only your own posts.** Own posts, stories, highlights and bio. Never messages, follow lists, likes on others' posts, or other people.
-- **De-identified until it reaches the website.** What leaves Muse has no handle, name, Instagram ID, photo or anything else that says whose it is. It is locked with a key the user's browser made, so PsycheAI can't read it either. It joins the signed-in account only in the user's own browser, and only the fields they keep are sent.
-- **Everyone starts from scratch.** No shortcut from a Psyche, a Party or an old Muse Pair profile. Muse Pair users aren't migrated.
+**Principles and rules:** `docs/pair-principles.md` is the single list of what Pair does and never does: the read, prompts, sharing and matching. This section says what gets built.
 
 **Onboarding: three screens, about 3 minutes**
 1. **Sign in.** Google or Apple in one tap; email code as fallback. Three lines say what Muse reads, what never leaves Muse, and that nothing is shared until they press Share.
@@ -240,37 +235,9 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 
 *Learned in the app:* picks, passes, mutual yeses, whether a date happened, whether they'd meet again.
 
-**Prompts** (replaces Things about me, asked by Jared, 15 Dec 2026)
-- **What:** 3 prompts with short answers, like "My best travel story is…" or "I could talk for hours about…". The skill picks the prompts the user's own posts answer best, drafts up to 6, and the user keeps 3, edits any answer, swaps a prompt, or writes their own.
-- **The prompt list is Pair's own,** written fresh, each one answerable from posts:
-  - My best travel story is…
-  - The food I'd cross town for…
-  - I could talk for hours about…
-  - A perfect weekend looks like…
-  - Something I'm proud of…
-  - I'm currently learning…
-  - My most spontaneous moment…
-  - I'm weirdly good at…
-  - A small thing that makes my day…
-  - The best show or gig I've been to…
-  - My friends would describe me as…
-  - Something I want to do this year…
-  - A prompt with no evidence in the posts is never drafted. The user can still pick any prompt and write their own answer, which is saved as stated.
-- **Answers:** at most 80 characters, about them only, written fresh, never a caption or quote, from the last 3 years where possible.
-- **Allowed:** travel, food, fitness and sports, achievements, hobbies, and their faith as they show it. A faith answer never fills the religion field and never counts in scoring.
-- **Never:** other people, a face, a body or looks, anywhere that locates them (home, work, school, gym), exact dates, medical or mental health, weight or diet, politics, family events or relationships.
-- **Worth telling:** an answer needs at least 2 stories or posts, or a highlight, behind it, so it's something that mattered rather than a one-off (the second test drafted "upgraded my tennis racket" from a single story).
-- **Not searchable:** no unique achievement that identifies them (their own company, app or book, a named award), and no exact figures or names that pin down a place (the second test drafted "built and launched my own personality app" and "a rescue home for 800-plus dogs"). The skill words these generally ("building something of my own in tech"), and the server flags any left for the user's review.
-- **Filtered** on the server as custom questions are (`lib/questions.js`).
-- **Counts in matching,** whether shown or Match only: each answer is tagged with 1–3 topics from the fixed interests list plus a kind (achievement, adventure, creative, fitness and sports, caring, learning; faith answers get no tags). Matching scores shared topics and kinds, never the text.
-- **Shown** only after a pick, so a stranger can't search an answer to find them first. Match only: the tags count and the answer is never shown.
+**Prompts** (replace Things about me, asked by Jared, 15 Dec 2026): up to 6 answers to Pair's own prompts ("My best travel story is…"), drafted from the read's standouts; the user keeps 3. Rules in `docs/pair-principles.md`.
 
-**How the Pair skill reads** (from the first test, 15 Dec 2026)
-- **Feed posts and reels as well as stories, highlights and bio.** The first test read 645 stories and no posts.
-- **Recent first:** the last 3 years count most; older content only fills gaps.
-- **Evidence per field:** the basis names the content behind that field ("12 tennis stories, 2024–2026"), never the total read. A field with no specific evidence stays empty or at 0.5.
-- **Prompt answers are specific facts or moments,** each different from the interests ("Getting lost in Kyoto at 2am"), not interests restated.
-- **Instagram's own photo descriptions** may be sampled, under the existing photo rules.
+**How the Pair skill reads** (15 Dec 2026, asked by Jared: "Use the same concept as how psyche party samples posts and stories for the standout moments. Dont re-invent the wheel"): Psyche Party's standouts, filters and photo descriptions, unchanged (`quiz_standouts`, `quiz_story_context`, `party_photo_picks`, `party_look`, `QUIZ_IDENT`, `QUIZ_HEAVY`, `QUIZ_SALE`, `QUIZ_NEVER`). Details in `docs/pair-principles.md`.
 
 **Private: Match only, never shown to anyone:** independence, and the motivations beyond the top 3.
 

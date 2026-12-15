@@ -63,7 +63,7 @@ Save it as a JSON file named psyche-pair-test.json for me to download. If you ca
 Copy this into the same chat:
 
 ```
-Now add "prompts" to the file: answers to dating-profile prompts, drafted from my own posts and stories.
+Now add "prompts" to the file: answers to dating-profile prompts, drafted from my standout moments. Standouts are, in this order: the posts my friends commented on and liked most, then my highlights, then the posts and stories I wrote most in. Use one moment per answer, never two from the same trip or event.
 
 Choose up to 6 of these prompts, only ones my posts really answer:
 - My best travel story is…
@@ -81,6 +81,8 @@ Choose up to 6 of these prompts, only ones my posts really answer:
 
 Each answer must be:
 - specific: something I did, made, learned, achieved or experienced, e.g. "Getting lost in Kyoto at 2am and finding the best ramen of my life"
+- for a start, a first time, something learned or a one-off: say the year, e.g. "Started learning bachata in 2024" (a year only, never a day or month)
+- describe an achievement, never name it: "Built and launched my own app", not the app's, company's or award's name
 - different from my interests list: not "I love travel" or "I'm into food"
 - about me only, 80 characters at most, written fresh, never a caption or quote
 - from the last 3 years where possible
