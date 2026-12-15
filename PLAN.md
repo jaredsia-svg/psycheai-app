@@ -213,7 +213,7 @@ Agreed with Jared, 15 December 2026. Psyche Pair is its own product: its own ski
 **Onboarding: three screens, about 3 minutes**
 1. **Sign in.** Google or Apple in one tap; email code as fallback. Three lines say what Muse reads, what never leaves Muse, and that nothing is shared until they press Share.
 2. **Copy one line into Muse.** It installs the Pair skill and carries a one-time code and the browser's key. The website keeps the key; the server keeps only the code's hash. While Muse reads (a minute or two), the same screen asks what only the user can answer: basics, intent, dealbreakers, their Instagram handle (for the mutual swap only), and photos uploaded from their phone. Muse ends with "Done. Back to the website." and no link.
-3. **Review and Share.** The browser unlocks the read and shows each field with its value. Each is **Show**, **Match only** or **Off**. Private fields are Match only or Off. Tapping a value changes it, which saves it as stated. **Share** sends only what's on and deletes the locked box. Leaving, or an hour unused, deletes it too.
+3. **Review and Share.** The browser unlocks the read and shows each field in words, never a number ("Going out: often, a big night out most weekends", not "4"), with a specific source ("from your tennis and hiking stories"). The choices depend on the field: scored and shown fields are **Show**, **Match only** or **Off**; private fields are **Match only** or **Off**; Things about me is **Show after a pick** or **Off** (it isn't scored, so Match only would do nothing). Tapping a value changes it, which saves it as stated. **Share** sends only what's on and deletes the locked box. Leaving, or an hour unused, deletes it too.
 
 Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, with an email nudge. An empty week says "Be patient, your match is coming."
 
@@ -247,6 +247,13 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 - **Filtered** on the server as custom questions are (`lib/questions.js`).
 - **Shown** only after a pick, so a stranger can't search a fact to find them first.
 
+**How the Pair skill reads** (from the first test, 15 Dec 2026)
+- **Feed posts and reels as well as stories, highlights and bio.** The first test read 645 stories and no posts.
+- **Recent first:** the last 3 years count most; older content only fills gaps.
+- **Evidence per field:** the basis names the content behind that field ("12 tennis stories, 2024–2026"), never the total read. A field with no specific evidence stays empty or at 0.5.
+- **Things about me are specific facts or moments,** each different from the interests ("Ran my first half marathon"), not interests restated.
+- **Instagram's own photo descriptions** may be sampled, under the existing photo rules.
+
 **Private: Match only, never shown to anyone:** independence, and the motivations beyond the top 3.
 
 **Matching: three layers**
@@ -271,6 +278,21 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 - **In the drop:** photo, first name, age, city, intent, MBTI and top 3 motivations (if shown), vibe words, shared interests, fit ring.
 - **After a pick:** Things about me.
 - **After a mutual yes:** chat and the Instagram swap.
+
+**Testing the read before building**
+- **First test (Jared, 15 Dec 2026):**
+  - All 14 fields marked right, and all 6 Things about me kept at comfort 5.
+  - The rules held: no names, captions, other people or sensitive guesses.
+  - Set to Match only: MBTI, motivations, going out, social circle, life stage, care style, independence.
+  - Shown: interests, weekend, activity, travel, food, pets, vibe words.
+  - Things about me was set to Match only, which led to the new Show-after-a-pick / Off choice.
+- **Next:** 10–20 testers, including light posters and people who don't know PsycheAI. Measure:
+  - accuracy per field
+  - whether confidence matched accuracy
+  - which fields are set to Off or Match only
+  - comfort with Things about me
+  - time taken
+  Fields most people hide stay off the card by default.
 
 **Safety**
 - 18+ check before matching. Delete-all removes everything. Report and block on every match page.
