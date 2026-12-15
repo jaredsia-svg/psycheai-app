@@ -29,7 +29,7 @@ import urllib.parse
 import urllib.request
 from datetime import date
 
-RELEASE = 8
+RELEASE = 9
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
@@ -53,7 +53,7 @@ INTEREST_ITEMS = ['tennis', 'golf', 'running', 'gym', 'yoga', 'pilates', 'cyclin
                   'gardening', 'travel', 'road trips', 'theme parks', 'food', 'cooking', 'baking', 'street food', 'fine dining', 'coffee', 'tea',
                   'wine', 'cocktails', 'craft beer', 'musicals', 'theatre', 'live music', 'film', 'TV series', 'books', 'art', 'museums', 'history',
                   'photography', 'comedy', 'writing', 'anime', 'fashion', 'design', 'architecture', 'playing music', 'singing', 'DJing', 'gaming',
-                  'board games', 'puzzles', 'chess', 'technology', 'AI', 'space', 'science', 'cars', 'startups', 'investing', 'philosophy',
+                  'board games', 'puzzles', 'chess', 'technology', 'AI', 'space', 'science', 'cars', 'startups', 'investing', 'current affairs', 'philosophy',
                   'psychology', 'languages', 'animals', 'dogs', 'cats', 'volunteering', 'environment', 'community', 'wellness', 'meditation',
                   'festivals']
 FACT_KINDS = ['achievement', 'adventure', 'creative', 'culture', 'fitness and sports', 'caring', 'learning', 'faith']
@@ -63,7 +63,8 @@ STRENGTHS = ['slight', 'moderate', 'clear']
 FROM = ['posts', 'stories', 'saves', 'likes', 'tagged', 'follows']
 READ_FIELDS = ['motivations', 'mbti', 'activity', 'travel', 'interests', 'care']
 FACTS_MOST, FACT_MAX, WORD_MAX, INTERESTS_MOST, SOURCE_MAX = 6, 100, 30, 20, 80
-FACT_FROM = ('saves', 'likes', 'tagged')      # 16 Dec 2026 (Jared): a fact may come from these, beside the standouts
+FACT_FROM = ('posts', 'saves', 'likes', 'tagged')      # 16 Dec 2026 (Jared): a fact may come from these, beside the standouts; posts: any of their own
+PHOTOS_LEAST = 50      # 16 Dec 2026: Pair describes at least this many photos, however much they wrote
 LINE_MAX, LINE_WORDS = 50, (3, 8)      # In a few words (15 Dec 2026, asked by Jared: the one-liner, no character)
 STANDOUT_YEARS, STANDOUT_YEARS_BACK, COUNT_MONTHS = 5, 10, 36
 # 15 Dec 2026 (Jared's third read: 239 highlight items, 0 posts, and Party's quiz caps of 6 highlights and 4 posts left half
@@ -398,7 +399,10 @@ def reader():
     # 15 Dec 2026 (Jared's first read in Muse): a party read asks Instagram to describe no photos, to stay near two minutes
     # (psyche.py release 296), so his wordless tennis and trip stories said nothing. Pair reads once, so it keeps PsycheAI's
     # own sliding scale (PHOTO_SCALE: 120 photos when their own words are few, 50, then none).
-    psyche.photo_target = lambda own_chars: next((n for cap, n in psyche.PHOTO_SCALE if own_chars < cap), 0)
+    # 16 Dec 2026 (Jared's fifth read): with the story archive his own words passed 30,000 characters, the scale gave 0 and
+    # only the 12 photos Instagram had described came through (Hong Kong in Sep 2026 was a place with no picture). Pair keeps
+    # at least PHOTOS_LEAST: wordless trips and courts are what travel and activity are counted from.
+    psyche.photo_target = lambda own_chars: max(PHOTOS_LEAST, next((n for cap, n in psyche.PHOTO_SCALE if own_chars < cap), 0))
     # Party's second helper opens a few undescribed top posts by their image address; Pair has no such helper, so no image
     # address is kept on disk.
     psyche.party_look_save = lambda *a, **k: None
@@ -443,6 +447,19 @@ def standouts(psyche, today=None):
     for i, g in enumerate(kept, 1):
         g['n'] = i
     return [{'n': g['n'], 'when': g['when'][:7], 'kind': g['kind'], 'text': g['text']} for g in kept], since
+
+
+def places_by_month(digest, today=None):
+    """Every place they tagged in the last 3 years, by month, from their own lines (16 Dec 2026: the digest header lists 15 of
+    76, so trips were missed). A post they're tagged in is dated when its poster posted it, often weeks after the trip."""
+    today = today or date.today()
+    since = '%04d-01' % (today.year - 2)
+    out = []
+    for m in re.finditer(r'^(\d{4}-\d{2})-\d{2}[^\n]*?\(place: ([^)]{1,80})\)', _section(digest, '## Posts and stories'), re.M):
+        row = {'when': m.group(1), 'place': m.group(2).strip()}
+        if m.group(1) >= since and row not in out:
+            out.append(row)
+    return sorted(out, key=lambda r: r['when'])
 
 
 def months_counted(digest, today=None):
@@ -511,7 +528,7 @@ def start(line, account=None):
     _keep(TASK, {'about': 'Their Instagram, read for Psyche Pair: digest/digest.md holds it; these are their standout moments for Things about me.',
                  'today': today.isoformat(), 'standoutsSince': since, 'countSince': '%d-%02d' % (today.year - 3, today.month),
                  'months': months_counted(digest, today), 'tripYears': [str(today.year - i) for i in (2, 1, 0)],
-                 'standouts': moments, 'summary': summary,
+                 'standouts': moments, 'places': places_by_month(digest, today), 'summary': summary,
                  'lists': {'motivations': MOTIVATIONS, 'interests': INTEREST_ITEMS, 'kinds': FACT_KINDS, 'care': CARE}})
     return out(dict({'ok': True, 'read': summary, 'standouts': len(moments)}, **({'notes': notes} if notes else {})))
 

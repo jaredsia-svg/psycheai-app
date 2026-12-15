@@ -10231,13 +10231,18 @@ sys.argv[0] = os.path.join(sys.argv[1], 'bin', 'pair.py')
 spec = importlib.util.spec_from_file_location('pair', sys.argv[0]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 ps = m.reader(); ps.DIGEST = sys.argv[2]
 rows, since = m.standouts(ps)
-print(json.dumps({'rows': rows, 'release': m.RELEASE}))
+dg = '## Posts and stories (all read)\\n2026-09-24 05:27 [highlight] (place: Cloud 39)\\n2026-08-08 22:15 [highlight] (place: Ah Chong Beach)\\n2026-08-09 10:00 [highlight] (place: Ah Chong Beach)\\n2019-01-01 10:00 [post] (place: Old Place)\\n## Comments\\n'
+from datetime import date
+print(json.dumps({'rows': rows, 'release': m.RELEASE, 'photos': [ps.photo_target(5000), ps.photo_target(90000)], 'places': m.places_by_month(dg, date(2026, 12, 16))}))
 `, tmp, path_.join(tmp, 'fake.md')], { env, timeout: 60000 }).toString());
   } catch (e) { st = { error: String(e.message).slice(0, 300) }; }
   const rows = (st && st.rows) || [];
   const read = out && out.ok && /own-archive --account-id ACC1 --type posts --count 100 --after 1/.test(calls) && /\b4 archived posts\b/.test(digest) &&
     /\[post\][^\n]*Archived post 0-0: finished my first sprint triathlon/.test(digest) && !(out.notes || []).some(n => /archived posts/.test(n)) && !/\(4 read\)/.test(digest);
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 8;
+  const fifth = st && JSON.stringify(st.photos) === '[120,50]' && JSON.stringify(st.places) === '[{"when":"2026-08","place":"Ah Chong Beach"},{"when":"2026-09","place":"Cloud 39"}]';
+  check('Pair, the fifth read (16 Dec 2026): at least 50 photos described however much they wrote (the archive took his words past the scale, and none were); every place they tagged in the last 3 years by month, once each, for trips',
+    fifth, JSON.stringify(st && { photos: st.photos, places: st.places }));
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 9;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a politician, a call to action or an address',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|Minister|merch|Spam/.test(digest), pubLine.slice(0, 300));
