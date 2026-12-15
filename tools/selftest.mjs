@@ -10235,6 +10235,15 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE}))
 }
 
 {
+  // 15 Dec 2026 (Jared: a Pair read ran to eight messages; "do that every time you are building something"): Pair's
+  // SKILL.md states its whole chat as Party's does: the question with "Installed", one line as the read starts, the result.
+  const sk = require('node:fs').readFileSync('pair/SKILL.md', 'utf8');
+  check('Pair\'s whole chat is stated (15 Dec 2026, Party\'s way): two or three messages, the install line with the account question, one line as the read starts, then send\'s say with any notes; every other step inside those turns',
+    /## The chat\n/.test(sk) && /two or three messages/.test(sk) && /"Installed Psyche Pair\." and the question/.test(sk) && /"Reading your Instagram now\. It takes a few minutes\."/.test(sk) &&
+      /runs inside these turns/.test(sk) && !/\b(don't|do not|never) (mention|say|narrate|tell)/i.test(sk));
+}
+
+{
   const py20 = require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8');
   check('light read: 20 photos described, two calls at once (15 Dec 2026)', py20.includes('PARTY_LIGHT_PHOTOS = 20') && py20.includes('PHOTO_PER_CALL, PHOTO_CALLS = 10, 4'));
 }
