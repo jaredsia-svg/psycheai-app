@@ -14,12 +14,12 @@ Agreed with Jared, 15 December 2026. Every rule below follows from one of the fi
 
 ## The read: eight fields *(2, 5)*
 
-Each field answers one matching question, and no two measure the same thing. What posts can't measure fairly is asked instead: **evenings** (Mostly in · A mix · Often out), one tap on the website, since light posters would look like homebodies and nights out get posted far more than nights in.
+Each field answers one matching question, and no two measure the same thing.
 
 | Field | The question it answers | How it's read |
 |---|---|---|
 | **Motivations** | What drives them? Long-term fit. | All 10 ranked (Schwartz). Freedom also covers how much of a life of their own they keep. |
-| **MBTI** | How do they think and talk? | Four letters, each with its strength: slight, moderate or clear. A slight letter means balance and shows as x (for example ENxP); a letter counts in matching only where both people are moderate or clear on it. E/I is never scored, since the evenings question covers it. They confirm or change it. |
+| **MBTI** | How do they think, talk and recharge? | Four letters, each with its strength: slight, moderate or clear. A slight letter means balance and shows as x (for example ENxP); a letter counts in matching only where both people are moderate or clear on it. They confirm or change it. |
 | **Activity** 1–5 | How much sport and outdoors? | Counted: the kinds of sport and outdoors they did themselves, and how often. Watching never counts, and a ride or tour isn't a sport. |
 | **Travel** 1–5 | How much of life is trips? | Counted: trips per year. |
 | **Interests** | What would they do together? | 10–20 from a fixed list; food, cooking, cocktails, wine and animals included. |
@@ -27,7 +27,7 @@ Each field answers one matching question, and no two measure the same thing. Wha
 | **Work stage** | Where are they in life? | Studying, early career or established. |
 | **Care style** | How do they show they care? | Up to 2: time together, words, gifts, doing things for people. |
 
-**Not fields,** because another field already answers them: weekend style, vibe words, social circle, independence, food style. Going out is the evenings question.
+**Not fields,** because another field already answers them: weekend style, vibe words, social circle, independence, food style. Going out: E/I covers it, since posts can't count evenings fairly.
 
 ## Rules
 
