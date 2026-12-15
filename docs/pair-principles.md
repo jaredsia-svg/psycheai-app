@@ -23,7 +23,7 @@ Each field answers one matching question, and no two measure the same thing.
 | **Social life** 1–5 | How do they spend evenings? | Counted: evenings out at home, as days per month. |
 | **Activity** 1–5 | How much sport and outdoors? | Counted: the kinds of sport and outdoors, and how often. |
 | **Travel** 1–5 | How much of life is trips? | Counted: trips per year. |
-| **Interests** | What would they do together? | 10–20 from a fixed list; food, cooking and animals included. |
+| **Interests** | What would they do together? | 10–20 from a fixed list; food, cooking, cocktails, wine and animals included. |
 | **Pets** | Do they live with one? | Dog, cat, other, or not shown. |
 | **Work stage** | Where are they in life? | Studying, early career or established. |
 | **Care style** | How do they show they care? | Up to 2: time together, words, gifts, doing things for people. |
@@ -70,7 +70,7 @@ Each field answers one matching question, and no two measure the same thing.
 - **Only from the user's own answers:**
   - religion, politics, ethnicity, orientation, age, health
   - kids and marriage, so work stage never guesses settling down or parenthood
-  - drinking and smoking, so neither is ever an interest
+  - how much they drink, and whether they smoke: cocktails or wine can be an interest, but the read never says how often they drink
 - **Never collected:**
   - faces, bodies or looks
   - medical or mental health, weight or diet

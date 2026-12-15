@@ -230,7 +230,7 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
   - **Social life:** evenings out at home a month, counted as days (an evening on a trip counts toward travel): under 0.5 → 1, 0.5–1 → 2, 1–2.5 → 3, 2.5–5 → 4, 5 or more → 5.
   - **Activity:** kinds of sport and outdoors in the last 3 years: none → 1, 1 → 2, 2–3 → 3, 4–5 → 4, 6 or more → 5, one step higher if active on 2 or more days a month.
   - **Travel:** trips a year, averaged over the last 3 years: none → 1, 1 → 2, 2 → 3, 3–4 → 4, 5 or more → 5.
-- **Interests** (10–20 from a fixed list, food, cooking and animals included; never drinking or smoking), **pets** (lives with one), **work stage** (studying, early career, established), **care style** (up to 2).
+- **Interests** (10–20 from a fixed list, food, cooking, cocktails, wine and animals included; how much they drink and whether they smoke stay asked), **pets** (lives with one), **work stage** (studying, early career, established), **care style** (up to 2).
 - **Things about me:** up to 3 interesting facts, each a full sentence written from their standouts.
 
 *Learned in the app:* picks, passes, mutual yeses, whether a date happened, whether they'd meet again.
@@ -316,7 +316,7 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 - Open straight away, no minimum; no wildcard.
 - Matching in three layers: rules choose, a learned model orders (once there is data), an AI explainer explains.
 - Things about me are full sentences the AI writes from standouts, not fixed prompts to complete (Jared, 15 Dec 2026).
-- Nine read fields, each answering one question (Jared, 15 Dec 2026: "Can we combine as much fields as possible with no overlap. Every field needs a clear purpose"): going out and social circle became social life, which also sets MBTI's E/I; independence folded into freedom; food into interests; weekend style and vibe words dropped; life stage became work stage, since settling down and parenthood are asked, never read. Drinking and smoking are never interests.
+- Nine read fields, each answering one question (Jared, 15 Dec 2026: "Can we combine as much fields as possible with no overlap. Every field needs a clear purpose"): going out and social circle became social life, which also sets MBTI's E/I; independence folded into freedom; food into interests; weekend style and vibe words dropped; life stage became work stage, since settling down and parenthood are asked, never read. Cocktails and wine can be interests (Jared, 15 Dec 2026: "Cocktails is an art"); how much they drink and whether they smoke stay asked.
 - Social life, activity and travel are counted by code with fixed cut-offs, set from Jared's true values (social life 3, activity 4) and checked with testers.
 - Tagged posts with other people count toward scored fields, at topic level and never who; never toward Things about me. Facts may come from standouts up to 5 years old.
 - Pair also reads the topics of what they save, like and are tagged in, never who posted them; scales are counted by code, not judged; Things about me may name public things (shows, dishes, places, public stories) but never their own work or day-to-day places (Jared, 15 Dec 2026).
