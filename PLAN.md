@@ -224,7 +224,7 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 - **Dealbreakers, each Must or Nice:** kids (have / want), marriage, religion and how much it matters, drinking, smoking.
 - **Optional:** height, politics, drugs, education level, work field (an area, never an employer).
 
-*Read by the Pair skill: nine fields, one question each* (table and rules in `docs/pair-principles.md`)
+*Read by the Pair skill: eight fields, one question each* (table and rules in `docs/pair-principles.md`)
 - **Motivations** (all 10 ranked, `MOTIVATORS`), **MBTI** (each letter slight, moderate or clear; slight shows as x and is never matched on; a letter, E/I included, is matched only where both are moderate or clear).
 - **Activity, travel** (1–5 each), counted by code from what the AI labels each post as. Starting cut-offs, set so Jared's posts give his true values (activity 4, travel 4, both matched by eval 4's counts) and checked with testers:
   - **Activity:** kinds of sport and outdoors they did themselves in the last 3 years (never watching; a ride or tour isn't one): none → 1, 1 → 2, 2–3 → 3, 4–5 → 4, 6 or more → 5, one step higher if active on 2 or more days a month.
@@ -282,7 +282,7 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
   - Going out and activity moved between runs, then came out swapped (4 and 3 against his true 3 and 4): the AI judged the scale and counted stories rather than evenings. Hence counted scales with fixed cut-offs.
   - Saves and likes added real interests at topic level; standouts and facts improved once public things could be named.
   - Muse took a whole mixed highlight as one standout; a standout is one item.
-  - The field set was cut from 14 to 9 so each answers one question (below).
+  - The field set was cut from 14 to 8 so each answers one question (below).
 
 **Safety**
 - 18+ check before matching. Delete-all removes everything. Report and block on every match page.
