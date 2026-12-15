@@ -199,9 +199,9 @@ Agreed 8 December 2026 with Jared. A Psyche Party can start from a website link,
 - [x] **7. Characters and a finale** (release 298, agreed with Jared on 9 December 2026: "Can we combine this psyche character into part of the muse questions generation?", "Yes ok" to the finale rules). The party read also picks a character and one short line (posts only, never messages, side only from what they state); players are initials on a colour until the end; the game ends with "Who's who?" (up to 5 characters, one at a time) once every question is asked and at least 12 rounds are played, after a 2-round countdown for anyone with no questions, waiting at most 5 minutes for Muse; the host can start the finale or end now.
 - [x] **8. Turns and Play again** (agreed with Jared on 9 December 2026): at most 12 turns for up to 4 players, 15 up to 6, 16 up to 8, 18 beyond; "🔁 Play again" keeps the party and carries over what wasn't asked.
 
-## Psyche Pair from the website (agreed in part)
+## Psyche Pair from the website
 
-Drafted 15 December 2026. Agreed with Jared the same day: "Matches on website. Nothing should be done on muse except for the analysing of ig profile and doing analysis. Everything else on the website." and "sensitive matching fields like attachment style be 'Match only', not shown publicly." The rest is still a proposal until he says so. A dating flow that starts on psycheai.io, uses Muse once to read Instagram, and does everything else on the website. The goal: fewer steps, better insight per step, and matching that costs almost nothing to run.
+Drafted 15 December 2026. Agreed with Jared the same day: "Matches on website. Nothing should be done on muse except for the analysing of ig profile and doing analysis. Everything else on the website." and "sensitive matching fields like attachment style be 'Match only', not shown publicly." Agreed in full the same day: "Yes private list is right. Just open straight away, no minimum, can just say be patient for your match. No wildcard for now. Aim is to reduce dating fatigue." A dating flow that starts on psycheai.io, uses Muse once to read Instagram, and does everything else on the website. The goal: fewer steps, better insight per step, and matching that costs almost nothing to run.
 
 **Principles**
 - **Muse only reads and analyses (agreed).** Muse reads Instagram and makes the analysis, and nothing else: no sign-in for Pair, no questions, no review, no matches, picks, intros, chat or Instagram swap. All of that is on the website. AI runs once per person, in Muse. Matching on the server is arithmetic on schema fields (`lib/score.js`), with no model calls, so cost doesn't grow with the square of the pool.
@@ -237,7 +237,7 @@ Drafted 15 December 2026. Agreed with Jared the same day: "Matches on website. N
 | 4. Spark | interests, values, character, patterns, appreciates and turn-offs | observed | yes | Small boost; the "you two both…" line |
 | 5. Behaviour | picks, passes, mutual yes, date happened, would meet again | the app | n/a | Tunes weights over time |
 
-- **Private by design (agreed): Match only, never shown publicly.** Attachment style, reassurance need, closeness, conflict style, repair, money, and Big Five scores. They count in scoring but never appear on a card, a match page or anything the other person sees, at any stage, and the user can't switch them to Show. The user may still turn them Off. The list can grow; it never shrinks without Jared.
+- **Private by design (agreed): Match only, never shown publicly.** Attachment style, reassurance need, closeness, conflict style, repair, money, and Big Five scores. They count in scoring but never appear on a card, a match page or anything the other person sees, at any stage, and the user can't switch them to Show. The user may still turn them Off. The list can grow; it never shrinks without Jared. (List confirmed by Jared, 15 Dec 2026.)
 - New: a per-field `share` flag (`show` / `match` / `off`) on the cell; private fields accept only `match` or `off`. `match` is never drawn on a card (selftest leak scan extended). `off` deletes the cell.
 - Fields that calibration shows don't predict mutual yes or "would meet again" get dropped from the review page, so each version asks less.
 
@@ -249,8 +249,9 @@ Drafted 15 December 2026. Agreed with Jared the same day: "Matches on website. N
 5. **Learn the weights.** Once there are about 200 mutual yeses with date check-ins (`log_date`), fit the dimension weights to "mutual yes" and "would meet again", shrunk toward today's `WEIGHTS`. Re-fit monthly, and log each weight set with its date in README "Calibration".
 6. **No model on the server.** The card's "why" stays rule-based (`highlights`), so there's no per-pair AI cost.
 
-**Launch: one city at a time**
-- The waitlist (`lib/waitlist.js`) holds sign-ups per city until a group can fill a drop (for example 150 confirmed profiles per city-seeking group), then opens that city.
+**Launch: open straight away (agreed)**
+- No minimum pool and no city gate: anyone can go live as soon as they submit the review page.
+- A week with no match above the threshold shows a calm "Be patient, your match is coming" on the matches page (and no email that week), never an empty-looking list or a nudge to lower the bar. Fewer or no matches is the point: less dating fatigue.
 - Psyche Party is the main way in: after a game, "Use my Psyche for Pair" goes straight to step 3.
 
 **Privacy and safety**
@@ -275,14 +276,13 @@ Drafted 15 December 2026. Agreed with Jared the same day: "Matches on website. N
 - [ ] 5. Distance radius and availability fields, with their filters.
 - [ ] 6. Candidate index and reciprocal ranking with an exposure cap.
 - [ ] 7. Learned weights from mutual yes and date check-ins, once there is enough data.
-- [ ] 8. City-by-city opening from the waitlist; Party → Pair hand-off.
+- [ ] 8. Party → Pair hand-off; the "Be patient, your match is coming" state for an empty week.
 - [ ] 9. README design-log entries and selftest checks for each step.
 
 **Decided**
 - Matches on the website only; Muse only reads and analyses (Jared, 15 Dec 2026).
 - Sensitive matching fields are Match only, never shown publicly (Jared, 15 Dec 2026).
 
-**For Jared to decide**
-- The per-city size needed before opening.
-- Whether a drop may ever include one wildcard just under the threshold (helps learning, but bends the "80 or nothing" rule).
-- Whether the private-by-design list above is right (add or remove fields).
+- Private by design: attachment, reassurance, closeness, conflict, repair, money, Big Five (Jared, 15 Dec 2026).
+- Open straight away, no minimum; an empty week says "Be patient, your match is coming" (Jared, 15 Dec 2026).
+- No wildcard below the threshold for now: the aim is less dating fatigue (Jared, 15 Dec 2026).
