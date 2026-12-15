@@ -229,10 +229,10 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 - **Activity, travel** (1–5 each), counted by code from what the AI labels each post as. Starting cut-offs, set so Jared's posts give his true values (activity 4, travel 4, both matched by eval 4's counts) and checked with testers:
   - **Activity:** kinds of sport and outdoors they did themselves in the last 3 years (never watching; a ride or tour isn't one): none → 1, 1 → 2, 2–3 → 3, 4–5 → 4, 6 or more → 5, one step higher if active on 2 or more days a month.
   - **Travel:** trips a year, averaged over the last 3 years: none → 1, 1 → 2, 2 → 3, 3–4 → 4, 5 or more → 5.
-- **Interests** (10–20 from a fixed list, food, cooking, cocktails, wine and animals included; how much they drink and whether they smoke stay asked), **pets** (lives with one; compared only through the "OK with pets" dealbreaker), **work stage** (studying, early career, established), **care style** (up to 2).
+- **Interests** (10–20 in their own words, each linked to the list below, food, cooking, cocktails, wine and animals included; how much they drink and whether they smoke stay asked), **pets** (lives with one; compared only through the "OK with pets" dealbreaker), **work stage** (studying, early career, established), **care style** (up to 2).
 - **Things about me:** up to 3 interesting facts, each a full sentence written from their standouts.
 
-*The interests list* (fixed; interests and Things about me tags come only from it, and it moves into `lib/schema.js` in step 1):
+*The interests list* (Jared, 15 Dec 2026: "Why cant it be free text? ... What if a user has very niche interests"): interests and Things about me tags are written in their own words, each linked to its nearest item here for matching. The same word on both sides is strong spark, the same item ordinary spark; a word with no item still shows and matches only on the same word; a word that recurs across users joins the list. Free words pass the same filter as Things about me. It moves into `lib/schema.js` in step 1:
 - **Sport:** tennis, golf, running, gym, yoga, pilates, cycling, swimming, football, basketball, badminton, padel, pickleball, climbing, martial arts, dance
 - **Outdoors:** hiking, camping, diving, surfing, skiing, sailing, nature, gardening
 - **Travel:** travel, road trips, theme parks
@@ -259,7 +259,7 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
    - **Filters, both ways:** intent, who they want to meet, age, distance, dealbreakers, active in the last 2 weeks, blocks.
    - **Fit:** activity, travel, motivations, work stage, care style, and MBTI (the letters both are moderate or clear on) as a light signal. Each comparison counts at the lower of the two confidences. An empty field is left out, not counted against anyone, and a match needs at least 4 of these filled on both sides. Only 80% or above, no wildcard.
    - **Picks:** 2 a week. No Psyche Pair Plus: Pair has no paid tier.
-   - **Spark:** shared interests, and shared topics and kinds in Things about me.
+   - **Spark:** shared interests and Things about me tags (the same word counts most, the same list item less), and shared kinds.
    - **Scope:** scored only within compatible groups (city, gender, seeking, age band). Explainable, the same every run, cheap at any size, and checkable for fairness.
 2. **A learned model orders (once there is data).** A small statistical model, not a language model. It predicts "both say yes" and "would meet again" from the fit score, the per-area scores and behaviour (picks, passes; attraction from picks only, never photos). It orders the drop by how likely both are to say yes, and one person appears in only so many drops a week. It is refit from mutual yeses and date check-ins once there are about 200, starting from the rule weights.
 3. **An AI explainer explains (now).** It never chooses or ranks. It writes:
@@ -337,7 +337,7 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 - The read is digest first: `collect` builds the digest in code, code picks standouts and counts, the model makes one pass over the digest.
 - Tagged posts with other people count toward scored fields, at topic level and never who; never toward Things about me. Facts come from standouts up to 5 years old, or up to 10 years if the last 5 give none (Jared, 15 Dec 2026).
 - Pair also reads the topics of what they save, like and are tagged in, never who posted them; scales are counted by code, not judged; Things about me may name public things (shows, dishes, places, public stories) but never their own work or day-to-day places (Jared, 15 Dec 2026).
-- Empty fields are left out of the fit, with at least 4 fit fields filled on both sides; pets compared only through an "OK with pets" dealbreaker; a fixed interests list; 2 picks a week and no Psyche Pair Plus; the read locked with the browser's public key; Muse is available in Singapore (Jared, 15 Dec 2026).
+- Empty fields are left out of the fit, with at least 4 fit fields filled on both sides; pets compared only through an "OK with pets" dealbreaker; interests in their own words, each linked to a fixed list; 2 picks a week and no Psyche Pair Plus; the read locked with the browser's public key; Muse is available in Singapore (Jared, 15 Dec 2026).
 - Logo B (orbits with a pastel red heart `#e7b8a8` at the side) in the Pine theme.
 - Everyone starts from scratch; Muse Pair users not migrated.
 

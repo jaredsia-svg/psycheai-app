@@ -22,7 +22,7 @@ Each field answers one matching question, and no two measure the same thing.
 | **MBTI** | How do they think, talk and recharge? | Four letters, each with its strength: slight, moderate or clear. A slight letter means balance and shows as x (for example ENxP); a letter counts in matching only where both people are moderate or clear on it. They confirm or change it. |
 | **Activity** 1–5 | How much sport and outdoors? | Counted: the kinds of sport and outdoors they did themselves, and how often. Watching never counts, and a ride or tour isn't a sport. |
 | **Travel** 1–5 | How much of life is trips? | Counted: trips per year. |
-| **Interests** | What would they do together? | 10–20 from a fixed list; food, cooking, cocktails, wine and animals included. |
+| **Interests** | What would they do together? | 10–20 in their own words, however niche (bachata, Formula 1, Les Mis), each linked to its nearest item on a fixed list for matching. Food, cooking, cocktails, wine and animals included. |
 | **Pets** | Do they live with one? | Dog, cat, other, or not shown. |
 | **Work stage** | Where are they in life? | Studying, early career or established. |
 | **Care style** | How do they show they care? | Up to 2: time together, words, gifts, doing things for people. |
@@ -35,6 +35,7 @@ Each field answers one matching question, and no two measure the same thing.
 - **The drop:** a weekly drop of matches at 80% fit or above, with no wildcards. An empty week says "Be patient, your match is coming."
 - **Two picks a week.** Few enough that each one is a real choice. Pair has no paid tier.
 - **Rules choose the matches:** filters, dealbreakers, the fit score.
+- **Spark from interests:** the same word on both sides counts most; the same list item counts less. An interest with no list item still shows, and matches only on the same word. A word that keeps coming up across users joins the list.
 - **An empty field is left out, never held against anyone.** A match needs at least 4 of the fit fields filled on both sides, so light posters still get matched.
 - **A learned model orders them,** once there's data from picks and outcomes, never from photos.
 - **An AI explains them,** seeing only what the other person may see.
@@ -67,6 +68,8 @@ Each field answers one matching question, and no two measure the same thing.
   - anywhere they can be found day to day
   - a person in their life
 - **One moment per fact,** each on a different topic. Fewer, never padded.
+- **Tags, like interests:** their own words, each linked to the list. A faith fact gets none.
+- **Free words are filtered** (names, handles, web addresses, their own work, anywhere they can be found day to day), for interests and facts alike.
 
 **Never collected or inferred** *(3, 4)*
 - **Only from the user's own answers:**
