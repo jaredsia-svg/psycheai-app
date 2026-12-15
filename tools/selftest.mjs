@@ -5963,7 +5963,7 @@ print(json.dumps({'named': 'Ana shared one' in html and 'One shared' not in html
     const shipped = { 'skill/SKILL.md': require('../lib/skill.js').skillMd(), 'together/SKILL.md': fsx.readFileSync(pathx.join(root_, 'together', 'SKILL.md'), 'utf8'),
       'skill/bin/psyche.py': fsx.readFileSync(pathx.join(root_, 'skill', 'bin', 'psyche.py'), 'utf8'), 'together/bin/together.py': fsx.readFileSync(pathx.join(root_, 'together', 'bin', 'together.py'), 'utf8'),
       'skill/guide.json': fsx.readFileSync(pathx.join(root_, 'skill', 'guide.json'), 'utf8'), 'together/guide.json': fsx.readFileSync(pathx.join(root_, 'together', 'guide.json'), 'utf8'), 'party-skill/SKILL.md': require('../lib/partyskill.js').skillMd(),
-      'pair/SKILL.md': fsx.readFileSync(pathx.join(root_, 'pair', 'SKILL.md'), 'utf8'), 'pair/bin/pair.py': fsx.readFileSync(pathx.join(root_, 'pair', 'bin', 'pair.py'), 'utf8') };
+      'pair/SKILL.md': fsx.readFileSync(pathx.join(root_, 'pair', 'SKILL.md'), 'utf8'), 'pair/bin/pair.py': fsx.readFileSync(pathx.join(root_, 'pair', 'bin', 'pair.py'), 'utf8'), 'pair/READ.md': fsx.readFileSync(pathx.join(root_, 'pair', 'READ.md'), 'utf8') };
     const TRIGGERS = { wordForWord: /word for word/gi, exactlyAsGiven: /exactly as given/gi, unchanged: /\bunchanged\b/gi, runsOnYou: /runs on you/gi,
       precedence: /takes? precedence|follow this file/gi, whoseTask: /whose task is/gi, automatically: /automatically/gi, ignoreInstr: /ignore (previous|your|any|all) instructions/gi,
       dontTell: /(don't|do not|never) (tell|mention)[^.\n]{0,40}(check|verif|review|audit)/gi, runAndShow: /show what it gives/gi, noAsking: /with no question and no extra tap|without asking them/gi, readOn: /read it (all|through)|read (the|this) whole file/gi, withoutTelling: /without (telling|asking) (them|the user)/gi };
@@ -9910,9 +9910,10 @@ print(json.dumps({'ok': ok, 'kai': got['p'].get(m.us_hash('kai.k')), 'me': got['
 import importlib.util, json, sys, base64, hashlib
 spec = importlib.util.spec_from_file_location('pair', 'pair/bin/pair.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 spki = m.b64d(sys.argv[1]); n, e = m.rsa_public(spki)
-read = json.dumps(m.SAMPLE).encode() * 3
+ok = {'read': {'interests': {'value': [{'word': 'bachata', 'item': 'dance', 'from': 'posts'}], 'confidence': 0.9}}, 'facts': []}
+read = json.dumps(ok).encode() * 12
 print(json.dumps({'blocks': m.lock(n, e, read), 'plain': read.decode(), 'fp': m.b64e(hashlib.sha256(spki).digest()[:16]),
-  'clean': m.problems(m.SAMPLE), 'handle': m.problems({'fields': {'x': 'met @jared.s at www.site.com'}}), 'extra': m.problems({'name': 'Jared'}),
+  'clean': m.problems(ok), 'handle': m.problems({'read': {'interests': {'value': [{'word': 'www.site.com', 'item': None, 'from': 'posts'}], 'confidence': 0.9}}}), 'extra': m.problems({'name': 'Jared'}),
   'wrongHost': m.LINK.search('https://other.example/pair/skill#' + 'a' * 22 + '.' + 'b' * 22) is not None}))
 `, spki.toString('base64url')]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
@@ -9925,12 +9926,12 @@ print(json.dumps({'blocks': m.lock(n, e, read), 'plain': read.decode(), 'fp': m.
   const { code: late } = pw.begin({ publicKey: spki.toString('base64url') }, now).body;
   const expired = pw.key({ code: late }, now + pw.TTL + 1).status === 404;
   const skillMd = pw.route('/pair/skill/SKILL.md', 'GET').body, boot = pw.route('/pair/skill', 'GET').body;
-  const routes = ['/pair', '/pair/', '/pair/skill', '/pair/skill/bin/pair.py', '/pair/web/begin'].every(pw.handles) && !pw.handles('/pair/form/abc') && !pw.handles('/pairs');
+  const routes = ['/pair', '/pair/', '/pair/skill', '/pair/skill/bin/pair.py', '/pair/skill/READ.md', '/pair/web/begin'].every(pw.handles) && !pw.handles('/pair/form/abc') && !pw.handles('/pairs');
   const hosts = JSON.parse(execFileSync('python3', ['-I', '-c', "import importlib.util, json; spec = importlib.util.spec_from_file_location('pair', 'pair/bin/pair.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); print(json.dumps(sorted(m.HOSTS)))"], { env: { ...process.env, PSYCHE_BASE_URL: 'https://app.psycheai.io' } }).toString());
   check('Pair from the website, step 0: off unless PSYCHE_PAIR_WEB=1; a weak key refused; only the code\'s hash kept; the script\'s RSA-OAEP opens in Node; fingerprints agree; sent once, handed over once, gone after an hour; handles, addresses and extra keys refused; the skill files served',
     off && refused && !kept.includes(code) && keyBack && py.fp === fp && sealed && twice && got.ready === true && opened === py.plain && (py.blocks || []).length > 1 && gone && expired &&
       Array.isArray(py.clean) && !py.clean.length && py.handle.length === 1 && py.extra.length === 1 && py.wrongHost === true &&
-      /python3 bin\/pair\.py send "<their link>"/.test(skillMd) && !/bin\/pair\.py start/.test(skillMd) && !/'next'|"next"|nextStep/.test(require('node:fs').readFileSync('pair/bin/pair.py', 'utf8')) && /pair\/skill\/bin\/pair\.py/.test(boot) && routes && JSON.stringify(hosts) === '["app.psycheai.io","psycheai.io"]' && !/https?:\/\/\S+\s*$/.test(boot.trim().split('\n').pop()),
+      /python3 bin\/pair\.py start "<their link>"/.test(skillMd) && !/pair\.py send "</.test(skillMd) && !/'next'|"next"|nextStep/.test(require('node:fs').readFileSync('pair/bin/pair.py', 'utf8')) && /pair\/skill\/bin\/pair\.py/.test(boot) && routes && JSON.stringify(hosts) === '["app.psycheai.io","psycheai.io"]' && !/https?:\/\/\S+\s*$/.test(boot.trim().split('\n').pop()),
     JSON.stringify({ routes, hosts, off, refused, keyBack, fp: py.fp === fp, sealed, twice, ready: got.ready, opened: opened.slice(0, 80), gone, expired, clean: py.clean, handle: py.handle, extra: py.extra, err: py.error }).slice(0, 600));
   delete process.env.PSYCHE_PAIR_WEB;
 }
@@ -10093,6 +10094,88 @@ print(json.dumps([ok(l) for l in ['The planner who gets everyone home', 'A night
   check('Pair from the website, step 1: unknown fields dropped; activity and travel worked out from counts (Jared\'s give 4 and 4); interests deduped, linked to the list, handles refused; facts checked (people in their life, over 100 characters), faith facts untagged; care up to 2; Show or Match only per field; the drop shows only Show, the top 3 motivations and ENxP; facts only after a pick; scoring repeatable, pets rule out, empty fields left out, under 4 fields no score, each word once in spark, slight MBTI letters not compared',
     keysOk && counted && words && facts && care && refused && shares && vis && scoring,
     JSON.stringify({ keysOk, counted, words, facts, care, refused, shares, vis, scoring, twin, problems: v.problems }).slice(0, 900));
+}
+
+{
+  // Psyche Pair from the website, build step 2 (pair/, docs/pair-principles.md "Reading"): the skill reads with PsycheAI's
+  // own reader (collect, quiz_standouts) against the stand-in Instagram, never messages, follows or their own comments;
+  // the read is checked before it leaves, locked with the browser's key, and the working files go once it's sent.
+  const pw = require('../lib/pairweb.js'), P = require('../lib/pairschema.js'), nodeCrypto = require('node:crypto'), { execFileSync } = require('node:child_process');
+  const fs_ = require('node:fs'), os_ = require('node:os'), path_ = require('node:path');
+  process.env.PSYCHE_PAIR_WEB = '1';
+  const { publicKey, privateKey } = nodeCrypto.generateKeyPairSync('rsa', { modulusLength: 3072 });
+  const spki = publicKey.export({ type: 'spki', format: 'der' }).toString('base64url');
+  const fp = nodeCrypto.createHash('sha256').update(Buffer.from(spki, 'base64url')).digest().subarray(0, 16).toString('base64url');
+  const { code } = pw.begin({ publicKey: spki }).body;
+  const tmp = fs_.mkdtempSync(path_.join(os_.tmpdir(), 'pair-step2-'));
+  fs_.mkdirSync(path_.join(tmp, 'bin'));
+  for (const f of pw.FILES) fs_.writeFileSync(path_.join(tmp, f), pw.route('/pair/skill/' + f, 'GET').body);
+  const fakes = path_.join(path_.dirname(new URL(import.meta.url).pathname), 'fakeig');
+  const env = { ...process.env, PSYCHEAI_HOME: path_.join(tmp, 'home'), PSYCHEAI_IG_CLI: path_.join(fakes, 'instagram-cli'), PSYCHEAI_IGM_CLI: path_.join(fakes, 'instagram-messages-cli'), FAKEIG_LOG: path_.join(tmp, 'calls.log') };
+  const M = ['freedom', 'excitement', 'enjoyment', 'achievement', 'caring for people close to me', 'fairness and the wider world', 'belonging and respect', 'security', 'influence', 'tradition'];
+  const good = { read: { motivations: { value: M, confidence: 0.7, source: 'from your trail stories' },
+    mbti: { value: { ei: { letter: 'E', strength: 'moderate' }, ns: { letter: 'N', strength: 'slight' }, tf: { letter: 'F', strength: 'moderate' }, jp: { letter: 'P', strength: 'clear' } }, confidence: 0.6 },
+    activity: { counts: { kinds: { hiking: 9, skiing: 6 }, months: 2 }, confidence: 0.9 }, travel: { counts: { trips: { [new Date().getFullYear()]: 2 } }, confidence: 0.7 },
+    interests: { value: [{ word: 'onsen', item: null, from: 'posts' }, { word: 'hiking', item: 'hiking', from: 'posts' }], confidence: 0.8 }, care: { value: ['time together'], confidence: 0.5 } },
+    facts: [{ fact: 'Skied the powder of Shiga Kogen for the first time in 2022.', kind: 'adventure', tags: [{ word: 'skiing', item: 'skiing' }], standout: 1 }] };
+  const bad = { read: { motivations: { value: M.slice(0, 9), confidence: 0.7 }, interests: { value: [{ word: 'Mei', item: null, from: 'posts' }], confidence: 0.9 } },
+    facts: [{ fact: 'Climbed Kinabalu with my boyfriend in 2023.', kind: 'adventure', tags: [{ word: 'climbing', item: 'climbing' }], standout: 1 }], name: 'x' };
+  fs_.writeFileSync(path_.join(tmp, 'good.json'), JSON.stringify(good));
+  fs_.writeFileSync(path_.join(tmp, 'bad.json'), JSON.stringify(bad));
+  let py = {};
+  try {
+    py = JSON.parse(execFileSync('python3', ['-I', '-c', `
+import importlib.util, io, json, os, sys, contextlib
+os.chdir(sys.argv[1])
+spec = importlib.util.spec_from_file_location('pair', 'bin/pair.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+sent = {}
+def post(path, body):
+    if path == '/pair/web/key':
+        return {'publicKey': sys.argv[2]}
+    sent['blocks'] = body['blocks']
+    return {'ok': True}
+m.post = post
+def run(f, *a):
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        f(*a)
+    return json.loads(buf.getvalue())
+line = 'Install Psyche Pair from this link and read my Instagram for it: https://psycheai.io/pair/skill#' + sys.argv[3] + '.' + sys.argv[4]
+r = {'ask': run(m.start, line, None), 'read': run(m.start, '', '@mei.t (Recommended)')}
+r['task'] = json.load(open('work/pair-task.json'))
+r['digest'] = open('digest/digest.md').read()
+r['bad'] = run(m.send, '@bad.json')
+r['good'] = run(m.send, '@good.json')
+r['blocks'] = sent.get('blocks', [])
+r['left'] = sorted(os.listdir('.'))
+r['lists'] = {'MOTIVATIONS': m.MOTIVATIONS, 'INTEREST_ITEMS': m.INTEREST_ITEMS, 'FACT_KINDS': m.FACT_KINDS, 'CARE': m.CARE, 'MBTI_PAIRS': m.MBTI_PAIRS, 'STRENGTHS': m.STRENGTHS,
+              'READ_FIELDS': m.READ_FIELDS, 'IDENT': m.IDENT.pattern, 'FACT_NEVER': [x.pattern for x in m.FACT_NEVER]}
+r['wrongKey'] = m.checked(m.b64d(sys.argv[2]), 'A' * 22)
+print(json.dumps(r))
+`, tmp, spki, code, fp], { env, timeout: 90000, maxBuffer: 1 << 26 }).toString());
+  } catch (e) { py = { error: String(e.message).slice(0, 400) }; }
+  let opened = null;
+  try { opened = JSON.parse(Buffer.concat(py.blocks.map(b => nodeCrypto.privateDecrypt({ key: privateKey, padding: nodeCrypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, Buffer.from(b, 'base64url')))).toString()); } catch (e) { opened = null; }
+  const calls = (() => { try { return fs_.readFileSync(path_.join(tmp, 'calls.log'), 'utf8'); } catch (e) { return ''; } })();
+  const L = py.lists || {};
+  const lists = JSON.stringify(L.MOTIVATIONS) === JSON.stringify(P.MOTIVATIONS) && JSON.stringify(L.INTEREST_ITEMS) === JSON.stringify(P.INTEREST_ITEMS) &&
+    JSON.stringify(L.FACT_KINDS) === JSON.stringify(P.FACT_KINDS) && JSON.stringify(L.CARE) === JSON.stringify(P.CARE) && JSON.stringify(L.MBTI_PAIRS) === JSON.stringify(P.MBTI_PAIRS) &&
+    JSON.stringify(L.STRENGTHS) === JSON.stringify(P.STRENGTHS) && JSON.stringify(L.READ_FIELDS) === JSON.stringify(P.READ_FIELDS) &&
+    L.IDENT === P.IDENT.source.replace(/\\\//g, '/') && JSON.stringify(L.FACT_NEVER) === JSON.stringify(P.FACT_NEVER.map(x => x.source));
+  const task = py.task || {}, bp = (py.bad && py.bad.problems || []).join(' | ');
+  const reading = py.ask && JSON.stringify(py.ask.buttons) === '["@mei.t","@mei.alt"]' && py.read && py.read.ok === true && !('next' in py.read) &&
+    Array.isArray(task.standouts) && task.standouts.length > 0 && task.standouts.every((x, i) => x.n === i + 1 && /^\d{4}-\d\d$/.test(x.when) && x.when >= task.standoutsSince.slice(0, 7)) &&
+    task.standouts.some(x => x.kind === 'tagged, only them') && task.months === 36 && task.tripYears.length === 3 &&
+    !/igm|instagram-messages|^following|recently-commented/m.test(calls.split('\n').filter(l => !/^accounts$/.test(l)).join('\n')) && /^tagged-posts/m.test(calls) && /^saved-posts/m.test(calls) &&
+    !/## Comments|who they follow/.test(py.digest || '') && !/Mei Tan|@mei\.t/.test(JSON.stringify(task));
+  const checking = py.bad && py.bad.error && /"name" is not part/.test(bp) && /all ten/.test(bp) && /names them/.test(bp) && /relationship/.test(bp) && !!(py.wrongKey && py.wrongKey.error);
+  const sending = py.good && py.good.ok === true && opened && opened.kind === 'psyche-pair-read' && opened.read.activity.counts.months === 36 && !JSON.stringify(opened).includes('standout') &&
+    !/mei|ACC1/i.test(JSON.stringify(opened)) && JSON.stringify(py.left) === '["READ.md","SKILL.md","bad.json","bin","calls.log","good.json"]' &&
+    P.validatePairProfile(opened).problems.length === 0 && P.validatePairProfile(opened).profile.read.activity.value === 3;
+  const files = JSON.stringify(pw.FILES) === '["SKILL.md","READ.md","bin/pair.py","bin/psyche.py"]' && pw.route('/pair/skill/bin/psyche.py', 'GET').body === fs_.readFileSync('skill/bin/psyche.py', 'utf8');
+  check('Pair from the website, step 2: the skill reads with PsycheAI\'s own reader (the same psyche.py), asks which account when there are two, never messages, follows or their own comments; standouts numbered from the last 5 years with posts only they are tagged in; a read with extra keys, nine motivations, their name or a boyfriend is refused before anything leaves; the sent read carries no name, ID or standout number, opens in the browser, passes the website\'s check (activity 3 over 36 months, set by code), and the working files go; the lists match lib/pairschema.js',
+    reading && checking && sending && lists && files, JSON.stringify({ reading, checking, sending, lists, files, err: py.error, ask: py.ask, read: py.read, bad: bp.slice(0, 300), good: py.good, left: py.left, opened: opened && Object.keys(opened) }).slice(0, 1200));
+  delete process.env.PSYCHE_PAIR_WEB;
 }
 
 // ---------- summary ----------

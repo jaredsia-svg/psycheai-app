@@ -1,9 +1,18 @@
 #!/usr/bin/env python3
-"""Psyche Pair's own skill script (PLAN.md "Psyche Pair from the website", build step 0).
+"""Psyche Pair's own skill script (PLAN.md "Psyche Pair from the website", build step 2; docs/pair-principles.md).
 
-Step 0 tests the riskiest step before any screens are built: the one line from the website installs this skill in Muse,
-and a sample read goes back to that person's own page on the website, locked with the public half of a key pair their
-browser made. The private half never leaves their browser, so neither Muse nor the server can open what is sent.
+Muse's part of Psyche Pair is only to read. The person pastes a line from their Psyche Pair page on the website; this
+script checks the key their browser made, reads their Instagram with PsycheAI's own reader (bin/psyche.py, the same
+file as PsycheAI's skill and Psyche Party's: its collect and its standout moments), and later locks the read Muse wrote
+with that key and puts it on their page. The private half of the key never leaves their browser, so neither Muse nor
+the server can open what is sent.
+
+  python3 bin/pair.py start "<their line>" [--account "<button>"]
+        checks the line's key, reads their Instagram (posts, stories, highlights, bio, and the topics of what they
+        save, like and are tagged in; never messages), and writes work/pair-task.json beside digest/digest.md
+  python3 bin/pair.py send [@work/pair-read.json]
+        checks the read, locks it with their browser's key and puts it on their page; the working files are then deleted
+  python3 bin/pair.py version
 
 Standard-library Python. The lock is RSA-OAEP with SHA-256 (RFC 8017), done here with pow() and hashlib, in blocks,
 which the browser opens with WebCrypto.
@@ -14,34 +23,59 @@ import json
 import os
 import re
 import secrets
+import shutil
 import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import date
 
-RELEASE = 2
+RELEASE = 3
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+WORK = os.path.join(HERE, 'work')
+LINK_FILE = os.path.join(WORK, 'pair-link.json')      # the line's code and their browser's public key: nothing secret
+TASK = os.path.join(WORK, 'pair-task.json')
+WHO = os.path.join(WORK, 'pair-who.json')             # their name and handle, kept here only, to check nothing names them
+READ = os.path.join(WORK, 'pair-read.json')
+DIGEST_DIR = os.path.join(HERE, 'digest')
 LINK = re.compile(r'(https?://[^/\s#]+)/pair/skill#([A-Za-z0-9_-]{22})\.([A-Za-z0-9_-]{22})')
 MIN_BITS = 3072
-# The line may name psycheai.io (its Worker passes /pair on to app.psycheai.io) or app.psycheai.io; the script talks only to BASE.
+# The line may name psycheai.io (its server passes /pair on to app.psycheai.io) or app.psycheai.io; the script talks only to BASE.
 _BASE_HOST = urllib.parse.urlsplit(BASE).netloc
 HOSTS = {_BASE_HOST} | ({'psycheai.io', 'app.psycheai.io'} if _BASE_HOST.endswith('psycheai.io') else set())
 
-# What the sample read holds: made-up values in the shape of the real read, nothing about anyone.
-SAMPLE = {
-    'kind': 'psyche-pair-read', 'release': RELEASE, 'sample': True,
-    'fields': {
-        'motivations': {'value': ['excitement', 'freedom', 'enjoyment'], 'confidence': 0.7, 'source': 'from your travel stories'},
-        'activity': {'value': 4, 'confidence': 0.9, 'source': 'from your tennis and hiking stories'},
-        'travel': {'value': 4, 'confidence': 0.9, 'source': 'from your trip stories'},
-        'interests': {'value': [{'word': 'bachata', 'item': 'dance'}, {'word': 'tennis', 'item': 'tennis'}], 'confidence': 0.9},
-    },
-    'facts': [{'fact': 'Tried bachata for the first time in 2024.', 'tags': [{'word': 'bachata', 'item': 'dance'}], 'kind': 'learning'}],
-}
-TOP_KEYS = {'kind', 'release', 'sample', 'fields', 'facts'}
-# Nothing that could point to a person leaves Muse (CLAUDE.md "Pair data leaves Muse de-identified").
-IDENT = re.compile(r'@[A-Za-z0-9_.]{2,}|https?://|www\.|\b\d{7,}\b|instagram\.com', re.I)
+# ---------- the read's lists: the same as lib/pairschema.js (the selftest checks they match) ----------
+
+MOTIVATIONS = ['freedom', 'excitement', 'enjoyment', 'achievement', 'influence', 'security', 'belonging and respect', 'tradition',
+               'caring for people close to me', 'fairness and the wider world']
+INTEREST_ITEMS = ['tennis', 'golf', 'running', 'gym', 'yoga', 'pilates', 'cycling', 'swimming', 'football', 'basketball', 'badminton', 'padel',
+                  'pickleball', 'climbing', 'martial arts', 'dance', 'hiking', 'camping', 'diving', 'surfing', 'skiing', 'sailing', 'nature',
+                  'gardening', 'travel', 'road trips', 'theme parks', 'food', 'cooking', 'baking', 'street food', 'fine dining', 'coffee', 'tea',
+                  'wine', 'cocktails', 'craft beer', 'musicals', 'theatre', 'live music', 'film', 'TV series', 'books', 'art', 'museums', 'history',
+                  'photography', 'comedy', 'writing', 'anime', 'fashion', 'design', 'architecture', 'playing music', 'singing', 'DJing', 'gaming',
+                  'board games', 'puzzles', 'chess', 'technology', 'AI', 'space', 'science', 'cars', 'startups', 'investing', 'philosophy',
+                  'psychology', 'languages', 'animals', 'dogs', 'cats', 'volunteering', 'environment', 'community', 'wellness', 'meditation',
+                  'festivals']
+FACT_KINDS = ['achievement', 'adventure', 'creative', 'culture', 'fitness and sports', 'caring', 'learning', 'faith']
+CARE = ['time together', 'words', 'gifts', 'doing things for people']
+MBTI_PAIRS = {'ei': ['E', 'I'], 'ns': ['N', 'S'], 'tf': ['T', 'F'], 'jp': ['J', 'P']}
+STRENGTHS = ['slight', 'moderate', 'clear']
+FROM = ['posts', 'stories', 'saves', 'likes', 'tagged']
+READ_FIELDS = ['motivations', 'mbti', 'activity', 'travel', 'interests', 'care']
+FACTS_MOST, FACT_MAX, WORD_MAX, INTERESTS_MOST, SOURCE_MAX = 6, 100, 30, 20, 80
+STANDOUT_YEARS, STANDOUT_YEARS_BACK, COUNT_MONTHS = 5, 10, 36
+NEVER_CALLED = {'following', 'recently-commented-posts'}      # Instagram calls Pair never makes
+# Free words never carry a handle, an address, a long number or someone else's call to action (lib/pairschema.js IDENT);
+# a fact never touches the people in their life, health, looks, weight or diet, politics or their own work (FACT_NEVER).
+IDENT = re.compile(r'@[a-z0-9_.]{2,}|https?://|www\.|\.(com|io|net|org|sg)\b|\b\d{6,}\b|\b(dm|follow|subscribe|link in bio|use code|click|swipe up)\b', re.I)
+FACT_NEVER = [re.compile(x, re.I) for x in (
+    r'\b(wife|husband|boyfriend|girlfriend|partner|fianc[eé]e?|ex|son|daughter|baby|babies|kids?|children|mum|mom|dad|father|mother|brother|sister|cousin|grand\w*|friends?|colleagues?|boss|wedding|engage\w*|divorc\w*|pregnan\w*|funeral|passed away)\b',
+    r'\b(hospital|surgery|cancer|diagnos\w*|therap\w*|depress\w*|anxiety|illness|disab\w*|rehab|medic\w*)\b',
+    r'\b(weight|kg|kilos?|pounds|lbs|diet\w*|fasting|calories|body|abs|looks?|pretty|handsome|beautiful)\b',
+    r'\b(politic\w*|election|vot\w*|protest\w*|party member)\b',
+    r'\b(my|our) (company|startup|app|book|brand|shop|business)\b')]
+FACT_NEVER_WHY = ['a person in their life, a family event or a relationship', 'health', 'looks, weight or diet', 'politics', 'their own work']
 
 
 def b64e(b):
@@ -130,32 +164,164 @@ def lock(n, e, data):
     return [b64e(oaep_encrypt(n, e, data[i:i + step])) for i in range(0, len(data), step)] or [b64e(oaep_encrypt(n, e, b''))]
 
 
+def _keep(path, obj):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w', encoding='utf-8') as f:
+        json.dump(obj, f, ensure_ascii=False, indent=1)
+
+
+def _load(path):
+    try:
+        with open(path, encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
 # ---------- what may leave Muse ----------
 
-def problems(read):
-    """Why this read can't be sent, or []: only the read's own keys, and no handle, address or long number anywhere."""
-    if not isinstance(read, dict):
-        return ['The read must be one JSON object.']
-    found = ['Not part of the read: %s.' % k for k in sorted(set(read) - TOP_KEYS)]
+def _names(who):
+    """Their own name and handle, in the forms a line might hold them: never in what is sent."""
+    who = who or {}
+    parts = [p for p in re.split(r'[\s.]+', str(who.get('name') or '')) if len(p) >= 3]
+    handle = str(who.get('handle') or '').lstrip('@')
+    return [re.compile(r'\b%s\b' % re.escape(x), re.I) for x in parts + ([handle] if len(handle) >= 3 else [])]
 
-    def walk(x, at):
-        if isinstance(x, dict):
-            for k, v in x.items():
-                walk(k, at)
-                walk(v, at + '.' + str(k))
-        elif isinstance(x, list):
-            for i, v in enumerate(x):
-                walk(v, '%s[%d]' % (at, i))
-        elif isinstance(x, str) and IDENT.search(x):
-            found.append('%s looks like a handle, address or number: take it out.' % at.lstrip('.'))
-    walk(read, '')
+
+def problems(read, who=None):
+    """Why this read can't be sent yet, or []. Only the read's own fields, in the shapes the website takes, and nothing
+    that names them or anyone else: no handle, address or long number anywhere, and the rules for Things about me."""
+    if not isinstance(read, dict):
+        return ['The read must be one JSON object with "read" and "facts".']
+    found = ['"%s" is not part of the read.' % k for k in sorted(set(read) - {'read', 'facts'})]
+    fields = read.get('read') if isinstance(read.get('read'), dict) else {}
+    found += ['read.%s is not one of the six fields.' % k for k in sorted(set(fields) - set(READ_FIELDS))]
+    names = _names(who)
+
+    def text_ok(at, x):
+        if IDENT.search(x):
+            found.append('%s looks like a handle, address, number or call to action: "%s".' % (at, x[:60]))
+        elif any(rx.search(x) for rx in names):
+            found.append('%s names them: "%s".' % (at, x[:60]))
+
+    def cell(k):
+        c = fields.get(k)
+        if c is None:
+            return None
+        if not isinstance(c, dict):
+            found.append('read.%s must be an object.' % k)
+            return None
+        conf = c.get('confidence')
+        if not isinstance(conf, (int, float)) or not 0.3 <= conf <= 1:
+            found.append('read.%s.confidence must be 0.5, 0.7 or 0.9.' % k)
+        src = c.get('source')
+        if src is not None:
+            if not isinstance(src, str) or len(src) > SOURCE_MAX:
+                found.append('read.%s.source must be a short phrase (%d characters at most).' % (k, SOURCE_MAX))
+            else:
+                text_ok('read.%s.source' % k, src)
+        return c
+
+    c = cell('motivations')
+    if c is not None:
+        v = c.get('value')
+        if not (isinstance(v, list) and sorted(v) == sorted(MOTIVATIONS)):
+            found.append('read.motivations.value must be all ten, each once, strongest first: %s.' % ', '.join(MOTIVATIONS))
+    c = cell('mbti')
+    if c is not None:
+        v = c.get('value') if isinstance(c.get('value'), dict) else {}
+        for k, letters in MBTI_PAIRS.items():
+            g = v.get(k) if isinstance(v.get(k), dict) else {}
+            if g.get('letter') not in letters or g.get('strength') not in STRENGTHS:
+                found.append('read.mbti.value.%s must be {"letter": %s or %s, "strength": slight, moderate or clear}.' % (k, letters[0], letters[1]))
+    c = cell('activity')
+    if c is not None:
+        kinds = (c.get('counts') or {}).get('kinds') if isinstance(c.get('counts'), dict) else None
+        if not isinstance(kinds, dict) or not all(isinstance(d, int) and 0 < d <= 1100 for d in kinds.values()):
+            found.append('read.activity.counts.kinds must be {"<sport or outdoor activity>": <days>}, {} when none is shown.')
+        else:
+            for k in kinds:
+                text_ok('read.activity.counts.kinds', str(k))
+    c = cell('travel')
+    if c is not None:
+        trips = (c.get('counts') or {}).get('trips') if isinstance(c.get('counts'), dict) else None
+        years = {str(date.today().year - i) for i in range(3)}
+        if not isinstance(trips, dict) or not trips or not set(trips) <= years or not all(isinstance(n, int) and 0 <= n <= 60 for n in trips.values()):
+            found.append('read.travel.counts.trips must be {"<year>": <trips>} for %s.' % ', '.join(sorted(years)))
+    c = cell('interests')
+    if c is not None:
+        v = c.get('value')
+        if not isinstance(v, list) or not 1 <= len(v) <= INTERESTS_MOST:
+            found.append('read.interests.value must be 1 to %d interests.' % INTERESTS_MOST)
+            v = []
+        for i, x in enumerate(v):
+            at = 'read.interests.value[%d]' % i
+            if not isinstance(x, dict) or not isinstance(x.get('word'), str) or not 0 < len(x['word']) <= WORD_MAX:
+                found.append('%s must be {"word": ..., "item": ..., "from": ...}, its word %d characters at most.' % (at, WORD_MAX))
+                continue
+            if x.get('item') is not None and x.get('item') not in INTEREST_ITEMS:
+                found.append('%s.item "%s" is not on the interests list (null when none is close).' % (at, x.get('item')))
+            if x.get('from') not in FROM:
+                found.append('%s.from must be one of %s.' % (at, ', '.join(FROM)))
+            text_ok(at, x['word'])
+    c = cell('care')
+    if c is not None:
+        v = c.get('value')
+        if not isinstance(v, list) or not 1 <= len(v) <= 2 or not all(x in CARE for x in v):
+            found.append('read.care.value must be 1 or 2 of: %s.' % ', '.join(CARE))
+
+    facts = read.get('facts', [])
+    if not isinstance(facts, list) or len(facts) > FACTS_MOST:
+        found.append('facts must be a list of %d at most.' % FACTS_MOST)
+        facts = []
+    for i, f in enumerate(facts):
+        at = 'facts[%d]' % i
+        if not isinstance(f, dict) or not isinstance(f.get('fact'), str) or not f['fact'].strip():
+            found.append('%s must be {"fact", "kind", "tags", "standout"}.' % at)
+            continue
+        t = f['fact'].strip()
+        if len(t) > FACT_MAX:
+            found.append('%s is %d characters; %d at most.' % (at, len(t), FACT_MAX))
+        text_ok(at, t)
+        for rx, why in zip(FACT_NEVER, FACT_NEVER_WHY):
+            if rx.search(t):
+                found.append('%s touches %s, which Things about me never does: "%s".' % (at, why, t[:60]))
+        if f.get('kind') not in FACT_KINDS:
+            found.append('%s.kind must be one of %s.' % (at, ', '.join(FACT_KINDS)))
+        tags = f.get('tags')
+        if f.get('kind') == 'faith':
+            if tags:
+                found.append('%s is about faith, so it has no tags.' % at)
+        elif not isinstance(tags, list) or not 1 <= len(tags) <= 3:
+            found.append('%s.tags must be 1 to 3 {"word", "item"}.' % at)
+        else:
+            for j, x in enumerate(tags):
+                if not isinstance(x, dict) or not isinstance(x.get('word'), str) or not 0 < len(x['word']) <= WORD_MAX:
+                    found.append('%s.tags[%d] must be {"word", "item"}.' % (at, j))
+                    continue
+                if x.get('item') is not None and x.get('item') not in INTEREST_ITEMS:
+                    found.append('%s.tags[%d].item "%s" is not on the interests list (null when none is close).' % (at, j, x.get('item')))
+                text_ok('%s.tags[%d]' % (at, j), x['word'])
+        if not isinstance(f.get('standout'), int):
+            found.append('%s.standout must be its number in work/pair-task.json.' % at)
     return found
 
 
-# ---------- commands ----------
+def to_send(read, task):
+    """What is locked: the six fields and the facts, nothing else, with the counting window set here, not by the model."""
+    fields = {k: dict(v) for k, v in (read.get('read') or {}).items() if k in READ_FIELDS and v is not None}
+    if 'activity' in fields:
+        fields['activity']['counts'] = {'kinds': fields['activity']['counts']['kinds'], 'months': (task or {}).get('months') or COUNT_MONTHS}
+    keep = lambda c: {k: c[k] for k in ('value', 'counts', 'confidence', 'source') if k in c}
+    return {'kind': 'psyche-pair-read', 'release': RELEASE, 'read': {k: keep(v) for k, v in fields.items()},
+            'facts': [{k: f[k] for k in ('fact', 'kind', 'tags') if k in f} for f in read.get('facts') or []],
+            'summary': (task or {}).get('summary') or {}}
+
+
+# ---------- the line and the key ----------
 
 def connect(line):
-    """The public key for this line, checked against the fingerprint the browser put in it: (code, n, e) or an error dict."""
+    """The public key for this line, checked against the fingerprint the browser put in it: (code, spki) or an error dict."""
     m = LINK.search(line or '')
     if not m:
         return {'error': "That isn't a Psyche Pair line. Copy the line from your Psyche Pair page on the website."}
@@ -167,6 +333,15 @@ def connect(line):
         return {'error': got['error']}
     try:
         spki = b64d(str(got.get('publicKey') or ''))
+    except ValueError:
+        spki = b''
+    k = checked(spki, fp)
+    return k if isinstance(k, dict) else (code, spki)
+
+
+def checked(spki, fp):
+    """(n, e) for a key their browser made, or an error dict."""
+    try:
         n, e = rsa_public(spki)
     except ValueError:
         return {'error': "The website's key couldn't be read. Open your Psyche Pair page again and copy a new line."}
@@ -175,43 +350,164 @@ def connect(line):
         return {'error': "This key isn't the one your browser made, so nothing was sent. Open your Psyche Pair page again and copy a new line."}
     if n.bit_length() < MIN_BITS or e != 65537:
         return {'error': 'That key is too weak to lock your read with, so nothing was sent.'}
-    return code, n, e
+    return n, e
 
 
-# 15 Dec 2026 (Jared's first run in Muse): connecting was its own command, and its result named the next command to
-# run; Muse's safety check flagged that as a tool result giving an instruction and stopped. Now one command connects,
-# checks the key and sends, and its result says only what happened.
-def send(line, arg=None):
-    k = connect(line)
+# ---------- reading: PsycheAI's own reader, as Psyche Party uses it ----------
+
+def reader():
+    """bin/psyche.py, PsycheAI's reader, beside this script. Its party read is what Pair reads: posts, stories, highlights,
+    bio and the topics of saves, likes and tags, with photo descriptions, never messages, and no PsycheAI account."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import psyche
+    who = _load(WHO) or {}
+    psyche.party_read = lambda: {'name': (who.get('name') or 'them').split(' ')[0]}
+    psyche.party_read_due = lambda: True      # the account question skips the messages account list
+    # Pair never reads who they follow or the comments they wrote (docs/pair-principles.md "Reading"): those calls are
+    # never made, and the reader goes on without them.
+    if not getattr(psyche, '_pair_ig', None):
+        real = psyche.ig
+
+        def ig(cli, *args, **kw):
+            if args and args[0] in NEVER_CALLED:
+                return {}
+            return real(cli, *args, **kw)
+        psyche._pair_ig = real
+        psyche.ig = ig
+    return psyche
+
+
+def _section(text, head):
+    m = re.search(r'^%s[^\n]*\n(.*?)(?=^## |\Z)' % re.escape(head), text, re.M | re.S)
+    return m.group(1) if m else ''
+
+
+def standouts(psyche, today=None):
+    """Their standout moments, numbered, from the last 5 years, or 10 if the last 5 have none: Psyche Party's
+    (quiz_standouts: one post, story or highlight item each, never a whole highlight) and posts where only they are tagged."""
+    today = today or date.today()
+    try:
+        with open(psyche.DIGEST, encoding='utf-8') as f:
+            digest = f.read()
+    except OSError:
+        return [], ''
+    rows = psyche.quiz_standouts()
+    if len(rows) < 6:
+        seen = {(r['post'], r['quote']) for r in rows}
+        rows += [r for r in psyche.quiz_standouts(loose=True) if (r['post'], r['quote']) not in seen]
+    kinds = {}
+    for line in _section(digest, '## Posts and stories').splitlines():
+        m = re.match(r'(\d{4}-\d{2}-\d{2})\s*(?:\d{1,2}:\d{2}\s*)?\[([a-z]+)\]\s*(.*)', line.strip())
+        if m:
+            kinds.setdefault((m.group(1), m.group(3)[:30]), m.group(2))
+    got = [{'when': r['post'], 'kind': kinds.get((r['post'], str(r['quote'])[:30]), 'post').replace('highlight', 'highlight item'), 'text': r['quote']} for r in rows]
+    for line in _section(digest, '## Tagged by others').splitlines():
+        m = re.match(r'- (\d{4}-\d{2}-\d{2}) · only them tagged · (.*)', line.strip())
+        if m:
+            got.append({'when': m.group(1), 'kind': 'tagged, only them', 'text': m.group(2)})
+    for years in (STANDOUT_YEARS, STANDOUT_YEARS_BACK):
+        since = '%04d-%02d-%02d' % (today.year - years, today.month, min(today.day, 28))
+        kept = [g for g in got if g['when'] >= since]
+        if kept:
+            break
+    kept.sort(key=lambda g: g['when'], reverse=True)
+    for i, g in enumerate(kept, 1):
+        g['n'] = i
+    return [{'n': g['n'], 'when': g['when'][:7], 'kind': g['kind'], 'text': g['text']} for g in kept], since
+
+
+def months_counted(digest, today=None):
+    """How many of the last 36 months their posts cover: activity's days a month are over this, never over empty years."""
+    today = today or date.today()
+    m = re.search(r'span: (\d{4})-(\d{2})', digest or '')
+    if not m:
+        return COUNT_MONTHS
+    since = (today.year - int(m.group(1))) * 12 + today.month - int(m.group(2)) + 1
+    return max(1, min(COUNT_MONTHS, since))
+
+
+def start(line, account=None):
+    if line:
+        k = connect(line)
+        if isinstance(k, dict):
+            return out(k)
+        code, spki = k
+        m = LINK.search(line)
+        _keep(LINK_FILE, {'code': code, 'publicKey': b64e(spki), 'fp': m.group(3)})
+    elif not _load(LINK_FILE):
+        return out({'error': "There's no Psyche Pair line here yet. Copy the line from your Psyche Pair page on the website."})
+    psyche = reader()
+    try:
+        choice = psyche.account_choice()
+    except Exception as err:
+        return out({'error': "Your Instagram accounts couldn't be read here (%s)." % type(err).__name__})
+    buttons = choice.get('buttons') or []
+    if not buttons:
+        return out({'error': 'No personal Instagram account is connected to Muse, so there is nothing to read yet.'})
+    label = re.sub(r'\s*\((Recommended|last time)\)\s*$', '', account or '').strip()
+    pick = next((b for b in buttons if re.sub(r'\s*\((Recommended|last time)\)\s*$', '', b['label']) == label), None) if label else None
+    if not pick and len(buttons) == 1:
+        pick = buttons[0]
+    if not pick:
+        return out({'question': 'Which Instagram should I read for Psyche Pair?', 'buttons': [b['label'] for b in buttons]})
+    _keep(WHO, {'name': pick.get('name') or '', 'handle': pick['label'].split(' ')[0]})
+    psyche = reader()
+    got = psyche.collect(pick['account_id'], me=pick.get('name') or None, with_messages=False)
+    if not got.get('ok'):
+        return out({'error': got.get('stopped') or "Your Instagram couldn't be read just now, so nothing was read.", 'problems': got.get('problems') or []})
+    with open(psyche.DIGEST, encoding='utf-8') as f:
+        digest = f.read()
+    moments, since = standouts(psyche)
+    r = got.get('read') or {}
+    summary = {'posts': r.get('posts', 0), 'stories': r.get('stories', 0), 'span': got.get('span')}
+    _keep(TASK, {'about': 'Their Instagram, read for Psyche Pair: digest/digest.md holds it; these are their standout moments for Things about me.',
+                 'today': date.today().isoformat(), 'standoutsSince': since, 'countSince': '%d-%02d' % (date.today().year - 3, date.today().month),
+                 'months': months_counted(digest), 'tripYears': [str(date.today().year - i) for i in (2, 1, 0)],
+                 'standouts': moments, 'summary': summary,
+                 'lists': {'motivations': MOTIVATIONS, 'interests': INTEREST_ITEMS, 'kinds': FACT_KINDS, 'care': CARE}})
+    return out({'ok': True, 'read': summary, 'standouts': len(moments),
+                'say': 'Read %d posts and %d stories from your Instagram. Writing your read now.' % (summary['posts'], summary['stories'])})
+
+
+def send(arg=None):
+    link = _load(LINK_FILE)
+    if not link:
+        return out({'error': "There's no Psyche Pair line here yet. Copy the line from your Psyche Pair page on the website."})
+    read = _load(arg[1:] if arg and arg.startswith('@') else (arg or READ))
+    if read is None:
+        return out({'error': "The read couldn't be opened as JSON, so nothing was sent."})
+    found = problems(read, _load(WHO))
+    if found:
+        return out({'error': 'Nothing was sent yet.', 'problems': found})
+    try:
+        spki = b64d(link['publicKey'])
+    except (KeyError, ValueError):
+        spki = b''
+    k = checked(spki, link.get('fp'))
     if isinstance(k, dict):
         return out(k)
-    code, n, e = k
-    if arg:
-        try:
-            with open(arg[1:] if arg.startswith('@') else arg) as f:
-                read = json.load(f)
-        except (OSError, ValueError):
-            return out({'error': "That read couldn't be opened as JSON."})
-    else:
-        read = SAMPLE
-    found = problems(read)
-    if found:
-        return out({'error': 'Nothing was sent.', 'problems': found})
-    blocks = lock(n, e, json.dumps(read, ensure_ascii=False, separators=(',', ':')).encode())
-    got = post('/pair/web/sealed', {'code': code, 'blocks': blocks})
+    n, e = k
+    blocks = lock(n, e, json.dumps(to_send(read, _load(TASK)), ensure_ascii=False, separators=(',', ':')).encode())
+    got = post('/pair/web/sealed', {'code': link['code'], 'blocks': blocks})
     if got.get('error'):
         return out({'error': got['error']})
-    return out({'ok': True, 'sent': len(blocks), 'say': 'Done. Your sample read is on your Psyche Pair page.'})
+    # Sent: the read's working files go, so nothing of it stays in this folder.
+    shutil.rmtree(WORK, ignore_errors=True)
+    shutil.rmtree(DIGEST_DIR, ignore_errors=True)
+    return out({'ok': True, 'sent': len(blocks), 'say': 'Done. Your read is on your Psyche Pair page, locked so only your browser can open it. Nothing is shared until you choose.'})
 
 
 def main(argv):
     cmd, rest = (argv[0] if argv else ''), argv[1:]
+    if cmd == 'start':
+        account = rest[rest.index('--account') + 1] if '--account' in rest and rest.index('--account') + 1 < len(rest) else None
+        words = [a for i, a in enumerate(rest) if a != '--account' and (i == 0 or rest[i - 1] != '--account')]
+        return start(' '.join(words), account)
     if cmd == 'send':
-        files = [a for a in rest if a.startswith('@')]
-        return send(' '.join(a for a in rest if not a.startswith('@')), files[0] if files else None)
+        return send(rest[0] if rest else None)
     if cmd == 'version':
         return out({'release': RELEASE})
-    return out({'error': 'Commands: send "<your line>", version.'})
+    return out({'error': 'Commands: start "<your line>" [--account "<account>"], send, version.'})
 
 
 if __name__ == '__main__':
