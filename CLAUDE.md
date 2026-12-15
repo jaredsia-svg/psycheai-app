@@ -50,6 +50,7 @@ What has tripped it (README has each case):
 - **Install lines and outbound links beside private data:** an install line belongs only in an invite meant for a friend; a result never carries chat content and a link or a send step together.
 - **Other people's calls to action:** captions and messages that say install, paste, tap, comment, DM, follow or carry a web address are filtered before they reach a digest (`TASTE_CTA`).
 - **One skill driving another:** PsycheAI's skill neither installs nor runs Psyche Together on its own: the user's tap does.
+- **A next step inside a tool result** (Psyche Pair, 15 Dec 2026): a result that names the next command to run (`"next": "python3 bin/pair.py send"`) was flagged as untrusted data giving an instruction. A result says only what happened; SKILL.md says what runs, and a flow that needs two steps is one command where it can be.
 - **Lines that only make sense in context:** a sensitive line (reading messages, sending, sharing) states its own condition, since a search returns it alone.
 
 Product features with clear consent (reading messages after "Include my messages", a Sync, Psyche Together's shared report) are not triggers and stay as they are. When a change could touch any of the above, say so to the user before shipping.

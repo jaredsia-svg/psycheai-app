@@ -19,11 +19,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-RELEASE = 1
+RELEASE = 2
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-WORK = os.path.join(HERE, 'work')
-KEYFILE = os.path.join(WORK, 'pair-key.json')
 LINK = re.compile(r'(https?://[^/\s#]+)/pair/skill#([A-Za-z0-9_-]{22})\.([A-Za-z0-9_-]{22})')
 MIN_BITS = 3072
 # The line may name psycheai.io (its Worker passes /pair on to app.psycheai.io) or app.psycheai.io; the script talks only to BASE.
@@ -156,38 +154,38 @@ def problems(read):
 
 # ---------- commands ----------
 
-def start(line):
+def connect(line):
+    """The public key for this line, checked against the fingerprint the browser put in it: (code, n, e) or an error dict."""
     m = LINK.search(line or '')
     if not m:
-        return out({'error': "That isn't a Psyche Pair line. Copy the line from your Psyche Pair page on the website."})
+        return {'error': "That isn't a Psyche Pair line. Copy the line from your Psyche Pair page on the website."}
     if urllib.parse.urlsplit(m.group(1)).netloc not in HOSTS:
-        return out({'error': 'That line names a different website. Psyche Pair lines come only from %s.' % ' or '.join(sorted(HOSTS))})
+        return {'error': 'That line names a different website. Psyche Pair lines come only from %s.' % ' or '.join(sorted(HOSTS))}
     code, fp = m.group(2), m.group(3)
     got = post('/pair/web/key', {'code': code})
     if got.get('error'):
-        return out({'error': got['error']})
+        return {'error': got['error']}
     try:
         spki = b64d(str(got.get('publicKey') or ''))
         n, e = rsa_public(spki)
     except ValueError:
-        return out({'error': "The website's key couldn't be read. Open your Psyche Pair page again and copy a new line."})
+        return {'error': "The website's key couldn't be read. Open your Psyche Pair page again and copy a new line."}
     # The line carries the key's fingerprint from their browser, so a key the browser didn't make is never used.
     if b64e(hashlib.sha256(spki).digest()[:16]) != fp:
-        return out({'error': "This key isn't the one your browser made, so nothing was sent. Open your Psyche Pair page again and copy a new line."})
+        return {'error': "This key isn't the one your browser made, so nothing was sent. Open your Psyche Pair page again and copy a new line."}
     if n.bit_length() < MIN_BITS or e != 65537:
-        return out({'error': 'That key is too weak to lock your read with, so nothing was sent.'})
-    os.makedirs(WORK, exist_ok=True)
-    with open(KEYFILE, 'w') as f:
-        json.dump({'code': code, 'n': format(n, 'x'), 'e': e}, f)
-    return out({'ok': True, 'say': 'Connected to your Psyche Pair page.', 'next': 'python3 bin/pair.py send'})
+        return {'error': 'That key is too weak to lock your read with, so nothing was sent.'}
+    return code, n, e
 
 
-def send(arg=None):
-    try:
-        with open(KEYFILE) as f:
-            k = json.load(f)
-    except (OSError, ValueError):
-        return out({'error': 'Paste your line from the Psyche Pair website first.'})
+# 15 Dec 2026 (Jared's first run in Muse): connecting was its own command, and its result named the next command to
+# run; Muse's safety check flagged that as a tool result giving an instruction and stopped. Now one command connects,
+# checks the key and sends, and its result says only what happened.
+def send(line, arg=None):
+    k = connect(line)
+    if isinstance(k, dict):
+        return out(k)
+    code, n, e = k
     if arg:
         try:
             with open(arg[1:] if arg.startswith('@') else arg) as f:
@@ -199,23 +197,21 @@ def send(arg=None):
     found = problems(read)
     if found:
         return out({'error': 'Nothing was sent.', 'problems': found})
-    blocks = lock(int(k['n'], 16), int(k['e']), json.dumps(read, ensure_ascii=False, separators=(',', ':')).encode())
-    got = post('/pair/web/sealed', {'code': k['code'], 'blocks': blocks})
+    blocks = lock(n, e, json.dumps(read, ensure_ascii=False, separators=(',', ':')).encode())
+    got = post('/pair/web/sealed', {'code': code, 'blocks': blocks})
     if got.get('error'):
         return out({'error': got['error']})
-    os.remove(KEYFILE)
-    return out({'ok': True, 'sent': len(blocks), 'say': 'Done. Back to the website.'})
+    return out({'ok': True, 'sent': len(blocks), 'say': 'Done. Your sample read is on your Psyche Pair page.'})
 
 
 def main(argv):
     cmd, rest = (argv[0] if argv else ''), argv[1:]
-    if cmd == 'start':
-        return start(' '.join(rest))
     if cmd == 'send':
-        return send(rest[0] if rest else None)
+        files = [a for a in rest if a.startswith('@')]
+        return send(' '.join(a for a in rest if not a.startswith('@')), files[0] if files else None)
     if cmd == 'version':
         return out({'release': RELEASE})
-    return out({'error': 'Commands: start "<your line>", send, version.'})
+    return out({'error': 'Commands: send "<your line>", version.'})
 
 
 if __name__ == '__main__':

@@ -9930,7 +9930,7 @@ print(json.dumps({'blocks': m.lock(n, e, read), 'plain': read.decode(), 'fp': m.
   check('Pair from the website, step 0: off unless PSYCHE_PAIR_WEB=1; a weak key refused; only the code\'s hash kept; the script\'s RSA-OAEP opens in Node; fingerprints agree; sent once, handed over once, gone after an hour; handles, addresses and extra keys refused; the skill files served',
     off && refused && !kept.includes(code) && keyBack && py.fp === fp && sealed && twice && got.ready === true && opened === py.plain && (py.blocks || []).length > 1 && gone && expired &&
       Array.isArray(py.clean) && !py.clean.length && py.handle.length === 1 && py.extra.length === 1 && py.wrongHost === true &&
-      /python3 bin\/pair\.py start/.test(skillMd) && /pair\/skill\/bin\/pair\.py/.test(boot) && routes && JSON.stringify(hosts) === '["app.psycheai.io","psycheai.io"]' && !/https?:\/\/\S+\s*$/.test(boot.trim().split('\n').pop()),
+      /python3 bin\/pair\.py send "<their link>"/.test(skillMd) && !/bin\/pair\.py start/.test(skillMd) && !/'next'|"next"|nextStep/.test(require('node:fs').readFileSync('pair/bin/pair.py', 'utf8')) && /pair\/skill\/bin\/pair\.py/.test(boot) && routes && JSON.stringify(hosts) === '["app.psycheai.io","psycheai.io"]' && !/https?:\/\/\S+\s*$/.test(boot.trim().split('\n').pop()),
     JSON.stringify({ routes, hosts, off, refused, keyBack, fp: py.fp === fp, sealed, twice, ready: got.ready, opened: opened.slice(0, 80), gone, expired, clean: py.clean, handle: py.handle, extra: py.extra, err: py.error }).slice(0, 600));
   delete process.env.PSYCHE_PAIR_WEB;
 }
