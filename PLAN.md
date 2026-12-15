@@ -213,7 +213,7 @@ Agreed with Jared, 15 December 2026. Psyche Pair is its own product: its own ski
 **Onboarding: three screens, about 3 minutes**
 1. **Sign in.** Google or Apple in one tap; email code as fallback. Three lines say what Muse reads, what never leaves Muse, and that nothing is shared until they press Share.
 2. **Copy one line into Muse.** It installs the Pair skill and carries a one-time code and the browser's key. The website keeps the key; the server keeps only the code's hash. While Muse reads (a minute or two), the same screen asks what only the user can answer: basics, intent, dealbreakers, their Instagram handle (for the mutual swap only), and photos uploaded from their phone. Muse ends with "Done. Back to the website." and no link.
-3. **Review and Share.** The browser unlocks the read and shows each field in words, never a number ("Going out: often, a big night out most weekends", not "4"), with a specific source ("from your tennis and hiking stories"). The choices depend on the field: scored and shown fields are **Show**, **Match only** or **Off**; private fields are **Match only** or **Off**; Things about me is **Show after a pick** or **Off** (it isn't scored, so Match only would do nothing). Tapping a value changes it, which saves it as stated. **Share** sends only what's on and deletes the locked box. Leaving, or an hour unused, deletes it too.
+3. **Review and Share.** The browser unlocks the read and shows each field in words, never a number ("Going out: often, a big night out most weekends", not "4"), with a specific source ("from your tennis and hiking stories"). Every field counts in matching unless it is Off, whether it is shown or not. The choices: **Show** (counts and is shown), **Match only** (counts, never shown), **Off** (deleted). Private fields are Match only or Off. For Things about me, Show means shown after a pick. Tapping a value changes it, which saves it as stated. **Share** sends only what's on and deletes the locked box. Leaving, or an hour unused, deletes it too.
 
 Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, with an email nudge. An empty week says "Be patient, your match is coming."
 
@@ -245,7 +245,8 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 - **Allowed:** fitness and sports ("Ran my first marathon"), and their faith as they show it ("Sings in a church choir"). A faith line is the user's own approved line only: it never fills the religion field and never counts in scoring.
 - **Never:** other people, a face, a body or looks, anywhere that locates them, exact dates, medical or mental health, weight or diet, politics, family events or relationships.
 - **Filtered** on the server as custom questions are (`lib/questions.js`).
-- **Shown** only after a pick, so a stranger can't search a fact to find them first.
+- **Counts in matching,** whether shown or Match only: the skill tags each line with 1–3 topics from the fixed interests list plus a kind (achievement, adventure, creative, fitness and sports, caring, learning), and matching scores shared topics and kinds. The line's text itself is never scored. A faith line gets no tags and never counts, so religion is matched only on what the user states.
+- **Shown** only after a pick, so a stranger can't search a fact to find them first. Match only: the tags count and the line is never shown.
 
 **How the Pair skill reads** (from the first test, 15 Dec 2026)
 - **Feed posts and reels as well as stories, highlights and bio.** The first test read 645 stories and no posts.
@@ -260,7 +261,7 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 1. **Rules choose (now).**
    - **Filters, both ways:** intent, who they want to meet, age, distance, dealbreakers, active in the last 2 weeks, blocks.
    - **Fit:** lifestyle, motivations, life stage, how they show care, independence, and MBTI as a light signal. Each comparison counts at the lower of the two confidences, with no weak area allowed. Only 80% or above, no wildcard.
-   - **Spark:** shared interests and vibe words.
+   - **Spark:** shared interests, vibe words, and shared topics and kinds in Things about me.
    - **Scope:** scored only within compatible groups (city, gender, seeking, age band). Explainable, the same every run, cheap at any size, and checkable for fairness.
 2. **A learned model orders (once there is data).** A small statistical model, not a language model. It predicts "both say yes" and "would meet again" from the fit score, the per-area scores and behaviour (picks, passes; attraction from picks only, never photos). It orders the drop by how likely both are to say yes, and one person appears in only so many drops a week. It is refit from mutual yeses and date check-ins once there are about 200, starting from the rule weights.
 3. **An AI explainer explains (now).** It never chooses or ranks. It writes:
@@ -285,7 +286,7 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
   - The rules held: no names, captions, other people or sensitive guesses.
   - Set to Match only: MBTI, motivations, going out, social circle, life stage, care style, independence.
   - Shown: interests, weekend, activity, travel, food, pets, vibe words.
-  - Things about me was set to Match only, which led to the new Show-after-a-pick / Off choice.
+  - Things about me was set to Match only. Decided: it counts in matching through its topic tags, shown or not.
 - **Next:** 10–20 testers, including light posters and people who don't know PsycheAI. Measure:
   - accuracy per field
   - whether confidence matched accuracy
@@ -318,6 +319,7 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 - Matches on the website; Muse only reads.
 - Its own skill and dataset; comfortable-to-share only.
 - MBTI, all 10 motivations, Things about me (fitness, sports and faith allowed).
+- Every field counts in matching unless Off, shown or not; Things about me counts through topic tags, never a faith line (Jared, 15 Dec 2026).
 - No relationship-style questions: how they show care and independence come from the read where the posts show it. Attachment style, Big Five, planner or spontaneous, conflict style and texting vs meeting not collected.
 - Private: independence, motivations beyond the top 3.
 - De-identified until it reaches the website; Google, Apple and email sign-in, no Meta.
