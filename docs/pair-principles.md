@@ -36,42 +36,26 @@ Agreed with Jared, 15 December 2026. This is the single list of what Psyche Pair
 - Each field names the content behind it ("12 tennis stories, 2024–2026") and a confidence: 0.5 a guess, 0.7 likely, 0.9 clear.
 - A field the posts don't show is left empty, never guessed.
 
-## Prompts
+## Things about me
 
-**What they are:** up to 6 drafted answers to Pair's own prompts. The user keeps 3, edits any, swaps a prompt, or writes their own (saved as stated).
+**What they are:** up to 6 interesting facts about the user, each one full sentence the AI writes itself from a standout (no fixed prompts to complete). The user keeps 3, edits any, or writes their own (saved as stated).
 
-**The prompts:**
-- My best travel story is…
-- The food I'd cross town for…
-- I could talk for hours about…
-- A perfect weekend looks like…
-- Something I'm proud of…
-- I'm currently learning…
-- My most spontaneous moment…
-- I'm weirdly good at…
-- A small thing that makes my day…
-- The best show or gig I've been to…
-- My friends would describe me as…
-- Something I want to do this year…
-
-**Each answer:**
+**Each fact:**
 - **Comes from a standout,** so it's something that mattered to them, never a one-off like a new tennis racket.
-- **Uses the best standout for that prompt:** a travel prompt takes a trip, a show prompt a show. A prompt with no fitting standout isn't drafted.
-- **Completes the prompt as a sentence.** Read the prompt and the answer aloud together: "I'm currently learning… bachata, since my first class in 2024", not "…Started learning bachata in 2024". A topic prompt ("I could talk for hours about…") takes a topic, with the moment as proof: "…space and reusable rockets: I watched one launch in 2026".
-- **Adds something.** It never repeats the prompt's own words. "The food I'd cross town for… a pizza worth crossing town for" says nothing; it says what, not just that.
-- **Is a specific moment or fact,** not an interest restated ("Started learning bachata in 2024", not "I love dancing").
+- **Is a specific moment or fact,** not an interest restated: "Started learning bachata in 2024", not "I love dancing".
+- **Adds something:** says what, not just that. "Found a pizza worth crossing town for" says nothing.
 - **States the year** when it's a start, a first time, something learned or a one-off, so a reader knows how recent it is ("Tried golf for the first time in 2024"). A year only, never a day or month.
-- **Describes, never names:** "Built and launched my own app", never the app's, company's, book's or award's name. No exact figure or name that pins down a place.
-- **About them only,** at most 80 characters, written fresh, never a caption or quote.
-- **One moment per answer,** never two answers from the same trip or event.
-- **Allowed:** travel, food, fitness and sports, achievements, hobbies, and their faith as they show it.
+- **Describes, never names:** "Built and launched my own app", never the app's, company's, book's or award's name. No exact figure or name that pins down a place ("a huge dog rescue", not "a rescue home for 800-plus dogs").
+- **About them only,** one sentence of at most 80 characters, written fresh, never a caption or quote.
+- **Varied:** one moment per fact, never two from the same trip or event, and spread across their standouts rather than three about one topic.
+- **Allowed:** travel, food, fitness and sports, achievements, hobbies, culture, and their faith as they show it.
 - **Never:** other people, a face, body or looks, anywhere that locates them (home, work, school, gym), medical or mental health, weight or diet, politics, family events, relationships.
-- **Fewer, not padded:** if the standouts answer only 3 prompts well, draft 3.
+- **Fewer, not padded:** if the standouts give only 3 good facts, draft 3.
 
 **In matching:**
-- Each answer is tagged with 1–3 topics from the interests list and a kind (achievement, adventure, creative, culture, fitness and sports, caring, learning). Matching scores shared topics and kinds, never the text.
-- A faith answer gets no tags and never counts.
-- Answers are shown only after a pick.
+- Each fact is tagged with 1–3 topics from the interests list and a kind (achievement, adventure, creative, culture, fitness and sports, caring, learning). Matching scores shared topics and kinds, never the text.
+- A faith fact gets no tags and never counts.
+- Facts are shown only after a pick.
 
 ## Sharing and matching (on the website)
 
@@ -84,7 +68,7 @@ Agreed with Jared, 15 December 2026. This is the single list of what Psyche Pair
 
 **What a match sees, by stage:**
 - **In the drop:** photo, first name, age, city, intent, the fields set to Show, shared interests, the fit ring.
-- **After a pick:** prompts.
+- **After a pick:** Things about me.
 - **After a mutual yes:** chat and the Instagram swap.
 
 **Three layers:**

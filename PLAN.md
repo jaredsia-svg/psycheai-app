@@ -203,12 +203,12 @@ Agreed 8 December 2026 with Jared. A Psyche Party can start from a website link,
 
 Agreed with Jared, 15 December 2026. Psyche Pair is its own product: its own skill reads Instagram in Muse, and everything else happens on the website. Every step and rule below is here for one of three reasons: **less dating fatigue, faster onboarding, or the user's control over their data.** Anything that serves none of them is left out.
 
-**Principles and rules:** `docs/pair-principles.md` is the single list of what Pair does and never does: the read, prompts, sharing and matching. This section says what gets built.
+**Principles and rules:** `docs/pair-principles.md` is the single list of what Pair does and never does: the read, Things about me, sharing and matching. This section says what gets built.
 
 **Onboarding: three screens, about 3 minutes**
 1. **Sign in.** Google or Apple in one tap; email code as fallback. Three lines say what Muse reads, what never leaves Muse, and that nothing is shared until they press Share.
 2. **Copy one line into Muse.** It installs the Pair skill and carries a one-time code and the browser's key. The website keeps the key; the server keeps only the code's hash. While Muse reads (a minute or two), the same screen asks what only the user can answer: basics, intent, dealbreakers, their Instagram handle (for the mutual swap only), and photos uploaded from their phone. Muse ends with "Done. Back to the website." and no link.
-3. **Review and Share.** The browser unlocks the read and shows each field in words, never a number ("Going out: often, a big night out most weekends", not "4"), with a specific source ("from your tennis and hiking stories"). Every field counts in matching unless it is Off, whether it is shown or not. The choices: **Show** (counts and is shown), **Match only** (counts, never shown), **Off** (deleted). Private fields are Match only or Off. For prompts, Show means shown after a pick. Tapping a value changes it, which saves it as stated. **Share** sends only what's on and deletes the locked box. Leaving, or an hour unused, deletes it too.
+3. **Review and Share.** The browser unlocks the read and shows each field in words, never a number ("Going out: often, a big night out most weekends", not "4"), with a specific source ("from your tennis and hiking stories"). Every field counts in matching unless it is Off, whether it is shown or not. The choices: **Show** (counts and is shown), **Match only** (counts, never shown), **Off** (deleted). Private fields are Match only or Off. For Things about me, Show means shown after a pick. Tapping a value changes it, which saves it as stated. **Share** sends only what's on and deletes the locked box. Leaving, or an hour unused, deletes it too.
 
 Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, with an email nudge. An empty week says "Be patient, your match is coming."
 
@@ -231,11 +231,11 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 - **Lifestyle:** weekend style, activity level, travel, going out, food, pets, social circle, life stage.
 - **Relationship style, where the posts show it:** how they show care (up to 2: time together, words, gifts, doing things for people), and independence (a life of their own: solo trips and hobbies, or mostly shared plans). Left empty when the posts don't show it; never asked.
 - **Vibe words:** 3, from a fixed positive list.
-- **Prompts:** 3 prompts with answers drafted from their posts (rules below).
+- **Things about me:** up to 3 interesting facts, each a full sentence written from their standouts (rules below).
 
 *Learned in the app:* picks, passes, mutual yeses, whether a date happened, whether they'd meet again.
 
-**Prompts** (replace Things about me, asked by Jared, 15 Dec 2026): up to 6 answers to Pair's own prompts ("My best travel story is…"), drafted from the read's standouts; the user keeps 3. Rules in `docs/pair-principles.md`.
+**Things about me** (15 Dec 2026, asked by Jared: "There does not need to have fixed template prompts that are phrases to be completed. The ai model can just write the full sentence of the interesting fact by itself."): up to 6 interesting facts, each a full sentence the AI writes from a standout; the user keeps 3. Rules in `docs/pair-principles.md`.
 
 **How the Pair skill reads** (15 Dec 2026, asked by Jared: "Use the same concept as how psyche party samples posts and stories for the standout moments. Dont re-invent the wheel"): Psyche Party's standouts, filters and photo descriptions, unchanged (`quiz_standouts`, `quiz_story_context`, `party_photo_picks`, `party_look`, `QUIZ_IDENT`, `QUIZ_HEAVY`, `QUIZ_SALE`, `QUIZ_NEVER`). Details in `docs/pair-principles.md`.
 
@@ -245,12 +245,12 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 1. **Rules choose (now).**
    - **Filters, both ways:** intent, who they want to meet, age, distance, dealbreakers, active in the last 2 weeks, blocks.
    - **Fit:** lifestyle, motivations, life stage, how they show care, independence, and MBTI as a light signal. Each comparison counts at the lower of the two confidences, with no weak area allowed. Only 80% or above, no wildcard.
-   - **Spark:** shared interests, vibe words, and shared topics and kinds in prompt answers.
+   - **Spark:** shared interests, vibe words, and shared topics and kinds in Things about me.
    - **Scope:** scored only within compatible groups (city, gender, seeking, age band). Explainable, the same every run, cheap at any size, and checkable for fairness.
 2. **A learned model orders (once there is data).** A small statistical model, not a language model. It predicts "both say yes" and "would meet again" from the fit score, the per-area scores and behaviour (picks, passes; attraction from picks only, never photos). It orders the drop by how likely both are to say yes, and one person appears in only so many drops a week. It is refit from mutual yeses and date check-ins once there are about 200, starting from the rule weights.
 3. **An AI explainer explains (now).** It never chooses or ranks. It writes:
    - **in the drop:** one line per match
-   - **after a pick:** "Why you two": where you click, where you balance each other, and 2 conversation starters from both people's prompts
+   - **after a pick:** "Why you two": where you click, where you balance each other, and 2 conversation starters from both people's Things about me
    - **after a mutual yes:** a short Pair read (how you're likely to get along, what each values, a first-date idea that fits both).
 
    **Its rules:**
@@ -261,21 +261,21 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 
 **The Pair card** (logo B in the Pine theme, agreed 15 Dec 2026: the PsycheAI orbits with a small solid pastel red heart (`#e7b8a8`, on every background) where Psyche Party has its burst, on pine green `#1e4d3a`, sage and cream; colours away from the big dating apps' pinks, corals, yellows, purples, blues and black)
 - **In the drop:** photo, first name, age, city, intent, MBTI and top 3 motivations (if shown), vibe words, shared interests, fit ring.
-- **After a pick:** their prompts.
+- **After a pick:** Things about me.
 - **After a mutual yes:** chat and the Instagram swap.
 
 **Testing the read before building**
 - **First test (Jared, 15 Dec 2026):**
-  - All 14 fields marked right, and all 6 Things about me lines (now prompts) kept at comfort 5.
+  - All 14 fields marked right, and all 6 Things about me kept at comfort 5.
   - The rules held: no names, captions, other people or sensitive guesses.
   - Set to Match only: MBTI, motivations, going out, social circle, life stage, care style, independence.
   - Shown: interests, weekend, activity, travel, food, pets, vibe words.
-  - Things about me (now prompts) was set to Match only. Decided: it counts in matching through its topic tags, shown or not.
+  - Things about me was set to Match only. Decided: it counts in matching through its topic tags, shown or not.
 - **Next:** 10–20 testers, including light posters and people who don't know PsycheAI. Measure:
   - accuracy per field
   - whether confidence matched accuracy
   - which fields are set to Off or Match only
-  - comfort with their prompt answers
+  - comfort with Things about me
   - time taken
   Fields most people hide stay off the card by default.
 
@@ -289,7 +289,7 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 
 **Build order**
 - [ ] 1. Schema and scoring: the Pair fields, the `share` flag (`show` / `match` / `off`), the private fields, the new comparisons.
-- [ ] 2. The Pair skill: the read, the fields, the prompts, de-identified and locked with the browser's key.
+- [ ] 2. The Pair skill: the read, the fields, Things about me, de-identified and locked with the browser's key.
 - [ ] 3. Onboarding screens 1 and 2: sign-in, the line with code and key, the questions while Muse reads, photos and handle.
 - [ ] 4. Screen 3: unlock, review, Share.
 - [ ] 5. The Pair card, theme and logo; matches on the website; "Be patient".
@@ -302,13 +302,15 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 **Decided (15 Dec 2026)**
 - Matches on the website; Muse only reads.
 - Its own skill and dataset; comfortable-to-share only.
-- MBTI, all 10 motivations, and prompts drafted from their posts (fitness, sports and faith allowed).
-- Every field counts in matching unless Off, shown or not; prompt answers count through topic tags, never a faith answer (Jared, 15 Dec 2026).
+- MBTI, all 10 motivations, and Things about me written from their standouts (fitness, sports and faith allowed).
+- Every field counts in matching unless Off, shown or not; Things about me count through topic tags, never a faith fact (Jared, 15 Dec 2026).
 - No relationship-style questions: how they show care and independence come from the read where the posts show it. Attachment style, Big Five, planner or spontaneous, conflict style and texting vs meeting not collected.
 - Private: independence, motivations beyond the top 3.
 - De-identified until it reaches the website; Google, Apple and email sign-in, no Meta.
 - Open straight away, no minimum; no wildcard.
 - Matching in three layers: rules choose, a learned model orders (once there is data), an AI explainer explains.
+- Things about me are full sentences the AI writes from standouts, not fixed prompts to complete (Jared, 15 Dec 2026).
+- Going out means evenings out versus quiet nights in; weighting the last 3 years moved Jared's from 4 to 3, which he confirmed (15 Dec 2026).
 - Logo B (orbits with a pastel red heart `#e7b8a8` at the side) in the Pine theme.
 - Everyone starts from scratch; Muse Pair users not migrated.
 
