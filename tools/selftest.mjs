@@ -10209,6 +10209,29 @@ print(json.dumps(out))`, new URL('../skill/bin/psyche.py', import.meta.url).path
     !/if party_read\(\) and not want/.test(py0), JSON.stringify(v));
 }
 
+{
+  // 15 Dec 2026 (Jared's Psyche Pair read in Muse: "unknown instagram-cli command own-stories-archive"; Muse's help list
+  // has own-archive --type stories): the story archive is read with own-archive first, paged, then the old name, then own-stories.
+  const { execFileSync } = require('node:child_process'), fs_ = require('node:fs'), os_ = require('node:os'), path_ = require('node:path');
+  const fakes = path_.join(path_.dirname(new URL(import.meta.url).pathname), 'fakeig');
+  const run = extra => {
+    const tmp = fs_.mkdtempSync(path_.join(os_.tmpdir(), 'ownarchive-'));
+    fs_.mkdirSync(path_.join(tmp, 'bin'));
+    fs_.copyFileSync('skill/bin/psyche.py', path_.join(tmp, 'bin', 'psyche.py'));
+    const env = { ...process.env, PSYCHEAI_HOME: path_.join(tmp, 'home'), PSYCHEAI_IG_CLI: path_.join(fakes, 'instagram-cli'), PSYCHEAI_IGM_CLI: path_.join(fakes, 'instagram-messages-cli'), FAKEIG_LOG: path_.join(tmp, 'calls.log'), FAKE_ARCHIVE: '1', ...extra };
+    try {
+      const out = JSON.parse(execFileSync('python3', ['-I', path_.join(tmp, 'bin', 'psyche.py'), 'collect', '--account-id', 'ACC1', '--no-messages', '--me', 'Mei Tan'], { env, timeout: 90000 }).toString());
+      return { out, calls: fs_.readFileSync(path_.join(tmp, 'calls.log'), 'utf8').split('\n').filter(l => /^own-/.test(l)) };
+    } catch (e) { return { error: String(e.message).slice(0, 300) }; }
+  };
+  const now = run({ FAKE_OWN_ARCHIVE: '1' }), old = run({});
+  const ok = now.out && now.out.ok && now.calls.some(l => /^own-archive --account-id ACC1 --type stories --max-id 1/.test(l)) && !now.calls.some(l => /^own-stories/.test(l)) &&
+    !(now.out.notes || []).some(n => /story archive/.test(n)) && now.out.read.stories > 0 && old.out && old.out.read.stories === now.out.read.stories &&
+    old.calls[0].startsWith('own-archive') && old.calls.some(l => /^own-stories-archive --account-id ACC1 --max-id 1/.test(l)) && !(old.out.notes || []).some(n => /story archive/.test(n));
+  check('The story archive (15 Dec 2026): own-archive --type stories first, paged with --max-id, and no fallback while it works; on a CLI without it, own-stories-archive as before, with no note; the same stories either way',
+    ok, JSON.stringify({ now: now.calls, old: old.calls, nowNotes: now.out && now.out.notes, err: now.error || old.error }).slice(0, 700));
+}
+
 // ---------- summary ----------
 
 console.log(`${passed} passed, ${failures.length} failed`);

@@ -107,7 +107,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 435
+RELEASE = 436
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -4466,10 +4466,17 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                 def archive():
                     # Release 288 (README "Places, people, all their comments"): own-stories-archive was missing from Muse's command
                     # list on 8 Dec 2026, beside a new own-stories; when the archive can't be read at all, own-stories is read the same way.
+                    # 15 Dec 2026 (Jared's Psyche Pair read: "unknown instagram-cli command own-stories-archive"; his help list has
+                    # own-archive, which takes --type stories): own-archive first, then the old name, then own-stories.
                     try:
                         before = read['stories']
                         try:
-                            archive_pages('own-stories-archive')
+                            try:
+                                archive_pages('own-archive', ('--type', 'stories'))
+                            except RuntimeError:
+                                if read['stories'] > before:
+                                    raise
+                                archive_pages('own-stories-archive')
                         except RuntimeError as err:
                             if read['stories'] > before:
                                 raise
@@ -4482,8 +4489,8 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                     except Exception as err:       # release 261: never a silent end to the archive
                         note('story archive', 'stopped: ' + type(err).__name__)
 
-                def archive_pages(cmd):
-                        for page in pages(lambda after: igc(IG_CLI, cmd, '--account-id', account, *(('--max-id', after) if after else ())),
+                def archive_pages(cmd, extra=()):
+                        for page in pages(lambda after: igc(IG_CLI, cmd, '--account-id', account, *extra, *(('--max-id', after) if after else ())),
                                           lambda p: p.get('next_max_id') or p.get('next_cursor') or p.get('end_cursor') or None, limit=80):
                             for st in archive_stories(page):
                                 um = st.get('unified_media') if isinstance(st.get('unified_media'), dict) else st      # own-stories may list them flat
