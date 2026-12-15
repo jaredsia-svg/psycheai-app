@@ -257,7 +257,7 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 5. **Learning:** weights refit from mutual yeses and date check-ins once there are about 200.
 - Scored only within compatible groups (city, gender, seeking, age band), with no AI on the server: fast and cheap at any size.
 
-**The Pair card** (own logo and theme: the PsycheAI orbits with a heart, as Psyche Party adds its burst; colours away from the big dating apps' pinks, corals, yellows, purples, blues and black)
+**The Pair card** (logo B in the Pine theme, agreed 15 Dec 2026: the PsycheAI orbits with a small solid red heart where Psyche Party has its burst, on pine green `#1e4d3a`, sage and cream; colours away from the big dating apps' pinks, corals, yellows, purples, blues and black)
 - **In the drop:** photo, first name, age, city, intent, MBTI and top 3 motivations (if shown), vibe words, shared interests, fit ring.
 - **After a pick:** Things about me.
 - **After a mutual yes:** chat and the Instagram swap.
@@ -289,4 +289,5 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 - Private: independence, motivations beyond the top 3.
 - De-identified until it reaches the website; Google, Apple and email sign-in, no Meta.
 - Open straight away, no minimum; no wildcard.
+- Logo B (orbits with a red heart at the side) in the Pine theme.
 - Everyone starts from scratch; Muse Pair users not migrated.
