@@ -42,7 +42,7 @@ Each field answers one matching question, and no two measure the same thing. Wha
 
 **Reading** *(2, 3, 5)*
 - **Muse only reads.** Everything else happens on the website.
-- **The read is Psyche Party's, reused:** the same sources, standouts, filters and photo descriptions. Pair keeps more standouts (up to 20 highlight items and 10 posts, where Party's quiz keeps 6 and 4) and drops any that promotes something (try it, use a code, message me, feedback) before numbering, since their own work is never a fact.
+- **The read is Psyche Party's, reused:** the same sources, standouts, filters and photo descriptions. Pair keeps more standouts (up to 20 highlight items and 10 posts, where Party's quiz keeps 6 and 4) and drops any that promotes something (try it, use a code, message me, feedback) before numbering, since their own work is never a fact. Pair also describes every photo with no words of their own, or a short caption, from the last 3 years, newest first, up to 200 (Party and PsycheAI describe fewer as their own words grow): wordless trips and courts are what travel and activity are counted from.
 - **Digest first, one pass:** code collects Instagram into a digest on the phone (reused if Party read it recently), picks the standouts and does the counting. The model reads the digest once, for the judged fields and the facts, and code checks what it wrote. Muse never browses Instagram item by item.
 - **What it reads:**
   - their own posts, reels, stories, highlights and bio, with the posts and stories they archived (Jared, 15 Dec 2026: "include", for Party too)

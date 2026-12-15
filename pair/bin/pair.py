@@ -24,12 +24,13 @@ import os
 import re
 import secrets
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import date
 
-RELEASE = 9
+RELEASE = 10
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
@@ -64,7 +65,7 @@ FROM = ['posts', 'stories', 'saves', 'likes', 'tagged', 'follows']
 READ_FIELDS = ['motivations', 'mbti', 'activity', 'travel', 'interests', 'care']
 FACTS_MOST, FACT_MAX, WORD_MAX, INTERESTS_MOST, SOURCE_MAX = 6, 100, 30, 20, 80
 FACT_FROM = ('posts', 'saves', 'likes', 'tagged')      # 16 Dec 2026 (Jared): a fact may come from these, beside the standouts; posts: any of their own
-PHOTOS_LEAST = 50      # 16 Dec 2026: Pair describes at least this many photos, however much they wrote
+PHOTOS_YEARS, PHOTOS_MOST = 3, 200      # 16 Dec 2026: every wordless photo of the last 3 years, newest first, up to 200
 LINE_MAX, LINE_WORDS = 50, (3, 8)      # In a few words (15 Dec 2026, asked by Jared: the one-liner, no character)
 STANDOUT_YEARS, STANDOUT_YEARS_BACK, COUNT_MONTHS = 5, 10, 36
 # 15 Dec 2026 (Jared's third read: 239 highlight items, 0 posts, and Party's quiz caps of 6 highlights and 4 posts left half
@@ -387,6 +388,18 @@ def checked(spki, fp):
 
 # ---------- reading: PsycheAI's own reader, as Psyche Party uses it ----------
 
+def recent_photos(photos, short, must=(), now=None):
+    """Pair's photos to describe: wordless or short-caption posts and stories from the last PHOTOS_YEARS years, newest
+    first, up to PHOTOS_MOST, leaving out any already in must."""
+    since = (now or time.time()) - PHOTOS_YEARS * 365.25 * 86400
+    seen, out = {pid for pid, *_ in must}, []
+    for ph in sorted(list(photos) + list(short), key=lambda ph: -ph[1].timestamp()):
+        if ph[1].timestamp() >= since and ph[0] not in seen:
+            seen.add(ph[0])
+            out.append((ph[0], ph[1]))
+    return out[:PHOTOS_MOST]
+
+
 def reader():
     """bin/psyche.py, PsycheAI's reader, beside this script. Its party read is what Pair reads: posts, stories, highlights,
     bio, the comments they wrote, the kinds of page they follow and the topics of saves, likes and tags, with photo
@@ -402,7 +415,15 @@ def reader():
     # 16 Dec 2026 (Jared's fifth read): with the story archive his own words passed 30,000 characters, the scale gave 0 and
     # only the 12 photos Instagram had described came through (Hong Kong in Sep 2026 was a place with no picture). Pair keeps
     # at least PHOTOS_LEAST: wordless trips and courts are what travel and activity are counted from.
-    psyche.photo_target = lambda own_chars: max(PHOTOS_LEAST, next((n for cap, n in psyche.PHOTO_SCALE if own_chars < cap), 0))
+    # Then (asked by Jared, 16 Dec 2026: the cost is low and the time small): every photo with no words of their own, or a
+    # short caption, from the last PHOTOS_YEARS years, newest first, up to PHOTOS_MOST, after their most liked wordless posts.
+    # PsycheAI and Psyche Party keep PHOTO_SCALE.
+    psyche.photo_target = lambda own_chars: PHOTOS_MOST
+    read_ = psyche.read_photos
+
+    def read_photos(igc, account, photos, target=PHOTOS_MOST, engaged=(), must=(), short=()):
+        return read_(igc, account, [], 0, (), list(must) + recent_photos(photos, short, must), ())
+    psyche.read_photos = read_photos
     # Party's second helper opens a few undescribed top posts by their image address; Pair has no such helper, so no image
     # address is kept on disk.
     psyche.party_look_save = lambda *a, **k: None
