@@ -3306,7 +3306,7 @@ def what_lands(items, meta):
                    (' · pages by kind: ' + ' · '.join('%s %d' % (k, n) for k, n in kinds) if kinds else ''))
         named = fl.get('named') if isinstance(fl.get('named'), dict) else {}
         if named:      # release 439: public pages by name, never a person or a place they go
-            out.append('public pages they follow (artists, athletes, shows, media, brands and causes; never a person or a place they go): ' +
+            out.append('public pages they follow (musicians, athletes, shows, media, brands and causes; never a person or a place they go): ' +
                        ' · '.join('%s: %s' % (k, ', '.join(v)) for k, v in sorted(named.items(), key=lambda kv: (-len(kv[1]), kv[0]))))
     # Release 288: who is in their own posts, counted from the answers the image tool gave (never a name).
     ppl = (meta.get('photos') or {}).get('people') if isinstance(meta.get('photos'), dict) else None
@@ -4136,15 +4136,17 @@ FOLLOWING_PAGES = 10      # release 288: pages of who they follow at most (about
 
 
 # Named public pages they follow (release 439, 16 Dec 2026, asked by Jared for PsycheAI, Psyche Party and Psyche Pair): the
-# following list gives a name and a category, no follower count, so "public" is the category: artists, athletes, shows,
-# media, brands, causes. Never a person (no category), never a personal or small creator kind (often a friend's own
-# account), never a place they go (a bar, a gym, a school: it would locate them), never politics or religion (asked, never read).
-PUBLIC_PAGE_KINDS = re.compile(r'^(artist|musician/band|musician|band|singer|orchestra|athlete|sports team|sports league|amateur sports team|public figure|'
+# following list gives a name and a category, no follower count, so "public" is the category: musicians and bands,
+# athletes, shows, media, brands, causes. Never a person (no category), never a personal or small creator kind (often a
+# friend's own account; 16 Dec 2026, asked by Jared: public figure, entrepreneur, video creator, chef, writer, author and
+# artist are kinds ordinary people pick for their own accounts, so they are counted, never named), never a place they go
+# (a bar, a gym, a school: it would locate them), never politics or religion (asked, never read).
+PUBLIC_PAGE_KINDS = re.compile(r'^(musician/band|musician|band|singer|orchestra|athlete|sports team|sports league|amateur sports team|'
                                r'comedian|actor|entertainer|dancer|tv show|tv channel|tv network|movie|film|film director|media/news company|news & media website|'
-                               r'newspaper|magazine|broadcasting & media production company|book|book series|author|writer|video game|video creator|'
+                               r'newspaper|magazine|broadcasting & media production company|book|book series|video game|'
                                r'brand|clothing \(brand\)|automotive manufacturer|car manufacturer|electronics|science website|aerospace company|'
                                r'nonprofit organization|non-governmental organization \(ngo\)|charity organization|cause|animal rescue service|'
-                               r'animal shelter|museum|scientist|chef|entrepreneur|community organization)$', re.I)
+                               r'animal shelter|museum|scientist|community organization)$', re.I)
 PUBLIC_PAGES_MOST = 60
 
 

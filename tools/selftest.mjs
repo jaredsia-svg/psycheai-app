@@ -10238,7 +10238,9 @@ ph_ = [('p%d' % i, t0_ - timedelta(days=3 * i), 'post') for i in range(300)] + [
 rec_ = m.recent_photos(ph_, [('p0', t0_, 'post')], [('p1', t0_)], datetime(2026, 12, 16, tzinfo=u_).timestamp())
 ids_ = [p_ for p_, _ in rec_]
 pool_ = [len(rec_), ids_[0], 'p1' in ids_, 'old' in ids_, len(set(ids_)) == len(ids_), all(rec_[k][1] >= rec_[k + 1][1] for k in range(len(rec_) - 1))]
-print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'photos': [ps.photo_target(5000), ps.photo_target(90000)], 'places': m.places_by_month(dg, date(2026, 12, 16))}))
+cats_ = ['Entrepreneur', 'Public figure', 'Artist', 'Video creator', 'Chef', 'Writer', 'Author', 'Musician/band', 'Athlete']
+kinds_ = [[bool(ps.following_kind(c_)), ps.public_page({'category': c_, 'full_name': 'Sam Tan'}) is not None] for c_ in cats_]
+print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': kinds_, 'photos': [ps.photo_target(5000), ps.photo_target(90000)], 'places': m.places_by_month(dg, date(2026, 12, 16))}))
 `, tmp, path_.join(tmp, 'fake.md')], { env, timeout: 60000 }).toString());
   } catch (e) { st = { error: String(e.message).slice(0, 300) }; }
   const rows = (st && st.rows) || [];
@@ -10247,6 +10249,8 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'photos': [
   const fifth = st && JSON.stringify(st.photos) === '[200,200]' && JSON.stringify(st.pool) === '[200,"p0",false,false,true,true]' && JSON.stringify(st.places) === '[{"when":"2026-08","place":"Ah Chong Beach"},{"when":"2026-09","place":"Cloud 39"}]';
   check('Pair, the fifth read (16 Dec 2026): every wordless or short-caption photo of the last 3 years described, newest first, up to 200, however much they wrote (the archive took his words past the scale, and none were), never one twice or one older; every place they tagged in the last 3 years by month, once each, for trips',
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
+  check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three): an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
+    st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true]]), JSON.stringify(st && st.kinds));
   const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 10;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a politician, a call to action or an address',
