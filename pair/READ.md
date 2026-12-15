@@ -25,7 +25,8 @@ Each field is `{"value" or "counts", "confidence", "source"}`: confidence 0.5 (a
 
 ## Things about me
 Up to 6 facts. They keep up to 3 on the website. Each is one sentence of at most 100 characters that you write, about one standout from `work/pair-task.json`, each on a different topic. Fewer is fine: never pad.
-- Something they did, made, learned or saw in person: not an interest, not their take on the news, and not a recommendation or a review.
+- Something they did, made, learned or saw in person: not their take on the news, and not a recommendation or a review.
+- Something they followed on a screen (a launch, a match, a show) is an interest, unless their posts show real passion for it. Then the fact says that passion, with the moment, and never "saw" as if they were there: "Follows spaceflight closely; watched Starship V3's debut launch in 2026." Write facts without a subject or with "I"; never their name.
 - A spread: no more than 2 facts of one kind, and no more than 2 that are a visit. Say "saw", "visited" or "went to" only where the posts show they were there.
 - Say what, not just that. A first time, a start or a one-off gives its year, never a day or month. No number that isn't needed.
 - Public things may be named: shows, musicals, books, films, dishes, sports, artists, cities, countries, landmarks and the public story behind them.
