@@ -12,15 +12,14 @@ Agreed with Jared, 15 December 2026. Every rule below follows from one of the fi
 4. **First-date comfortable.** Pair holds only what you'd happily say on a first date, and asks rather than guesses anything sensitive.
 5. **Every field and step earns its place.** Each one answers a question no other answers. Pair reuses what already works.
 
-## The read: nine fields *(2, 5)*
+## The read: eight fields *(2, 5)*
 
-Each field answers one matching question, and no two measure the same thing.
+Each field answers one matching question, and no two measure the same thing. What posts can't measure fairly is asked instead: **evenings** (Mostly in · A mix · Often out), one tap on the website, since light posters would look like homebodies and nights out get posted far more than nights in.
 
 | Field | The question it answers | How it's read |
 |---|---|---|
 | **Motivations** | What drives them? Long-term fit. | All 10 ranked (Schwartz). Freedom also covers how much of a life of their own they keep. |
-| **MBTI** | How do they think and talk? | A suggestion they confirm. Its E/I letter comes from social life, and only N/S, T/F and J/P are scored, so nothing counts twice. |
-| **Social life** 1–5 | How do they spend evenings? | Counted: evenings out at home, as days per month. |
+| **MBTI** | How do they think and talk? | Four letters, each with its strength: slight, moderate or clear. A slight letter means balance and shows as x (for example ENxP); a letter counts in matching only where both people are moderate or clear on it. E/I is never scored, since the evenings question covers it. They confirm or change it. |
 | **Activity** 1–5 | How much sport and outdoors? | Counted: the kinds of sport and outdoors they did themselves, and how often. Watching never counts, and a ride or tour isn't a sport. |
 | **Travel** 1–5 | How much of life is trips? | Counted: trips per year. |
 | **Interests** | What would they do together? | 10–20 from a fixed list; food, cooking, cocktails, wine and animals included. |
@@ -28,7 +27,7 @@ Each field answers one matching question, and no two measure the same thing.
 | **Work stage** | Where are they in life? | Studying, early career or established. |
 | **Care style** | How do they show they care? | Up to 2: time together, words, gifts, doing things for people. |
 
-**Not fields,** because another field already answers them: weekend style, vibe words, social circle, independence, food style.
+**Not fields,** because another field already answers them: weekend style, vibe words, social circle, independence, food style. Going out is the evenings question.
 
 ## Rules
 
@@ -41,6 +40,7 @@ Each field answers one matching question, and no two measure the same thing.
 **Reading** *(2, 3, 5)*
 - **Muse only reads.** Everything else happens on the website.
 - **The read is Psyche Party's, reused:** the same sources, standouts, filters and photo descriptions.
+- **Digest first, one pass:** code collects Instagram into a digest on the phone (reused if Party read it recently), picks the standouts and does the counting. The model reads the digest once, for the judged fields and the facts, and code checks what it wrote. Muse never browses Instagram item by item.
 - **What it reads:**
   - their own posts, reels, stories, highlights and bio
   - the topics of what they save and like, never who posted them
@@ -51,7 +51,7 @@ Each field answers one matching question, and no two measure the same thing.
   1. the posts friends reacted to most
   2. posts where only they are tagged
   3. the highlight items, posts and stories they wrote most in
-- **Scales are counted, not judged.** The AI only labels what each post is about. Code counts days, not posts, and applies fixed cut-offs, so the same posts always give the same value. An evening on a trip counts toward travel, not social life.
+- **Scales are counted, not judged.** The AI only labels what each post is about. Code counts days, not posts, and applies fixed cut-offs, so the same posts always give the same value.
 - **Every value shows its evidence and a confidence.** A field the posts don't show stays empty.
 
 **Things about me** *(2, 4)*
