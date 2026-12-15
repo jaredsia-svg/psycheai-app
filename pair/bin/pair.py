@@ -8,8 +8,8 @@ with that key and puts it on their page. The private half of the key never leave
 the server can open what is sent.
 
   python3 bin/pair.py start "<their line>" [--account "<button>"]
-        checks the line's key, reads their Instagram (posts, stories, highlights, bio, and the topics of what they
-        save, like and are tagged in; never messages), and writes work/pair-task.json beside digest/digest.md
+        checks the line's key, reads their Instagram (posts, stories, highlights, bio, comments they wrote, the kinds
+        of page they follow, and the topics of what they save, like and are tagged in; never messages), and writes work/pair-task.json beside digest/digest.md
   python3 bin/pair.py send [@work/pair-read.json]
         checks the read, locks it with their browser's key and puts it on their page; the working files are then deleted
   python3 bin/pair.py version
@@ -65,7 +65,6 @@ FROM = ['posts', 'stories', 'saves', 'likes', 'tagged']
 READ_FIELDS = ['motivations', 'mbti', 'activity', 'travel', 'interests', 'care']
 FACTS_MOST, FACT_MAX, WORD_MAX, INTERESTS_MOST, SOURCE_MAX = 6, 100, 30, 20, 80
 STANDOUT_YEARS, STANDOUT_YEARS_BACK, COUNT_MONTHS = 5, 10, 36
-NEVER_CALLED = {'following', 'recently-commented-posts'}      # Instagram calls Pair never makes
 # Free words never carry a handle, an address, a long number or someone else's call to action (lib/pairschema.js IDENT);
 # a fact never touches the people in their life, health, looks, weight or diet, politics or their own work (FACT_NEVER).
 IDENT = re.compile(r'@[a-z0-9_.]{2,}|https?://|www\.|\.(com|io|net|org|sg)\b|\b\d{6,}\b|\b(dm|follow|subscribe|link in bio|use code|click|swipe up)\b', re.I)
@@ -357,23 +356,13 @@ def checked(spki, fp):
 
 def reader():
     """bin/psyche.py, PsycheAI's reader, beside this script. Its party read is what Pair reads: posts, stories, highlights,
-    bio and the topics of saves, likes and tags, with photo descriptions, never messages, and no PsycheAI account."""
+    bio, the comments they wrote, the kinds of page they follow and the topics of saves, likes and tags, with photo
+    descriptions, never messages, and no PsycheAI account."""
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import psyche
     who = _load(WHO) or {}
     psyche.party_read = lambda: {'name': (who.get('name') or 'them').split(' ')[0]}
     psyche.party_read_due = lambda: True      # the account question skips the messages account list
-    # Pair never reads who they follow or the comments they wrote (docs/pair-principles.md "Reading"): those calls are
-    # never made, and the reader goes on without them.
-    if not getattr(psyche, '_pair_ig', None):
-        real = psyche.ig
-
-        def ig(cli, *args, **kw):
-            if args and args[0] in NEVER_CALLED:
-                return {}
-            return real(cli, *args, **kw)
-        psyche._pair_ig = real
-        psyche.ig = ig
     return psyche
 
 

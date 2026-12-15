@@ -3,10 +3,10 @@
 The read is a dating profile's starting point, written from their own Instagram. They see all of it on the Psyche Pair website and choose, field by field, what is shown, what is used for matching only and what is left out, before anyone sees anything.
 
 ## What to read
-- `digest/digest.md`: their own posts, reels, stories, highlights and bio, with dates and Instagram's descriptions of their photos, plus the topics of posts they save and like and posts they are tagged in. It holds no messages.
+- `digest/digest.md`: their own posts, reels, stories, highlights and bio, with dates and Instagram's descriptions of their photos; the comments they wrote; how many people and what kinds of page they follow; and the topics of posts they save and like and posts they are tagged in. It holds no messages.
 - `work/pair-task.json`: their standout moments, numbered (`standouts`), today's date, the counting windows, and the lists below.
 
-Weigh the last 3 years most; use older content only where newer content shows nothing. What they save and like shows interests only, never who posted it. A post they're tagged in with other people counts toward the fields, never toward Things about me.
+Weigh the last 3 years most; use older content only where newer content shows nothing. What they save and like, and the kinds of page they follow, show interests only, never who posted it or whom they follow. The comments they wrote are their own words, good for MBTI and care style: never quoted, never who they wrote to, and never a Thing about me. A post they're tagged in with other people counts toward the fields, never toward Things about me.
 
 ## Never
 - Fill in, even as a guess: religion, politics, ethnicity, sexual orientation, gender, age, health, how much they drink, whether they smoke, or plans for kids or marriage. The website asks these.

@@ -48,7 +48,8 @@ Each field answers one matching question, and no two measure the same thing. Wha
   - their own posts, reels, stories, highlights and bio
   - the topics of what they save and like, never who posted them
   - posts they're tagged in: topics and counts only, never who else is in them
-- **Never read:** messages, follow lists, comments they wrote.
+- **Never read:** messages.
+- **Comments they wrote and who they follow, at topic level** (Jared, 15 Dec 2026: "if potentially they may be good data points, please include"): comments are their own words for the fields (MBTI, care style), never quoted, never who they wrote to, never a Thing about me; follows count only as how many people and what kinds of page, never an account.
 - **Recent first:** fields weigh the last 3 years; older content only fills gaps.
 - **A standout is one moment:** one post, story or highlight item, never a whole highlight. The order:
   1. the posts friends reacted to most
