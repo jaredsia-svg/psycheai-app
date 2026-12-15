@@ -34,12 +34,16 @@ Up to 6 facts. They keep up to 3 on the website. Each is one sentence of at most
 - Travel, food, fitness, sports, culture, achievements and their faith as they show it are all fine. Never medical or mental health, weight or diet, politics, family events or relationships, or anyone's face, body or looks.
 - Each fact is `{"fact", "kind", "tags", "standout"}`: kind one of achievement, adventure, creative, culture, fitness and sports, caring, learning, faith; tags 1 to 3 `{"word", "item"}` as interests have (no place names; a faith fact has none); standout its number in `standouts`.
 
+## In a few words
+One line, `line`, for the top of their profile: who they are in a few words, as their posts show it. "The" or "A", a noun for the kind of person they are, then something concrete they do or love: "The traveller who plans trips around cocktail bars", "A tennis convert with a soft spot for rescue dogs". 3 to 8 words, 50 characters at most. Never their name, "he" or "she", a quote, an abstract trait alone ("A kind soul"), their own work, or anything Things about me rule out.
+
 ## The file
 Write `work/pair-read.json`:
 
 ```json
 {"read": {"motivations": {…}, "mbti": {…}, "activity": {…}, "travel": {…}, "interests": {…}, "care": {…}},
- "facts": [{"fact": "…", "kind": "…", "tags": [{"word": "…", "item": "…"}], "standout": 1}]}
+ "facts": [{"fact": "…", "kind": "…", "tags": [{"word": "…", "item": "…"}], "standout": 1}],
+ "line": "…"}
 ```
 
 `python3 bin/pair.py send` checks it before anything leaves this folder. When it lists problems, nothing was sent: correct those parts of the file and run it again.

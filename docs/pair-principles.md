@@ -72,6 +72,11 @@ Each field answers one matching question, and no two measure the same thing. Wha
 - **Tags, like interests:** their own words, each linked to the list. A faith fact gets none.
 - **Free words are filtered** (names, handles, web addresses, their own work, anywhere they can be found day to day), for interests and facts alike.
 
+**In a few words** (Jared, 15 Dec 2026: "let's add the short one-liner, but not the character")
+- **What:** one line for the top of their profile, who they are as their posts show it: "The" or "A", the kind of person, then something concrete they do or love ("The traveller who plans trips around cocktail bars"). 3 to 8 words, at most 50 characters. They edit it or write their own.
+- **Never scored:** it's written from the same read, so it adds nothing to matching. No character either.
+- **Filtered like facts:** no name, no "he" or "she", no quote, no abstract trait alone, nothing Things about me rule out.
+
 **Never collected or inferred** *(3, 4)*
 - **Only from the user's own answers:**
   - religion, politics, ethnicity, orientation, age, health
@@ -89,7 +94,7 @@ Each field answers one matching question, and no two measure the same thing. Wha
 - **Private: motivations beyond the top 3** are never shown.
 - **What a match sees, by stage:**
   - **In the drop:** photo, basics, the fields set to Show.
-  - **After a pick:** Things about me.
+  - **After a pick:** Things about me and their line, In a few words.
   - **After a mutual yes:** chat and the Instagram swap.
 - **Stated always wins over read.**
 - **Faith:** a faith fact never fills the religion field or counts in matching.

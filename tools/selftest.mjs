@@ -10117,9 +10117,10 @@ print(json.dumps([ok(l) for l in ['The planner who gets everyone home', 'A night
     mbti: { value: { ei: { letter: 'E', strength: 'moderate' }, ns: { letter: 'N', strength: 'slight' }, tf: { letter: 'F', strength: 'moderate' }, jp: { letter: 'P', strength: 'clear' } }, confidence: 0.6 },
     activity: { counts: { kinds: { hiking: 9, skiing: 6 }, months: 2 }, confidence: 0.9 }, travel: { counts: { trips: { [new Date().getFullYear()]: 2 } }, confidence: 0.7 },
     interests: { value: [{ word: 'onsen', item: null, from: 'posts' }, { word: 'hiking', item: 'hiking', from: 'posts' }], confidence: 0.8 }, care: { value: ['time together'], confidence: 0.5 } },
-    facts: [{ fact: 'Skied the powder of Shiga Kogen for the first time in 2022.', kind: 'adventure', tags: [{ word: 'skiing', item: 'skiing' }], standout: 1 }] };
+    facts: [{ fact: 'Skied the powder of Shiga Kogen for the first time in 2022.', kind: 'adventure', tags: [{ word: 'skiing', item: 'skiing' }], standout: 1 }],
+    line: 'The hiker who plans trips around onsen' };
   const bad = { read: { motivations: { value: M.slice(0, 9), confidence: 0.7 }, interests: { value: [{ word: 'Mei', item: null, from: 'posts' }], confidence: 0.9 } },
-    facts: [{ fact: 'Climbed Kinabalu with my boyfriend in 2023.', kind: 'adventure', tags: [{ word: 'climbing', item: 'climbing' }], standout: 1 }], name: 'x' };
+    facts: [{ fact: 'Climbed Kinabalu with my boyfriend in 2023.', kind: 'adventure', tags: [{ word: 'climbing', item: 'climbing' }], standout: 1 }], name: 'x', line: 'She hikes' };
   fs_.writeFileSync(path_.join(tmp, 'good.json'), JSON.stringify(good));
   fs_.writeFileSync(path_.join(tmp, 'bad.json'), JSON.stringify(bad));
   let py = {};
@@ -10172,8 +10173,12 @@ print(json.dumps(r))
     task.standouts.some(x => x.kind === 'tagged, only them') && task.months === 36 && task.tripYears.length === 3 &&
     !/^M /m.test(calls) && /^tagged-posts/m.test(calls) && /^saved-posts/m.test(calls) && /^following/m.test(calls) && /^recently-commented/m.test(calls) &&
     /## Comments/.test(py.digest || '') && /who they follow[^\n]*pages by kind/.test(py.digest || '') && !/@\w/.test((py.digest || '').split('## Comments')[1] || '') && !/Mei Tan|@mei\.t/.test(JSON.stringify(task));
-  const checking = py.bad && py.bad.error && /"name" is not part/.test(bp) && /all ten/.test(bp) && /names them/.test(bp) && /relationship/.test(bp) && !!(py.wrongKey && py.wrongKey.error);
-  const sending = py.good && py.good.ok === true && opened && opened.kind === 'psyche-pair-read' && opened.read.activity.counts.months === 36 && !JSON.stringify(opened).includes('standout') &&
+  const checking = py.bad && py.bad.error && /"name" is not part/.test(bp) && /line must be 3 to 8 words/.test(bp) && /all ten/.test(bp) && /names them/.test(bp) && /relationship/.test(bp) && !!(py.wrongKey && py.wrongKey.error);
+  const lineP = P.validatePairProfile({ line: 'The hiker who plans trips around onsen', share: { line: 'show' } }).profile;
+  const lineOk = lineP.line === 'The hiker who plans trips around onsen' && P.visible(lineP, 'picked').line === lineP.line && !('line' in P.visible(lineP, 'drop')) &&
+    !P.validatePairProfile({ line: 'The friend she always calls first' }).profile.line && !P.validatePairProfile({ line: 'A builder of things at psycheai.io' }).profile.line &&
+    !P.validatePairProfile({ line: 'x '.repeat(9) }).profile.line && /In a few words/.test(fs_.readFileSync('pair/READ.md', 'utf8')) && /r\.line/.test(fs_.readFileSync('lib/pairweb.js', 'utf8'));
+  const sending = lineOk && py.good && py.good.ok === true && opened && opened.line === 'The hiker who plans trips around onsen' && opened.kind === 'psyche-pair-read' && opened.read.activity.counts.months === 36 && !JSON.stringify(opened).includes('standout') &&
     !/mei|ACC1/i.test(JSON.stringify(opened)) && JSON.stringify(py.left) === '["READ.md","SKILL.md","bad.json","bin","calls.log","digest","good.json","work"]' && JSON.stringify(py.work) === '["pair-task.json"]' &&
     P.validatePairProfile(opened).problems.length === 0 && P.validatePairProfile(opened).profile.read.activity.value === 3;
   const files = JSON.stringify(pw.FILES) === '["SKILL.md","READ.md","bin/pair.py","bin/psyche.py"]' && pw.route('/pair/skill/bin/psyche.py', 'GET').body === fs_.readFileSync('skill/bin/psyche.py', 'utf8');
@@ -10182,8 +10187,8 @@ print(json.dumps(r))
     lc.ok === true && typeof lc.read === 'object' && !JSON.stringify(lc).includes('ACC1') && /slow down/.test(lim.error || '') && !('ok' in lim) && !fs_.existsSync(path_.join(tmp, 'home', 'party-look.json')) &&
       /psyche\.party_look_save = lambda/.test(fs_.readFileSync('pair/bin/pair.py', 'utf8')),
     JSON.stringify({ lc, lim }).slice(0, 600));
-  check('Pair from the website, step 2: the skill reads with PsycheAI\'s own reader (the same psyche.py), asks which account when there are two, never messages (comments they wrote and the kinds of page they follow are read, at topic level); standouts numbered from the last 5 years with posts only they are tagged in; a read with extra keys, nine motivations, their name or a boyfriend is refused before anything leaves; the sent read carries no name, ID or standout number, opens in the browser, passes the website\'s check (activity 3 over 36 months, set by code), the line\'s code and key go while the digest stays for them to look at; the lists match lib/pairschema.js',
-    reading && checking && sending && lists && files, JSON.stringify({ reading, checking, sending, lists, files, err: py.error, ask: py.ask, read: py.read, bad: bp.slice(0, 300), good: py.good, left: py.left, opened: opened && Object.keys(opened) }).slice(0, 1200));
+  check('Pair from the website, step 2: the skill reads with PsycheAI\'s own reader (the same psyche.py), asks which account when there are two, never messages (comments they wrote and the kinds of page they follow are read, at topic level); standouts numbered from the last 5 years with posts only they are tagged in; a read with extra keys, nine motivations, their name or a boyfriend is refused before anything leaves; the sent read carries no name, ID or standout number, opens in the browser, passes the website\'s check (activity 3 over 36 months, set by code), the line\'s code and key go while the digest stays for them to look at; the lists match lib/pairschema.js; In a few words (one line, 3 to 8 words, no he or she, no address) is checked, sent and shown only after a pick',
+    reading && checking && sending && lists && files, JSON.stringify({ reading, checking, sending, lineOk, lists, files, err: py.error, ask: py.ask, read: py.read, bad: bp.slice(0, 300), good: py.good, left: py.left, opened: opened && Object.keys(opened) }).slice(0, 1200));
   delete process.env.PSYCHE_PAIR_WEB;
 }
 
@@ -10224,7 +10229,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE}))
   const rows = (st && st.rows) || [];
   const read = out && out.ok && /own-archive --account-id ACC1 --type posts --count 100 --after 1/.test(calls) && /\b4 archived posts\b/.test(digest) &&
     /\[post\][^\n]*Archived post 0-0: finished my first sprint triathlon/.test(digest) && !(out.notes || []).some(n => /archived posts/.test(n)) && !/\(4 read\)/.test(digest);
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 5;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 6;
   check('Archived feed posts and Pair standouts (15 Dec 2026, one release): own-archive --type posts is read, 100 a page with --after, its posts marked and counted as archived posts (not as profile posts read); Pair\'s standouts keep more than 6 highlight items and never a post promoting something (a code, an app to try, feedback asked)',
     read && picks, JSON.stringify({ err: out && out.error, notes: out && out.notes, read, picks, st: st && (st.error || rows.map(r => r.kind + ' ' + r.text.slice(0, 30))), line: (digest.match(/^read: .*$/m) || [''])[0] }).slice(0, 900));
 }

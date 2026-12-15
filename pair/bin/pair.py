@@ -29,7 +29,7 @@ import urllib.parse
 import urllib.request
 from datetime import date
 
-RELEASE = 5
+RELEASE = 6
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
@@ -63,6 +63,7 @@ STRENGTHS = ['slight', 'moderate', 'clear']
 FROM = ['posts', 'stories', 'saves', 'likes', 'tagged']
 READ_FIELDS = ['motivations', 'mbti', 'activity', 'travel', 'interests', 'care']
 FACTS_MOST, FACT_MAX, WORD_MAX, INTERESTS_MOST, SOURCE_MAX = 6, 100, 30, 20, 80
+LINE_MAX, LINE_WORDS = 50, (3, 8)      # In a few words (15 Dec 2026, asked by Jared: the one-liner, no character)
 STANDOUT_YEARS, STANDOUT_YEARS_BACK, COUNT_MONTHS = 5, 10, 36
 # 15 Dec 2026 (Jared's third read: 239 highlight items, 0 posts, and Party's quiz caps of 6 highlights and 4 posts left half
 # the standouts to his latest stories, his app launch among them). Pair keeps more of each, and drops a post that promotes
@@ -198,7 +199,7 @@ def problems(read, who=None, years=None):
     that names them or anyone else: no handle, address or long number anywhere, and the rules for Things about me."""
     if not isinstance(read, dict):
         return ['The read must be one JSON object with "read" and "facts".']
-    found = ['"%s" is not part of the read.' % k for k in sorted(set(read) - {'read', 'facts'})]
+    found = ['"%s" is not part of the read.' % k for k in sorted(set(read) - {'read', 'facts', 'line'})]
     fields = read.get('read') if isinstance(read.get('read'), dict) else {}
     found += ['read.%s is not one of the six fields.' % k for k in sorted(set(fields) - set(READ_FIELDS))]
     names = _names(who)
@@ -309,6 +310,17 @@ def problems(read, who=None, years=None):
                 text_ok('%s.tags[%d]' % (at, j), x['word'])
         if not isinstance(f.get('standout'), int):
             found.append('%s.standout must be its number in work/pair-task.json.' % at)
+    if 'line' in read:
+        ln = read['line'].strip() if isinstance(read['line'], str) else ''
+        if not ln or len(ln) > LINE_MAX or not LINE_WORDS[0] <= len(ln.split()) <= LINE_WORDS[1]:
+            found.append('line must be %d to %d words, %d characters at most.' % (LINE_WORDS + (LINE_MAX,)))
+        elif re.search(r'["\u201c\u201d]|\b(he|she|his|her)\b', ln, re.I):
+            found.append('line has a quote or "he"/"she": "%s".' % ln)
+        else:
+            text_ok('line', ln)
+            for rx, why in zip(FACT_NEVER, FACT_NEVER_WHY):
+                if rx.search(ln):
+                    found.append('line touches %s, which it never does: "%s".' % (why, ln))
     return found
 
 
@@ -320,6 +332,7 @@ def to_send(read, task):
     keep = lambda c: {k: c[k] for k in ('value', 'counts', 'confidence', 'source') if k in c}
     return {'kind': 'psyche-pair-read', 'release': RELEASE, 'read': {k: keep(v) for k, v in fields.items()},
             'facts': [{k: f[k] for k in ('fact', 'kind', 'tags') if k in f} for f in read.get('facts') or []],
+            **({'line': read['line'].strip()} if isinstance(read.get('line'), str) and read['line'].strip() else {}),
             'summary': (task or {}).get('summary') or {}}
 
 
