@@ -107,7 +107,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 429
+RELEASE = 434
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -8857,6 +8857,9 @@ def main(argv):
     if argv[0] == 'party-character-task':
         print(json.dumps(party_character_task(), ensure_ascii=False, indent=1))
         return
+    if argv[0] == 'party-line' and len(argv) >= 2:
+        print(json.dumps(party_line(' '.join(argv[1:])), ensure_ascii=False, indent=1))
+        return
     if argv[0] == 'party-character' and len(argv) >= 2:
         print(json.dumps(party_character(argv[1]), ensure_ascii=False, indent=1))
         return
@@ -13276,7 +13279,9 @@ def party_box():
     # 9 Dec 2026: no Psyche yet: the character this party read picked, with its line (party_character).
     pc_ = None if out['character'] else party_char_for((party_pending() or {}).get('code') or (read_first([PARTY_KEPT]) or {}).get('code'))
     if pc_:
-        out.update(character=pc_['character'], why=pc_['why'], first=True)     # a first look: their page offers the full read after the game
+        out.update(character=pc_['character'], why=pc_['why'], first=True, **({'line': pc_['line']} if pc_.get('line') else {}))
+    elif out['character'] and party_line_kept():
+        out['line'] = party_line_kept()      # 15 Dec 2026: the party line written from their Psyche (party_line)     # a first look: their page offers the full read after the game
     if party_read() or (party_pending() or {}).get('code'):
         st_ = party_numbers((party_pending() or {}).get('code') or (read_first([PARTY_KEPT]) or {}).get('code'))
         if st_:
@@ -13347,6 +13352,19 @@ def _friends_step(lead=''):
 
 
 def party_result(kept):
+    """Their way into the party, and (15 Dec 2026) with a Psyche and no party line for it yet, writeLine: Muse writes the
+    line from report.json and runs party-line before going on."""
+    out = _party_result(kept)
+    r_ = (read_first([REPORT, REPORT_KEPT]) or {}).get('report')
+    if isinstance(out, dict) and not out.get('error') and isinstance(r_, dict) and r_ and not party_line_kept():
+        sm_ = re.split(r'(?<=[.!?])\s+', re.sub(r'\s+', ' ', str(r_.get('summary') or '')).strip())
+        out['writeLine'] = {'from': {'character': (r_.get('essence') or {}).get('character') or '', 'headline': _at(r_, 'card', 'headline') or '',
+                                     'summary': ' '.join(sm_[:2])[:400]},
+                            'line': PARTY_LINE_RULE, 'then': 'python3 bin/psyche.py party-line "<the line>", fixing what it lists until it passes'}
+    return out
+
+
+def _party_result(kept):
     """Their way into the party: the page's link (theirs alone: it carries their token), and for the host, the invite."""
     play = PARTY_SITE + '/party#%s.%s.%s' % (kept['code'], kept['pid'], kept['tok'])
     if kept.get('role') == 'host' and kept.get('claimed'):
@@ -14478,7 +14496,7 @@ def party_quick():
     box_ = {'v': 1, 'name': name[:30], 'character': '', 'qs': qs[:PARTY_MAX_Q]}
     pc_ = party_char_for(pend_['code'])      # 12 Dec 2026: a character and counts already made stay in their place
     if pc_:
-        box_.update(character=pc_['character'], why=pc_['why'], first=True)
+        box_.update(character=pc_['character'], why=pc_['why'], first=True, **({'line': pc_['line']} if pc_.get('line') else {}))
     st_ = party_numbers(pend_['code'])
     if st_:
         box_['st'] = st_
@@ -14721,7 +14739,7 @@ def party_early(items):
     box_ = {'v': 1, 'name': name[:30], 'character': '', 'qs': qs[:PARTY_MAX_Q]}
     pc_ = party_char_for(pend_['code'])      # 12 Dec 2026: a character and counts already made stay in their place
     if pc_:
-        box_.update(character=pc_['character'], why=pc_['why'], first=True)
+        box_.update(character=pc_['character'], why=pc_['why'], first=True, **({'line': pc_['line']} if pc_.get('line') else {}))
     st_ = party_numbers(pend_['code'])
     if st_:
         box_['st'] = st_
@@ -14741,6 +14759,52 @@ CHAR_SIDES = {'Mulan': 'w', 'Elsa': 'w', 'Moana': 'w', 'Simba': 'm', 'Rapunzel':
               'Princess Peach': 'w', 'Shrek': 'm', 'Po': 'm', 'Hiccup': 'm', 'Hermione Granger': 'w', 'Sailor Moon': 'w',
               'Hello Kitty': 'w', 'Kuromi': 'w'}
 CHAR_WHY_MOST = 110
+# 15 Dec 2026 (asked by Jared): one line under their character on the party's end page and share card: who they are as a
+# noun phrase ("The planner who gets everyone home"), short and concrete, never abstract.
+PARTY_LINE_MOST = 40
+PARTY_LINE = re.compile(r"^(The|A|An) [A-Za-z]")
+PARTY_LINE_KEPT = os.path.join(KEEP, 'party-line.json')      # a Psyche's party line, kept for its report (party_line)
+PARTY_LINE_RULE = ('who they are in a few words, for their friends at the party: The or A, a noun for the kind of person they are, then '
+                   'something concrete they do or love that their posts show, never anything from their messages; 3 to 7 words, at most %d characters; never an abstract trait, no name, no he or she, '
+                   'no quote, nothing about health, religion, politics, money, love life or looks. Examples: "The planner who gets everyone '
+                   'home", "A night owl with a camera", "The friend who remembers every birthday".' % PARTY_LINE_MOST)
+
+
+def party_line_probs(line, name=None):
+    first_ = str(name or '').split(' ')[0].lower()
+    if not (PARTY_LINE.match(line) and 3 <= len(line.split(' ')) <= 7 and len(line) <= PARTY_LINE_MOST and _quiz_text_ok(line, PARTY_LINE_MOST)) \
+            or CHAR_GENDERED.search(line) or '"' in line or (first_ and first_ in line.lower()):
+        return ['line is ' + PARTY_LINE_RULE]
+    return []
+
+
+def party_line_kept():
+    """A Psyche's party line, when it was written for the Psyche kept here now."""
+    got = _load(PARTY_LINE_KEPT) or {}
+    return got.get('line') if got.get('report') == _report_mark() and got.get('line') else None
+
+
+def party_line(raw):
+    """python3 bin/psyche.py party-line "<the line>" (15 Dec 2026, asked by Jared): someone with a Psyche, their party line
+    written from it (a party read writes its own with the character, party_character). Checked, kept for this Psyche, and
+    added to their place in a live party at once."""
+    if not read_first([REPORT, REPORT_KEPT]):
+        return {'error': 'There\'s no Psyche here to write a party line from.'}
+    line = re.sub(r'\s+', ' ', str(raw or '')).strip().strip('"').rstrip('.')
+    probs = party_line_probs(line, (kept_me() or {}).get('name'))
+    if probs:
+        return {'ok': False, 'problems': probs}
+    write_private([PARTY_LINE_KEPT], {'line': line, 'report': _report_mark(), 'at': int(time.time())})
+    kept_ = read_first([PARTY_KEPT]) or {}
+    if kept_.get('code') and kept_.get('tok') and not party_pending():
+        box = party_box()
+        if box:
+            args = {'e2e': {'id': e2e_key('party-id', kept_['code']).hex(), 'box': e2e_seal(box, e2e_key('party', kept_['code'])), 'n': len(box['qs']), **({'s': 2 if box['st'].get('mv') else 1} if box.get('st') else {})},
+                    'tok': hashlib.sha256(str(kept_.get('tok') or '').encode()).hexdigest()}
+            out = post_tool('party_join', args)
+            if not isinstance(out, dict) or out.get('error'):
+                return {'ok': True, 'added': False}
+    return {'ok': True}
 CHAR_GENDERED = re.compile(r"\b(he|she|him|her|his|hers|himself|herself|guy|girl|boy|man|woman|lady|gentleman|bro|sis)\b", re.I)
 
 
@@ -14758,6 +14822,7 @@ def party_character_task():
     out = {'read': 'digest/digest.md (their own posts, stories, saves and likes; there are no messages in it)',
             'write': 'work/character.json',
             'shape': {'character': 'one of the characters open to them', 'why': 'one short line, at most %d characters' % CHAR_WHY_MOST,
+                      'line': 'who they are in a few words: The or A, a noun for the kind of person they are, then what makes them them; 3 to 7 words, at most %d characters' % PARTY_LINE_MOST,
                       'stated': 'woman, man, nonbinary or none: only what they state themselves, in their bio\'s pronouns or a gender they gave',
                       'motivations': 'their two strongest and their weakest, each scored 1 to 10 as their posts show, e.g. {"stimulation": 9, "achievement": 7, "tradition": 2}; three different ones of: %s' % ', '.join(MOTIVES)},
             'open': open_,
@@ -14766,6 +14831,7 @@ def party_character_task():
                       'Gender is never guessed: "none" unless they state it themselves; with "none" or "nonbinary", any of the 28 (as the Psyche card does), on temperament alone.',
                       'The line is shown to their friends at the party: about them, with no name, no he or she, no quote, nobody else, '
                       'nothing about health, religion, politics, money or love life. Example: "Always planning the next trip, and gets everyone home in the end."',
+                      'The line, the same rules: a person-noun and something concrete they do or love, never an abstract trait. Examples: "The planner who gets everyone home", "A night owl with a camera", "The friend who remembers every birthday".',
                       'Motivations are Schwartz\'s ten, as guide.json\'s read scores them (Enjoyment is hedonism, Influence is power, Care '
                       'for your people is benevolence, Care for the wider world is universalism): from what they put time into, celebrate '
                       'and come back to in their posts, never from looks. Only these three are scored: the two strongest 6 to 10, the weakest 1 to 4.'],
@@ -14829,6 +14895,8 @@ def party_character(raw):
         probs.append('why is one short line about them, 12 to %d characters, with no link, handle, message or sensitive topic' % CHAR_WHY_MOST)
     elif CHAR_GENDERED.search(why) or '"' in why or pr_.get('name') and pr_['name'].split(' ')[0].lower() in why.lower():
         probs.append('why has no name, no he or she, and no quote: their friends read it at the party')
+    line = re.sub(r'\s+', ' ', str(got.get('line') or '')).strip().rstrip('.')
+    probs += party_line_probs(line, pr_.get('name'))
     # 10 Dec 2026 (asked by Jared): only their two strongest motivations and their weakest, each with a score, so the
     # party can say who is highest or lowest; the other seven are never scored.
     sc_ = got.get('motivations') if isinstance(got.get('motivations'), dict) else {}
@@ -14851,7 +14919,7 @@ def party_character(raw):
     ex_ch_ = next((sl_['choices'] for sl_ in (quiz_plan((pr_.get('name') or 'they').split(' ')[0]).get('extra') or []) if sl_['slot'] == 'moment'), [])
     mp_ = [ex_ch_[x['pick']]['post'] for x in (got.get('questions') or [])[:1] if extra_ and isinstance(x, dict) and isinstance(x.get('pick'), int)
            and not isinstance(x.get('pick'), bool) and 0 <= x['pick'] < len(ex_ch_)]
-    write_private([PARTY_CHAR], dict({'code': code, 'character': ch, 'why': why, 'mv': mv_, 'at': int(time.time())}, **({'qs': extra_} if extra_ else {}),
+    write_private([PARTY_CHAR], dict({'code': code, 'character': ch, 'why': why, 'line': line, 'mv': mv_, 'at': int(time.time())}, **({'qs': extra_} if extra_ else {}),
                                      **({'mpost': mp_[0]} if mp_ else {})))
     # Their questions already in (the first helper finished first): their place gets the character now.
     if not pend_ and kept_.get('code') == code:
