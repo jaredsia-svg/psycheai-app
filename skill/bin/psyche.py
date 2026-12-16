@@ -107,7 +107,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 441
+RELEASE = 442
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -891,7 +891,7 @@ def report_html(view, name='', when='', card_png=None, pages=None, doc_title=Non
                       '<span class="soft">The one regret your own patterns point to, and what to do about it now. Tap to open.</span></summary>'
                       '<div class="kind">' + paras(regret) + '</div></details>')
     after = {'whatDrivesYou': roast, 'howYouWork': regret_box}
-    parts, nav, i = [], [], 0
+    parts, nav, i, chapters = [], [], 0, 0
     for key, title, colour in W_PARTS:
         data = view.get(key) if isinstance(view.get(key), dict) else {}
         inner, tease = (_who(data, ov.get('nickname') or '') if key == 'whoYouAre' else _overview(data, None if sample else card_png) if key == 'overview' else W_BUILD[key](data))
@@ -905,6 +905,7 @@ def report_html(view, name='', when='', card_png=None, pages=None, doc_title=Non
         if after.get(key):
             parts.append(after.pop(key))
         i += 1
+        chapters += key != 'overview'  # the Overview opens the report; the parts are the five after it
     if not parts:
         return None
     c = view.get('confidence') if isinstance(view.get('confidence'), dict) else {}
@@ -922,7 +923,7 @@ def report_html(view, name='', when='', card_png=None, pages=None, doc_title=Non
     together = '' if sample else prompt_catalogue()
     first = str(name or '').split(' ')[0]
     title = (first + '’s Psyche Report') if first else 'Your Psyche Report'
-    facts = ' · '.join(x for x in ['%d parts' % i, ('%d pages' % pages) if pages else '', ('%d%% confidence' % score) if score is not None else ''] if x)
+    facts = ' · '.join(x for x in ['%d parts' % chapters, ('%d pages' % pages) if pages else '', ('%d%% confidence' % score) if score is not None else ''] if x)
     banner = ('<header class="banner" id="top">' + W_LOGO + '<div class="row"><div class="txt"><div class="facts">' + _e(facts) + '</div><h1>' + _e(title) + '</h1>'
               + '<p class="lede">The explanation behind your Psyche Card: what each result means, the evidence for it in your own data, and what to do with it.</p>'
               + ('<div class="sub">' + _e(when) + '</div>' if when else '')
