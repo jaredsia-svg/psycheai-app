@@ -10233,17 +10233,31 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const unchecked = (await pa.route('/pair/web/photos', 'POST', { photos: [jpeg, jpeg, jpeg] }, ctx, now)).status === 400 && !photos.checked(store.getUser(u.id));
   const ok = (await pa.route('/pair/web/photos', 'POST', { photos: [jpeg, jpeg, jpeg], checked: { face: 0, full: 1 } }, ctx, now)).status === 200 && photos.checked(store.getUser(u.id)) &&
     (await pa.route('/pair/web/me', 'GET', {}, ctx, now)).body.photosChecked === true;
+  // One by one (16 Dec 2026): each must have them as the main person; the first clear face leads; 3 to 6; removing moves
+  // the rest up; checked needs a face, a head-to-feet photo and at least 3.
+  const u2 = store.createUser({ email: 'photo.one@example.com' }).user, c2 = { cookie: pa.cookieFor(u2, now) };
+  const addP = mark => pa.route('/pair/web/photo-add', 'POST', { photo: jpeg, mark }, c2, now);
+  const crowd = (await addP({ one: false, face: true })).status === 400;
+  await addP({ one: true, full: true }); await addP({ one: true }); const two = store.getUser(u2.id).photos;
+  const led = (await addP({ one: true, face: true })).body; const three = store.getUser(u2.id);
+  await addP({ one: true, face: true }); await addP({ one: true }); await addP({ one: true });
+  const capped = (await addP({ one: true })).status === 400 && photos.countOf(store.getUser(u2.id)) === photos.MAX;
+  const rm = (await pa.route('/pair/web/photo-remove', 'POST', { n: 0 }, c2, now)).body;
+  const oneByOne = crowd && !photos.checked({ photos: two }) && led.marks[0].face && led.marks[1].full && led.checked === true && photos.checked(three) &&
+    capped && rm.photos === 5 && rm.marks[0].full === true && pa.bodyLimit('/pair/web/photo-add') > 400 * 1024 * 4 / 3;
   delete process.env.PSYCHE_PAIR_WEB;
   const fn = name => { const rest = js.slice(js.indexOf('function ' + name + '(')); return new Function('return ' + rest.slice(0, rest.search(/\n(?:function |\/\/|var )/)))(); };
-  const pick = fn('pickOrder'), whole = fn('whole');
+  const need = fn('photoNeed'), whole = fn('whole');
   const lm = y => ({ x: 0.5, y, visibility: 0.9 }), body = Array.from({ length: 33 }, () => lm(0.5)); body[0] = lm(0.1); body[27] = lm(0.95); body[28] = lm(0.95);
   const cut = body.slice(); cut[25] = { x: 0.5, y: 1.2, visibility: 0.2 }; cut[26] = cut[25]; cut[27] = cut[25]; cut[28] = cut[25];
-  const logic = JSON.stringify(pick([{ face: false, full: true }, { face: true, full: false }, { face: false, full: false }])) === '[1,0,2]' &&
-    pick([{ face: true, full: true }, { face: false, full: false }, { face: false, full: false }]) === null && whole(body) === true && whole(cut) === false;
-  const words = (js.match(/var VIS=/g) || []).length === 1 && /never judges how anyone looks/.test(js) && !/nothing reads or judges them/.test(js) && /head to feet/.test(js) && /checked:\{face:0,full:1\}/.test(js) &&
+  const L_ = { photosMin: 3 }; globalThis.L = L_;
+  const logic = need([{ face: true }, { full: true }, {}]).length === 0 && need([{ face: true, full: true }]).join() === '2 more photos' &&
+    need([]).join('|') === 'a clear photo of your face|one of you head to feet|1 more photo' && whole(body) === true && whole(cut) === false;
+  delete globalThis.L;
+  const words = (js.match(/var VIS=/g) || []).length === 1 && /never judges how anyone looks/.test(js) && !/nothing reads or judges them/.test(js) && /head to feet/.test(js) && /photo-add',\{photo:url,mark:\{one:true,face:r\.face,full:r\.full\}/.test(js) && /categoryAllowlist:\['person'\]/.test(js) &&
     /The photo check/.test(fs.readFileSync('CLAUDE.md', 'utf8'));
   check('Location and the photo check (16 Dec 2026): a rounded position names a city from our own list and measures How far, never shown or sent to Gemini; the photo check runs on the phone, finds one clear face and one whole body, judges nothing, and Share needs it',
-    places && far && page && located && vision && unchecked && ok && logic && words, JSON.stringify({ places, far, page, located, loc, vision, unchecked, ok, logic, words, kl }));
+    places && far && page && located && vision && unchecked && ok && logic && words && oneByOne, JSON.stringify({ places, far, page, located, loc, vision, unchecked, ok, logic, words, oneByOne, crowd, capped, rm, kl }));
 }
 
 {
@@ -10415,7 +10429,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     v('man', 30, [65, 70]) === '60,99' && P.AGE_TOP === 60;
   const bar = /var AGE_TOP=60;/.test(js) && /man:\[-10,2\],woman:\[-2,10\]/.test(js) && /'pp-ages'/.test(js) && /class="dual'\+\(any\?' off':''\)/.test(js) && /dis=any\?' disabled':''/.test(js) &&
     /AGE_TOP\+'\+'/.test(js) && !/max="99"/.test(js);
-  const nav = /function reach\(j\)/.test(js) && /class="stepnav"/.test(js) && /var EDIT=\['you','life','want','photos'\]/.test(js) && /‹ My matches/.test(js) &&
+  const nav = /function reach\(j\)/.test(js) && /class="stepnav"/.test(js) && /var EDIT=\['you','want','photos'\]/.test(js) && /‹ My matches/.test(js) &&
     /function flush\(\)/.test(js) && /See all my details/.test(js) && /function myProfile\(\)/.test(js) && /api\('\/pair\/web\/mine'\)/.test(js) && /if\(c\.self\)return h\+'<\/div>'/.test(js);
   check('Pair\'s ages bar starts from their age and stated gender (a man 10 younger to 2 older, a woman 2 younger to 10 older), runs 18 to 60+, greys out on Any age and keeps the range; every step can be reached again, and My profile shows all their details (16 Dec 2026)',
     ages && bar && nav, JSON.stringify({ ages, bar, nav, m: v('man'), w: v('woman'), o: v('woman', 55) }));
@@ -10437,10 +10451,27 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const scores = sp('strong', 'strong') === 3 && sp('strong', undefined) === 3 && sp(undefined, undefined) === 2 && sp(undefined, 'light') === 2 && sp('light', 'light') === 1 &&
     PS.spark(prof([w('jazz'), w('tennis', 'strong')]), prof([w('jazz'), w('tennis', 'strong')])).words[0] === 'tennis' &&
     PS.spark(prof([w('tennis', 'strong')]), prof([w('tennis', 'strong')])).strong.join() === 'tennis' && PS.SPARK_MAX.words === 8;
-  const page = /function intStrength\(i\)/.test(js) && /strong: P\.STRONG|"strong":\{"posts":6/.test(js) && /You both love /.test(js) && /\.ints span\.st\{/.test(require('../lib/pairapp.js').page()) && /sortInts\(s\.interests\)/.test(js);
+  const page = /function intStrength\(i\)/.test(js) && /strong: P\.STRONG|"strong":\{"posts":6/.test(js) && /You both love /.test(js) && /\.ints span\.ist\{/.test(require('../lib/pairapp.js').page()) && /sortInts\(s\.interests\)/.test(js);
   const read = /"posts", "years"/.test(require('node:fs').readFileSync('pair/READ.md', 'utf8')) && /\.posts must be how many/.test(require('node:fs').readFileSync('pair/bin/pair.py', 'utf8'));
   check('Pair interests have a strength (16 Dec 2026): strong from 6 posts over 2 years or 10 posts, light from saves, likes and follows only, counted by code from the read\'s counts; only the mark is kept; strong lead the card with a star, light are outlined; a shared interest scores by both people\'s strength, strongest first ("You both love")',
     cuts && kept && scores && page && read, JSON.stringify({ cuts, kept, scores, page, read, v, s: [sp('strong', 'strong'), sp('strong', undefined), sp(undefined, undefined), sp(undefined, 'light'), sp('light', 'light')] }));
+}
+
+{
+  // 16 Dec 2026 (asked by Jared): languages offered are theirs and the top 5 where their city is, the rest under More;
+  // You and Your life are one step, Marriage and kids sits in Preferences; a profile is one card: photo with name, their
+  // line, the basics, what you share, interests, what they value, Things about them, other photos between.
+  const P = require('../lib/pairschema.js'), places = require('../lib/places.js'), { PAGE_JS: js } = require('../lib/pairapp.js');
+  const langs = P.topLanguages('SG').join() === 'English,Mandarin,Malay,Tamil,Hokkien' && P.topLanguages('MY', ['Korean'])[0] === 'Korean' && P.topLanguages('MY', ['Korean']).length === 5 &&
+    P.topLanguages(null).length === 5 && P.topLanguages('XX').every(l => P.LANGUAGES.includes(l)) && places.countryOf('kuala lumpur') === 'MY' && places.countryOf('Nowhere') === null &&
+    /function langQ\(\)/.test(js) && /More languages/.test(js) && /S\.langTop=m\.langTop/.test(js);
+  const steps = /\{id:'you',t:'You',/.test(js) && /\{id:'want',t:'Preferences',/.test(js) && !/\{id:'life'/.test(js) && !/function stepLife/.test(js) && /familyQ\(\)\+wantPanels\(false\)/.test(js) &&
+    /S\.about\.family!==undefined/.test(js);
+  const pc = js.slice(js.indexOf('function profileCard('), js.indexOf('function pillsHtml('));
+  const order = /\(o\.line\|\|''\)\+\(o\.pills\|\|''\)\+\(o\.both\|\|''\)\+\(o\.interests\|\|''\)\+img\(1\)\+\(o\.values\|\|''\)\+img\(2\)\+\(o\.facts\|\|''\)/.test(pc) &&
+    /cls:'mc',photos:photos/.test(js) && /return profileCard\(\{photos:photos,name:a\.name/.test(js);
+  check('Pair\'s languages (theirs and the top 5 where they live, the rest under More), You as one step with Preferences holding Marriage and kids, and a profile as one card in the agreed order (16 Dec 2026)',
+    langs && steps && order, JSON.stringify({ langs, steps, order }));
 }
 
 {
