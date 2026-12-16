@@ -10,3 +10,5 @@ skill/.keys.json
 skill/last-psyche.json
 skill/out/
 skill/work/
+# Left by a test run of the skill script (Psyche Party quiz), never shipped.
+skill/.quiz.json

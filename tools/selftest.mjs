@@ -4629,58 +4629,6 @@ print(json.dumps({'order': [a or c for a, b, c in marks], 'appendix': 'Appendix'
   const after = await post('/mcp', { jsonrpc: '2.0', id: 10, method: 'tools/list' }, a.token);
   check('a deleted user\'s token stops working', after.status === 401);
 
-  // Joining from a read on psycheai.io (lib/join.js).
-  {
-    const joinLib = require('../lib/join.js');
-    const psyche = require('../lib/psyche.js');
-    const read = {
-      name: 'Ana Cruz', confidence: { score: 82 }, essence: { character: 'Moana', why: 'Sets out before the map is finished.' },
-      card: { headline: 'First up the trail, last to leave the party' }, mbti: { type: 'enfp', letters: [{ choice: 'E', strength: 'clear' }] },
-      bigFive: { openness: { score: 81, reading: 'PRIVATE READING TEXT' }, extraversion: { score: 70 }, neuroticism: { score: 140 } },
-      attachment: { style: 'Leans secure, slow to escalate', why: 'PRIVATE WHY' },
-      relationship: { loveLanguages: { giving: [{ language: 'Acts of service' }, { language: 'Quality time' }], receiving: [{ language: 'Words of affirmation' }] } },
-      interests: [{ name: 'Hiking' }, { name: 'Specialty Coffee' }, { name: 'x'.repeat(50) }], topMotivators: ['stimulation', 'self-direction', 'not-a-motivator'],
-      values: [{ value: 'Family and close ties' }, { value: 'Adventure' }], summary: 'PRIVATE SUMMARY', bonus: { harsh: 'PRIVATE ROAST' },
-      'personality.mbti': { value: 'INTJ', source: 'stated', confidence: 1 },
-    };
-    const t = joinLib.traitsFrom(read);
-    check('Join: a read maps to matching traits, all marked uploaded, at the read\'s confidence',
-      t['personality.mbti'].value === 'ENFP' && t['personality.openness'].value === 81 && t['personality.neuroticism'].value === 100 &&
-        JSON.stringify(t['needs.loveGiving'].value) === '["acts","time"]' && JSON.stringify(t['needs.loveReceiving'].value) === '["words"]' &&
-        JSON.stringify(t['lifestyle.interests'].value) === '["hiking","specialty coffee"]' && JSON.stringify(t['values.motivators'].value) === '["stimulation","self-direction"]' &&
-        JSON.stringify(t['values.top'].value) === '["family","adventure"]' && Object.values(t).every(c => c.source === 'uploaded') && t['personality.openness'].confidence === 0.9, JSON.stringify(t));
-    check('Join: attachment is held a step lower, and nothing stated-only or sensitive is filled',
-      t['needs.attachment'].value === 'secure' && t['needs.attachment'].confidence === 0.5 &&
-        !Object.keys(t).some(k => schema.FIELDS[k].statedOnly || /religion|ethnicity|kids|marriage|politics|drugs|height/.test(k)));
-    check('Join: a junk or oversized post is refused', !!joinLib.hold('not json').error && !!joinLib.hold('{"x":"' + 'a'.repeat(17000) + '"}').error && !!joinLib.hold('{}').error);
-
-    const joinPost = await fetch(base + '/join', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ read: JSON.stringify(read) }) });
-    const joinPage = await joinPost.text();
-    const jReq = /name="req" value="([^"]+)"/.exec(joinPage)[1];
-    check('Join: the post goes straight to sign-in, which says what it is for', joinPost.status === 200 && /put your read on your Psyche Pair profile/.test(joinPage));
-    const heldRow = JSON.stringify(store.kvAll('joins'));
-    check('Join: only the card and the traits are held, none of the read\'s text', /Moana/.test(heldRow) && !/PRIVATE/.test(heldRow));
-    await form('/oauth/login', { req: jReq, email: 'ana@example.com' });
-    const anaCode = /code: (\d{6})/.exec(mail.outbox.filter(m => m.to === 'ana@example.com').pop().subject)[1];
-    const done = await (await form('/oauth/verify', { req: jReq, code: anaCode })).text();
-    const ana = store.userByEmail('ana@example.com');
-    check('Join: signing in makes the account and lays the read on its draft', /You&#39;re in/.test(done) && /say <b>"Psyche Pair"<\/b>/.test(done) &&
-      ana && ana.draft.traits['personality.openness'].source === 'uploaded' && ana.draft.basics.firstName === 'Ana' && !store.kvAll('joins').length);
-    check('Join: the card summary is kept for the card image', psyche.card(ana.id).character === 'Moana' && !/PRIVATE/.test(JSON.stringify(store.getUser(ana.id))));
-    const saveTool = mcp.TOOLS.find(x => x.name === 'save_profile').run;
-    saveTool(store.getUser(ana.id), { basics: { firstName: 'Ana' }, traits: { 'personality.openness': { value: 60, source: 'stated', confidence: 0.9 }, 'lifestyle.active': { value: 4, source: 'observed', confidence: 0.7 } } });
-    const anaDraft = store.getUser(ana.id).draft.traits;
-    check('Join: the host\'s save keeps the uploaded traits it did not send, and its own win', anaDraft['personality.openness'].value === 60 &&
-      anaDraft['values.motivators'].source === 'uploaded' && anaDraft['lifestyle.active'].value === 4);
-    const again = joinLib.hold(JSON.stringify({ ...read, bigFive: { openness: { score: 20 }, extraversion: { score: 30 } } }));
-    joinLib.joinRead(ana.id, again.id);
-    const after = store.getUser(ana.id).draft.traits;
-    check('Join: a deeper read updates the traits, never one the user stated', after['personality.openness'].value === 60 && after['personality.openness'].source === 'stated' &&
-      after['personality.extraversion'].value === 30);
-    check('Join: a used or expired id does nothing', !!joinLib.joinRead(ana.id, again.id).error);
-    check('Join: an id is held an hour', (() => { const h = joinLib.hold(JSON.stringify(read)); return joinLib.held(h.id, Date.now() + 61 * 60000) === null && !!joinLib.held(h.id); })());
-  }
-
   // Psyche Pair Plus (lib/plus.js, lib/plans.js): on the website, through Stripe.
   {
     const plans = require('../lib/plans.js');
@@ -4776,19 +4724,16 @@ print(json.dumps({'order': [a or c for a, b, c in marks], 'appendix': 'Appendix'
           /Money back if your partner doesn’t join within 30 days/.test(buyPage) && /src="\/together\/cards\/emily\.jpg"/.test(buyPage) && /What it reads/.test(buyPage) && /Agree: a strength/.test(buyPage) && co.status === 303 &&
           sentT && sentT.body.get('mode') === 'payment' && sentT.body.get('line_items[0][price_data][currency]') === 'gbp' && sentT.body.get('line_items[0][price_data][unit_amount]') === '400' && !sentT.body.get('line_items[0][price]') && sentT.body.get('metadata[kind]') === 'together' && sentT.body.get('client_reference_id') === lin.id,
         JSON.stringify([gated, co.status]).slice(0, 300));
-      // US$5 everywhere (README "The Psyche Together page"): the same amounts as psycheai.io's US$5 report, when that repo is beside this one.
-      const fsP = require('node:fs'), pathP = require('node:path');
-      const siteFile = pathP.join(process.cwd(), '..', 'psycheai', 'docs', 'prices.js');
-      const site = fsP.existsSync(siteFile) ? (() => { const g = {}; new Function('window', 'module', fsP.readFileSync(siteFile, 'utf8'))(g, { exports: {} }); return g.PsychePrices || null; })() : null;
-      const sameAsSite = !site || !site.TABLE || Object.entries(pay.PRICES).every(([c, p]) => site.TABLE[c] && site.TABLE[c].unlock === p.amount);
+      // US$5 everywhere (README "The Psyche Together page"), from this server's own table (lib/togetherpay.js PRICES).
+      const fsP = require('node:fs');
       const sample = await fetch(base + '/together/sample');
       const sampleHtml = await sample.text();
       check('Psyche Together costs US$5 (or the local equivalent) for both, picked from the page\'s currency, then the country, then the language; the amount comes from the server\'s table only; the buy page links a sample report, served at /together/sample for a made-up couple',
-        pay.PRICES.usd.amount === 500 && pay.PRICES.usd.shown === 'US$5' && Object.keys(pay.PRICES).length === 11 && sameAsSite &&
+        pay.PRICES.usd.amount === 500 && pay.PRICES.usd.shown === 'US$5' && Object.keys(pay.PRICES).length === 11 &&
           pay.currencyFor('JPY', 'US') === 'jpy' && pay.currencyFor('xyz', 'DE') === 'eur' && pay.currencyFor(null, null, 'en-SG,en;q=0.9') === 'sgd' && pay.currencyFor(null, 'BR', 'pt-BR') === 'usd' &&
           sample.status === 200 && /A sample report for a made-up couple/.test(sampleHtml) && /Emily <i>&amp;<\/i> Lucas/.test(sampleHtml) && /<img alt="Emily's Psyche Card" src="data:image\/jpeg;base64,/.test(sampleHtml) &&
           (await fetch(base + '/together/cards/lucas.jpg')).headers.get('content-type') === 'image/jpeg' && (await fetch(base + '/together/cards/other.jpg')).status !== 200 && !/STRIPE_PRICE_TOGETHER/.test(fsP.readFileSync('render.yaml', 'utf8')),
-        JSON.stringify({ sameAsSite, status: sample.status, site: Boolean(site) }));
+        JSON.stringify({ status: sample.status }));
       const pubRes = await fetch(base + '/psyche-together', { headers: { 'cf-ipcountry': 'AU' } }), pub = await pubRes.text();
       check('Psyche Together has a public page anyone can open (README "The Psyche Together page"): the same cards, triangle, chapters and price, with no pay button or account, ending in how to start in Muse',
         pubRes.status === 200 && /A\$8 for both of you/.test(pub) && /What it reads/.test(pub) && /Install https:\/\/psycheai\.io\/skill and generate my Psyche/.test(pub) &&
@@ -5125,6 +5070,7 @@ spec = importlib.util.spec_from_file_location('p', 'skill/bin/psyche.py'); m = i
 d = tempfile.mkdtemp()
 m.REPORT = os.path.join(d, 'report.json'); m.write_private([m.REPORT], {'report': {}})
 m.KEYS = m.KEYS_KEPT = os.path.join(d, 'keys.json'); m.TOGETHER_STATE = os.path.join(d, 'none.json'); m.NEWS = os.path.join(d, 'news.json')
+m.QUIZ_KEPT = m.QUIZ_KEPT_SPARE = os.path.join(d, 'no-quiz.json')
 calls = []
 m.post_tool = lambda t, a: calls.append(t) or {}
 first = m.news_for(True)
@@ -7021,7 +6967,7 @@ print(json.dumps(out))`, require('node:path').join(process.cwd(), 'skill', 'bin'
       P.openNoQuiz.party.host === true && P.openNoQuiz.forParty === true && P.openPending.shown === true && P.openPending.role === 'host' &&
       JSON.stringify(P.openCalls.map(c => [c[0], c[1]])) === '[["party_put",0],["party_join",6]]' && P.openCalls[1][2] === P.openCalls[0][2] && P.openCalls[1][3] === P.openCalls[0][3] &&
       /^Your questions are in your Psyche Party 🎉 Keep playing on your open page, or \[open it here\]\(/.test(P.openFilled.say) && P.openFilled.party.play === P.openNoQuiz.party.play &&
-      /p_ = PARTY_E2E\.search\(str\(link or ''\)\)\n    if p_:[^\n]*\n        return party_preview\(p_\.group\(1\), p_\.group\(2\), p_\.group\(3\)\)/.test(py),
+      /p_ = PARTY_E2E\.search\(str\(link or ''\)\)\n    if p_:[^\n]*\n        return party_preview\(p_\.group\(1\), p_\.group\(2\), p_\.group\(3\)(, more=bool\(p_\.group\(4\)\))?\)/.test(py),
     perr || JSON.stringify(P).slice(0, 1500));
 
   // README "A lighter read for a party" (release 293): a friend's party invite, no Psyche yet.

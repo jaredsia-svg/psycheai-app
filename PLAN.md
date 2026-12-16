@@ -101,7 +101,7 @@ The dispute happens here, until the user says it looks right, then `confirm_prof
    - site pages moved to psycheai.io
 4. **Muse Sync.** Done. No score, as on psycheai.io: PsycheAI's Sync is read, not rated.
 5. **Psyche Pair Plus** with Stripe. Done.
-6. **Upload users joining Psyche Pair,** and deeper reads updating the matching profile. Done (`lib/join.js`, and "Use for Psyche Pair" on psycheai.io).
+6. **Upload users joining Psyche Pair,** and deeper reads updating the matching profile. Done, then retired with the website's upload version on 16 Dec 2026 (`/join` and `lib/join.js` removed; uploaded traits already on accounts are kept).
 
 
 ## Psyche Together
