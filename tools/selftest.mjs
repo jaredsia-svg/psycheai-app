@@ -10103,6 +10103,60 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
 }
 
 {
+  // Location and the photo check (16 Dec 2026, asked by Jared: "Location yes. Photo checks do automatic checking (without
+  // tokens wasted, something scripted)"). The phone's position, rounded to about a kilometre, names a city from this
+  // server's own list and measures How far; it is never shown and never reaches Gemini. The photo check runs on the
+  // phone (lib/vision.js): one clear face first, the whole of them second; it judges nothing, and Share needs it.
+  const P = require('../lib/pairschema.js'), PS = require('../lib/pairscore.js'), PL = require('../lib/places.js'), V = require('../lib/vision.js');
+  const pa = require('../lib/pairapp.js'), pd = require('../lib/pairdrop.js'), photos = require('../lib/photos.js'), fs = require('node:fs');
+  const kl = PL.cityAt(PL.round(3.1128, 101.6069)), sg = PL.cityAt([1.35, 103.82]), ldn = PL.cityAt([51.5, -0.12]);
+  const places = kl.city === 'Kuala Lumpur' && sg.city === 'Singapore' && ldn.city === 'London' && JSON.stringify(PL.round(3.1128, 101.6069)) === '[3.11,101.61]' &&
+    PL.round(91, 0) === null && PL.round('x', 1) === null && Math.abs(PL.km([1.29, 103.85], [3.14, 101.69]) - 316) < 5 &&
+    JSON.stringify(P.validateBasics({ city: 'Singapore', place: [1.3456, 103.8199] }).basics.place) === '[1.35,103.82]' && !('place' in P.validateBasics({ place: [1.3, 103.8] }).basics) &&
+    !('place' in P.validateBasics({ city: 'Singapore', place: [1, 2, 3] }).basics);
+  const now = Date.UTC(2026, 11, 16);
+  const ab = { name: 'Sam', born: '1994-03-01', gender: 'man', city: 'Kuala Lumpur', height: 175, marital: 'never_married', religion: 'none', family: 'both', drinking: 'sometimes', smoking: 'no', does: 'tech', qualification: 'bachelor' };
+  const mk = (o, pr = {}) => ({ read: {}, share: {}, facts: [], about: P.validateBasics({ ...ab, ...o }, now).basics, prefs: P.validatePrefs({ intent: 'serious', ...pr }, 32).prefs });
+  const A = mk({ place: [3.14, 101.69] }, { seeking: ['woman'], distance: 25 });
+  const B = (o, pr = {}) => mk({ name: 'Mia', gender: 'woman', ...o }, { seeking: ['man'], ...pr });
+  const far = PS.ruledOut(A, B({ city: 'Petaling Jaya', place: [3.11, 101.61] })) === null && PS.ruledOut(A, B({ city: 'Ipoh', place: [4.6, 101.08] })) === 'distance' &&
+    PS.ruledOut(A, B({ city: 'Kuala Lumpur', place: [3.2, 101.7] }, { distance: 5 })) === 'distance' && PS.ruledOut(A, B({ city: 'Petaling Jaya' })) === 'city' &&
+    PS.ruledOut(A, B({ city: 'Kuala Lumpur' })) === null && PS.ruledOut(A, B({ city: 'Petaling Jaya', place: [3.11, 101.61] }, { distance: 0 })) === 'city' &&
+    !/place|101\.6/.test(JSON.stringify(pd.summary(A))) && !('place' in P.visible({ ...A, read: {}, share: {} }));
+  // The page: Use my location only on their tap, rounded before it's sent; typing another city drops the position.
+  const js = pa.PAGE_JS;
+  const page = /Use my location/.test(js) && /navigator\.geolocation\.getCurrentPosition/.test(js) && /Math\.round\(pos\.coords\.latitude\*100\)\/100/.test(js) &&
+    /if\(v!==S\.about\.city\)delete S\.about\.place/.test(js) && /never shown/.test(js) && !/getCurrentPosition[^}]*stepYou\(\)/.test(js);
+  process.env.PSYCHE_PAIR_WEB = '1';
+  const noCookie = (await pa.route('/pair/web/locate', 'POST', { place: [3.1128, 101.6069] }, { cookie: '' }, now)).status === 401;
+  // The photo check: its files by version, fingerprinted; the page checks before sending; the server wants the result.
+  const wrongVersion = (await pa.route('/pair/web/vision/0.0.1/vision.mjs', 'GET', {}, {}, now)).status === 404 && (await V.serve('nope.js')).status === 404;
+  const tar = (() => { const h = Buffer.alloc(512); h.write('package/a.txt', 0); h.write('0000005\0', 124); h.write('0', 156); const d = Buffer.alloc(512); d.write('hello'); return Buffer.concat([h, d, Buffer.alloc(1024)]); })();
+  const vision = wrongVersion && V.untar(tar).get('package/a.txt').toString() === 'hello' && Object.values(V.FILES).every(f => /^[0-9a-f]{64}$/.test(f.sha256)) &&
+    Object.values(V.FILES).every(f => !f.url || /^https:\/\/storage\.googleapis\.com\/mediapipe-models\//.test(f.url)) &&
+    /'wasm-unsafe-eval'/.test(fs.readFileSync('server.js', 'utf8')) && /vision'\)\.warm\(\)/.test(fs.readFileSync('server.js', 'utf8'));
+  const store = require('../lib/store.js');
+  const u = store.createUser({ email: 'photo.check@example.com' }).user, cookie = pa.cookieFor(u, now), ctx = { cookie };
+  const jpeg = 'data:image/jpeg;base64,' + Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString('base64');
+  const loc = (await pa.route('/pair/web/locate', 'POST', { place: [3.1128, 101.6069] }, ctx, now)).body, sea = (await pa.route('/pair/web/locate', 'POST', { place: [-40, -140] }, ctx, now)).status;
+  const located = noCookie && loc.city === 'Kuala Lumpur' && JSON.stringify(loc.place) === '[3.11,101.61]' && sea === 400 && !store.getUser(u.id).pairWeb;
+  const unchecked = (await pa.route('/pair/web/photos', 'POST', { photos: [jpeg, jpeg, jpeg] }, ctx, now)).status === 400 && !photos.checked(store.getUser(u.id));
+  const ok = (await pa.route('/pair/web/photos', 'POST', { photos: [jpeg, jpeg, jpeg], checked: { face: 0, full: 1 } }, ctx, now)).status === 200 && photos.checked(store.getUser(u.id)) &&
+    (await pa.route('/pair/web/me', 'GET', {}, ctx, now)).body.photosChecked === true;
+  delete process.env.PSYCHE_PAIR_WEB;
+  const fn = name => { const rest = js.slice(js.indexOf('function ' + name + '(')); return new Function('return ' + rest.slice(0, rest.search(/\n(?:function |\/\/|var )/)))(); };
+  const pick = fn('pickOrder'), whole = fn('whole');
+  const lm = y => ({ x: 0.5, y, visibility: 0.9 }), body = Array.from({ length: 33 }, () => lm(0.5)); body[0] = lm(0.1); body[27] = lm(0.95); body[28] = lm(0.95);
+  const cut = body.slice(); cut[25] = { x: 0.5, y: 1.2, visibility: 0.2 }; cut[26] = cut[25]; cut[27] = cut[25]; cut[28] = cut[25];
+  const logic = JSON.stringify(pick([{ face: false, full: true }, { face: true, full: false }, { face: false, full: false }])) === '[1,0,2]' &&
+    pick([{ face: true, full: true }, { face: false, full: false }, { face: false, full: false }]) === null && whole(body) === true && whole(cut) === false;
+  const words = (js.match(/var VIS=/g) || []).length === 1 && /never judges how anyone looks/.test(js) && !/nothing reads or judges them/.test(js) && /head to feet/.test(js) && /checked:\{face:0,full:1\}/.test(js) &&
+    /The photo check/.test(fs.readFileSync('CLAUDE.md', 'utf8'));
+  check('Location and the photo check (16 Dec 2026): a rounded position names a city from our own list and measures How far, never shown or sent to Gemini; the photo check runs on the phone, finds one clear face and one whole body, judges nothing, and Share needs it',
+    places && far && page && located && vision && unchecked && ok && logic && words, JSON.stringify({ places, far, page, located, loc, vision, unchecked, ok, logic, words, kl }));
+}
+
+{
   // The matchmaker (16 Dec 2026, asked by Jared: "let's do this using gemini… a wider range depending on how niche and
   // specific this requirement is… how can we use gemini to structure questions to the candidates"): the note becomes
   // wishes; a wish no profile can show becomes an open yes / maybe / no question, never attributed; the pool widens with
@@ -10199,7 +10253,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     P.validatePrefs({ seeking: ['woman'], intent: 'open' }, 30).missing.join() === 'pets';
   const noPhotos = (await pa.route('/pair/web/share', 'POST', {}, ctx, now)).status === 400;
   const jpeg = 'data:image/jpeg;base64,' + Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString('base64');
-  const photosOk = (await pa.route('/pair/web/photos', 'POST', { photos: [jpeg, jpeg, jpeg] }, ctx, now)).status === 200;
+  const photosOk = (await pa.route('/pair/web/photos', 'POST', { photos: [jpeg, jpeg, jpeg], checked: { face: 0, full: 1 } }, ctx, now)).status === 200;
   const read = { motivations: { value: P.MOTIVATIONS, confidence: 0.8, source: 'from your posts' }, care: { value: ['words'], confidence: 0.5 },
     activity: { counts: { kinds: { tennis: 9 }, months: 36 }, source: 'stated' }, interests: { value: [{ word: 'tennis', item: 'tennis' }], confidence: 0.9 } };
   const shared = await pa.route('/pair/web/share', 'POST', { read, stated: { pets: { have: 'dog', ok: 'no' } }, line: 'A builder who chases sunsets on court',
