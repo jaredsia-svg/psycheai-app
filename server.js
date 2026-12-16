@@ -740,7 +740,9 @@ async function main() {
     require('./lib/quiz').sweep();
     require('./lib/party').sweep();
     require('./lib/waitlist').announce();
-    notify.digest(Date.now(), { hasNewDrop: weekly.hasNewDrop });
+    // Psyche Pair's weekly drop (lib/pairdrop.js runWeek): made once a week for everyone who shared, before the digest.
+    const pairWeek = require('./lib/pairweb').enabled() ? require('./lib/pairdrop').runWeek().catch(err => console.error('[pair] weekly drop failed:', err.message)) : Promise.resolve();
+    pairWeek.then(() => notify.digest(Date.now(), { hasNewDrop: weekly.hasNewDrop }));
   }, 60 * 60 * 1000).unref();
 }
 
