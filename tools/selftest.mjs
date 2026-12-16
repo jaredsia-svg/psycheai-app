@@ -10101,7 +10101,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     /stands on its own, never the end of the heading's words/.test(require('node:fs').readFileSync('pair/READ.md', 'utf8'));
   const js = pa.PAGE_JS;
   const page = /'Not sure'/.test(js) && /\['all','All'\]/.test(js) && /function bornPicker/.test(js) && /'MMM'|>MMM</.test(js) && /function copyLine/.test(js) && !/nextStep\(\);toast\('Copied/.test(js) &&
-    /fn:nextStep,hint:/.test(js) && /id="doesother"/.test(js) && /class="dual"/.test(js) && /'Any age'/.test(js) && /VALUES_START=\['kindness','honesty','humour'\]/.test(js) &&
+    /fn:nextStep,hint:/.test(js) && /id="doesother"/.test(js) && /class="dual/.test(js) && /'Any age'/.test(js) && /VALUES_START=\['kindness','honesty','humour'\]/.test(js) &&
     /function noteHint/.test(js) && !/Like: I/.test(js) && !/divorced, so someone/.test(js) && /Matters least: /.test(js) && /How I show care/.test(js) &&
     js.indexOf("agesQ(put)+") > js.indexOf("<h2>Dealbreakers</h2>") && js.indexOf("agesQ(put)+") < js.indexOf("<h2>Nice to have</h2>") && !/Already set for you/.test(js);
   check('Jared\'s walk-through (16 Dec 2026): Pair mail from pair@ with replies to admin@; Copy doesn\'t move on; DD / MMM / YYYY; Other opens its own words (no handle or address); qualification and marital status asked; All and Not sure; the note\'s example from their read, never "I\'m divorced"; ages and distance in Dealbreakers, any age allowed; three values suggested, clearing kept; headings that stand alone, old ones still read; What I value with a line each and the lowest; activity and travel Private, care Visible',
@@ -10160,7 +10160,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     mine.every(u => !store.getUser(u.id).pairWeb.drop) && tDrop.ids.every(id => !tv.find(x => x.id === id).ruledOut);
   // A drop carries only what may be seen: no Private field, note, wants, position, birthday, confidence or source.
   const v = M.view(store.getUser(T.id), now), json = JSON.stringify(v.drop);
-  const card = v.drop.length === 3 && v.picksLeft === M.PICKS_PER_WEEK && !/"note"|partnerValues|mustInto|"place"|"born"|confidence|"source"|"traits"|"activity"|"travel"|"prefs"|@/.test(json) &&
+  const card = v.drop.length === 3 && v.picksLeft === M.PICKS_PER_WEEK && !/"note":|partnerValues|mustInto|"place":|"born":|confidence|"source":|"traits":|"activity":|"travel":|"prefs":|@/.test(json) &&
     v.drop.every(c => c.sample && c.name && c.age && c.photos === 3 && !c.shown.facts && Array.isArray(c.together)) && v.tester && v.tester.count === Sm.COUNT;
   // Picks: two a week; a pick not in the drop is refused; one that picks back makes it mutual.
   const yesBack = v.drop.find(c => store.getUser(c.id).pairWeb.sample.likesBack), notBack = v.drop.find(c => !store.getUser(c.id).pairWeb.sample.likesBack);
@@ -10386,7 +10386,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const age = P.ageOf('1996-03-02', now);
   const want = (await pa.route('/pair/web/prefs', 'POST', { prefs: { seeking: ['woman'], intent: 'serious', pets: 'have' } }, ctx, now)).body;
   // Only who and what they're looking for are asked; the rest are defaults, and every dealbreaker starts as Nice.
-  const defaults = want.missing.length === 0 && JSON.stringify(want.prefs.ages) === JSON.stringify([age - 5, age + 5]) && want.prefs.distance === 25 &&
+  const defaults = want.missing.length === 0 && JSON.stringify(want.prefs.ages) === JSON.stringify([age - 10, age + 2]) && want.prefs.distance === 25 &&
     Object.values(want.prefs.must).every(v => v === false) && want.prefs.pets === 'have' &&
     P.validatePrefs({ seeking: ['woman'], intent: 'open' }, 30).missing.join() === 'pets';
   const noPhotos = (await pa.route('/pair/web/share', 'POST', {}, ctx, now)).status === 400;
@@ -10405,7 +10405,19 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   // Who you want, changed after Share: the profile follows at once.
   await pa.route('/pair/web/prefs', 'POST', { prefs: { must: { religion: true }, pets: 'no' } }, ctx, now);
   prof = store.getUser(uid).pairWeb.profile;
-  const follows = prof.prefs.must.religion === true && P.statedOf(prof, 'pets').value.ok === 'no';
+  const follows0 = prof.prefs.must.religion === true && P.statedOf(prof, 'pets').value.ok === 'no';
+  // About you, changed after Share (16 Dec 2026, asked by Jared: go back to any step): matching uses the new answers at once,
+  // an answer left out at Share stays out, and a first answer takes its usual visibility.
+  await pa.route('/pair/web/about', 'POST', { about: { drinking: 'often', height: 180 } }, ctx, now);
+  prof = store.getUser(uid).pairWeb.profile;
+  const aa = pa.aboutAfter({ about: { name: 'X' }, aboutShare: {} }, { name: 'X', languages: ['English'] }, { name: 'X', languages: ['French'], height: 170 });
+  const edited = prof.about.drinking === 'often' && prof.about.height === 180 && prof.aboutShare.drinking === 'show' &&
+    aa.about.languages === undefined && aa.aboutShare.languages === undefined && aa.about.height === 170 && aa.aboutShare.height === P.ABOUT_SHARE.height;
+  // My profile: all of it, the card as a pick sees it and what is Private; hidden traits never, even to them.
+  const mine = await pa.route('/pair/web/mine', 'GET', {}, ctx, now), mineOut = await pa.route('/pair/web/mine', 'GET', {}, {}, now);
+  const mineOk = mine.status === 200 && mine.body.card.self === true && mine.body.card.name === 'Sam' && mine.body.card.shown.interests.length === 1 &&
+    Array.isArray(mine.body.private.read.motivations) && !/traits/.test(JSON.stringify(mine.body)) && mineOut.status === 401 && pa.handles('/pair/web/mine');
+  const follows = follows0 && edited && mineOk;
   const me = (await pa.route('/pair/web/me', 'GET', {}, ctx, now)).body;
   // Google or Apple: a one-time handoff back to /pair, where the cookie is set
   process.env.PSYCHE_PAIR_BASE = 'https://psycheai.io';
@@ -10436,8 +10448,25 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const deleted = del.status === 200 && !store.getUser(uid);
   check('Pair from the website, steps 3 and 4, reworked (16 Dec 2026: about you apart from who you want, defaults first): off unless PSYCHE_PAIR_WEB=1; a code by email signs in once, a wrong one is refused, and the cookie is only for /pair; answers save as they go; under 18 is refused; only who, what and pets are asked (one pets question: have one, open, rather not), ages, distance and dealbreakers are defaults, every dealbreaker off and set in one row; Share needs every answer about them and 3 photos, keeps only what is kept, takes pets and work from their answers, never the browser, and holds no handle; who you want changed after Share reaches the profile; Google or Apple fill in a first name only when there is none; labels are Visible, Private and Don\'t use, by steps; who you want in two panels, Dealbreakers and Nice to have (Jared\'s review, item 1); Google or Apple hand back once; sign-out voids the cookie; delete removes the account; the page has no outside scripts and sells nothing; the basics filter both ways and a Must dealbreaker rules out a clash; height is asked, and taller, shorter, at least or at most rules out (none given never does); drugs are not asked',
     off && wrong && cookieOk && reused && noCookie && early && young && half && noWant && defaults && noPhotos && photosOk && kept && follows && me.shared === true && handoff && voided && clean && rules && deleted && named,
-    JSON.stringify({ off, wrong, cookieOk, reused, noCookie, early, young, half, noWant, defaults, noPhotos, photosOk, kept, follows, prof: shared.body, shared: me.shared, handoff, voided, clean, rules, deleted, named }).slice(0, 700));
+    JSON.stringify({ off, wrong, cookieOk, reused, noCookie, early, young, half, noWant, defaults, noPhotos, photosOk, kept, follows0, edited, mineOk, mine: mine.body && mine.body.private, prof: shared.body, shared: me.shared, handoff, voided, clean, rules, deleted, named }).slice(0, 700));
   delete process.env.PSYCHE_PAIR_WEB;
+}
+
+{
+  // 16 Dec 2026 (asked by Jared): the ages bar starts from their age and stated gender, runs 18 to 60+ (stored as 99), greys
+  // out on Any age and brings back the range they had; every step can be reached again, during sign-up and after Share,
+  // and My profile shows all their details.
+  const P = require('../lib/pairschema.js'), { PAGE_JS: js } = require('../lib/pairapp.js');
+  const v = (g, age = 30, a) => P.validatePrefs(a ? { ages: a } : {}, age, { gender: g }).prefs.ages.join();
+  const ages = v('man') === '20,32' && v('woman') === '28,40' && v('nonbinary') === '25,35' && v(undefined) === '25,35' && v('man', 19) === '18,21' &&
+    v('woman', 55) === '53,99' && v('man', 70) === '60,99' && v('man', 30, [25, 60]) === '25,99' && v('man', 30, [25, 75]) === '25,99' && v('man', 30, [18, 99]) === '18,99' &&
+    v('man', 30, [65, 70]) === '60,99' && P.AGE_TOP === 60;
+  const bar = /var AGE_TOP=60;/.test(js) && /man:\[-10,2\],woman:\[-2,10\]/.test(js) && /'pp-ages'/.test(js) && /class="dual'\+\(any\?' off':''\)/.test(js) && /dis=any\?' disabled':''/.test(js) &&
+    /AGE_TOP\+'\+'/.test(js) && !/max="99"/.test(js);
+  const nav = /function reach\(j\)/.test(js) && /class="stepnav"/.test(js) && /var EDIT=\['you','life','want','photos'\]/.test(js) && /‹ My matches/.test(js) &&
+    /function flush\(\)/.test(js) && /See all my details/.test(js) && /function myProfile\(\)/.test(js) && /api\('\/pair\/web\/mine'\)/.test(js) && /if\(c\.self\)return h\+'<\/div>'/.test(js);
+  check('Pair\'s ages bar starts from their age and stated gender (a man 10 younger to 2 older, a woman 2 younger to 10 older), runs 18 to 60+, greys out on Any age and keeps the range; every step can be reached again, and My profile shows all their details (16 Dec 2026)',
+    ages && bar && nav, JSON.stringify({ ages, bar, nav, m: v('man'), w: v('woman'), o: v('woman', 55) }));
 }
 
 {
