@@ -10061,8 +10061,8 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   // The matches page and sample profiles (16 Dec 2026, asked by Jared: "for matches pages, are you able to create a
   // number of sample profiles for me to test out and go through the matching algo with my account? create the tests
   // required for validating it"). Samples are made around a tester, seen only by them, and each rule-breaking one is
-  // ruled out by exactly its rule; a drop shows only Visible fields; picks are capped; mutual shows handles only once
-  // both gave theirs; nobody is told who picked them; block hides both ways; samples never reach anyone else.
+  // ruled out by exactly its rule; a drop shows only Visible fields; picks are capped; mutual shows no handle or
+  // contact; nobody is told who picked them; block hides both ways; samples never reach anyone else.
   const store = require('../lib/store.js'), P = require('../lib/pairschema.js'), S = require('../lib/pairscore.js'), D = require('../lib/pairdrop.js');
   const M = require('../lib/pairmatches.js'), Sm = require('../lib/pairsamples.js'), notify = require('../lib/notify.js'), pa = require('../lib/pairapp.js'), fs = require('node:fs');
   const dev = process.env.PSYCHE_DEV, testers = process.env.PSYCHE_PAIR_TESTERS;
@@ -10111,22 +10111,22 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const v = M.view(store.getUser(T.id), now), json = JSON.stringify(v.drop);
   const card = v.drop.length === 3 && v.picksLeft === M.PICKS_PER_WEEK && !/"note"|partnerValues|mustInto|"place"|"born"|confidence|"source"|"traits"|"activity"|"travel"|"prefs"|@/.test(json) &&
     v.drop.every(c => c.sample && c.name && c.age && c.photos === 3 && !c.shown.facts && Array.isArray(c.together)) && v.tester && v.tester.count === Sm.COUNT;
-  // Picks: two a week; a pick not in the drop is refused; one that picks back makes it mutual; handles only once both gave one.
+  // Picks: two a week; a pick not in the drop is refused; one that picks back makes it mutual.
   const yesBack = v.drop.find(c => store.getUser(c.id).pairWeb.sample.likesBack), notBack = v.drop.find(c => !store.getUser(c.id).pairWeb.sample.likesBack);
   const outside = (M.pickMatch(store.getUser(T.id), O.id, now)).status === 404;
   const p1 = yesBack ? M.pickMatch(store.getUser(T.id), yesBack.id, now).body : { mutual: true };
-  const before = M.view(store.getUser(T.id), now).mutual;
-  M.setHandle(store.getUser(T.id), '@Sam.Tan');
-  const after = M.view(store.getUser(T.id), now).mutual;
-  const bad = M.setHandle(store.getUser(T.id), 'www.example.com/me').status === 400;
+  // No Instagram handle or other contact is asked for or shown, mutual or not (Jared: "too personal").
+  const mutualView = M.view(store.getUser(T.id), now);
+  const noHandle = !/handle|instagram/i.test(JSON.stringify(mutualView)) && !M.setHandle && !pa.handles('/pair/web/handle') &&
+    !/id="igh"|instagram\.com/.test(pa.PAGE_JS) && (!yesBack || mutualView.mutual.length === 1);
   // The second pick (whoever else is first), then a third is refused.
   const others = v.drop.filter(c => c.id !== (yesBack || {}).id), second = others[0], third = others[1];
   M.pickMatch(store.getUser(T.id), second.id, now);
   const capped = !third || M.pickMatch(store.getUser(T.id), third.id, now).status === 400;
   const pickedCard = M.cardFor(store.getUser(T.id), store.getUser(second.id), now);
   const secondBack = store.getUser(second.id).pairWeb.sample.likesBack;
-  const picks = outside && p1.mutual === true && (!yesBack || (before.length === 1 && before[0].handle === null && after[0].handle === 'sample.' + after[0].name.toLowerCase())) && bad && capped &&
-    pickedCard.picked && pickedCard.mutual === secondBack && (pickedCard.shown.facts || []).length > 0 && store.getUser(T.id).pairWeb.handle === 'sam.tan';
+  const picks = outside && p1.mutual === true && noHandle && capped &&
+    pickedCard.picked && pickedCard.mutual === secondBack && (pickedCard.shown.facts || []).length > 0;
   // Two real people: a pick tells nobody, adds the picker to the other's week, and both picking makes it mutual with a nudge each.
   const A = mkUser('a.person@example.com', { name: 'Ana', gender: 'woman', city: 'Lisbon', place: [38.72, -9.14] }, { seeking: ['man'] }),
     B = mkUser('b.person@example.com', { name: 'Ben', city: 'Lisbon', place: [38.73, -9.15] });
@@ -10157,9 +10157,9 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   for (const u of [T, O, A, B]) store.deleteUser(u.id);
   if (dev === undefined) delete process.env.PSYCHE_DEV; else process.env.PSYCHE_DEV = dev;
   if (testers === undefined) delete process.env.PSYCHE_PAIR_TESTERS; else process.env.PSYCHE_PAIR_TESTERS = testers;
-  check('The matches page and sample profiles (16 Dec 2026): only testers make samples, seen only by them; each rule-breaking sample is ruled out by exactly its rule; a drop shows only Visible fields; 2 picks a week; mutual shows handles once both gave one; a pick tells nobody; block and report hide both ways; nobody is shown twice; samples never reach anyone else',
+  check('The matches page and sample profiles (16 Dec 2026): only testers make samples, seen only by them; each rule-breaking sample is ruled out by exactly its rule; a drop shows only Visible fields; 2 picks a week; mutual shows no handle or contact; a pick tells nobody; block and report hide both ways; nobody is shown twice; samples never reach anyone else',
     gate && rules && seeded && iso && weekly && card && picks && quiet && mutualAB && blocked && photosOk && repeat && page && removed,
-    JSON.stringify({ dbg: { outside, p1, before: before.map(c => [c.name, c.handle]), after: after.map(c => [c.name, c.handle]), bad, capped, pc: [pickedCard.picked, pickedCard.mutual, (pickedCard.shown.facts || []).length], yb: !!yesBack }, gate, rules, seeded, iso, weekly, card, picks, quiet, mutualAB, blocked, photosOk, repeat, page, removed, w1, nw, tv: tv.map(x => [x.plan, x.fails, x.ruledOut, x.score, (x.below || []).join('/')]) }).slice(0, 1500));
+    JSON.stringify({ dbg: { outside, p1, noHandle, capped, pc: [pickedCard.picked, pickedCard.mutual, (pickedCard.shown.facts || []).length], yb: !!yesBack }, gate, rules, seeded, iso, weekly, card, picks, quiet, mutualAB, blocked, photosOk, repeat, page, removed, w1, nw, tv: tv.map(x => [x.plan, x.fails, x.ruledOut, x.score, (x.below || []).join('/')]) }).slice(0, 1500));
 }
 
 {
@@ -10367,7 +10367,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const out = await pa.route('/pair/web/signout', 'POST', {}, ctx, now);
   const voided = !pa.userOf(cookie, now) && /Max-Age=0/.test(out.cookie);
   const html = pa.page();
-  const clean = !/<script[^>]+src|https?:\/\/(?!www\.w3|instagram\.com\/')/i.test(html) && !/\bPlus\b|price|\$\d|\bupgrade/i.test(html) &&
+  const clean = !/<script[^>]+src|https?:\/\/(?!www\.w3)/i.test(html) && !/\bPlus\b|price|\$\d|\bupgrade/i.test(html) &&
     /Visible/.test(html) && /Private/.test(html) && /Must match me on/.test(html) && /<h2>Dealbreakers<\/h2>/.test(html) && /<h2>Nice to have<\/h2>/.test(html) && /never rule anyone out/.test(html) && !/wantMore/.test(html) && /This is what your matches see/.test(html) && /Don't use/.test(html) && !/Match only/.test(html) && /Step '\+\(i\+1\)\+' of '/.test(html);
   // About you and who you want as filters
   const P0 = { seeking: ['woman'], intent: 'serious' }, Q0 = { seeking: ['man'], intent: 'serious' };
