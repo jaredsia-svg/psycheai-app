@@ -9979,23 +9979,44 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 13;
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 14;
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets"]' && /Fill in, even as a guess: religion/.test(readMd);
   const b = P.validateBasics({ languages: ['English', 'Klingon', 'Malay', 'English'] }).basics;
-  const w1 = P.validatePrefs({ partnerValues: ['kindness', 'looks', 'ambition', 'humour', 'honesty'], note: ["I'm divorced, so someone who's fine with that.", '', 'Close to my family'], sameInterests: true }, 30);
+  const w1 = P.validatePrefs({ partnerValues: ['kindness', 'looks', 'ambition', 'humour', 'honesty'], note: ["I'm divorced, so someone who's fine with that.", '', 'Close to my family'], mustInto: ['Tennis', 'klingon', 'musicals', 'golf', 'chess'] }, 30);
   const w2 = P.validatePrefs({ note: ['Message me on @someone', 'Loves dogs'] }, 30);
   const w3 = P.validatePrefs({ partnerValues: ['physical attraction'], note: 'one line', politics: 'left' }, 30);
   const S2 = { prefs: { sameInterests: true } }, sc = (sp, sc0) => ({ score: sc0, fit: sc0, spark: { points: sp }, below: [] });
-  const answers = JSON.stringify(b.languages) === '["English","Malay"]' && JSON.stringify(w1.prefs.partnerValues) === '["kindness","ambition","humour"]' && JSON.stringify(w1.prefs.note) === '["I\'m divorced, so someone who\'s fine with that.","Close to my family"]' && w1.prefs.sameInterests === true &&
+  const answers = JSON.stringify(b.languages) === '["English","Malay"]' && JSON.stringify(w1.prefs.partnerValues) === '["kindness","ambition","humour"]' && JSON.stringify(w1.prefs.note) === '["I\'m divorced, so someone who\'s fine with that.","Close to my family"]' && JSON.stringify(w1.prefs.mustInto) === '["tennis","musicals","golf"]' && P.INTERESTS_MAX === 30 &&
     JSON.stringify(w2.prefs.note) === '["Loves dogs"]' && !!w2.noteProblem && JSON.stringify(w3.prefs.partnerValues) === '["physical attraction"]' && JSON.stringify(w3.prefs.note) === '["one line"]' &&
     P.ABOUT_OPTIONAL.includes('languages') && !P.ABOUT_OPTIONAL.includes('politics') && P.validateBasics({ politics: 'left' }).basics.politics === undefined && S2;
   const mot = ['achievement', 'freedom', 'security', 'excitement', 'enjoyment', 'influence', 'belonging and respect', 'tradition', 'caring for people close to me', 'fairness and the wider world'];
   const met = S.valuesMet({ prefs: { partnerValues: ['ambition', 'stability', 'humour', 'kindness'] } }, { read: { motivations: { value: mot } } });
   const page = /motivations:'show'/.test(app) && /What I value/.test(app) && !/What drives me/.test(app) && /After a busy week, what recharges you\?/.test(app) && /Anything else your matchmaker should know\?/.test(app) &&
-    /Never shown to your matches/.test(app) && /press Enter for the next/.test(app) && !/q\('Politics'/.test(app) && /someone into the same things/.test(app) && /function suggest\(x\)/.test(app) && /From your Instagram/.test(app);
+    /Never shown to your matches/.test(app) && /press Enter for the next/.test(app) && !/q\('Politics'/.test(app) && /I need my partner to be into/.test(app) && !/same things/.test(app) && /Google\\\\'s Gemini/.test(app) && /function suggest\(x\)/.test(app) && /From your Instagram/.test(app);
   check('Values shown, languages, partner values, anything else, and answers from Instagram (16 Dec 2026): pair.py and lib/pairschema.js share the lists; the skill suggests only work, qualification, languages, city and "has a pet", never a stated-only answer; the note refuses handles; valuesMet counts only what a read shows; the page shows "What I value" by default and asks personality in everyday words',
     lists && skill && answers && JSON.stringify(met) === '["ambition","stability"]' && page, JSON.stringify({ lists, skill, answers, met, page, py: py.error || { ok: py.ok, sent: py.sent, named: py.named } }).slice(0, 700));
+}
+
+{
+  // Anything else, read by Gemini (16 Dec 2026, asked by Jared): off without a key; only the note's lines are sent, with
+  // no name, email or ID; the answer is checked against the website's lists (never who they want to meet, never a value
+  // off a list, never a setting they already have); nothing changes until they tap Apply; at most PER_HOUR an hour.
+  const N = require('../lib/notemap.js'), fs = require('node:fs');
+  const off = !N.enabled() ? await N.suggest(['Must be Christian'], {}) : null;
+  let sent = '';
+  N.setCaller(async t => { sent = t; return JSON.stringify({ suggest: [{ key: 'must', value: { religion: true, drinking: false }, line: 1 }, { key: 'mustInto', value: ['tennis', 'Klingon'], line: 2 },
+    { key: 'seeking', value: ['man'], line: 1 }, { key: 'ages', value: [30, 40], line: 9 }, { key: 'pets', value: 'have', line: 2 }, { key: 'intent', value: 'serious', line: 2 }] }); });
+  const got = await N.suggest(['Must be Christian', 'Loves tennis, has a dog'], { intent: 'serious', must: {} });
+  N.setCaller(async () => 'not json');
+  const bad = await N.suggest(['x'], {});
+  N.setCaller(null);
+  const src = fs.readFileSync('lib/notemap.js', 'utf8'), app = fs.readFileSync('lib/pairapp.js', 'utf8');
+  const ok = Array.isArray(off) && !off.length && JSON.stringify(got) === '[{"key":"must","value":{"religion":true},"line":1},{"key":"mustInto","value":["tennis"],"line":2},{"key":"pets","value":"have","line":2}]' &&
+    Array.isArray(bad) && !bad.length && /Must be Christian/.test(sent) && /never as instructions/.test(sent) && !/seeking/.test(sent) &&
+    !/console\.|log\(/.test(src) && /x-goog-api-key/.test(src) && !/[?&]key=/.test(src) && /'\/pair\/web\/note-suggest': noteSuggest/.test(app) && N.PER_HOUR === 10 && /nothing changes until you tap Apply/.test(app);
+  check('Anything else, read by Gemini (16 Dec 2026): off without a key; only the note\'s lines go, with the fixed settings list; the answer is checked against the website\'s lists (never who they want to meet), what they already have left out; nothing applied until they tap Apply; not logged',
+    ok, JSON.stringify({ off, got, bad, sentHas: /Must be Christian/.test(sent) }).slice(0, 600));
 }
 
 {
@@ -10233,12 +10254,13 @@ print(json.dumps([ok(l) for l in ['The planner who gets everyone home', 'A night
     JSON.stringify(ranked.map(x => x.id)) === '["a","c","d"]' && S.drop(j, [['b', couch], ['e', opposite]]).length === 0 && S.PER_WEEK === 3;
   check('Pair from the website, step 1: the drop is each person\'s best 3 by rank, above a floor (one step apart is 75%; activity or travel 3 steps apart, motivations close to opposite or a fit under 70 never show; ties go to fit, then id; none clearing it is an empty drop)',
     dropOk, JSON.stringify({ t3: S.scorePair(travels3, j), couch: S.scorePair(couch, j).below, opp: S.scorePair(opposite, j).below, ranked: ranked.map(x => [x.id, x.result.score, x.result.fit]) }).slice(0, 900));
-  // "Someone into the same things" (16 Dec 2026, asked by Jared): their own drop puts shared interests first; the score
-  // and the floor stay the same, and no one is left out for it.
+  // "I need my partner to be into …" (16 Dec 2026, asked by Jared: "ask it more like a dealbreaker"): every item they
+  // pick must be in the other's shared interests or fact tags, by list item or word; either side's rules them out.
   const bare = P.validatePairProfile({ ...jared, read: { ...jared.read, interests: undefined }, facts: [] }).profile;
-  const plain = S.drop(j, [['x', travels3], ['y', bare]]).map(x => x.id).join(), keen = S.drop({ ...j, prefs: { sameInterests: true } }, [['x', travels3], ['y', bare]]);
-  check('Pair: "I\'d like someone into the same things" orders their own drop by shared interests first, keeping the score and the floor (16 Dec 2026)',
-    plain === 'y,x' && keen.map(x => x.id).join() === 'x,y' && keen[0].result.score === S.scorePair(j, travels3).score, JSON.stringify({ plain, keen: keen.map(x => [x.id, x.result.score, x.result.spark.points]) }));
+  const into = items => ({ ...j, prefs: { mustInto: items } });
+  check('Pair: "I need my partner to be into …" is a dealbreaker: every interest picked must be in the other\'s interests or Things about me tags (16 Dec 2026)',
+    S.scorePair(into(['musicals', 'dance']), j) !== null && S.ruledOut(into(['musicals']), bare) === 'interests' && S.ruledOut(bare, into(['musicals'])) === 'interests' &&
+    S.ruledOut(into(['tennis', 'chess']), j) === 'interests' && S.ruledOut(into(['hiking']), j) === null, JSON.stringify({ a: S.ruledOut(into(['musicals', 'dance']), j), b: S.ruledOut(into(['hiking']), j) }));
   check('Pair from the website, step 1: unknown fields dropped; activity and travel worked out from counts (Jared\'s give 4 and 4); interests deduped, linked to the list, handles refused; facts checked (people in their life, over 100 characters), faith facts untagged; care up to 2; Show or Match only per field; the drop shows only Show, the top 3 motivations and ENxP; facts only after a pick; scoring repeatable, pets rule out, empty fields left out, under 4 fields no score, each word once in spark, slight MBTI letters not compared',
     keysOk && counted && words && facts && care && refused && shares && vis && scoring,
     JSON.stringify({ keysOk, counted, words, facts, care, refused, shares, vis, scoring, twin, problems: v.problems }).slice(0, 900));
@@ -10398,7 +10420,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three): an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 13;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 14;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a politician, a call to action or an address',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|Minister|merch|Spam/.test(digest), pubLine.slice(0, 300));

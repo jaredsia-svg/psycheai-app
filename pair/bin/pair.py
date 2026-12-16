@@ -30,7 +30,7 @@ import urllib.parse
 import urllib.request
 from datetime import date
 
-RELEASE = 13
+RELEASE = 14
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
@@ -63,7 +63,7 @@ MBTI_PAIRS = {'ei': ['E', 'I'], 'ns': ['N', 'S'], 'tf': ['T', 'F'], 'jp': ['J', 
 STRENGTHS = ['slight', 'moderate', 'clear']
 FROM = ['posts', 'stories', 'saves', 'likes', 'tagged', 'follows']
 READ_FIELDS = ['motivations', 'mbti', 'activity', 'travel', 'interests', 'care']
-FACTS_MOST, FACT_MAX, WORD_MAX, INTERESTS_MOST, SOURCE_MAX = 6, 100, 30, 20, 80
+FACTS_MOST, FACT_MAX, WORD_MAX, INTERESTS_MOST, SOURCE_MAX = 6, 100, 30, 30, 80
 # 16 Dec 2026 (asked by Jared): each fact answers a prompt heading, the one that fits it best, each heading once; all are
 # shown on the website and they remove any they like. The same list is PROMPTS in lib/pairschema.js.
 PROMPTS = ["The story I always end up telling", "A first I'm proud of", "I'm weirdly good at", "Currently obsessed with", "A thing I'll travel far for", "The most unexpected place I've woken up", "My happy place", "I geek out on", "Ask me about", "The best trip I've taken", "A challenge I loved taking on", "Something I'll never stop doing"]

@@ -24,6 +24,10 @@ services:
         sync: false
       - key: RESEND_API_KEY
         sync: false
+      # Psyche Pair: reads "Anything else" into suggested settings (lib/notemap.js). Use a key on a billed Google Cloud
+      # project: Google's paid Gemini API terms keep prompts out of product improvement.
+      - key: PSYCHE_GEMINI_KEY
+        sync: false
       - key: MAIL_FROM
         value: PsycheAI <app@psycheai.io>
       - key: PSYCHE_CHAT_KEY
