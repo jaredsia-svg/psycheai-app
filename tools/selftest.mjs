@@ -9956,45 +9956,60 @@ print(json.dumps({'blocks': m.lock(n, e, read), 'plain': read.decode(), 'fp': m.
   const ctx = { cookie };
   const noCookie = (await pa.route('/pair/web/basics', 'POST', { basics: { name: 'Sam' } }, {}, now)).status === 401;
   const early = (await pa.route('/pair/web/share', 'POST', {}, ctx, now)).status === 400;
-  const young = P.validateBasics({ age: 17 }).basics.age === undefined;
-  const full = { name: 'Sam', age: 30, gender: 'man', seeking: ['woman'], ages: [25, 35], city: 'Singapore', distance: 25, intent: 'serious', pace: 'now',
-    kids: { have: 'no', want: 'yes', must: true }, marriage: { value: 'yes' }, religion: { value: 'free_thinker', matters: 'not' }, drinking: { value: 'sometimes' },
-    smoking: { value: 'no', must: true }, handle: '@Sam.Test', pets: { have: 'none', ok: 'yes' }, work: { status: 'working', kind: 'tech' }, qualification: 'bachelor' };
-  const half = (await pa.route('/pair/web/basics', 'POST', { basics: { name: 'Sam', age: 30 } }, ctx, now)).body.missing.length > 5;
-  const saved = (await pa.route('/pair/web/basics', 'POST', { basics: full }, ctx, now)).body;
+  const young = P.validateBasics({ born: '2015-01-01' }, now).tooYoung === true && (await pa.route('/pair/web/about', 'POST', { about: { born: '2015-01-01' } }, ctx, now)).status === 400;
+  const about = { name: 'Sam', born: '1996-03-02', gender: 'man', city: 'Singapore', religion: 'buddhist', family: 'both', drinking: 'sometimes', smoking: 'no', pets: 'none', does: 'tech' };
+  const half = (await pa.route('/pair/web/about', 'POST', { about: { name: 'Sam', born: '1996-03-02' } }, ctx, now)).body.missing.length === 8;
+  const saved = (await pa.route('/pair/web/about', 'POST', { about }, ctx, now)).body;
+  const noWant = (await pa.route('/pair/web/share', 'POST', {}, ctx, now)).status === 400;
+  const age = P.ageOf('1996-03-02', now);
+  const want = (await pa.route('/pair/web/prefs', 'POST', { prefs: { seeking: ['woman'], intent: 'serious' } }, ctx, now)).body;
+  // Only who and what they're looking for are asked; the rest are defaults, and every dealbreaker starts as Nice.
+  const defaults = want.missing.length === 0 && JSON.stringify(want.prefs.ages) === JSON.stringify([age - 5, age + 5]) && want.prefs.distance === 25 &&
+    Object.values(want.prefs.must).every(v => v === false) && want.prefs.petsOk === true;
   const noPhotos = (await pa.route('/pair/web/share', 'POST', {}, ctx, now)).status === 400;
   const jpeg = 'data:image/jpeg;base64,' + Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString('base64');
   const photosOk = (await pa.route('/pair/web/photos', 'POST', { photos: [jpeg, jpeg, jpeg] }, ctx, now)).status === 200;
   const read = { motivations: { value: P.MOTIVATIONS, confidence: 0.8, source: 'from your posts' }, care: { value: ['words'], confidence: 0.5 },
     activity: { counts: { kinds: { tennis: 9 }, months: 36 }, source: 'stated' }, interests: { value: [{ word: 'tennis', item: 'tennis' }], confidence: 0.9 } };
   const shared = await pa.route('/pair/web/share', 'POST', { read, stated: { pets: { have: 'dog', ok: 'no' } }, line: 'A builder who chases sunsets on court',
-    share: { motivations: 'match', activity: 'show', interests: 'show', line: 'show', work: 'off', pets: 'show', care: 'off' } }, ctx, now);
-  const uid = pa.userOf(cookie, now).id, pw = store.getUser(uid).pairWeb, prof = pw.profile;
+    share: { motivations: 'match', activity: 'show', interests: 'show', line: 'show', work: 'off', pets: 'show', care: 'off' }, aboutShare: { religion: 'show', family: 'off' } }, ctx, now);
+  const uid = pa.userOf(cookie, now).id;
+  let prof = store.getUser(uid).pairWeb.profile;
   const kept = shared.status === 200 && prof.share.motivations === 'match' && !prof.read.care && prof.read.activity.value === 2 && prof.read.activity.source === 'stated' &&
-    prof.stated.pets.value.have === 'none' && !prof.stated.work && !prof.share.work && prof.stated.qualification && prof.basics.city === 'Singapore' &&
-    !JSON.stringify(prof).includes('sam.test') && pw.basics.handle === 'sam.test' && saved.missing.length === 0;
+    prof.stated.pets.value.have === 'none' && prof.stated.pets.value.ok === 'yes' && !prof.stated.work && !prof.share.work &&
+    prof.about.city === 'Singapore' && prof.aboutShare.religion === 'show' && prof.aboutShare.family === 'show' && prof.about.family === 'both' &&
+    prof.aboutShare.drinking === 'show' && prof.prefs.intent === 'serious' && !/handle/.test(JSON.stringify(prof)) && saved.missing.length === 0;
+  // Who you want, changed after Share: the profile follows at once.
+  await pa.route('/pair/web/prefs', 'POST', { prefs: { must: { religion: true }, petsOk: false } }, ctx, now);
+  prof = store.getUser(uid).pairWeb.profile;
+  const follows = prof.prefs.must.religion === true && prof.stated.pets.value.ok === 'no';
   const me = (await pa.route('/pair/web/me', 'GET', {}, ctx, now)).body;
   // Google or Apple: a one-time handoff back to /pair, where the cookie is set
   process.env.PSYCHE_PAIR_BASE = 'https://psycheai.io';
-  const hand = pa.socialIn('pair.web@example.com', now), t = new URL(hand.location).searchParams.get('t');
+  const hand = pa.socialIn('pair.web@example.com', now, 'Samuel'), t = new URL(hand.location).searchParams.get('t');
+  pa.socialIn('pair.fresh@example.com', now, 'Mia');
+  const named = store.getUser(uid).pairWeb.basics.name === 'Sam' && store.userByEmail('pair.fresh@example.com').pairWeb.basics.name === 'Mia';
   const first = await pa.route('/pair/web/in', 'GET', {}, { query: new URLSearchParams({ t }) }, now), again = await pa.route('/pair/web/in', 'GET', {}, { query: new URLSearchParams({ t }) }, now);
   const handoff = hand.location.startsWith('https://psycheai.io/pair/web/in?t=') && !!first.cookie && !again.cookie && first.location === '/pair';
   delete process.env.PSYCHE_PAIR_BASE;
   const out = await pa.route('/pair/web/signout', 'POST', {}, ctx, now);
   const voided = !pa.userOf(cookie, now) && /Max-Age=0/.test(out.cookie);
   const html = pa.page();
-  const clean = !/<script[^>]+src|https?:\/\/(?!www\.w3)/i.test(html) && !/\bPlus\b|price|\$\d|\bupgrade/i.test(html);
-  // the basics as filters
-  const base = { read: {}, stated: {}, facts: [] };
-  const A = { ...base, basics: P.validateBasics(full).basics }, B_ = o => ({ ...base, basics: P.validateBasics({ ...full, gender: 'woman', seeking: ['man'], name: 'Mia', ...o }).basics });
-  const rules = PS.ruledOut(A, B_({})) === null && PS.ruledOut(A, B_({ seeking: ['woman'] })) === 'seeking' && PS.ruledOut(A, B_({ age: 40 })) === 'age' &&
-    PS.ruledOut(A, B_({ kids: { have: 'no', want: 'no' } })) === 'kids' && PS.ruledOut(A, B_({ smoking: { value: 'sometimes' } })) === 'smoking' &&
-    PS.ruledOut(A, B_({ drinking: { value: 'often' } })) === null && PS.ruledOut(A, B_({ city: 'Tokyo' })) === 'city' && PS.ruledOut(A, B_({ intent: 'casual' })) === 'intent';
+  const clean = !/<script[^>]+src|https?:\/\/(?!www\.w3)/i.test(html) && !/\bPlus\b|price|\$\d|\bupgrade/i.test(html) &&
+    /Visible/.test(html) && /Private/.test(html) && /Don\\'t use/.test(html) && !/Match only/.test(html) && /Step '\+\(i\+1\)\+' of '/.test(html);
+  // About you and who you want as filters
+  const P0 = { seeking: ['woman'], intent: 'serious' }, Q0 = { seeking: ['man'], intent: 'serious' };
+  const mk = (ab, pr) => ({ read: {}, stated: {}, facts: [], about: P.validateBasics(ab, now).basics, prefs: P.validatePrefs(pr, P.ageOf(ab.born, now)).prefs });
+  const A = mk(about, { ...P0, must: { family: true, smoking: true } }), B_ = (o, pr = {}) => mk({ ...about, name: 'Mia', gender: 'woman', ...o }, { ...Q0, ...pr });
+  const rules = PS.ruledOut(A, B_({})) === null && PS.ruledOut(A, B_({}, { seeking: ['woman'] })) === 'seeking' && PS.ruledOut(A, B_({ born: '1980-01-01' })) === 'age' &&
+    PS.ruledOut(A, B_({ family: 'neither' })) === 'family' && PS.ruledOut(A, B_({ family: 'open' })) === null && PS.ruledOut(A, B_({ smoking: 'sometimes' })) === 'smoking' &&
+    PS.ruledOut(A, B_({ drinking: 'often', religion: 'christian' })) === null && PS.ruledOut(A, B_({ city: 'Tokyo' })) === 'city' && PS.ruledOut(A, B_({}, { intent: 'casual' })) === 'intent' &&
+    PS.ruledOut(mk({ ...about, family: 'marriage' }, { ...P0, must: { family: true } }), B_({ hasKids: true })) === 'family';
   const del = await pa.route('/pair/web/delete', 'POST', {}, { cookie: pa.cookieFor(store.getUser(uid), now).split(';')[0] }, now);
   const deleted = del.status === 200 && !store.getUser(uid);
-  check('Pair from the website, steps 3 and 4 (lib/pairapp.js): off unless PSYCHE_PAIR_WEB=1; a code by email signs in once, a wrong one is refused, and the cookie is only for /pair; answers save as they go; Share needs every basic, 18 or over and 3 photos, keeps only what is on, takes pets, work and qualification from their answers, never the browser, and keeps the handle apart; Google or Apple hand back once; sign-out voids the cookie; delete removes the account; the page has no outside scripts and sells nothing; the basics filter both ways and a Must dealbreaker rules out a clash',
-    off && wrong && cookieOk && reused && noCookie && early && young && half && noPhotos && photosOk && kept && me.shared === true && handoff && voided && clean && rules && deleted,
-    JSON.stringify({ off, wrong, cookieOk, reused, noCookie, early, young, half, noPhotos, photosOk, kept, prof: shared.body, shared: me.shared, handoff, voided, clean, rules, deleted }).slice(0, 700));
+  check('Pair from the website, steps 3 and 4, reworked (16 Dec 2026: about you apart from who you want, defaults first): off unless PSYCHE_PAIR_WEB=1; a code by email signs in once, a wrong one is refused, and the cookie is only for /pair; answers save as they go; under 18 is refused; only who and what they want are asked, ages, distance and Nice dealbreakers are defaults; Share needs every answer about them and 3 photos, keeps only what is kept, takes pets and work from their answers, never the browser, and holds no handle; who you want changed after Share reaches the profile; Google or Apple fill in a first name only when there is none; labels are Visible, Private and Don\'t use, by steps; Google or Apple hand back once; sign-out voids the cookie; delete removes the account; the page has no outside scripts and sells nothing; the basics filter both ways and a Must dealbreaker rules out a clash',
+    off && wrong && cookieOk && reused && noCookie && early && young && half && noWant && defaults && noPhotos && photosOk && kept && follows && me.shared === true && handoff && voided && clean && rules && deleted && named,
+    JSON.stringify({ off, wrong, cookieOk, reused, noCookie, early, young, half, noWant, defaults, noPhotos, photosOk, kept, follows, prof: shared.body, shared: me.shared, handoff, voided, clean, rules, deleted, named }).slice(0, 700));
   delete process.env.PSYCHE_PAIR_WEB;
 }
 

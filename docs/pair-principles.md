@@ -89,14 +89,14 @@ Each field answers one matching question, and no two measure the same thing. Wha
 
 **Sharing** *(3)*
 - **The read leaves Muse de-identified,** locked with the public half of a key pair the user's browser made. Only the private half, which never leaves the browser, can open it: Muse and the server never hold it.
-- **On the website, every field is Show, Match only or Off.** Everything counts in matching unless it's Off.
+- **On the website, every field is Visible, Private or Don't use** (Show, Match only and Off in the code). Everything counts in matching unless it's Don't use. Each starts from a default; they change only what they want.
 - **Private: motivations beyond the top 3** are never shown.
 - **What a match sees, by stage:**
   - **In the drop:** photo, basics, the fields set to Show.
   - **After a pick:** Things about me and their line, In a few words.
   - **After a mutual yes:** chat and the Instagram swap.
-- **Off is never kept:** the browser leaves it out of Share, and the server drops it if it arrives anyway. Pets, work and qualification come only from their own answers on the website.
-- **Dealbreakers are Must or Nice:** a Must rules out anyone whose answer clashes with theirs; a Nice only shows. Height, politics and drugs are never a filter.
+- **Don't use is never kept:** the browser leaves it out of Share, and the server drops it if it arrives anyway. Pets, work and qualification come only from their own answers on the website.
+- **About you and who you want are apart.** About you sits on the profile beside the read; who you want is only asked as far as who and what they're looking for, the rest starting from defaults they change any time. Every dealbreaker starts as Nice; a Must, their own choice only, rules out anyone whose answer clashes with theirs. Height, politics and drugs are never a filter. *(5: no input that isn't critical)*
 - **Stated always wins over read.**
 - **Faith:** a faith fact never fills the religion field or counts in matching.
 

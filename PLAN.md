@@ -219,7 +219,8 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 **The dataset**
 
 *Answered on the website*
-- **Basics:** first name, age, gender, who they want to meet, age range, city and distance, Instagram handle (revealed only on a mutual yes), photos.
+- **About you** (16 Dec 2026, reworked): first name, birthday, gender, city, photos; religion, marriage and kids (one question), drinking, smoking, pets, what you do; optional qualification, height, politics, drugs. The Instagram handle is asked at the first mutual yes.
+- **Who you want:** who they want to meet and what they're looking for; ages, distance and dealbreakers (all Nice) start as defaults, changed any time from the matches page.
 - **Intent:** something serious / open to see / casual; ready now / taking it slow.
 - **Dealbreakers, each Must or Nice:** kids (have / want), marriage, religion and how much it matters, drinking, smoking.
 - **Pets, one question:** I have a dog / a cat / another pet / none, and OK with a partner's pet? Yes / No.
@@ -314,7 +315,7 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 - [x] 0. A test of the riskiest step, before any screens: a bare Pair skill that installs from the one line, reads, locks a dummy result with the public key and posts it, checked against Muse's safety check. Built 15 Dec 2026 (README "Psyche Pair from the website"): `/pair` (psycheai.io/pair once the website's server passes /pair on, as it does /party), `pair/`, `lib/pairweb.js`, off unless `PSYCHE_PAIR_WEB=1`; the round trip works in Node and Chromium. Passed in Muse on psycheai.io/pair, 15 Dec 2026 (release 2): installed from the line, sent, opened in the browser. Release 1 stopped at a tool result that named the next command.
 - [x] 1. Schema and scoring (15 Dec 2026: `lib/pairschema.js`, `lib/pairscore.js`; the basics and the other dealbreakers come with step 3): the Pair fields, the `share` flag (`show` / `match` / `off`), the private fields, the new comparisons.
 - [x] 2. The Pair skill: the read, the fields, Things about me, de-identified and locked with the browser's public key. Built 15 Dec 2026 (release 3, README "Step 2"); run five times in Muse on Jared's account and tuned through pair.py release 10 (16 Dec 2026). Still open from the reads: MBTI wobbles between runs and activity reads thin, both settled by the confirm step on screen 3.
-- [x] 3. Onboarding screens 1 and 2: sign-in, the line with code and key, the questions while Muse reads, photos and handle. Built 16 Dec 2026 (`lib/pairapp.js`, README "Steps 3 and 4"); set `PSYCHE_PAIR_BASE=https://psycheai.io` on Render for Google and Apple sign-in.
+- [x] 3. Onboarding screens 1 and 2: sign-in, the line with code and key, the questions while Muse reads, photos and handle. Built 16 Dec 2026 (`lib/pairapp.js`, README "Steps 3 and 4") and reworked the same day: about you apart from who you want, six short steps with a progress bar, defaults first, the handle asked at the first mutual yes. Set `PSYCHE_PAIR_BASE=https://psycheai.io` on Render for Google and Apple sign-in.
 - [x] 4. Screen 3: unlock, review, Share. Built 16 Dec 2026 with steps 3's filters (basics both ways, Must dealbreakers) in `ruledOut`; checked in Chromium from sign-in to Share.
 - [ ] 5. The Pair card, theme and logo; matches on the website; "Be patient".
 - [ ] 6. Switch Pair off in the Muse connector (no migration).
