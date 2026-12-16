@@ -9813,10 +9813,10 @@ print(json.dumps({'ok': ok, 'kai': got['p'].get(m.us_hash('kai.k')), 'me': got['
 import importlib.util, json, sys, base64, hashlib
 spec = importlib.util.spec_from_file_location('pair', 'pair/bin/pair.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); m.use_lists(__import__('json').loads(__import__('os').environ['PAIR_LISTS']))
 spki = m.b64d(sys.argv[1]); n, e = m.rsa_public(spki)
-ok = {'read': {'interests': {'value': [{'word': 'bachata', 'item': 'dance', 'from': 'posts'}], 'confidence': 0.9}}, 'facts': []}
+ok = {'read': {'interests': {'value': [{'word': 'bachata', 'item': 'dance', 'from': 'posts', 'posts': 7, 'years': 2}], 'confidence': 0.9}}, 'facts': []}
 read = json.dumps(ok).encode() * 12
 print(json.dumps({'blocks': m.lock(n, e, read), 'plain': read.decode(), 'fp': m.b64e(hashlib.sha256(spki).digest()[:16]),
-  'clean': m.problems(ok), 'handle': m.problems({'read': {'interests': {'value': [{'word': 'www.site.com', 'item': None, 'from': 'posts'}], 'confidence': 0.9}}}), 'extra': m.problems({'name': 'Jared'}),
+  'clean': m.problems(ok), 'handle': m.problems({'read': {'interests': {'value': [{'word': 'www.site.com', 'item': None, 'from': 'posts', 'posts': 1, 'years': 1}], 'confidence': 0.9}}}), 'extra': m.problems({'name': 'Jared'}),
   'wrongHost': m.LINK.search('https://other.example/pair/skill#' + 'a' * 22 + '.' + 'b' * 22) is not None}))
 `, spki.toString('base64url')]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
@@ -9881,7 +9881,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 16 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 17 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets"]' && /Fill in, even as a guess: religion/.test(readMd);
@@ -10066,7 +10066,10 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const noHandle = !/handle|instagram/i.test(JSON.stringify(mutualView)) && !M.setHandle && !pa.handles('/pair/web/handle') &&
     !/id="igh"|instagram\.com/.test(pa.PAGE_JS) && (!yesBack || mutualView.mutual.length === 1);
   // The second pick (whoever else is first), then a third is refused.
-  const others = v.drop.filter(c => c.id !== (yesBack || {}).id), second = others[0], third = others[1];
+  // With no sample that picks back in this drop, the first of the others is the first pick.
+  const others = v.drop.filter(c => c.id !== (yesBack || {}).id);
+  if (!yesBack) M.pickMatch(store.getUser(T.id), others.shift().id, now);
+  const second = others[0], third = others[1];
   M.pickMatch(store.getUser(T.id), second.id, now);
   const capped = !third || M.pickMatch(store.getUser(T.id), third.id, now).status === 400;
   const pickedCard = M.cardFor(store.getUser(T.id), store.getUser(second.id), now);
@@ -10365,6 +10368,28 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
 }
 
 {
+  // 16 Dec 2026 (asked by Jared: "highlight or accent the strong interest vs. the normal interest… more nuance in the
+  // matching algo"): strength comes from the read's counts with fixed cut-offs, never from the model's say-so; only the mark
+  // is kept; strong ones lead and are accented; a shared interest scores by both people's strength.
+  const P = require('../lib/pairschema.js'), PS = require('../lib/pairscore.js'), { PAGE_JS: js } = require('../lib/pairapp.js');
+  const st = x => P.strengthOf(x);
+  const cuts = st({ posts: 6, years: 2 }) === 'strong' && st({ posts: 10, years: 1 }) === 'strong' && st({ posts: 5, years: 3 }) === null && st({ posts: 9, years: 1 }) === null &&
+    st({ posts: 0, years: 0 }) === 'light' && st({ strength: 'strong' }) === null && st({}) === null && st({ posts: -1 }) === null;
+  const v = P.validatePairProfile({ read: { interests: { value: [{ word: 'golf', posts: 2, years: 1 }, { word: 'tennis', item: 'tennis', posts: 12, years: 3 }, { word: 'F1', posts: 0, years: 0 }, { word: 'jazz', strength: 'strong' }], confidence: 0.8 } } }).profile.read.interests.value;
+  const kept = v.map(t => t.word + ':' + (t.strength || '')).join() === 'tennis:strong,golf:,jazz:,F1:light' && !/posts|years/.test(JSON.stringify(v));
+  const prof = (ints) => ({ read: { interests: { value: ints } }, facts: [], share: {} });
+  const w = (word, strength) => (strength ? { word, item: null, strength } : { word, item: null });
+  const sp = (x, y) => PS.spark(prof([w('tennis', x)]), prof([w('tennis', y)])).points;
+  const scores = sp('strong', 'strong') === 3 && sp('strong', undefined) === 3 && sp(undefined, undefined) === 2 && sp(undefined, 'light') === 2 && sp('light', 'light') === 1 &&
+    PS.spark(prof([w('jazz'), w('tennis', 'strong')]), prof([w('jazz'), w('tennis', 'strong')])).words[0] === 'tennis' &&
+    PS.spark(prof([w('tennis', 'strong')]), prof([w('tennis', 'strong')])).strong.join() === 'tennis' && PS.SPARK_MAX.words === 8;
+  const page = /function intStrength\(i\)/.test(js) && /strong: P\.STRONG|"strong":\{"posts":6/.test(js) && /You both love /.test(js) && /\.ints span\.st\{/.test(require('../lib/pairapp.js').page()) && /sortInts\(s\.interests\)/.test(js);
+  const read = /"posts", "years"/.test(require('node:fs').readFileSync('pair/READ.md', 'utf8')) && /\.posts must be how many/.test(require('node:fs').readFileSync('pair/bin/pair.py', 'utf8'));
+  check('Pair interests have a strength (16 Dec 2026): strong from 6 posts over 2 years or 10 posts, light from saves, likes and follows only, counted by code from the read\'s counts; only the mark is kept; strong lead the card with a star, light are outlined; a shared interest scores by both people\'s strength, strongest first ("You both love")',
+    cuts && kept && scores && page && read, JSON.stringify({ cuts, kept, scores, page, read, v, s: [sp('strong', 'strong'), sp('strong', undefined), sp(undefined, undefined), sp(undefined, 'light'), sp('light', 'light')] }));
+}
+
+{
   // 15 Dec 2026 (asked by Jared): the end screen leads to the next party.
   const pj = require('../lib/partypage.js').JS;
   check('Party end screen (15 Dec 2026): Host your own Psyche Party for everyone but the host; no Copy the results (taken out the same day)',
@@ -10506,7 +10531,7 @@ print(json.dumps([ok(l) for l in ['The planner who gets everyone home', 'A night
     S.scorePair(noPets, other) === null && S.scorePair(other, noPets) === null && S.scorePair(noPets, j) !== null &&
     !('travel' in S.scorePair(noTravel, j).fields) && S.scorePair(noTravel, j).used === 6 && S.scorePair(thin, j) === null &&
     // Each word once across interests and Things about me: bachata is in both, and counts once.
-    JSON.stringify(twin.spark.words) === '["bachata","Tennis","Les Mis","caving"]' && twin.spark.points === 6 + 0 + 1 &&
+    JSON.stringify(twin.spark.words) === '["bachata","Tennis","Les Mis","caving"]' && twin.spark.points === 8 + 0 + 1 &&
     S.mbti(mb('slight'), mb('moderate')) === 1 && S.mbti(mb('slight'), { ...mb(), ns: { letter: 'S', strength: 'clear' } }) === 0.5 &&
     S.motivations(M, M) === 1 && S.motivations(M, [...M].reverse()) === 0;
   // The drop: straight-line scales, a floor for real mismatches, then each person's best 3 by rank.
@@ -10553,12 +10578,12 @@ print(json.dumps([ok(l) for l in ['The planner who gets everyone home', 'A night
   const good = { read: { motivations: { value: M, confidence: 0.7, source: 'from your trail stories' },
     mbti: { value: { ei: { letter: 'E', strength: 'moderate' }, ns: { letter: 'N', strength: 'slight' }, tf: { letter: 'F', strength: 'moderate' }, jp: { letter: 'P', strength: 'clear' } }, confidence: 0.6 },
     activity: { counts: { kinds: { hiking: 9, skiing: 6 }, months: 2 }, confidence: 0.9 }, travel: { trips: [{ when: new Date().getFullYear() + '-03', where: 'Japan' }, { when: new Date().getFullYear() + '-05', where: 'Malaysia' }], confidence: 0.7 },
-    interests: { value: [{ word: 'onsen', item: null, from: 'posts' }, { word: 'hiking', item: 'hiking', from: 'posts' }], confidence: 0.8 }, care: { value: ['time together'], confidence: 0.5 } },
+    interests: { value: [{ word: 'onsen', item: null, from: 'posts', posts: 3, years: 2 }, { word: 'hiking', item: 'hiking', from: 'posts', posts: 8, years: 3 }], confidence: 0.8 }, care: { value: ['time together'], confidence: 0.5 } },
     facts: [{ prompt: 'A first I\'m proud of', fact: 'Skied the powder of Shiga Kogen for the first time in 2022.', kind: 'adventure', tags: [{ word: 'skiing', item: 'skiing' }], standout: 1 },
       { prompt: 'A story I always end up telling', fact: 'Watched the impeachment vote in Seoul as it happened, in 2024.', kind: 'learning', tags: [], standout: 2 },
       { prompt: 'Current obsession', fact: 'Saves every tennis drill video going.', kind: 'fitness and sports', tags: [{ word: 'tennis', item: 'tennis' }], from: 'saves' }],
     line: 'The hiker who plans trips around onsen' };
-  const bad = { read: { motivations: { value: M.slice(0, 9), confidence: 0.7 }, interests: { value: [{ word: 'Mei', item: null, from: 'posts' }], confidence: 0.9 } },
+  const bad = { read: { motivations: { value: M.slice(0, 9), confidence: 0.7 }, interests: { value: [{ word: 'Mei', item: null, from: 'posts', posts: 2, years: 1 }], confidence: 0.9 } },
     facts: [{ fact: 'Climbed Kinabalu with my boyfriend in 2023.', kind: 'adventure', tags: [{ word: 'climbing', item: 'climbing' }], standout: 1 }], name: 'x', line: 'She hikes' };
   fs_.writeFileSync(path_.join(tmp, 'good.json'), JSON.stringify(good));
   fs_.writeFileSync(path_.join(tmp, 'bad.json'), JSON.stringify(bad));
@@ -10687,7 +10712,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three): an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 16;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 17;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a politician, a call to action or an address',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|Minister|merch|Spam/.test(digest), pubLine.slice(0, 300));

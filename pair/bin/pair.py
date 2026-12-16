@@ -30,7 +30,7 @@ import urllib.parse
 import urllib.request
 from datetime import date
 
-RELEASE = 16
+RELEASE = 17
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
@@ -284,12 +284,17 @@ def problems(read, who=None, years=None):
         for i, x in enumerate(v):
             at = 'read.interests.value[%d]' % i
             if not isinstance(x, dict) or not isinstance(x.get('word'), str) or not 0 < len(x['word']) <= WORD_MAX:
-                found.append('%s must be {"word": ..., "item": ..., "from": ...}, its word %d characters at most.' % (at, WORD_MAX))
+                found.append('%s must be {"word": ..., "item": ..., "from": ..., "posts": ..., "years": ...}, its word %d characters at most.' % (at, WORD_MAX))
                 continue
             if x.get('item') is not None and x.get('item') not in INTEREST_ITEMS:
                 found.append('%s.item "%s" is not on the interests list (null when none is close).' % (at, x.get('item')))
             if x.get('from') not in FROM:
                 found.append('%s.from must be one of %s.' % (at, ', '.join(FROM)))
+            # How strong it is comes from these two counts, worked out by the website with fixed cut-offs.
+            if not (type(x.get('posts')) is int and 0 <= x['posts'] <= 999):
+                found.append('%s.posts must be how many of their own posts, stories and highlight items show it (0 when none).' % at)
+            if not (type(x.get('years')) is int and 0 <= x['years'] <= 3):
+                found.append('%s.years must be in how many of the last 3 years it shows, 0 to 3.' % at)
             text_ok(at, x['word'])
     c = cell('care')
     if c is not None:
