@@ -91,13 +91,15 @@ Each field answers one matching question, and no two measure the same thing. Wha
 **Sharing** *(3)*
 - **The read leaves Muse de-identified,** locked with the public half of a key pair the user's browser made. Only the private half, which never leaves the browser, can open it: Muse and the server never hold it.
 - **On the website, every field is Visible, Private or Don't use** (Show, Match only and Off in the code). Everything counts in matching unless it's Don't use. Each starts from a default; they change only what they want.
-- **Private: motivations beyond the top 3** are never shown.
+- **What I value** (16 Dec 2026, asked by Jared: "values is something that is kind of missed out"): the top 3 motivations are Visible by default, as "What I value". The other 7 are never shown.
+- **Suggested answers** (16 Dec 2026, asked by Jared: "as much as possible, reduce amount of input required"): the read may suggest what they do, their highest qualification, the languages they write in, their city, and that they have a pet, each only where their own posts show it. The page fills an unanswered question with it, marked "From your Instagram", and they confirm or change it. These are not read fields and are never sent past the browser except as the answer they confirm. Never religion, politics, drinking, smoking, kids or marriage, gender, age or who they want: those stay asked.
 - **What a match sees, by stage:**
   - **In the drop:** photo, basics, the fields set to Show.
   - **After a pick:** Things about me and their line, In a few words.
   - **After a mutual yes:** chat and the Instagram swap.
 - **Don't use is never kept:** the browser leaves it out of Share, and the server drops it if it arrives anyway. Pets, work and qualification come only from their own answers on the website.
 - **About you and who you want are apart.** About you sits on the profile beside the read; who you want is only asked as far as who and what they're looking for, the rest starting from defaults they change any time. Dealbreakers are one row of toggles, all off; turning one on, their own choice only, rules out anyone whose answer clashes with theirs. Pets is one question (I have one, open to pets, rather not), so no answer is asked twice. Height, politics and drugs are never a filter. *(5: no input that isn't critical)*
+- **Optional, in who you want** (16 Dec 2026, asked by Jared, from his questionnaire): what they value most in a partner (up to 3 of 12; never looks), never a filter, used to say why two people fit where the other's read shows it (`valuesMet`); and "Anything else your matchmaker should know?", their own words (300 characters), never shown to anyone and never on a card, refused if it holds a handle, web address or call to action. Languages they speak are an optional answer about them, shown as they choose and never scored.
 - **Stated always wins over read.**
 - **Faith:** a faith fact never fills the religion field or counts in matching.
 

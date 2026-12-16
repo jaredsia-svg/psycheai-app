@@ -9960,6 +9960,42 @@ print(json.dumps({'prompts': m.PROMPTS, 'none': m.problems({'facts': [f(None)]})
 }
 
 {
+  // Values, languages, what they value in a partner, anything else, and answers the read suggests (16 Dec 2026, asked by
+  // Jared): one list of each in pair.py and lib/pairschema.js; the skill suggests only does, qualification, languages, city
+  // and pets ("have"), never a stated-only or sensitive answer; values are Visible by default; the note refuses handles
+  // and links and never reaches a card; valuesMet reads only the other's shared read.
+  const P = require('../lib/pairschema.js'), S = require('../lib/pairscore.js'), { execFileSync } = require('node:child_process'), fs = require('node:fs');
+  const readMd = fs.readFileSync('pair/READ.md', 'utf8'), app = fs.readFileSync('lib/pairapp.js', 'utf8');
+  let py = {};
+  try {
+    py = JSON.parse(execFileSync('python3', ['-I', '-c', `
+import importlib.util, json
+spec = importlib.util.spec_from_file_location('pair', 'pair/bin/pair.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+good = {'does': 'tech', 'qualification': 'master', 'languages': ['English', 'Mandarin'], 'city': 'Singapore', 'pets': 'have'}
+print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGES, 'release': m.RELEASE,
+  'ok': m.problems({'answers': good}), 'sent': m.to_send({'answers': good}, {}).get('answers'),
+  'religion': m.problems({'answers': {'religion': 'buddhist'}}), 'drinking': m.problems({'answers': {'drinking': 'often'}}),
+  'pets': m.problems({'answers': {'pets': 'no'}}), 'lang': m.problems({'answers': {'languages': ['Klingon']}}),
+  'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
+`]).toString());
+  } catch (e) { py = { error: String(e).slice(0, 300) }; }
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 12;
+  const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
+    /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets"]' && /Fill in, even as a guess: religion/.test(readMd);
+  const b = P.validateBasics({ languages: ['English', 'Klingon', 'Malay', 'English'] }).basics;
+  const w1 = P.validatePrefs({ partnerValues: ['kindness', 'looks', 'ambition', 'humour', 'honesty'], note: "I'm divorced, so someone who's fine with that." }, 30);
+  const w2 = P.validatePrefs({ note: 'Message me on @someone' }, 30);
+  const answers = JSON.stringify(b.languages) === '["English","Malay"]' && JSON.stringify(w1.prefs.partnerValues) === '["kindness","ambition","humour"]' && /divorced/.test(w1.prefs.note) &&
+    !w2.prefs.note && !!w2.noteProblem && P.ABOUT_OPTIONAL.includes('languages') && !P.PARTNER_VALUES.some(v => /attract|look/.test(v));
+  const mot = ['achievement', 'freedom', 'security', 'excitement', 'enjoyment', 'influence', 'belonging and respect', 'tradition', 'caring for people close to me', 'fairness and the wider world'];
+  const met = S.valuesMet({ prefs: { partnerValues: ['ambition', 'stability', 'humour', 'kindness'] } }, { read: { motivations: { value: mot } } });
+  const page = /motivations:'show'/.test(app) && /What I value/.test(app) && !/What drives me/.test(app) && /After a busy week, what recharges you\?/.test(app) && /Anything else your matchmaker should know\?/.test(app) &&
+    /never shown to your matches/.test(app) && /function suggest\(x\)/.test(app) && /From your Instagram/.test(app);
+  check('Values shown, languages, partner values, anything else, and answers from Instagram (16 Dec 2026): pair.py and lib/pairschema.js share the lists; the skill suggests only work, qualification, languages, city and "has a pet", never a stated-only answer; the note refuses handles; valuesMet counts only what a read shows; the page shows "What I value" by default and asks personality in everyday words',
+    lists && skill && answers && JSON.stringify(met) === '["ambition","stability"]' && page, JSON.stringify({ lists, skill, answers, met, page, py: py.error || { ok: py.ok, sent: py.sent, named: py.named } }).slice(0, 700));
+}
+
+{
   // Psyche Pair from the website, build steps 3 and 4 (lib/pairapp.js): sign in, the questions while Muse reads, photos,
   // review and Share. Off unless PSYCHE_PAIR_WEB=1; the cookie is only for /pair and void after sign-out; Share needs every
   // basic and 3 photos, keeps only what is on, takes pets, work and qualification from their own answers, and keeps the
@@ -10353,7 +10389,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three): an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 11;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 12;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a politician, a call to action or an address',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|Minister|merch|Spam/.test(digest), pubLine.slice(0, 300));

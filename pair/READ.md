@@ -39,13 +39,22 @@ Up to 6, each a prompt heading and their answer. All are shown on their profile,
 ## In a few words
 One line, `line`, at the top of their profile, to make someone want to meet them: who they are in a few words, as their posts show it, said warmly and admiringly. "The" or "A", a noun for the kind of person they are, then something concrete they do or love, with a positive lift: "A globe-trotting builder with a killer backhand", "The tennis lover who never misses a sunset", "A cocktail-bar explorer on every trip". 3 to 8 words, 50 characters at most. Every word is true to the posts: one visit isn't a habit, and watching isn't going. Never their name, "he" or "she", a quote, an abstract trait alone ("A kind soul"), their own work, or anything Things about me rule out.
 
+## Answers to suggest
+`answers` fills in a few of the website's questions so they only check them; they see each one marked as from their Instagram and change any. Give each only where their own posts, stories or bio show it clearly; leave it out otherwise.
+- `does`: student, or the kind of work they do: tech, finance, business and consulting, sales and marketing, creative and media, design, engineering, science and research, healthcare, education, law, public service, hospitality and food, trades, running my own business, other. The kind only, never where.
+- `qualification`: secondary, diploma, bachelor, master or doctorate, only where their bio or their own graduation post names it.
+- `languages`: 1 to 5 languages they write in themselves (captions, stories, bio, their comments), on at least 3 posts each: English, Mandarin, Cantonese, Hokkien, Malay, Indonesian, Tamil, Hindi, Bengali, Urdu, Punjabi, Tagalog, Thai, Vietnamese, Burmese, Khmer, Japanese, Korean, Arabic, Hebrew, Persian, Turkish, Russian, Ukrainian, Polish, German, Dutch, French, Spanish, Portuguese, Italian, Greek, Swedish, Norwegian, Danish, Finnish. Only what they write, never from where they are or where they're from.
+- `city`: the city they live in, where most of their own posts from the last year are: a city, never a neighbourhood, street or place.
+- `pets`: "have" when a pet of their own appears in their posts or stories on at least 3 different days. Nothing else.
+
 ## The file
 Write `work/pair-read.json`:
 
 ```json
 {"read": {"motivations": {…}, "mbti": {…}, "activity": {…}, "travel": {…}, "interests": {…}, "care": {…}},
  "facts": [{"prompt": "…", "fact": "…", "kind": "…", "tags": [{"word": "…", "item": "…"}], "standout": 1}],
- "line": "…"}
+ "line": "…",
+ "answers": {"does": "…", "languages": ["…"], "city": "…"}}
 ```
 
 `python3 bin/pair.py send` checks it before anything leaves this folder. When it lists problems, nothing was sent: correct those parts of the file and run it again.

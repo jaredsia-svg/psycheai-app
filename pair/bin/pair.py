@@ -30,7 +30,7 @@ import urllib.parse
 import urllib.request
 from datetime import date
 
-RELEASE = 11
+RELEASE = 12
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
@@ -67,6 +67,15 @@ FACTS_MOST, FACT_MAX, WORD_MAX, INTERESTS_MOST, SOURCE_MAX = 6, 100, 30, 20, 80
 # 16 Dec 2026 (asked by Jared): each fact answers a prompt heading, the one that fits it best, each heading once; all are
 # shown on the website and they remove any they like. The same list is PROMPTS in lib/pairschema.js.
 PROMPTS = ["The story I always end up telling", "A first I'm proud of", "I'm weirdly good at", "Currently obsessed with", "A thing I'll travel far for", "The most unexpected place I've woken up", "My happy place", "I geek out on", "Ask me about", "The best trip I've taken", "A challenge I loved taking on", "Something I'll never stop doing"]
+# Answers the website may fill in for them to confirm (16 Dec 2026, asked by Jared): only these, each from these lists.
+# The same lists are DOES, QUALIFICATIONS and LANGUAGES in lib/pairschema.js.
+DOES = ['student', 'tech', 'finance', 'business and consulting', 'sales and marketing', 'creative and media', 'design', 'engineering',
+        'science and research', 'healthcare', 'education', 'law', 'public service', 'hospitality and food', 'trades', 'running my own business', 'other']
+QUALIFICATIONS = ['secondary', 'diploma', 'bachelor', 'master', 'doctorate']
+LANGUAGES = ['English', 'Mandarin', 'Cantonese', 'Hokkien', 'Malay', 'Indonesian', 'Tamil', 'Hindi', 'Bengali', 'Urdu', 'Punjabi',
+             'Tagalog', 'Thai', 'Vietnamese', 'Burmese', 'Khmer', 'Japanese', 'Korean', 'Arabic', 'Hebrew', 'Persian', 'Turkish', 'Russian',
+             'Ukrainian', 'Polish', 'German', 'Dutch', 'French', 'Spanish', 'Portuguese', 'Italian', 'Greek', 'Swedish', 'Norwegian', 'Danish', 'Finnish']
+ANSWERS = ('does', 'qualification', 'languages', 'city', 'pets')
 FACT_FROM = ('posts', 'saves', 'likes', 'tagged')      # 16 Dec 2026 (Jared): a fact may come from these, beside the standouts; posts: any of their own
 PHOTOS_YEARS, PHOTOS_MOST = 3, 200      # 16 Dec 2026: every wordless photo of the last 3 years, newest first, up to 200
 LINE_MAX, LINE_WORDS = 50, (3, 8)      # In a few words (15 Dec 2026, asked by Jared: the one-liner, no character)
@@ -206,7 +215,7 @@ def problems(read, who=None, years=None):
     that names them or anyone else: no handle, address or long number anywhere, and the rules for Things about me."""
     if not isinstance(read, dict):
         return ['The read must be one JSON object with "read" and "facts".']
-    found = ['"%s" is not part of the read.' % k for k in sorted(set(read) - {'read', 'facts', 'line'})]
+    found = ['"%s" is not part of the read.' % k for k in sorted(set(read) - {'read', 'facts', 'line', 'answers'})]
     fields = read.get('read') if isinstance(read.get('read'), dict) else {}
     found += ['read.%s is not one of the six fields.' % k for k in sorted(set(fields) - set(READ_FIELDS))]
     names = _names(who)
@@ -327,6 +336,28 @@ def problems(read, who=None, years=None):
             pass
         elif not isinstance(f.get('standout'), int):
             found.append('%s.standout must be its number in work/pair-task.json, or "from": one of %s.' % (at, ', '.join(FACT_FROM)))
+    ans = read.get('answers')
+    if ans is not None:
+        if not isinstance(ans, dict):
+            found.append('answers must be an object.')
+            ans = {}
+        found += ['answers.%s is not one of: %s.' % (k, ', '.join(ANSWERS)) for k in sorted(set(ans) - set(ANSWERS))]
+        if 'does' in ans and ans['does'] not in DOES:
+            found.append('answers.does must be one of: %s.' % ', '.join(DOES))
+        if 'qualification' in ans and ans['qualification'] not in QUALIFICATIONS:
+            found.append('answers.qualification must be one of: %s.' % ', '.join(QUALIFICATIONS))
+        if 'pets' in ans and ans['pets'] != 'have':
+            found.append('answers.pets is "have" or left out.')
+        if 'languages' in ans:
+            ls = ans['languages']
+            if not isinstance(ls, list) or not 1 <= len(ls) <= 5 or len(set(ls)) != len(ls) or any(x not in LANGUAGES for x in ls):
+                found.append('answers.languages is 1 to 5 of: %s.' % ', '.join(LANGUAGES))
+        if 'city' in ans:
+            c = ans['city'].strip() if isinstance(ans['city'], str) else ''
+            if not c or len(c) > 40 or len(c.split()) > 4:
+                found.append('answers.city is a city name, 40 characters at most.')
+            else:
+                text_ok('answers.city', c)
     if 'line' in read:
         ln = read['line'].strip() if isinstance(read['line'], str) else ''
         if not ln or len(ln) > LINE_MAX or not LINE_WORDS[0] <= len(ln.split()) <= LINE_WORDS[1]:
@@ -342,7 +373,7 @@ def problems(read, who=None, years=None):
 
 
 def to_send(read, task):
-    """What is locked: the six fields and the facts, nothing else, with the counting window set here, not by the model."""
+    """What is locked: the six fields, the facts, the line and the suggested answers, nothing else, with the counting window set here, not by the model."""
     fields = {k: dict(v) for k, v in (read.get('read') or {}).items() if k in READ_FIELDS and v is not None}
     if 'activity' in fields:
         fields['activity']['counts'] = {'kinds': fields['activity']['counts']['kinds'], 'months': (task or {}).get('months') or COUNT_MONTHS}
@@ -355,6 +386,8 @@ def to_send(read, task):
             'facts': [dict({k: f[k] for k in ('prompt', 'fact', 'kind', 'tags') if k in f}, **({'tags': []} if POLITICS.search(f.get('fact') or '') else {}))
                       for f in read.get('facts') or []],
             **({'line': read['line'].strip()} if isinstance(read.get('line'), str) and read['line'].strip() else {}),
+            **({'answers': {k: (v.strip() if isinstance(v, str) else v) for k, v in read['answers'].items() if k in ANSWERS}}
+               if isinstance(read.get('answers'), dict) and read['answers'] else {}),
             'summary': (task or {}).get('summary') or {}}
 
 
