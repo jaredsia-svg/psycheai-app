@@ -59,7 +59,8 @@ Each field answers one matching question, and no two measure the same thing. Wha
 - **Every value shows its evidence and a confidence.** A field the posts don't show stays empty.
 
 **Things about me** *(2, 4)*
-- **What:** up to 6 interesting facts, each one sentence (at most 100 characters) written from a standout. The user keeps 3, edits any, or writes their own. They count in matching through their topic tags, shown or not.
+- **What:** up to 6 interesting facts, each under a prompt heading the skill picks from a fixed list of 12 ("I'll travel far for", "A first I'm proud of", "Currently obsessed with", …), each heading used once, only where it fits their posts. The answer is one sentence (at most 100 characters) written from a standout. All are shown on their profile; the user removes, edits or rewrites any (Jared, 16 Dec 2026: "just show all, and user can choose to remove"). They count in matching through their topic tags, shown or not.
+- **Written to sell them** (Jared, 16 Dec 2026): warm, upbeat and specific, showing them at their best. Every detail comes from their posts: the true thing said well, never added to.
 - **Sources:** standouts from the last 5 years, since a fact stays true. Only if the last 5 years give none, it looks back up to 10 years. Since 16 Dec 2026 (Jared: "allow … things about me only"), also what they save or like, and posts they're tagged in with others, never naming anyone in them.
 - **Politics may be a fact** (Jared, 16 Dec 2026), as they show it, like faith: no tags, never counts, never fills the politics question.
 - **A fact is something they did, made, learned or saw in person.** A take on the news, a recommendation or a review only with a moment they took part in (Jared, 16 Dec 2026, option c): "Rode a robotaxi in Shanghai in 2025; thinks steering wheels will vanish." A take or a prediction on its own is never a fact. Something followed on a screen is an interest, except where the posts show real passion for it (Jared, 15 Dec 2026, of the Starship launch): then the fact says that passion, with the moment, such as "Follows spaceflight closely; watched Starship V3's debut launch in 2026." It never names them.
@@ -72,7 +73,7 @@ Each field answers one matching question, and no two measure the same thing. Wha
 - **Free words are filtered** (names, handles, web addresses), for interests and facts alike.
 
 **In a few words** (Jared, 15 Dec 2026: "let's add the short one-liner, but not the character")
-- **What:** one line for the top of their profile, who they are as their posts show it: "The" or "A", the kind of person, then something concrete they do or love ("The traveller who plans trips around cocktail bars"). 3 to 8 words, at most 50 characters. They edit it or write their own.
+- **What:** one line for the top of their profile, who they are as their posts show it: "The" or "A", the kind of person, then something concrete they do or love ("The traveller who plans trips around cocktail bars"). 3 to 8 words, at most 50 characters. Said positively, to make someone want to meet them (Jared, 16 Dec 2026): "A globe-trotting builder with a killer backhand". Every word true to the posts. They edit it or write their own.
 - **Never scored:** it's written from the same read, so it adds nothing to matching. No character either.
 - **Filtered like facts:** no name, no "he" or "she", no quote, no abstract trait alone, nothing Things about me rule out.
 

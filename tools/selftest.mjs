@@ -9938,6 +9938,28 @@ print(json.dumps({'blocks': m.lock(n, e, read), 'plain': read.decode(), 'fp': m.
 }
 
 {
+  // Things about me as prompt and answer, all shown (16 Dec 2026, asked by Jared); the line sells them; religion is
+  // Visible by default.
+  const P = require('../lib/pairschema.js'), { execFileSync } = require('node:child_process'), readMd = require('node:fs').readFileSync('pair/READ.md', 'utf8');
+  let py = {};
+  try {
+    py = JSON.parse(execFileSync('python3', ['-I', '-c', `
+import importlib.util, json
+spec = importlib.util.spec_from_file_location('pair', 'pair/bin/pair.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+f = lambda p: {'prompt': p, 'fact': 'Skied Shiga Kogen for the first time in 2022.', 'kind': 'adventure', 'tags': [{'word': 'skiing', 'item': 'skiing'}], 'standout': 1}
+print(json.dumps({'prompts': m.PROMPTS, 'none': m.problems({'facts': [f(None)]}), 'twice': m.problems({'facts': [f(m.PROMPTS[0]), f(m.PROMPTS[0])]}), 'ok': m.problems({'facts': [f(m.PROMPTS[1])]}),
+  'sent': m.to_send({'facts': [f(m.PROMPTS[1])]}, {})['facts'][0].get('prompt'), 'most': m.FACTS_MOST}))
+`]).toString());
+  } catch (e) { py = { error: String(e).slice(0, 300) }; }
+  const same = JSON.stringify(py.prompts) === JSON.stringify(P.PROMPTS) && P.PROMPTS.every(p => readMd.includes(p));
+  const checked = (py.none || []).some(x => /prompt/.test(x)) && (py.twice || []).some(x => /twice/.test(x)) && Array.isArray(py.ok) && !py.ok.length && py.sent === P.PROMPTS[1] && py.most === 6 && P.FACTS_MAX === 6;
+  const words = /All are shown on their profile, and they remove any they like/.test(readMd) && /show them at their best/.test(readMd) && /never add to it/.test(readMd) &&
+    /to make someone want to meet them/.test(readMd) && /Every word is true to the posts/.test(readMd) && P.ABOUT_SHARE.religion === 'show';
+  check('Things about me as prompt and answer (16 Dec 2026): one list of 12 headings in pair.py, lib/pairschema.js and READ.md; a fact needs a heading, each once, and it is sent; up to 6, all shown; answers and the line are written to sell them, every detail true to the posts; religion Visible by default',
+    same && checked && words, JSON.stringify({ same, checked, words, py: py.error || { none: py.none, twice: py.twice, ok: py.ok, sent: py.sent } }).slice(0, 600));
+}
+
+{
   // Psyche Pair from the website, build steps 3 and 4 (lib/pairapp.js): sign in, the questions while Muse reads, photos,
   // review and Share. Off unless PSYCHE_PAIR_WEB=1; the cookie is only for /pair and void after sign-out; Share needs every
   // basic and 3 photos, keeps only what is on, takes pets, work and qualification from their own answers, and keeps the
@@ -10121,7 +10143,7 @@ print(json.dumps([ok(l) for l in ['The planner who gets everyone home', 'A night
     },
     stated: { pets: { have: 'none', ok: 'yes' }, work: { status: 'working', kind: 'tech' }, qualification: 'bachelor', employer: 'Acme' },
     facts: [
-      { fact: 'Slept in a tent inside Vietnam\'s Hang En Cave in 2023.', kind: 'adventure', tags: [{ word: 'caving', item: 'hiking' }] },
+      { prompt: 'The most unexpected place I\'ve woken up', fact: 'Slept in a tent inside Vietnam\'s Hang En Cave in 2023.', kind: 'adventure', tags: [{ word: 'caving', item: 'hiking' }] },
       { fact: 'Tried bachata for the first time in 2024.', kind: 'learning', tags: [{ word: 'bachata', item: 'dance' }] },
       { fact: 'Went to Les Misérables with my girlfriend in 2026.', kind: 'culture', tags: [] },
       { fact: 'Rode a hot air balloon over Cappadocia in 2025.', kind: 'adventure', tags: [] },
@@ -10134,7 +10156,9 @@ print(json.dumps([ok(l) for l in ['The planner who gets everyone home', 'A night
   const counted = j.read.activity.value === 4 && j.read.travel.value === 4 && P.activityFrom({ kinds: {} }) === 1 && P.activityFrom({ kinds: { a: 40, b: 40 }, months: 36 }) === 4 &&
     P.travelFrom({ trips: { 2025: 0 } }) === 1 && P.travelFrom({ trips: { 2023: 9, 2024: 1, 2025: 1, 2026: 1 } }) === 2;
   const words = JSON.stringify(j.read.interests.value) === '[{"word":"bachata","item":"dance"},{"word":"Tennis","item":"tennis"},{"word":"Les Mis","item":"musicals"}]' && v.problems.some(x => /@jared\.s/.test(x));
-  const facts = j.facts.length === 2 && j.facts[0].fact.startsWith('Slept') && !j.facts.some(f => /girlfriend|balloon/.test(f.fact)) &&
+  // 16 Dec 2026: all (up to 6) are kept, each under its prompt heading; one with a person in their life is still left out.
+  const facts = j.facts.length === 3 && j.facts[0].fact.startsWith('Slept') && j.facts[0].prompt === 'The most unexpected place I\'ve woken up' && j.facts[1].prompt === null &&
+    !j.facts.some(f => /girlfriend/.test(f.fact)) && j.facts.some(f => /balloon/.test(f.fact)) &&
     P.validatePairProfile({ facts: [{ fact: 'Rode a hot air balloon over Cappadocia in 2025.', kind: 'adventure' }] }).profile.facts.length === 1 &&
     P.validatePairProfile({ facts: [{ fact: 'Fasted through Ramadan with friends.', kind: 'faith' }, { fact: 'Prayed at the Blue Mosque in 2024.', kind: 'faith', tags: [{ word: 'mosques', item: 'travel' }] }] }).profile.facts.map(f => f.tags.length).join() === '0' &&
     P.validatePairProfile({ facts: [{ fact: 'x'.repeat(101), kind: 'learning' }] }).profile.facts.length === 0;
@@ -10144,7 +10168,7 @@ print(json.dumps([ok(l) for l in ['The planner who gets everyone home', 'A night
   const shares = j.share.motivations === 'show' && j.share.travel === 'match' && j.share.care === 'match' && j.share.pets === 'match' && !('vibeWords' in j.share);
   const seen = P.visible(j, 'drop'), picked = P.visible(j, 'picked');
   const vis = JSON.stringify(seen.motivations) === '["excitement","freedom","enjoyment"]' && seen.mbti === 'ENxP' && seen.activity === 4 && !('travel' in seen) && !('care' in seen) &&
-    !('facts' in seen) && picked.facts.length === 2 && !('pets' in picked) && !JSON.stringify(picked).includes('jared.s');
+    !('facts' in seen) && picked.facts.length === 3 && picked.facts[0].prompt === 'The most unexpected place I\'ve woken up' && !('pets' in picked) && !JSON.stringify(picked).includes('jared.s');
   // Scoring: the same person twice is a match, pets rule a pair out, an empty field is left out, too few fields is no score.
   const twin = S.scorePair(j, j), again = S.scorePair(j, j);
   const other = P.validatePairProfile({ ...jared, stated: { ...jared.stated, pets: { have: 'dog', ok: 'yes' } } }).profile;
@@ -10196,9 +10220,9 @@ print(json.dumps([ok(l) for l in ['The planner who gets everyone home', 'A night
     mbti: { value: { ei: { letter: 'E', strength: 'moderate' }, ns: { letter: 'N', strength: 'slight' }, tf: { letter: 'F', strength: 'moderate' }, jp: { letter: 'P', strength: 'clear' } }, confidence: 0.6 },
     activity: { counts: { kinds: { hiking: 9, skiing: 6 }, months: 2 }, confidence: 0.9 }, travel: { trips: [{ when: new Date().getFullYear() + '-03', where: 'Japan' }, { when: new Date().getFullYear() + '-05', where: 'Malaysia' }], confidence: 0.7 },
     interests: { value: [{ word: 'onsen', item: null, from: 'posts' }, { word: 'hiking', item: 'hiking', from: 'posts' }], confidence: 0.8 }, care: { value: ['time together'], confidence: 0.5 } },
-    facts: [{ fact: 'Skied the powder of Shiga Kogen for the first time in 2022.', kind: 'adventure', tags: [{ word: 'skiing', item: 'skiing' }], standout: 1 },
-      { fact: 'Watched the impeachment vote in Seoul as it happened, in 2024.', kind: 'learning', tags: [], standout: 2 },
-      { fact: 'Saves every tennis drill video going.', kind: 'fitness and sports', tags: [{ word: 'tennis', item: 'tennis' }], from: 'saves' }],
+    facts: [{ prompt: 'A first I\'m proud of', fact: 'Skied the powder of Shiga Kogen for the first time in 2022.', kind: 'adventure', tags: [{ word: 'skiing', item: 'skiing' }], standout: 1 },
+      { prompt: 'The story I always end up telling', fact: 'Watched the impeachment vote in Seoul as it happened, in 2024.', kind: 'learning', tags: [], standout: 2 },
+      { prompt: 'Currently obsessed with', fact: 'Saves every tennis drill video going.', kind: 'fitness and sports', tags: [{ word: 'tennis', item: 'tennis' }], from: 'saves' }],
     line: 'The hiker who plans trips around onsen' };
   const bad = { read: { motivations: { value: M.slice(0, 9), confidence: 0.7 }, interests: { value: [{ word: 'Mei', item: null, from: 'posts' }], confidence: 0.9 } },
     facts: [{ fact: 'Climbed Kinabalu with my boyfriend in 2023.', kind: 'adventure', tags: [{ word: 'climbing', item: 'climbing' }], standout: 1 }], name: 'x', line: 'She hikes' };
@@ -10261,7 +10285,7 @@ print(json.dumps(r))
     !P.validatePairProfile({ line: 'x '.repeat(9) }).profile.line && /In a few words/.test(fs_.readFileSync('pair/READ.md', 'utf8')) && /r\.line/.test(fs_.readFileSync('lib/pairweb.js', 'utf8'));
   const yNow = String(new Date().getFullYear()), tr = opened && opened.read.travel && opened.read.travel.counts || {};
   const newRules = tr.trips && tr.trips[yNow] === 2 && Object.keys(tr.trips).length === 3 && JSON.stringify(tr.journeys.map(x => x.where)) === '["Japan","Malaysia"]' &&
-    opened.facts.length === 3 && opened.facts[1].tags.length === 0 && !('from' in opened.facts[2]) &&
+    opened.facts.length === 3 && opened.facts[1].tags.length === 0 && !('from' in opened.facts[2]) && opened.facts[0].prompt === 'A first I\'m proud of' &&
     P.validatePairProfile({ facts: [{ fact: 'Watched the impeachment vote in Seoul in 2024.', kind: 'learning', tags: [{ word: 'politics', item: null }] }] }).profile.facts[0].tags.length === 0 &&
     P.validatePairProfile({ read: { travel: opened.read.travel } }).profile.read.travel.journeys.length === 2;
   const sending = lineOk && newRules && py.good && py.good.ok === true && opened && opened.line === 'The hiker who plans trips around onsen' && opened.kind === 'psyche-pair-read' && opened.read.activity.counts.months === 36 && !JSON.stringify(opened).includes('standout') &&
@@ -10329,7 +10353,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three): an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 10;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 11;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a politician, a call to action or an address',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|Minister|merch|Spam/.test(digest), pubLine.slice(0, 300));

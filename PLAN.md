@@ -234,7 +234,7 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
   - **Activity:** kinds of sport and outdoors they did themselves in the last 3 years (never watching; a ride or tour isn't one): none → 1, 1 → 2, 2–3 → 3, 4–5 → 4, 6 or more → 5, one step higher if active on 2 or more days a month.
   - **Travel:** trips a year, averaged over the last 3 years: none → 1, 1 → 2, 2 → 3, 3–4 → 4, 5 or more → 5.
 - **Interests** (10–20 in their own words, each linked to the list below, food, cooking, cocktails, wine and animals included; how much they drink and whether they smoke stay asked), **care style** (up to 2, counted lightly).
-- **Things about me:** up to 3 interesting facts, each a full sentence written from their standouts.
+- **Things about me:** up to 6, each a prompt heading and a one-sentence answer written from their standouts, all shown, removable.
 
 *The interests list* (Jared, 15 Dec 2026: "Why cant it be free text? ... What if a user has very niche interests"): interests and Things about me tags are written in their own words, each linked to its nearest item here for matching. The same word on both sides is strong spark, the same item ordinary spark; a word with no item still shows and matches only on the same word; a word that recurs across users joins the list. Free words pass the same filter as Things about me. It moves into `lib/schema.js` in step 1:
 - **Sport:** tennis, golf, running, gym, yoga, pilates, cycling, swimming, football, basketball, badminton, padel, pickleball, climbing, martial arts, dance
@@ -252,7 +252,7 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 
 *Learned in the app:* picks, passes, mutual yeses, whether a date happened, whether they'd meet again.
 
-**Things about me** (15 Dec 2026, asked by Jared: "There does not need to have fixed template prompts that are phrases to be completed. The ai model can just write the full sentence of the interesting fact by itself."): up to 6 interesting facts, each a full sentence the AI writes from a standout; the user keeps 3. Rules in `docs/pair-principles.md`.
+**Things about me** (15 Dec 2026, asked by Jared: "There does not need to have fixed template prompts that are phrases to be completed. The ai model can just write the full sentence of the interesting fact by itself."): up to 6 interesting facts, each a full sentence the AI writes from a standout; the user keeps 3. Changed 16 Dec 2026 (Jared: "let's do these prompt headings, only choose the best headings… salesy and promoting you"; "just show all"): each answer sits under a heading from a fixed list of 12, all 6 shown, any removable. Rules in `docs/pair-principles.md`.
 
 **How the Pair skill reads** (15 Dec 2026, asked by Jared: "Use the same concept as how psyche party samples posts and stories for the standout moments. Dont re-invent the wheel"): Psyche Party's standouts, filters and photo descriptions, unchanged (`quiz_standouts`, `quiz_story_context`, `party_photo_picks`, `party_look`, `QUIZ_IDENT`, `QUIZ_HEAVY`, `QUIZ_SALE`, `QUIZ_NEVER`). Details in `docs/pair-principles.md`.
 

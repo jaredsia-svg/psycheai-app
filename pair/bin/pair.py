@@ -30,7 +30,7 @@ import urllib.parse
 import urllib.request
 from datetime import date
 
-RELEASE = 10
+RELEASE = 11
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
@@ -64,6 +64,9 @@ STRENGTHS = ['slight', 'moderate', 'clear']
 FROM = ['posts', 'stories', 'saves', 'likes', 'tagged', 'follows']
 READ_FIELDS = ['motivations', 'mbti', 'activity', 'travel', 'interests', 'care']
 FACTS_MOST, FACT_MAX, WORD_MAX, INTERESTS_MOST, SOURCE_MAX = 6, 100, 30, 20, 80
+# 16 Dec 2026 (asked by Jared): each fact answers a prompt heading, the one that fits it best, each heading once; all are
+# shown on the website and they remove any they like. The same list is PROMPTS in lib/pairschema.js.
+PROMPTS = ["The story I always end up telling", "A first I'm proud of", "I'm weirdly good at", "Currently obsessed with", "A thing I'll travel far for", "The most unexpected place I've woken up", "My happy place", "I geek out on", "Ask me about", "The best trip I've taken", "A challenge I loved taking on", "Something I'll never stop doing"]
 FACT_FROM = ('posts', 'saves', 'likes', 'tagged')      # 16 Dec 2026 (Jared): a fact may come from these, beside the standouts; posts: any of their own
 PHOTOS_YEARS, PHOTOS_MOST = 3, 200      # 16 Dec 2026: every wordless photo of the last 3 years, newest first, up to 200
 LINE_MAX, LINE_WORDS = 50, (3, 8)      # In a few words (15 Dec 2026, asked by Jared: the one-liner, no character)
@@ -291,8 +294,12 @@ def problems(read, who=None, years=None):
     for i, f in enumerate(facts):
         at = 'facts[%d]' % i
         if not isinstance(f, dict) or not isinstance(f.get('fact'), str) or not f['fact'].strip():
-            found.append('%s must be {"fact", "kind", "tags", "standout"}.' % at)
+            found.append('%s must be {"prompt", "fact", "kind", "tags", "standout"}.' % at)
             continue
+        if f.get('prompt') not in PROMPTS:
+            found.append('%s.prompt must be one of the prompt headings in READ.md.' % at)
+        elif [g.get('prompt') for g in facts if isinstance(g, dict)].count(f['prompt']) > 1:
+            found.append('%s.prompt "%s" is used twice; each heading once.' % (at, f['prompt']))
         t = f['fact'].strip()
         if len(t) > FACT_MAX:
             found.append('%s is %d characters; %d at most.' % (at, len(t), FACT_MAX))
@@ -345,7 +352,7 @@ def to_send(read, task):
         fields['travel']['counts'] = {'trips': {y: sum(1 for x in journeys if x['when'][:4] == y) for y in years_}, 'journeys': journeys}
     keep = lambda c: {k: c[k] for k in ('value', 'counts', 'confidence', 'source') if k in c}
     return {'kind': 'psyche-pair-read', 'release': RELEASE, 'read': {k: keep(v) for k, v in fields.items()},
-            'facts': [dict({k: f[k] for k in ('fact', 'kind', 'tags') if k in f}, **({'tags': []} if POLITICS.search(f.get('fact') or '') else {}))
+            'facts': [dict({k: f[k] for k in ('prompt', 'fact', 'kind', 'tags') if k in f}, **({'tags': []} if POLITICS.search(f.get('fact') or '') else {}))
                       for f in read.get('facts') or []],
             **({'line': read['line'].strip()} if isinstance(read.get('line'), str) and read['line'].strip() else {}),
             'summary': (task or {}).get('summary') or {}}

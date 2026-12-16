@@ -24,7 +24,9 @@ Each field is `{"value", "counts" or "trips", "confidence", "source"}`: confiden
 6. **care**: `value` is 1 or 2 of: time together, words, gifts, doing things for people, only where the posts show how they look after people.
 
 ## Things about me
-Up to 6 facts. They keep up to 3 on the website. Each is one sentence of at most 100 characters that you write, about one standout from `work/pair-task.json`, another of their own posts, what they save or like, or a post they're tagged in, each on a different topic. Fewer is fine: never pad.
+Up to 6, each a prompt heading and their answer. All are shown on their profile, and they remove any they like. Each answer is one sentence of at most 100 characters that you write, about one standout from `work/pair-task.json`, another of their own posts, what they save or like, or a post they're tagged in, each on a different topic. Fewer is fine: never pad.
+- The headings, each used once, the one that fits each fact best: The story I always end up telling · A first I'm proud of · I'm weirdly good at · Currently obsessed with · A thing I'll travel far for · The most unexpected place I've woken up · My happy place · I geek out on · Ask me about · The best trip I've taken · A challenge I loved taking on · Something I'll never stop doing.
+- Write each answer in their voice, as "I" or with no subject, to show them at their best: warm, upbeat and specific, the kind of detail that makes someone want to ask more. "I'll travel far for" → "A proper bowl of ramen: I once planned a whole day in Osaka around one." Every detail comes from their posts; make the true thing sound good, never add to it.
 - Something they did, made, learned or saw in person. A take on the news, a recommendation or a review only with a moment they took part in: "Rode a robotaxi in Shanghai in 2025; thinks steering wheels will vanish." A take or a prediction on its own is never a fact: "Follows self-driving cars closely; backs robotaxis" is a take. Politics as they show it counts the same way: "Voted in Singapore's 2025 general election", "Watched South Korea's impeachment vote unfold in 2024".
 - Something they followed on a screen (a launch, a match, a show) is an interest, unless their posts show real passion for it. Then the fact says that passion, with the moment, and never "saw" as if they were there: "Follows spaceflight closely; watched Starship V3's debut launch in 2026." Write facts without a subject or with "I"; never their name.
 - A spread: no more than 2 facts of one kind, and no more than 2 that are a visit. Say "saw", "visited" or "went to" only where the posts show they were there.
@@ -32,17 +34,17 @@ Up to 6 facts. They keep up to 3 on the website. Each is one sentence of at most
 - Public things may be named: shows, musicals, books, films, dishes, sports, artists, cities, countries, landmarks and the public story behind them.
 - Their own work may be described, never named: "Built an app that reads personality from Instagram", never its name or address. Where they are day to day, only by area ("Plays tennis most weekends in the east"), never a named home, workplace, school, gym, café, club, street or building. Never a person in their life.
 - Travel, food, fitness, sports, culture, achievements, and their faith and politics as they show them, are all fine. Never medical or mental health, weight or diet, family events or relationships, or anyone's face, body or looks.
-- Each fact is `{"fact", "kind", "tags", "standout"}`: kind one of achievement, adventure, creative, culture, fitness and sports, caring, learning, faith; tags 1 to 3 `{"word", "item"}` as interests have (no place names; a fact about faith or politics has none); standout its number in `standouts`, or, for a fact from another of their posts, what they save or like or a post they're tagged in, `"from"`: posts, saves, likes or tagged in place of standout.
+- Each is `{"prompt", "fact", "kind", "tags", "standout"}`: prompt one of the headings above, spelled the same; kind one of achievement, adventure, creative, culture, fitness and sports, caring, learning, faith; tags 1 to 3 `{"word", "item"}` as interests have (no place names; a fact about faith or politics has none); standout its number in `standouts`, or, for a fact from another of their posts, what they save or like or a post they're tagged in, `"from"`: posts, saves, likes or tagged in place of standout.
 
 ## In a few words
-One line, `line`, for the top of their profile: who they are in a few words, as their posts show it. "The" or "A", a noun for the kind of person they are, then something concrete they do or love: "The traveller who plans trips around cocktail bars", "A tennis convert with a soft spot for rescue dogs". 3 to 8 words, 50 characters at most. It claims only what the posts show they did: one visit isn't a habit, and watching isn't going. Never their name, "he" or "she", a quote, an abstract trait alone ("A kind soul"), their own work, or anything Things about me rule out.
+One line, `line`, at the top of their profile, to make someone want to meet them: who they are in a few words, as their posts show it, said warmly and admiringly. "The" or "A", a noun for the kind of person they are, then something concrete they do or love, with a positive lift: "A globe-trotting builder with a killer backhand", "The tennis lover who never misses a sunset", "A cocktail-bar explorer on every trip". 3 to 8 words, 50 characters at most. Every word is true to the posts: one visit isn't a habit, and watching isn't going. Never their name, "he" or "she", a quote, an abstract trait alone ("A kind soul"), their own work, or anything Things about me rule out.
 
 ## The file
 Write `work/pair-read.json`:
 
 ```json
 {"read": {"motivations": {…}, "mbti": {…}, "activity": {…}, "travel": {…}, "interests": {…}, "care": {…}},
- "facts": [{"fact": "…", "kind": "…", "tags": [{"word": "…", "item": "…"}], "standout": 1}],
+ "facts": [{"prompt": "…", "fact": "…", "kind": "…", "tags": [{"word": "…", "item": "…"}], "standout": 1}],
  "line": "…"}
 ```
 
