@@ -21,6 +21,8 @@ const store = require('./lib/store');
 const mcp = require('./lib/mcp');
 const pairform = require('./lib/pairform');
 const skill = require('./lib/skill');
+// The two sample reports (/sample, /together/sample) may be framed only by psycheai.io, whose front page opens them in a pop-up.
+const SAMPLE_FRAMED = "frame-ancestors 'self' https://psycheai.io https://www.psycheai.io";
 const usage = require('./lib/usage');
 const photos = require('./lib/photos');
 const weekly = require('./lib/weekly');
@@ -378,9 +380,10 @@ async function route(req, res) {
     }
     if (url.pathname === '/plus' && req.method === 'GET') return sendResult(res, oauth.startWeb('plus'));
     // A sample of the report file the skill makes, for someone deciding whether to try it (README "A sample report").
+    // 16 Dec 2026 (asked by Jared): psycheai.io opens both samples in a pop-up, so only it may frame them.
     if (/^\/sample\/?$/.test(url.pathname) && (req.method === 'GET' || req.method === 'HEAD')) {
       const html = sampleReport();
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'Content-Length': html.length });
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'Content-Length': html.length, 'Content-Security-Policy': SAMPLE_FRAMED });
       return res.end(req.method === 'HEAD' ? undefined : html);
     }
     // The image a shared install or Psyche link previews with (lib/preview.js).
@@ -522,7 +525,7 @@ async function route(req, res) {
     // A sample Psyche Together report for a made-up couple (README "A sample Psyche Together report"), built by tools/together-sample.py.
     if (/^\/together\/sample\/?$/.test(url.pathname) && (req.method === 'GET' || req.method === 'HEAD')) {
       const html = togetherSample();
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'Content-Length': html.length });
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'Content-Length': html.length, 'Content-Security-Policy': SAMPLE_FRAMED });
       return res.end(req.method === 'HEAD' ? undefined : html);
     }
     // Psyche Party (lib/party.js, lib/partypage.js): the page, the party by id, and a player's move.

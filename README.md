@@ -2134,3 +2134,11 @@ With psycheai.io's upload version gone (its README "Muse only: the upload versio
 Traits an account already got that way (source `uploaded`) stay, and a host's save still keeps the ones it didn't send.
 Psyche Together's prices were pinned against the website's `docs/prices.js`; that file is gone, so
 `lib/togetherpay.js` `PRICES` is the only table and the selftest pins it alone.
+
+## What's next: the products first (16 Dec 2026)
+
+Asked by Jared: once the Psyche Card and Report are made, the products come next. What's next after the card (the skill's `AFTER_PUBLISH`, held in step with `lib/next.js`) and the menu for someone coming back (`startMenu`) are now **Start a Psyche Party** (with the skill), **Psyche Together with my partner**, **Add more data sources to raise my confidence score** and **More**. Under More: Ask PsycheAI questions about myself, **Sync with a friend** (moved here: used less), My Syncs, this week's matches and My data and privacy.
+
+The pop quiz is no longer offered anywhere: Psyche Party is the game. Its code stays, since Psyche Party writes its questions with it, and so does everything for a quiz already made: its link still works for friends, a friend's quiz that came with an install still comes first, and "Show my friends' scores for my pop quiz" shows under More while a quiz already made has news. With a friend's party waiting, More no longer offers starting one of their own beside it.
+
+The website opens the two sample reports in a pop-up, so `/sample` and `/together/sample` now say who may frame them: psycheai.io only (`SAMPLE_FRAMED`).
