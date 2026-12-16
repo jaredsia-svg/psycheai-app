@@ -10109,10 +10109,12 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   // the other's traits show adds to the score, both ways, capped; it never rules anyone out or lifts a pair over the floor.
   const P = require('../lib/pairschema.js'), S = require('../lib/pairscore.js'), D = require('../lib/pairdrop.js'), fs = require('node:fs');
   const read = (v, source = 'from your posts') => P.validatePairProfile({ read: { traits: { value: v, confidence: 0.7, source } } }).profile.read.traits;
-  const schema = JSON.stringify(read(['humour', 'honesty', 'adventurous', 'kindness', 'generosity']).value) === '["humour","adventurous","kindness"]' &&
-    JSON.stringify(read(['honesty', 'loyalty'], 'stated').value) === '["honesty","loyalty"]' && read(['physical attraction']) === undefined &&
-    !P.TRAITS.includes('physical attraction') && P.READ_FIELDS.includes('traits') && P.VISIBILITY.traits === 'show' &&
-    JSON.stringify(P.visible({ read: { traits: { value: ['humour'] } }, share: { traits: 'show' }, facts: [] }).traits) === '["humour"]' &&
+  // Hidden (Jared: "should not appear on profile… hidden fields that are still scored"), and every trait read, honesty,
+  // loyalty and authenticity included ("just try to read them by Muse").
+  const sent = P.validatePairProfile({ read: { traits: { value: ['honesty'], confidence: 0.7 } }, share: { traits: 'show' } }).profile;
+  const schema = JSON.stringify(read(['humour', 'honesty', 'loyalty', 'kindness']).value) === '["humour","honesty","loyalty"]' &&
+    read(['physical attraction']) === undefined && !P.TRAITS.includes('physical attraction') && P.READ_FIELDS.includes('traits') && P.VISIBILITY.traits === 'match' &&
+    sent.share.traits === 'match' && P.visible({ read: { traits: { value: ['humour'] } }, share: { traits: 'show' }, facts: [] }).traits === undefined &&
     JSON.stringify(require('../lib/pairweb.js').lists().traits) === JSON.stringify(P.TRAITS_READ);
   const prof = (traits, values) => ({ read: traits ? { traits: { value: traits, confidence: 0.7 } } : {}, prefs: { partnerValues: values }, facts: [] });
   const w = S.wanted(prof(['humour', 'kindness'], ['ambition']), prof(['ambition', 'adventurous'], ['humour', 'kindness', 'honesty']));
@@ -10122,8 +10124,8 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     JSON.stringify(D.summary(prof(['humour'], [])).traits) === '["humour"]' && !/partnerValues/.test(D.wishesFor.toString());
   const py = fs.readFileSync('pair/bin/pair.py', 'utf8'), md = fs.readFileSync('pair/READ.md', 'utf8');
   const skill = /READ_FIELDS = \[[^\]]*'traits'\]/.test(py) && /'traits': 'TRAITS'/.test(py) && /read\.traits\.value must be 1 to 3/.test(py) &&
-    /7\. \*\*traits\*\*/.test(md) && /never from how they look/.test(md) && /## The seven fields/.test(md) && /Me in three words/.test(require('../lib/pairapp.js').PAGE_JS);
-  check('Their own top traits (16 Dec 2026): read from Instagram (only traits posts can show), shown as Me in three words, and each partner value the other shows adds to the score both ways, capped, never a filter, at no Gemini call',
+    /7\. \*\*traits\*\*/.test(md) && /never from how they look/.test(md) && /honesty and authenticity in/.test(md) && /## The seven fields/.test(md) && /Top traits/.test(require('../lib/pairapp.js').PAGE_JS) && /o\.vis\.hidden\?\['match'\]/.test(require('../lib/pairapp.js').PAGE_JS);
+  check('Their own top traits (16 Dec 2026): read from Instagram (all twelve), never shown on a profile (Private or Don\'t use only), and each partner value the other shows adds to the score both ways, capped, never a filter, at no Gemini call',
     schema && score && skill, JSON.stringify({ schema, score, skill, w }));
 }
 

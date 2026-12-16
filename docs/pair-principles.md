@@ -24,7 +24,7 @@ Each field answers one matching question, and no two measure the same thing. Wha
 | **Travel** 1–5 | How much of life is trips? | Counted: trips per year. |
 | **Interests** | What would they do together? | 10–20 in their own words, however niche (bachata, Formula 1, Les Mis), each linked to its nearest item on a fixed list for matching. Food, cooking, cocktails, wine and animals included. |
 | **Care style** | How do they show they care? | Up to 2: time together, words, gifts, doing things for people. Counts lightly, like MBTI: it barely predicts fit, but it gives the explainer something real. |
-| **Traits** | Are they what the other wants in a partner? | Up to 3 from the partner values list, read from what they do and write (16 Dec 2026, asked by Jared): humour, ambition, adventurous, generosity, kindness, empathy, intelligence, reflective, stability. Honesty, loyalty and authenticity posts can't show, so only they add them. Never from how they look. Shown as Me in three words. |
+| **Traits** | Are they what the other wants in a partner? | Up to 3 from the partner values list (all 12 but physical attraction), read from what they do and write (16 Dec 2026, asked by Jared). Honesty and authenticity from candid posts, loyalty and stability from long commitments. Never from how they look. Hidden: scored, never shown to anyone (Private or Don't use only; Jared: "there can be hidden fields that are still scored"). |
 
 **Not fields,** because another field already answers them: weekend style, vibe words, social circle, independence, food style. Going out: E/I covers it, since posts can't count evenings fairly.
 
