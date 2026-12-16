@@ -79,7 +79,8 @@ Each field answers one matching question, and no two measure the same thing. Wha
 
 **Never collected or inferred** *(3, 4)*
 - **Only from the user's own answers:**
-  - religion, politics, ethnicity, orientation, age, health
+  - religion, ethnicity, orientation, age, health
+  - which side of politics they're on is never collected: Pair doesn't ask it (16 Dec 2026), and news and politics they follow show only as an interest
   - kids and marriage, so work stage never guesses settling down or parenthood
   - how much they drink, and whether they smoke: cocktails or wine can be an interest, but the read never says how often they drink
 - **Never collected:**
@@ -98,8 +99,8 @@ Each field answers one matching question, and no two measure the same thing. Wha
   - **After a pick:** Things about me and their line, In a few words.
   - **After a mutual yes:** chat and the Instagram swap.
 - **Don't use is never kept:** the browser leaves it out of Share, and the server drops it if it arrives anyway. Pets, work and qualification come only from their own answers on the website.
-- **About you and who you want are apart.** About you sits on the profile beside the read; who you want is only asked as far as who and what they're looking for, the rest starting from defaults they change any time. Dealbreakers are one row of toggles, all off; turning one on, their own choice only, rules out anyone whose answer clashes with theirs. Pets is one question (I have one, open to pets, rather not), so no answer is asked twice. Height, politics and drugs are never a filter. *(5: no input that isn't critical)*
-- **Optional, in who you want** (16 Dec 2026, asked by Jared, from his questionnaire): what they value most in a partner (up to 3 of 12; never looks), never a filter, used to say why two people fit where the other's read shows it (`valuesMet`); and "Anything else your matchmaker should know?", their own words (300 characters), never shown to anyone and never on a card, refused if it holds a handle, web address or call to action. Languages they speak are an optional answer about them, shown as they choose and never scored.
+- **About you and who you want are apart.** About you sits on the profile beside the read; who you want is only asked as far as who and what they're looking for, the rest starting from defaults they change any time. Dealbreakers are one row of toggles, all off; turning one on, their own choice only, rules out anyone whose answer clashes with theirs. Pets is one question (I have one, open to pets, rather not), so no answer is asked twice. Height and drugs are never a filter. *(5: no input that isn't critical)*
+- **Optional, in who you want** (16 Dec 2026, asked by Jared, from his questionnaire): what they value most in a partner (up to 3 of 13, physical attraction included as their own wish: nothing ever judges looks to meet it), never a filter, used to say why two people fit where the other's read shows it (`valuesMet`); "I'd like someone into the same things", which puts shared interests first in their own drop without leaving anyone out; and "Anything else your matchmaker should know?", their own words as up to 6 short lines (Enter starts the next), never shown to anyone and never on a card, refused if it holds a handle, web address or call to action. Languages they speak are an optional answer about them, shown as they choose and never scored.
 - **Stated always wins over read.**
 - **Faith:** a faith fact never fills the religion field or counts in matching.
 

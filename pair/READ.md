@@ -9,7 +9,7 @@ The read is a dating profile's starting point, written from their own Instagram.
 Weigh the last 3 years most; use older content only where newer content shows nothing. What they save and like, and the kinds of page they follow, show interests, never who posted it or whom they follow. The comments they wrote are their own words, good for MBTI and care style: never quoted, never who they wrote to, and never a Thing about me. A post they're tagged in with other people counts toward the fields, and may give a Thing about me, never naming anyone in it.
 
 ## Never
-- Fill in, even as a guess: religion, which side of politics they're on, ethnicity, sexual orientation, gender, age, health, how much they drink, whether they smoke, or plans for kids or marriage. The website asks these.
+- Fill in, even as a guess: religion, which side of politics they're on, ethnicity, sexual orientation, gender, age, health, how much they drink, whether they smoke, or plans for kids or marriage. The website asks the ones it needs; which side of politics they're on is never collected.
 - Write their name or handle, anyone else's name, or a caption, comment or message. Every word in the read is your own.
 - Judge anyone's face, body or looks, from a photo or its description.
 
