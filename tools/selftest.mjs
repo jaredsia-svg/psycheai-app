@@ -9884,7 +9884,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 18 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 19 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets"]' && /Fill in, even as a guess: religion/.test(readMd);
@@ -10172,7 +10172,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const wrongVersion = (await pa.route('/pair/web/vision/0.0.1/vision.mjs', 'GET', {}, {}, now)).status === 404 && (await V.serve('nope.js')).status === 404;
   const tar = (() => { const h = Buffer.alloc(512); h.write('package/a.txt', 0); h.write('0000005\0', 124); h.write('0', 156); const d = Buffer.alloc(512); d.write('hello'); return Buffer.concat([h, d, Buffer.alloc(1024)]); })();
   const vision = wrongVersion && V.untar(tar).get('package/a.txt').toString() === 'hello' && Object.values(V.FILES).every(f => /^[0-9a-f]{64}$/.test(f.sha256)) &&
-    Object.values(V.FILES).every(f => !f.url || /^https:\/\/storage\.googleapis\.com\/mediapipe-models\//.test(f.url)) &&
+    Object.values(V.FILES).every(f => !f.url || /^https:\/\/(storage\.googleapis\.com\/mediapipe-models|media\.githubusercontent\.com\/media\/opencv\/opencv_zoo\/main\/models)\//.test(f.url)) &&
     /'wasm-unsafe-eval'/.test(fs.readFileSync('server.js', 'utf8')) && /vision'\)\.warm\(\)/.test(fs.readFileSync('server.js', 'utf8'));
   const store = require('../lib/store.js');
   const u = store.createUser({ email: 'photo.check@example.com' }).user, cookie = pa.cookieFor(u, now), ctx = { cookie };
@@ -10203,7 +10203,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const logic = need([{ face: true }, { full: true }, {}]).length === 0 && need([{ face: true, full: true }]).join() === '2 more photos' &&
     need([]).join('|') === 'a clear photo of your face|one of you head to feet|1 more photo' && whole(body) === true && whole(cut) === false;
   delete globalThis.L;
-  const words = (js.match(/var VIS=/g) || []).length === 1 && /never judges how anyone looks/.test(js) && !/nothing reads or judges them/.test(js) && /head to feet/.test(js) && /photo-add',\{photo:url,mark:\{one:true,face:r\.face,full:r\.full\}/.test(js) && /categoryAllowlist:\['person'\]/.test(js) &&
+  const words = (js.match(/var VIS=/g) || []).length === 1 && /never judges how anyone looks/.test(js) && !/nothing reads or judges them/.test(js) && /head to feet/.test(js) && /photo-add',\{photo:r\.url,mark:\{one:true,face:r\.face,full:r\.full\}/.test(js) && /categoryAllowlist:\['person'\]/.test(js) &&
     /The photo check/.test(fs.readFileSync('CLAUDE.md', 'utf8'));
   check('Location and the photo check (16 Dec 2026): a rounded position names a city from our own list and measures How far, never shown or sent to Gemini; the photo check runs on the phone, finds one clear face and one whole body, judges nothing, and Share needs it',
     places && far && page && located && vision && unchecked && ok && logic && words && oneByOne, JSON.stringify({ places, far, page, located, loc, vision, unchecked, ok, logic, words, oneByOne, crowd, capped, rm, kl }));
@@ -10746,7 +10746,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three): an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 18;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 19;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a politician, a call to action or an address',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|Minister|merch|Spam/.test(digest), pubLine.slice(0, 300));
@@ -10778,9 +10778,14 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
   const v = JSON.parse(cp_.execFileSync('python3', ['-I', '-c', `import importlib.util, sys, json
 sys.path.insert(0, 'pair/bin'); spec = importlib.util.spec_from_file_location('photos', 'pair/bin/photos.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 print(json.dumps({'ok': m.picks_problems({'picks': [{'n': 1}, {'n': 2, 'crop': [0, 0.1, 1, 1]}, {'n': 3}]}, {1, 2, 3}),
-  'few': m.picks_problems({'picks': [{'n': 1}]}, {1}), 'bad': m.picks_problems({'picks': [{'n': 9}, {'n': 1, 'crop': [0, 0, 0.2, 0.2]}, {'n': 1, 'why': 'x'}]}, {1}),
-  'url': m._image_url({'unified_media': {'media': [{'media_url': 'https://v.example/a.mp4'}, {'image_url': 'https://i.example/a.jpg'}]}})}))`]).toString());
-  const unit = v.ok.length === 0 && v.few.length === 1 && v.bad.length >= 3 && v.url === 'https://i.example/a.jpg';
+  'few': m.picks_problems({'picks': []}, {1}), 'bad': m.picks_problems({'picks': [{'n': 9}, {'n': 1, 'crop': [0, 0, 0.2, 0.2]}, {'n': 1, 'why': 'x'}]}, {1}),
+  'url': m._image_url({'unified_media': {'media': [{'media_url': 'https://v.example/a.mp4'}, {'image_url': 'https://i.example/a.jpg'}]}}),
+  'beside': m._image_url({'id': '1', 'unified_media': {'caption': 'x'}, 'media': [{'image_url': 'https://i.example/s.jpg', 'video_url': 'https://v.example/s.mp4'}]}),
+  'post': m._image_url({'media_url': 'https://v.example/p.mp4', 'media_thumbnail_url': 'https://i.example/p.jpg'}), 'years': m.PHOTOS_YEARS, 'one': m.PICKS_LEAST, 'six': m.PICKS_MOST}))`]).toString());
+  // 17 Dec 2026 (Jared's first run in Muse): the picture sits in media[] beside unified_media, posts give media_thumbnail_url,
+  // and paging went past the first page only once the second cursor check was gone; 6 years; 6 to choose from.
+  const unit = v.ok.length === 0 && v.few.length === 1 && v.bad.length >= 3 && v.url === 'https://i.example/a.jpg' && v.beside === 'https://i.example/s.jpg' && v.post === 'https://i.example/p.jpg' &&
+    v.years === 6 && v.one === 1 && v.six === 6 && !/not in used/.test(src);
   // the server: one photo at a time, held in memory (never the store), handed over once, all at once
   const now = Date.now(), { publicKey } = nodeCrypto.generateKeyPairSync('rsa', { modulusLength: 3072 });
   const prev = process.env.PSYCHE_PAIR_WEB; process.env.PSYCHE_PAIR_WEB = '1';
@@ -10799,6 +10804,20 @@ print(json.dumps({'ok': m.picks_problems({'picks': [{'n': 1}, {'n': 2, 'crop': [
   const page = /function pollPhotos\(\)/.test(pg) && /name:'AES-GCM',iv:unb64\(p\.iv\)/.test(pg) && /Muse picked these from your Instagram/.test(pg) && /checkAdd\(x\.blob/.test(pg) && /In Muse, tap Pick my photos/.test(pg);
   check('Photos Muse picks (16 Dec 2026, asked by Jared): only after they tap Pick my photos (each SKILL.md line that runs it says so); their face numbers never written or sent, the downloads deleted, models pinned; chosen by clarity, edits remove only words; 3 to 6 picks checked; the server holds each locked photo in memory only, hands them over once, all together, for the line\'s hour; the page opens them and adds one only after the phone check, on Add',
     guarded && neverKept && pinned && ask && unit && server && page, JSON.stringify({ guarded, neverKept, pinned, ask, v, server: { a, half, badIv, badOf, b, inStore, twice, late }, page }).slice(0, 700));
+}
+
+// Same person in every photo, a wait for Muse's photos, and Muse's picks kept (17 Dec 2026, asked by Jared).
+{
+  const pg = require('../lib/pairapp').PAGE_JS, V = require('../lib/vision');
+  const same = /var REF=\[\[38\.2946,51\.6963\]/.test(pg) && /SAME=0\.363/.test(pg) && /function sameAs\(sig\)/.test(pg) && /That doesn\\'t look like the same person as your other photos/.test(pg) &&
+    /too small or hidden in that photo to tell it\\'s you/.test(pg) && /api\('\/pair\/web\/photo-add',\{photo:r\.url,mark:\{one:true,face:r\.face,full:r\.full\}\}\)/.test(pg) &&
+    !/\bsigs?\b[^;]{0,40}api\(|api\([^)]*\bsigs?\b/.test(pg) && /never sent, never kept/.test(pg);
+  const files = V.FILES['sface.onnx'].sha256 === '2b0e941e6f16cc048c20aee0c8e31f569118f65d702914540f7bfdc14048d78a' && V.FILES['ort.mjs'].tarball === 'ort' &&
+    V.TARBALLS.ort.sha256 === 'bdccdb9fbb9ab537247c0c734e9b1d2b1b338b4f2a09faa58f0dc1cfa27c312c' && /Wait for Muse to pick my photos/.test(pg) && /museWaiting\(\)\}\}/.test(pg) &&
+    /ok:!!S\.read&&!!S\.photosChecked/.test(pg) && /iput\('museKeep'/.test(pg) && /t\.objectStore\('kv'\)\.put\(k,'museKeep'\)/.test(pg) && /Add all that fit/.test(pg) &&
+    require('../lib/pairapp').handles('/pair/web/vision/' + V.VERSION + '/ort-wasm-simd-threaded.wasm');
+  check('Same person in every photo (17 Dec 2026, asked by Jared): SFace on the phone (ONNX Runtime Web, pinned), compared at 0.363 with their photos already added, the numbers never sent; a face too small to tell is refused; Wait for Muse lets them go on, and Share waits for photos; Muse\'s picks stay on this browser until added or removed, checked first, added on a tap or Add all that fit',
+    same && files, JSON.stringify({ same, files }));
 }
 
 {

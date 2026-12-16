@@ -47,16 +47,19 @@ MODEL = {
     'sface': {'file': 'face_recognition_sface_2021dec.onnx', 'path': ZOO + 'face_recognition_sface/face_recognition_sface_2021dec.onnx',
               'sha256': '0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79'},
 }
-PHOTOS_YEARS = 3
-POSTS_MOST, STORIES_MOST = 150, 250
+# 17 Dec 2026 (Jared's first run: nothing in 3 years until two bugs were fixed in Muse, then 600 photos looked at over 6
+# years and 4 kept): 6 years, and every story in them.
+PHOTOS_YEARS = 6
+POSTS_MOST, STORIES_MOST = 300, 800
 THREADS = 16
-SIDE = 960                 # each photo is looked at no bigger than this
-FACE_SCORE = 0.6
+SIDE = 1280                # each photo is looked at no bigger than this
+FACE_SCORE = 0.55
 SAME = 0.363               # SFace's own cosine threshold for the same person
 IN_FOCUS = 0.4             # another face at least this share of their face's width means they aren't the main person
-FACE_SHOT = 0.15           # their face at least this share of the photo's width: a face photo
+FACE_SHOT = 0.12           # their face at least this share of the photo's width: a face photo
+FACE_LEAST = 36            # a face narrower than this, in pixels, is too small to tell who it is
 CANDIDATES_MOST, PER_SHEET, TILE = 36, 12, 320
-PICKS_LEAST, PICKS_MOST = 3, 6
+PICKS_LEAST, PICKS_MOST = 1, 6      # 17 Dec 2026 (Jared): 6 to choose from on the website, or every usable one if fewer
 SEND_SIDE, SEND_BYTES = 1280, 380 * 1024
 
 
@@ -113,24 +116,27 @@ def model(name):
 
 # ---------- gather: their own photos ----------
 
+ORDER = {'image_url': 0, 'display_url': 1, 'media_thumbnail_url': 2, 'thumbnail_url': 3, 'media_url': 4, 'url': 5}      # stills first
+
+
 def _image_url(item):
     """The picture of one archive item: a still image's address (a video's poster frame for a video), never a video file."""
-    um = item.get('unified_media') if isinstance(item.get('unified_media'), dict) else item
+    # 17 Dec 2026 (Jared's run): own-archive puts the picture in media[] beside unified_media (stories: media[].image_url,
+    # a poster image for a video too; posts: media_url and media_thumbnail_url), so the whole item is searched.
     seen = []
 
     def walk(v):
         if isinstance(v, dict):
             for k, x in v.items():
-                if k in ('image_url', 'media_url', 'display_url', 'thumbnail_url', 'url') and isinstance(x, str) and x.startswith('https://'):
+                if k in ORDER and isinstance(x, str) and x.startswith('https://'):
                     seen.append((k, x))
                 walk(x)
         elif isinstance(v, list):
             for x in v:
                 walk(x)
-    walk(um)
+    walk(item)
     still = [u for k, u in seen if not any(e in u.split('?')[0].lower() for e in ('.mp4', '.mov', '.m3u8', '.webm'))]
-    order = {'image_url': 0, 'display_url': 1, 'media_url': 2, 'thumbnail_url': 3, 'url': 4}
-    still.sort(key=lambda u: min(order[k] for k, x in seen if x == u))
+    still.sort(key=lambda u: min(ORDER[k] for k, x in seen if x == u))
     return still[0] if still else None
 
 
@@ -141,11 +147,10 @@ def gather(psyche, account, now=None):
     for kind, most in (('posts', POSTS_MOST), ('stories', STORIES_MOST)):
         got = []
         try:
-            used = set()
             for page in psyche.pages(lambda after: psyche.ig(psyche.IG_CLI, 'own-archive', '--account-id', account, '--type', kind, '--count', 100,
                                                              *(('--after', after) if after else ())),
-                                     lambda p: p.get('next_max_id') if p.get('has_more', True) and p.get('next_max_id') not in used else None, limit=20):
-                used.add(page.get('next_max_id'))
+                                     lambda p: p.get('next_max_id') if p.get('has_more', True) else None, limit=20):
+                # psyche.pages never reuses a cursor (17 Dec 2026: a second check here stopped after the first page)
                 old = False
                 for it in psyche.archive_stories(page):
                     um = it.get('unified_media') if isinstance(it.get('unified_media'), dict) else it
@@ -158,7 +163,7 @@ def gather(psyche, account, now=None):
                         continue
                     url = _image_url(it)
                     if url:
-                        got.append((kind[:-1], t.strftime('%Y-%m'), url))
+                        got.append(({'posts': 'post', 'stories': 'story'}[kind], t.strftime('%Y-%m'), url))
                 if old or len(got) >= most:
                     break
         except Exception as err:
@@ -239,19 +244,24 @@ def faces_in(cv2, np, det, rec, im):
 
 
 def them_face(np, photos, seed):
-    """Their face's numbers: the profile picture's biggest face, or else the face that appears in the most of their photos."""
-    if seed is not None:
-        return seed
-    every = [f for p in photos.values() for f in p['faces'] if f['box'][2] >= 0.06 * p['w']]
-    best, most = None, 1
-    for f in every:
-        hits = sum(1 for p in photos.values() if any(float(np.dot(f['feat'], g['feat'])) >= SAME for g in p['faces']))
-        if hits > most:
-            best, most = f, hits
-    if best is None:
+    """Their face's numbers: the face that appears in the most of their photos, among those that match their profile
+    picture's face when it has one (17 Dec 2026: a small profile picture alone found only 4 of 600). Then the middle of
+    every face that matches it, which is steadier than any one photo."""
+    every = [f for p in photos.values() for f in p['faces'] if f['box'][2] >= FACE_LEAST]
+    if not every:
         return None
-    near = [g['feat'] for g in every if float(np.dot(best['feat'], g['feat'])) >= SAME]
-    c = np.mean(near, axis=0)
+    feats = np.array([f['feat'] for f in every])
+    sims = feats @ feats.T
+    near = (sims >= SAME).sum(axis=1)
+    pool = list(range(len(every)))
+    if seed is not None:
+        like = [i for i in pool if float(feats[i] @ seed) >= SAME]
+        pool = like or pool
+    best = max(pool, key=lambda i: near[i])
+    if near[best] < 2 and seed is None:
+        return None
+    members = feats[sims[best] >= SAME]
+    c = members.mean(axis=0)
     return c / (np.linalg.norm(c) or 1)
 
 
@@ -295,7 +305,7 @@ def choose(cv2, np, photos, me):
     farther ones (their face small, so more of them shows), sharpest first."""
     rows = []
     for n, p in photos.items():
-        mine = [f for f in p['faces'] if float(np.dot(me, f['feat'])) >= SAME]
+        mine = [f for f in p['faces'] if f['box'][2] >= FACE_LEAST and float(np.dot(me, f['feat'])) >= SAME]
         if not mine:
             continue
         f = max(mine, key=lambda f: f['box'][2])
@@ -303,7 +313,7 @@ def choose(cv2, np, photos, me):
             continue      # someone else is as much in focus
         sharp = f['sharp']
         share = f['box'][2] / p['w']
-        kind = 'face' if share >= FACE_SHOT and facing(f['marks']) else 'farther' if share < FACE_SHOT and p['h'] >= p['w'] else None
+        kind = 'face' if share >= FACE_SHOT and facing(f['marks']) else 'farther' if share < FACE_SHOT else None
         if kind:
             rows.append({'n': n, 'kind': kind, 'sharp': sharp, 'share': share, 'hash': p['hash']})
     rows.sort(key=lambda r: -r['sharp'])

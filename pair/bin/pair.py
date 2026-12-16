@@ -35,7 +35,7 @@ import urllib.parse
 import urllib.request
 from datetime import date
 
-RELEASE = 18
+RELEASE = 19
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
@@ -643,8 +643,8 @@ def send(arg=None):
 
 # ---------- photos, only after they tap Pick my photos (16 Dec 2026, asked by Jared) ----------
 PHOTOS_ASK = ("Want me to pick photos of you for your profile? Only if you tap Pick my photos, I look through your own posts and stories "
-              "from the last 3 years, find you in them by your face, here in Muse, and put up to 6 where you're the main person on your "
-              "page, locked so only your browser can open them. You choose which to use there.")
+              "from the last 6 years, find you in them by your face, here in Muse, and put 6 where you're the main person on your "
+              "page, locked so only your browser can open them. You choose which to add there, and the rest stay for later.")
 PHOTOS_BUTTONS = ['Pick my photos', 'Not now']
 
 
