@@ -632,7 +632,7 @@ async function route(req, res) {
     const pairWeb = require('./lib/pairweb');
     if (pairWeb.handles(url.pathname)) {
       let body = {};
-      if (req.method === 'POST') { try { body = JSON.parse(await readBody(req, 64 * 1024) || '{}'); } catch { body = {}; } }
+      if (req.method === 'POST') { try { body = JSON.parse(await readBody(req, pairWeb.bodyLimit(url.pathname)) || '{}'); } catch { body = {}; } }
       const out = pairWeb.route(url.pathname, req.method, body);
       return send(res, out.status, out.body, (out.type || 'application/json').split(';')[0], { 'X-Robots-Tag': 'noindex' });
     }

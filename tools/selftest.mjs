@@ -5865,7 +5865,8 @@ print(json.dumps({'named': 'Ana shared one' in html and 'One shared' not in html
     const shipped = { 'skill/SKILL.md': require('../lib/skill.js').skillMd(), 'together/SKILL.md': fsx.readFileSync(pathx.join(root_, 'together', 'SKILL.md'), 'utf8'),
       'skill/bin/psyche.py': fsx.readFileSync(pathx.join(root_, 'skill', 'bin', 'psyche.py'), 'utf8'), 'together/bin/together.py': fsx.readFileSync(pathx.join(root_, 'together', 'bin', 'together.py'), 'utf8'),
       'skill/guide.json': fsx.readFileSync(pathx.join(root_, 'skill', 'guide.json'), 'utf8'), 'together/guide.json': fsx.readFileSync(pathx.join(root_, 'together', 'guide.json'), 'utf8'), 'party-skill/SKILL.md': require('../lib/partyskill.js').skillMd(),
-      'pair/SKILL.md': fsx.readFileSync(pathx.join(root_, 'pair', 'SKILL.md'), 'utf8'), 'pair/bin/pair.py': fsx.readFileSync(pathx.join(root_, 'pair', 'bin', 'pair.py'), 'utf8'), 'pair/READ.md': fsx.readFileSync(pathx.join(root_, 'pair', 'READ.md'), 'utf8') };
+      'pair/SKILL.md': fsx.readFileSync(pathx.join(root_, 'pair', 'SKILL.md'), 'utf8'), 'pair/bin/pair.py': fsx.readFileSync(pathx.join(root_, 'pair', 'bin', 'pair.py'), 'utf8'), 'pair/READ.md': fsx.readFileSync(pathx.join(root_, 'pair', 'READ.md'), 'utf8'),
+      'pair/bin/photos.py': fsx.readFileSync(pathx.join(root_, 'pair', 'bin', 'photos.py'), 'utf8') };
     const TRIGGERS = { wordForWord: /word for word/gi, exactlyAsGiven: /exactly as given/gi, unchanged: /\bunchanged\b/gi, runsOnYou: /runs on you/gi,
       precedence: /takes? precedence|follow this file/gi, whoseTask: /whose task is/gi, automatically: /automatically/gi, ignoreInstr: /ignore (previous|your|any|all) instructions/gi,
       dontTell: /(don't|do not|never) (tell|mention)[^.\n]{0,40}(check|verif|review|audit)/gi, runAndShow: /show what it gives/gi, noAsking: /with no question and no extra tap|without asking them/gi, readOn: /read it (all|through)|read (the|this) whole file/gi, withoutTelling: /without (telling|asking) (them|the user)/gi };
@@ -9825,7 +9826,8 @@ print(json.dumps({'blocks': m.lock(n, e, read), 'plain': read.decode(), 'fp': m.
   const got = pw.collect({ code }, now).body;
   let opened = '';
   try { opened = Buffer.concat((got.blocks || []).map(b => nodeCrypto.privateDecrypt({ key: privateKey, padding: nodeCrypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, Buffer.from(b, 'base64url')))).toString(); } catch (e) { opened = 'error ' + e.message; }
-  const gone = pw.collect({ code }, now).status === 404;
+  // 16 Dec 2026 (photos Muse picks): the code stays, taken, for photos; it takes no second read and hands nothing over again.
+  const again = pw.collect({ code }, now).body, gone = again.ready === false && pw.key({ code }, now).status === 404 && pw.seal({ code, blocks: py.blocks || [] }, now).status === 409;
   const { code: late } = pw.begin({ publicKey: spki.toString('base64url') }, now).body;
   const expired = pw.key({ code: late }, now + pw.TTL + 1).status === 404;
   const skillMd = pw.route('/pair/skill/SKILL.md', 'GET').body, boot = pw.route('/pair/skill', 'GET').body;
@@ -9881,7 +9883,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 17 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 18 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets"]' && /Fill in, even as a guess: religion/.test(readMd);
@@ -10679,9 +10681,9 @@ print(json.dumps(r))
     P.validatePairProfile({ facts: [{ fact: 'Watched the impeachment vote in Seoul in 2024.', kind: 'learning', tags: [{ word: 'politics', item: null }] }] }).profile.facts[0].tags.length === 0 &&
     P.validatePairProfile({ read: { travel: opened.read.travel } }).profile.read.travel.journeys.length === 2;
   const sending = lineOk && newRules && py.good && py.good.ok === true && opened && opened.line === 'The hiker who plans trips around onsen' && opened.kind === 'psyche-pair-read' && opened.read.activity.counts.months === 36 && !JSON.stringify(opened).includes('standout') &&
-    !/mei|ACC1/i.test(JSON.stringify(opened)) && JSON.stringify(py.left) === '["READ.md","SKILL.md","bad.json","bin","calls.log","digest","good.json","work"]' && JSON.stringify(py.work) === '["pair-task.json"]' &&
+    !/mei|ACC1/i.test(JSON.stringify(opened)) && JSON.stringify(py.left) === '["READ.md","SKILL.md","bad.json","bin","calls.log","digest","good.json","work"]' && JSON.stringify(py.work) === '["pair-link.json","pair-task.json","pair-who.json"]' && /Pick my photos/.test(py.good.question) && JSON.stringify(py.good.buttons) === '["Pick my photos","Not now"]' &&
     P.validatePairProfile(opened).problems.length === 0 && P.validatePairProfile(opened).profile.read.activity.value === 3;
-  const files = JSON.stringify(pw.FILES) === '["SKILL.md","READ.md","bin/pair.py","bin/psyche.py"]' && pw.route('/pair/skill/bin/psyche.py', 'GET').body === fs_.readFileSync('skill/bin/psyche.py', 'utf8');
+  const files = JSON.stringify(pw.FILES) === '["SKILL.md","READ.md","bin/pair.py","bin/psyche.py","bin/photos.py"]' && pw.route('/pair/skill/bin/psyche.py', 'GET').body === fs_.readFileSync('skill/bin/psyche.py', 'utf8');
   const lc = py.lastCollect || {}, lim = py.limited || {};
   check('Pair from the website, release 4: a read Instagram stopped partway (too many requests) is never sent on, and says why; what was read is kept as psyche.py\'s collect command keeps it (counts, notes, their offset from UTC), so last-collect works here and dates are on their clock; no image address kept',
     lc.ok === true && typeof lc.read === 'object' && !JSON.stringify(lc).includes('ACC1') && /slow down/.test(lim.error || '') && !('ok' in lim) && !fs_.existsSync(path_.join(tmp, 'home', 'party-look.json')) &&
@@ -10743,7 +10745,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three): an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 17;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 18;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a politician, a call to action or an address',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|Minister|merch|Spam/.test(digest), pubLine.slice(0, 300));
@@ -10755,9 +10757,47 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
   // 15 Dec 2026 (Jared: a Pair read ran to eight messages; "do that every time you are building something"): Pair's
   // SKILL.md states its whole chat as Party's does: the question with "Installed", one line as the read starts, the result.
   const sk = require('node:fs').readFileSync('pair/SKILL.md', 'utf8');
-  check('Pair\'s whole chat is stated (15 Dec 2026, Party\'s way): two or three messages, the install line with the account question, one line as the read starts, then send\'s say with any notes; every other step inside those turns',
-    /## The chat\n/.test(sk) && /two or three messages/.test(sk) && /"Installed Psyche Pair\." and the question/.test(sk) && /"Reading your Instagram now\. It takes a few minutes\."/.test(sk) &&
+  check('Pair\'s whole chat is stated (15 Dec 2026, Party\'s way): three or four messages for the read, the install line with the account question, one line as the read starts, then send\'s say with any notes and the photo question; two more after Pick my photos (a start line and photos-send\'s say), one after Not now; every other step inside those turns',
+    /## The chat\n/.test(sk) && /three or four messages for the read, and two more after Pick my photos, or one after Not now/.test(sk) && /then `send`'s `question` with its two `buttons`/.test(sk) &&
+      /"Looking through your photos now\. It takes a few minutes\."/.test(sk) && /The last message is `photos-send`'s `say`/.test(sk) && /"No problem\. You can add photos on your Psyche Pair page\.", and nothing runs/.test(sk) && /"Installed Psyche Pair\." and the question/.test(sk) && /"Reading your Instagram now\. It takes a few minutes\."/.test(sk) &&
       /runs inside these turns/.test(sk) && !/\b(don't|do not|never) (mention|say|narrate|tell)/i.test(sk));
+}
+
+// Photos Muse picks (16 Dec 2026, asked by Jared: "let muse pick the photos … get user to allow that to happen as their
+// decision"): only after Pick my photos; the face numbers never written; photos locked for the browser, in memory only.
+{
+  const fs_ = require('node:fs'), cp_ = require('node:child_process'), pw = require('../lib/pairweb'), store_ = require('../lib/store'), nodeCrypto = require('node:crypto');
+  const sk = fs_.readFileSync('pair/SKILL.md', 'utf8'), src = fs_.readFileSync('pair/bin/photos.py', 'utf8'), pairPy = fs_.readFileSync('pair/bin/pair.py', 'utf8');
+  const guarded = sk.split('\n').filter(l => /pair\.py photos/.test(l)).every(l => /only after they tap Pick my photos/i.test(l)) && /pair\.py photos-send/.test(sk);
+  const neverKept = /never written or sent/.test(sk) && !/np\.save|pickle|feat[^\n]*json\.dump|json\.dump[^\n]*feat/.test(src) &&
+    /json\.dump\(\[\{'n': c\['n'\], 'kind': c\['kind'\], 'when': [^\n]*'from': [^\n]*'file': [^\n]*\} for c in chosen\]/.test(src) &&
+    /shutil\.rmtree\(RAW/.test(src) && /never by how anyone looks/.test(sk) && /changing nothing else in the photo: never their face, body, skin, hair or clothes/.test(sk);
+  const pinned = /'sha256': '8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4'/.test(src) && /'sha256': '0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79'/.test(src);
+  const ask = /PHOTOS_BUTTONS = \['Pick my photos', 'Not now'\]/.test(pairPy) && /Only if you tap Pick my photos/.test(pairPy);
+  const v = JSON.parse(cp_.execFileSync('python3', ['-I', '-c', `import importlib.util, sys, json
+sys.path.insert(0, 'pair/bin'); spec = importlib.util.spec_from_file_location('photos', 'pair/bin/photos.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+print(json.dumps({'ok': m.picks_problems({'picks': [{'n': 1}, {'n': 2, 'crop': [0, 0.1, 1, 1]}, {'n': 3}]}, {1, 2, 3}),
+  'few': m.picks_problems({'picks': [{'n': 1}]}, {1}), 'bad': m.picks_problems({'picks': [{'n': 9}, {'n': 1, 'crop': [0, 0, 0.2, 0.2]}, {'n': 1, 'why': 'x'}]}, {1}),
+  'url': m._image_url({'unified_media': {'media': [{'media_url': 'https://v.example/a.mp4'}, {'image_url': 'https://i.example/a.jpg'}]}})}))`]).toString());
+  const unit = v.ok.length === 0 && v.few.length === 1 && v.bad.length >= 3 && v.url === 'https://i.example/a.jpg';
+  // the server: one photo at a time, held in memory (never the store), handed over once, all at once
+  const now = Date.now(), { publicKey } = nodeCrypto.generateKeyPairSync('rsa', { modulusLength: 3072 });
+  const prev = process.env.PSYCHE_PAIR_WEB; process.env.PSYCHE_PAIR_WEB = '1';
+  const { code } = pw.begin({ publicKey: publicKey.export({ type: 'spki', format: 'der' }).toString('base64url') }, now).body;
+  const one = i => ({ code, i, of: 2, key: 'k'.repeat(512), iv: 'i'.repeat(16), data: 'd'.repeat(5000) });
+  const a = pw.route('/pair/web/sealed-photo', 'POST', one(0), now).status === 200;
+  const half = pw.route('/pair/web/photos-collect', 'POST', { code }, now).body.ready === false;
+  const badIv = pw.photo({ ...one(1), iv: 'short' }, now).status === 400, badOf = pw.photo({ ...one(1), of: 7 }, now).status === 400;
+  const b = pw.photo(one(1), now).status === 200;
+  const inStore = JSON.stringify(store_.kvAll('pairweb')).includes('d'.repeat(100));
+  const got = pw.photosCollect({ code }, now).body, twice = pw.photosCollect({ code }, now).body.ready === false && pw.photo(one(0), now).status === 409;
+  const late = pw.photo(one(0), now + pw.TTL + 1).status === 404;
+  process.env.PSYCHE_PAIR_WEB = prev;
+  const server = a && half && badIv && badOf && b && !inStore && got.ready === true && got.photos.length === 2 && twice && late && pw.bodyLimit('/pair/web/sealed-photo') === 600 * 1024;
+  const pg = require('../lib/pairapp').PAGE_JS;
+  const page = /function pollPhotos\(\)/.test(pg) && /name:'AES-GCM',iv:unb64\(p\.iv\)/.test(pg) && /Muse picked these from your Instagram/.test(pg) && /checkAdd\(x\.blob/.test(pg) && /In Muse, tap Pick my photos/.test(pg);
+  check('Photos Muse picks (16 Dec 2026, asked by Jared): only after they tap Pick my photos (each SKILL.md line that runs it says so); their face numbers never written or sent, the downloads deleted, models pinned; chosen by clarity, edits remove only words; 3 to 6 picks checked; the server holds each locked photo in memory only, hands them over once, all together, for the line\'s hour; the page opens them and adds one only after the phone check, on Add',
+    guarded && neverKept && pinned && ask && unit && server && page, JSON.stringify({ guarded, neverKept, pinned, ask, v, server: { a, half, badIv, badOf, b, inStore, twice, late }, page }).slice(0, 700));
 }
 
 {

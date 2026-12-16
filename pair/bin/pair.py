@@ -12,6 +12,11 @@ the server can open what is sent.
         of page they follow, and the topics of what they save, like and are tagged in; never messages), and writes work/pair-task.json beside digest/digest.md
   python3 bin/pair.py send [@work/pair-read.json]
         checks the read, locks it with their browser's key and puts it on their page; the digest and the read stay here
+  python3 bin/pair.py photos
+        only after they tap Pick my photos: finds them in their own posts and stories from the last 3 years with
+        bin/photos.py and writes numbered contact sheets in work/photos for Muse to look at
+  python3 bin/pair.py photos-send [@work/pair-photos.json]
+        only after they tap Pick my photos: locks the photos Muse picked with their browser's key and puts them on their page
   python3 bin/pair.py version
 
 Standard-library Python. The lock is RSA-OAEP with SHA-256 (RFC 8017), done here with pow() and hashlib, in blocks,
@@ -30,7 +35,7 @@ import urllib.parse
 import urllib.request
 from datetime import date
 
-RELEASE = 17
+RELEASE = 18
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
@@ -629,14 +634,64 @@ def send(arg=None):
     got = post('/pair/web/sealed', {'code': link['code'], 'blocks': blocks})
     if got.get('error'):
         return out({'error': got['error']})
-    # Sent: the line's code and key go. The digest and the read stay in their own folder until their next read replaces
-    # them (asked by Jared, 15 Dec 2026: "no need to delete straight away"), so they can look at what the read came from.
-    for f in (LINK_FILE, WHO):
-        try:
-            os.remove(f)
-        except OSError:
-            pass
-    return out({'ok': True, 'sent': len(blocks), 'say': 'Done. Your read is on your Psyche Pair page, locked so only your browser can open it. Nothing is shared until you choose.'})
+    # Sent. The digest and the read stay in their own folder until their next read replaces them (asked by Jared, 15 Dec
+    # 2026: "no need to delete straight away"), so they can look at what the read came from. The line's code and key stay
+    # until photos are sent or the next read (16 Dec 2026, asked by Jared: Muse picks photos only after they tap).
+    return out({'ok': True, 'sent': len(blocks), 'say': 'Done. Your read is on your Psyche Pair page, locked so only your browser can open it. Nothing is shared until you choose.',
+                'question': PHOTOS_ASK, 'buttons': PHOTOS_BUTTONS})
+
+
+# ---------- photos, only after they tap Pick my photos (16 Dec 2026, asked by Jared) ----------
+PHOTOS_ASK = ("Want me to pick photos of you for your profile? Only if you tap Pick my photos, I look through your own posts and stories "
+              "from the last 3 years, find you in them by your face, here in Muse, and put up to 6 where you're the main person on your "
+              "page, locked so only your browser can open them. You choose which to use there.")
+PHOTOS_BUTTONS = ['Pick my photos', 'Not now']
+
+
+def _photos():
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import photos
+    return photos
+
+
+def photos_pick():
+    link, who = _load(LINK_FILE), _load(WHO) or {}
+    if not link or not who.get('handle'):
+        return out({'error': "There's no Psyche Pair line here now. Open your Psyche Pair page for a new line to read again, or add photos there."})
+    psyche = reader()
+    try:
+        buttons = psyche.account_choice().get('buttons') or []
+    except Exception as err:
+        return out({'error': "Your Instagram accounts couldn't be read here (%s)." % type(err).__name__})
+    pick = next((b for b in buttons if b['label'].split(' ')[0] == who['handle']), None)
+    if not pick:
+        return out({'error': "The Instagram account that was read isn't connected to Muse now, so no photos were picked."})
+    return out(_photos().pick(psyche, pick['account_id'], who['handle'].lstrip('@')))
+
+
+def photos_send(arg=None):
+    link = _load(LINK_FILE)
+    if not link:
+        return out({'error': "There's no Psyche Pair line here now, so nothing was sent. You can add photos on your Psyche Pair page."})
+    try:
+        spki = b64d(link['publicKey'])
+    except (KeyError, ValueError):
+        spki = b''
+    k = checked(spki, link.get('fp'))
+    if isinstance(k, dict):
+        return out(k)
+    n, e = k
+    ph = _photos()
+    if arg and arg.startswith('@'):
+        ph.PICKS = os.path.join(HERE, arg[1:]) if not os.path.isabs(arg[1:]) else arg[1:]
+    got = ph.send(link['code'], lambda b: oaep_encrypt(n, e, b), post)
+    if got.get('ok'):      # sent: the line's code and key go
+        for f in (LINK_FILE, WHO):
+            try:
+                os.remove(f)
+            except OSError:
+                pass
+    return out(got)
 
 
 def main(argv):
@@ -647,9 +702,13 @@ def main(argv):
         return start(' '.join(words), account)
     if cmd == 'send':
         return send(rest[0] if rest else None)
+    if cmd == 'photos':
+        return photos_pick()
+    if cmd == 'photos-send':
+        return photos_send(rest[0] if rest else None)
     if cmd == 'version':
         return out({'release': RELEASE})
-    return out({'error': 'Commands: start "<your line>" [--account "<account>"], send, version.'})
+    return out({'error': 'Commands: start "<your line>" [--account "<account>"], send, photos, photos-send, version.'})
 
 
 use_lists((_load(LINK_FILE) or {}).get('lists'))
