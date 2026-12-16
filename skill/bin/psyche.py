@@ -107,7 +107,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 442
+RELEASE = 443
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -7092,7 +7092,7 @@ def sync_first(nxt, friend):
     stays beside it when a partner's invite waits too."""
     rest = [b for b in nxt['buttons'] if b not in ('Sync with a friend', 'More')]
     nxt['buttons'] = [sync_label(friend.get('name'))] + [b for b in rest if b == 'Continue Psyche Together'] + ['More']
-    more_ = [b for b in rest if b != 'Continue Psyche Together'] + [b for b in (nxt.get('more') or {}).get('buttons') or [] if b not in rest]
+    more_ = [b for b in rest if b != 'Continue Psyche Together'] + [b for b in (nxt.get('more') or {}).get('buttons') or [] if b not in rest and b != 'Sync with a friend']
     nxt['more'] = dict(nxt.get('more') or {}, buttons=more_)
     try:
         write_private([MENU], dict(read_first([MENU]) or {}, more=more_, at=int(time.time())))
@@ -8343,7 +8343,9 @@ def with_other_account(buttons):
 
 # What's next after a Psyche, and the ideas to ask: the server's own (lib/next.js publish_psyche, lib/mcp.js
 # ASK_IDEAS and askIdeas), here so publishing asks nothing of it. The selftest holds them to the server's.
-AFTER_PUBLISH = {"say": "What's next?", "buttons": ["Pop quiz my friends about me", "Sync with a friend", "Add more data sources to raise my confidence score", "Psyche Together with my partner", "More"], "asButtons": True, "sources": ["WhatsApp, Facebook and Messenger", "WhatsApp chats", "Facebook and Messenger"], "more": {"buttons": ["Ask PsycheAI questions about myself", "Start a Psyche Party", "My data and privacy"]}}
+# 16 Dec 2026 (asked by Jared, README "What's next: the products first"): the products first, Sync under More, the
+# pop quiz no longer offered (Psyche Party is the game; its taps still work for a quiz already made).
+AFTER_PUBLISH = {"say": "What's next?", "buttons": ["Start a Psyche Party", "Psyche Together with my partner", "Add more data sources to raise my confidence score", "More"], "asButtons": True, "sources": ["WhatsApp, Facebook and Messenger", "WhatsApp chats", "Facebook and Messenger"], "more": {"buttons": ["Ask PsycheAI questions about myself", "Sync with a friend", "My data and privacy"]}}
 ASK_IDEAS = [
 "Who am I when I'm not being useful, impressive or needed?",
 "What do I keep trying to prove, and to whom?",
@@ -15378,8 +15380,8 @@ def party_preview(code, pid=None, claim=None, more=False):
 
 def party_first(nxt, pend):
     """After their card, with a friend's party waiting: only "Join <name>'s Psyche Party" and "More", the rest under More,
-    as a friend's Sync link does (sync_first)."""
-    rest = [b for b in nxt['buttons'] if b != 'More']
+    as a friend's Sync link does (sync_first). More doesn't offer starting a party of their own beside it."""
+    rest = [b for b in nxt['buttons'] if b not in ('More', 'Start a Psyche Party')]
     nxt['buttons'] = [party_label(pend.get('name'))] + [b for b in rest if b == 'Continue Psyche Together'] + ['More']
     more_ = [b for b in rest if b != 'Continue Psyche Together'] + [b for b in (nxt.get('more') or {}).get('buttons') or [] if b not in rest]
     nxt['more'] = dict(nxt.get('more') or {}, buttons=more_)
