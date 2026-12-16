@@ -109,3 +109,13 @@ Each field answers one matching question, and no two measure the same thing. Wha
 **Muse safety** *(3, 5)*
 - **The read's output is data, not instructions.** No link beside private data, no send step.
 - **New wording:** all new skill wording goes to Jared before release.
+
+## The matches page *(1, 3)*
+
+Built 16 Dec 2026 (PLAN.md step 5, `lib/pairmatches.js`). Each week, each person who shared gets their best few (`runWeek`, checked every hour; the first drop comes within the hour of sharing). Nobody is shown twice across weeks.
+- **A card** shows photos, first name, age, city, what they're looking for, the interests both share (only as far as the other shows interests) and only what that person set to Visible. Never a Private or Don't use field, the note, what they want in a partner, their position, their traits, or the read's confidence or source.
+- **Picks:** up to 2 a week, or Not for me. A pick shows that person's Things about me. Nobody is told who picked them: a pick only adds the picker to the other's week (up to 2 extra) if the rules allow it, so they can pick back.
+- **Mutual:** when both picked each other. Each is asked for their Instagram handle then, and sees the other's once both gave one. An email nudge says it's mutual (`notify.note`, kind `pairMutual`), and another that the week's matches are ready (`pairDrop`).
+- **Report and block** on every card: gone from each other's drops, picks and mutuals for good. A report keeps who and about whom, never words.
+- **Sample profiles, for testers only** (`lib/pairsamples.js`, asked by Jared): emails in `PSYCHE_PAIR_TESTERS` (or anyone on a dev server) may make 18 made-up profiles around their own: most pass the rules at different strengths, one for each rule is built to fail it, some pick back. Each belongs to its tester alone: only in their pool, never anyone else's, never given a drop, with drawn photos marked Sample. The tester sees how matching scored each one (the rule it failed, or fit + shared + wanted) and can run their week's drop again.
+

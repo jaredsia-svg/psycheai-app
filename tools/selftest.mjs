@@ -10109,6 +10109,111 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
 }
 
 {
+  // The matches page and sample profiles (16 Dec 2026, asked by Jared: "for matches pages, are you able to create a
+  // number of sample profiles for me to test out and go through the matching algo with my account? create the tests
+  // required for validating it"). Samples are made around a tester, seen only by them, and each rule-breaking one is
+  // ruled out by exactly its rule; a drop shows only Visible fields; picks are capped; mutual shows handles only once
+  // both gave theirs; nobody is told who picked them; block hides both ways; samples never reach anyone else.
+  const store = require('../lib/store.js'), P = require('../lib/pairschema.js'), S = require('../lib/pairscore.js'), D = require('../lib/pairdrop.js');
+  const M = require('../lib/pairmatches.js'), Sm = require('../lib/pairsamples.js'), notify = require('../lib/notify.js'), pa = require('../lib/pairapp.js'), fs = require('node:fs');
+  const dev = process.env.PSYCHE_DEV, testers = process.env.PSYCHE_PAIR_TESTERS;
+  delete process.env.PSYCHE_DEV; process.env.PSYCHE_PAIR_TESTERS = 'Tester.One@example.com, someone@example.com';
+  const now = Date.UTC(2026, 11, 16, 12), week = require('../lib/weekly.js').weekKey(now), nextWeek = now + 7 * 86400000;
+  const mkUser = (email, o = {}, pr = {}, readOver = {}) => {
+    const { user } = store.createUser({ email });
+    const about = P.validateBasics({ name: 'Sam', born: '1994-03-01', gender: 'man', city: 'Singapore', place: [1.3, 103.85], height: 175, marital: 'never_married', religion: 'none',
+      family: 'both', drinking: 'sometimes', smoking: 'no', does: 'tech', qualification: 'bachelor', ...o }, now).basics;
+    const prefs = P.validatePrefs({ seeking: ['woman'], intent: 'serious', partnerValues: ['kindness', 'humour'], note: ['Someone close to their family'], height: { rule: 'any' }, mustInto: ['tennis'], ...pr }, P.ageOf(about.born, now)).prefs;
+    const { profile } = P.validatePairProfile({ read: {
+      motivations: { value: P.MOTIVATIONS, confidence: 0.8 }, mbti: { value: { ei: { letter: 'E', strength: 'clear' }, ns: { letter: 'N', strength: 'moderate' }, tf: { letter: 'T', strength: 'slight' }, jp: { letter: 'P', strength: 'clear' } }, confidence: 0.6 },
+      activity: { counts: { kinds: { tennis: 20, golf: 5 }, months: 36 }, confidence: 0.8 }, travel: { counts: { trips: { 2024: 3, 2025: 3, 2026: 3 } }, confidence: 0.8 },
+      interests: { value: [{ word: 'tennis', item: 'tennis' }, { word: 'Formula 1', item: null }, ...P.INTEREST_ITEMS.slice(5, 15).map(i => ({ word: i, item: i }))], confidence: 0.8 },
+      care: { value: ['words'], confidence: 0.5 }, traits: { value: ['kindness', 'humour'], confidence: 0.7 }, ...readOver },
+      facts: [{ prompt: 'Current obsession', fact: 'Getting a little better at tennis every week.', kind: 'learning', tags: [{ word: 'tennis', item: 'tennis' }] }],
+      share: { activity: 'match', travel: 'match', traits: 'match', facts: 'show' } });
+    profile.about = about; profile.aboutShare = { ...P.ABOUT_SHARE, religion: 'match' }; profile.prefs = prefs;
+    Object.assign(profile.share, { work: 'show', qualification: 'show', pets: 'match' });
+    store.updateUser(user.id, { photos: { count: 3, at: now, checked: { face: 0, full: 1 } }, pairWeb: { basics: about, prefs, profile, sharedAt: now } });
+    return store.getUser(user.id);
+  };
+  // A town of their own (no other test user is near it), so the pool is only the tester's samples.
+  const T = mkUser('tester.one@example.com', { city: 'Testville', place: [10.5, -40] }), O = mkUser('other.person@example.com', { name: 'Mia', gender: 'woman', city: 'Testville', place: [10.5, -40] }, { seeking: ['woman'] });
+  // Who may test: only the listed emails, or a dev server.
+  process.env.PSYCHE_PAIR_WEB = '1';
+  const gate = Sm.isTester(T) && !Sm.isTester(O) && (await pa.route('/pair/web/samples', 'POST', { action: 'make' }, { cookie: pa.cookieFor(O, now) }, now)).status === 403;
+  // Samples around the tester: each rule-breaking one fails exactly its rule; the rest pass, the opposite one under the floor.
+  delete process.env.PSYCHE_PAIR_WEB;
+  const made = Sm.make(store.getUser(T.id), now), mine = Sm.samplesOf(T.id);
+  const tv = M.testerView(store.getUser(T.id), now).samples;
+  const rules = made.made === Sm.COUNT && mine.length === Sm.COUNT && tv.length === Sm.COUNT &&
+    tv.filter(x => x.fails).every(x => x.ruledOut === x.fails) && tv.filter(x => !x.fails).every(x => !x.ruledOut && x.score !== null) &&
+    tv.filter(x => x.plan === 'opposite').every(x => x.below.length > 0) && tv.filter(x => x.plan === 'close' || x.plan === 'good').every(x => x.below.length === 0) &&
+    new Set(tv.map(x => x.name)).size === tv.length;
+  // The same tester always gets the same samples (seeded).
+  const again = Sm.build(store.getUser(T.id), Sm.PLANS[0], 0, now), again2 = Sm.build(store.getUser(T.id), Sm.PLANS[0], 0, now);
+  const seeded = JSON.stringify(again.profile) === JSON.stringify(again2.profile);
+  // Isolation: nobody else's pool holds them, they get no drop, and runWeek gives the other person no sample.
+  const iso = M.poolFor(store.getUser(O.id)).every(u => !Sm.isSample(u)) && M.poolFor(store.getUser(T.id)).filter(u => Sm.isSample(u)).length === Sm.COUNT;
+  const w1 = await D.runWeek(now), w2 = await D.runWeek(now);
+  const oDrop = store.getUser(O.id).pairWeb.drop, tDrop = store.getUser(T.id).pairWeb.drop;
+  const weekly = w2.made === 0 && oDrop.week === week && oDrop.ids.every(id => !Sm.isSample(store.getUser(id))) && tDrop.ids.length === 3 &&
+    mine.every(u => !store.getUser(u.id).pairWeb.drop) && tDrop.ids.every(id => !tv.find(x => x.id === id).ruledOut);
+  // A drop carries only what may be seen: no Private field, note, wants, position, birthday, confidence or source.
+  const v = M.view(store.getUser(T.id), now), json = JSON.stringify(v.drop);
+  const card = v.drop.length === 3 && v.picksLeft === M.PICKS_PER_WEEK && !/"note"|partnerValues|mustInto|"place"|"born"|confidence|"source"|"traits"|"activity"|"travel"|"prefs"|@/.test(json) &&
+    v.drop.every(c => c.sample && c.name && c.age && c.photos === 3 && !c.shown.facts && Array.isArray(c.together)) && v.tester && v.tester.count === Sm.COUNT;
+  // Picks: two a week; a pick not in the drop is refused; one that picks back makes it mutual; handles only once both gave one.
+  const yesBack = v.drop.find(c => store.getUser(c.id).pairWeb.sample.likesBack), notBack = v.drop.find(c => !store.getUser(c.id).pairWeb.sample.likesBack);
+  const outside = (M.pickMatch(store.getUser(T.id), O.id, now)).status === 404;
+  const p1 = yesBack ? M.pickMatch(store.getUser(T.id), yesBack.id, now).body : { mutual: true };
+  const before = M.view(store.getUser(T.id), now).mutual;
+  M.setHandle(store.getUser(T.id), '@Sam.Tan');
+  const after = M.view(store.getUser(T.id), now).mutual;
+  const bad = M.setHandle(store.getUser(T.id), 'www.example.com/me').status === 400;
+  // The second pick (whoever else is first), then a third is refused.
+  const others = v.drop.filter(c => c.id !== (yesBack || {}).id), second = others[0], third = others[1];
+  M.pickMatch(store.getUser(T.id), second.id, now);
+  const capped = !third || M.pickMatch(store.getUser(T.id), third.id, now).status === 400;
+  const pickedCard = M.cardFor(store.getUser(T.id), store.getUser(second.id), now);
+  const secondBack = store.getUser(second.id).pairWeb.sample.likesBack;
+  const picks = outside && p1.mutual === true && (!yesBack || (before.length === 1 && before[0].handle === null && after[0].handle === 'sample.' + after[0].name.toLowerCase())) && bad && capped &&
+    pickedCard.picked && pickedCard.mutual === secondBack && (pickedCard.shown.facts || []).length > 0 && store.getUser(T.id).pairWeb.handle === 'sam.tan';
+  // Two real people: a pick tells nobody, adds the picker to the other's week, and both picking makes it mutual with a nudge each.
+  const A = mkUser('a.person@example.com', { name: 'Ana', gender: 'woman', city: 'Lisbon', place: [38.72, -9.14] }, { seeking: ['man'] }),
+    B = mkUser('b.person@example.com', { name: 'Ben', city: 'Lisbon', place: [38.73, -9.15] });
+  store.updateUser(A.id, { pairWeb: { ...store.getUser(A.id).pairWeb, drop: { week, ids: [B.id] } } });
+  store.updateUser(B.id, { pairWeb: { ...store.getUser(B.id).pairWeb, drop: { week, ids: [] } } });
+  const quiet = M.pickMatch(store.getUser(A.id), B.id, now).body.mutual === false && store.getUser(B.id).pairWeb.drop.ids.includes(A.id) &&
+    !notify.pending(B.id).some(n => /pick/i.test(n.kind));
+  const mutualAB = M.pickMatch(store.getUser(B.id), A.id, now).body.mutual === true && notify.pending(A.id).some(n => n.kind === 'pairMutual' && n.data.name === 'Ben') &&
+    notify.pending(B.id).some(n => n.kind === 'pairMutual' && n.data.name === 'Ana') && /\/pair$/.test(notify.line(notify.pending(A.id).find(n => n.kind === 'pairMutual')).split(': ').pop());
+  // Block and report: gone both ways, photos too; the report keeps no words.
+  const reports = store.allReports().length;
+  M.block(store.getUser(A.id), B.id, true, now);
+  const blocked = M.view(store.getUser(A.id), now).mutual.length === 0 && M.view(store.getUser(B.id), now).mutual.length === 0 && !M.canSee(store.getUser(B.id), A.id, now) &&
+    (await M.photoFor(store.getUser(B.id), A.id, 0, now)) === null && store.allReports().length === reports + 1 && Object.keys(store.allReports().slice(-1)[0]).sort().join() === 'about,at,from,kind' &&
+    M.poolFor(store.getUser(B.id)).every(u => u.id !== A.id);
+  // Photos: a drawn one for a sample, none for someone not on their page.
+  const sp = await M.photoFor(store.getUser(T.id), tDrop.ids[0], 1, now);
+  const photosOk = sp && sp.type === 'image/svg+xml' && /Sample/.test(sp.body.toString()) && (await M.photoFor(store.getUser(O.id), tDrop.ids[0], 0, now)) === null;
+  // Next week: those already shown aren't shown again; a fresh run (testers) brings them back.
+  const nw = await D.runWeek(nextWeek), nDrop = store.getUser(T.id).pairWeb.drop;
+  const repeat = nw.made >= 2 && nDrop.ids.every(id => !tDrop.ids.includes(id));
+  // The page and the server: the matches page, Be patient, the tester panel, the hourly schedule.
+  const js = pa.PAGE_JS, srv = fs.readFileSync('server.js', 'utf8');
+  const page = /function matchCard/.test(js) && /Be patient, your match is coming/.test(js) && /function testerHtml/.test(js) && /Report and block/.test(js) && /\/pair\/web\/mphoto\//.test(js) &&
+    /require\('\.\/lib\/pairdrop'\)\.runWeek\(\)/.test(srv) && /pairDrop/.test(fs.readFileSync('lib/notify.js', 'utf8'));
+  // Clearing removes every sample and its traces; deleting the tester removes their samples too.
+  const removed = Sm.clear(T.id) === Sm.COUNT && Sm.samplesOf(T.id).length === 0 && store.getUser(T.id).pairWeb.drop.ids.every(id => store.getUser(id));
+  for (const u of [T, O, A, B]) store.deleteUser(u.id);
+  if (dev === undefined) delete process.env.PSYCHE_DEV; else process.env.PSYCHE_DEV = dev;
+  if (testers === undefined) delete process.env.PSYCHE_PAIR_TESTERS; else process.env.PSYCHE_PAIR_TESTERS = testers;
+  check('The matches page and sample profiles (16 Dec 2026): only testers make samples, seen only by them; each rule-breaking sample is ruled out by exactly its rule; a drop shows only Visible fields; 2 picks a week; mutual shows handles once both gave one; a pick tells nobody; block and report hide both ways; nobody is shown twice; samples never reach anyone else',
+    gate && rules && seeded && iso && weekly && card && picks && quiet && mutualAB && blocked && photosOk && repeat && page && removed,
+    JSON.stringify({ dbg: { outside, p1, before: before.map(c => [c.name, c.handle]), after: after.map(c => [c.name, c.handle]), bad, capped, pc: [pickedCard.picked, pickedCard.mutual, (pickedCard.shown.facts || []).length], yb: !!yesBack }, gate, rules, seeded, iso, weekly, card, picks, quiet, mutualAB, blocked, photosOk, repeat, page, removed, w1, nw, tv: tv.map(x => [x.plan, x.fails, x.ruledOut, x.score, (x.below || []).join('/')]) }).slice(0, 1500));
+}
+
+{
   // Their own top traits (16 Dec 2026, asked by Jared: "can we also generate based on instagram data what the user's top
   // traits are, so we can match them easier? add this to the matching algo"): the read gives up to 3 from the partner
   // values list (only ones posts can show; honesty, loyalty and authenticity they add themselves), and each partner value
@@ -10313,7 +10418,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const out = await pa.route('/pair/web/signout', 'POST', {}, ctx, now);
   const voided = !pa.userOf(cookie, now) && /Max-Age=0/.test(out.cookie);
   const html = pa.page();
-  const clean = !/<script[^>]+src|https?:\/\/(?!www\.w3)/i.test(html) && !/\bPlus\b|price|\$\d|\bupgrade/i.test(html) &&
+  const clean = !/<script[^>]+src|https?:\/\/(?!www\.w3|instagram\.com\/')/i.test(html) && !/\bPlus\b|price|\$\d|\bupgrade/i.test(html) &&
     /Visible/.test(html) && /Private/.test(html) && /Must match me on/.test(html) && /<h2>Dealbreakers<\/h2>/.test(html) && /<h2>Nice to have<\/h2>/.test(html) && /never rule anyone out/.test(html) && !/wantMore/.test(html) && /This is what your matches see/.test(html) && /Don't use/.test(html) && !/Match only/.test(html) && /Step '\+\(i\+1\)\+' of '/.test(html);
   // About you and who you want as filters
   const P0 = { seeking: ['woman'], intent: 'serious' }, Q0 = { seeking: ['man'], intent: 'serious' };

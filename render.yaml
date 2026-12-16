@@ -42,6 +42,9 @@ services:
         value: Psyche Pair <pair@psycheai.io>
       - key: PSYCHE_PAIR_REPLY_TO
         value: admin@psycheai.io
+      # Psyche Pair testers: emails, comma-separated, who may make sample profiles (lib/pairsamples.js).
+      - key: PSYCHE_PAIR_TESTERS
+        sync: false
       - key: MAIL_FROM
         value: PsycheAI <app@psycheai.io>
       - key: PSYCHE_CHAT_KEY
