@@ -14,7 +14,7 @@ Agreed with Jared, 15 December 2026. Every rule below follows from one of the fi
 
 ## The read: six fields *(2, 5)*
 
-Each field answers one matching question, and no two measure the same thing. What posts can't show reliably is asked once on the website instead: pets (and whether they're OK with a partner's), studying or working, the kind of work, and their highest qualification.
+Each field answers one matching question, and no two measure the same thing. What posts can't show reliably is asked once on the website instead: pets (one question: have one, open, rather not), what they do (studying or a kind of work), and, optionally, their highest qualification.
 
 | Field | The question it answers | How it's read |
 |---|---|---|
@@ -96,7 +96,7 @@ Each field answers one matching question, and no two measure the same thing. Wha
   - **After a pick:** Things about me and their line, In a few words.
   - **After a mutual yes:** chat and the Instagram swap.
 - **Don't use is never kept:** the browser leaves it out of Share, and the server drops it if it arrives anyway. Pets, work and qualification come only from their own answers on the website.
-- **About you and who you want are apart.** About you sits on the profile beside the read; who you want is only asked as far as who and what they're looking for, the rest starting from defaults they change any time. Every dealbreaker starts as Nice; a Must, their own choice only, rules out anyone whose answer clashes with theirs. Height, politics and drugs are never a filter. *(5: no input that isn't critical)*
+- **About you and who you want are apart.** About you sits on the profile beside the read; who you want is only asked as far as who and what they're looking for, the rest starting from defaults they change any time. Dealbreakers are one row of toggles, all off; turning one on, their own choice only, rules out anyone whose answer clashes with theirs. Pets is one question (I have one, open to pets, rather not), so no answer is asked twice. Height, politics and drugs are never a filter. *(5: no input that isn't critical)*
 - **Stated always wins over read.**
 - **Faith:** a faith fact never fills the religion field or counts in matching.
 

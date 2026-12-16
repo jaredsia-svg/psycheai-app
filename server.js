@@ -660,6 +660,7 @@ async function route(req, res) {
       const extra = { 'X-Robots-Tag': 'noindex', ...(out.cookie ? { 'Set-Cookie': out.cookie } : {}) };
       if (out.location) { res.writeHead(out.status, { Location: out.location, 'Cache-Control': 'no-store', ...extra }); return res.end(); }
       if (out.type === 'text/html') extra['Content-Security-Policy'] = "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'";
+      if (Buffer.isBuffer(out.body)) { res.writeHead(out.status, { 'Content-Type': out.type, 'Cache-Control': 'private, no-store', 'Content-Length': out.body.length, ...extra }); return res.end(out.body); }
       return send(res, out.status, out.html || out.body, out.html ? 'text/html' : (out.type || 'application/json'), extra);
     }
     const pairWeb = require('./lib/pairweb');
