@@ -60,8 +60,6 @@ services:
       # The password for /admin/stats (lib/usage.js, README "Usage counts"), 24 characters or more; the page is off without it.
       - key: PSYCHE_ADMIN_SECRET
         sync: false
-      # Where PsycheAI is, and the secret both servers share: set the same
-      # PSYCHEAI_IMPORT_SECRET on the psycheai.io service.
       # One-tap sign-in; each is off until its client id is set.
       - key: GOOGLE_CLIENT_ID
         sync: false
@@ -69,10 +67,9 @@ services:
         sync: false
       - key: APPLE_CLIENT_ID
         sync: false
+      # Where psycheai.io is, for links to its pages (lib/site.js). Nothing is sent to it.
       - key: PSYCHEAI_URL
         value: https://psycheai.io
-      - key: PSYCHEAI_IMPORT_SECRET
-        sync: false
       # Psyche Pair Plus (lib/plus.js); off until all four are set. The webhook
       # is https://app.psycheai.io/stripe/webhook, sending checkout.session.completed
       # and customer.subscription.created / updated / deleted.

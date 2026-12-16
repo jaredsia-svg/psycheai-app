@@ -8,7 +8,6 @@
 //   POST /oauth/login, /oauth/verify, /oauth/consent, /oauth/token
 //   GET  /read/:id            the private read as a page to save as PDF (lib/reads.js)
 //   GET  /card/:token.png     a card as an image, for the chat (lib/cardimage.js)
-//   GET  /card/:token.pdf     a Sync as PsycheAI's Sync PDF (lib/sync.js pdfFor)
 //   GET  /m/:token            the card page; POST /m/:token/:action for its buttons
 //   GET  /, /add-to-muse, /privacy, /terms, /safety   301 to psycheai.io/skill and the /muse-* pages (lib/site.js)
 //   GET  /intro/:id?t=&a=     answer an intro from an email link
@@ -276,30 +275,6 @@ async function handleCardImage(res, token) {
   return res.end(png);
 }
 
-// A Sync as PsycheAI's own Sync PDF (lib/sync.js pdfFor), through the same
-// signed link as its card. Made by psycheai.io when asked, held here for a few
-// minutes like the card images, and never written anywhere.
-const pdfCache = new Map();
-async function handleSyncPdf(res, token) {
-  const p = links.verify(token);
-  if (!p || p.k !== 'sync') return send(res, 404, { error: 'Not available' });
-  // Keyed by what's written too, so "Write it again" is never shown the old one.
-  const key = token + '|' + JSON.stringify(sync.writtenFor(p.v, p.o, p.c));
-  const hit = pdfCache.get(key);
-  let out = hit && Date.now() - hit.at < IMAGE_TTL_MS ? hit.out : null;
-  if (!out) {
-    out = await sync.pdfFor(p.v, p.o, p.c);
-    if (!out) return send(res, 404, { error: 'This Sync isn\'t available. Open it again in Muse.' });
-    pdfCache.set(key, { out, at: Date.now() });
-    if (pdfCache.size > IMAGE_CACHE_MAX) pdfCache.delete(pdfCache.keys().next().value);
-  }
-  res.writeHead(200, {
-    'Content-Type': 'application/pdf', 'Content-Length': out.pdf.length, 'Cache-Control': 'private, max-age=300',
-    'Content-Disposition': 'inline; filename="' + out.name.replace(/[^\w .&-]/g, '') + '"', 'X-Robots-Tag': 'noindex',
-  });
-  return res.end(out.pdf);
-}
-
 const CARD_ACTIONS = {
   pick: (p, ctx) => (ctx.stage === 'drop' ? weekly.pick(p.v, p.o) : null),
   yes: (p, ctx) => (ctx.stage === 'picked' ? weekly.respond(p.v, ctx.introId, true) : null),
@@ -357,7 +332,7 @@ async function route(req, res) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer' });
       return res.end(usage.page());
     }
-    if (url.pathname === '/health') return send(res, 200, { ok: true, commit: String(process.env.RENDER_GIT_COMMIT || '').slice(0, 7) || null, readGuide: psyche.guideInfo(), pairWaitlist: require('./lib/waitlist').counts(), readTimings: require('./lib/timing').latest() });
+    if (url.pathname === '/health') return send(res, 200, { ok: true, commit: String(process.env.RENDER_GIT_COMMIT || '').slice(0, 7) || null, pairWaitlist: require('./lib/waitlist').counts(), readTimings: require('./lib/timing').latest() });
     // 9 Dec 2026 (asked by Jared): the Psyche Party reel, on the party's start screen. Ranges, so phones can play it.
     const reel = req.method === 'GET' && REEL[url.pathname];
     if (reel) {
@@ -517,8 +492,6 @@ async function route(req, res) {
     }
     const cardImage = /^\/card\/([\w.-]+)\.png$/.exec(url.pathname);
     if (cardImage && req.method === 'GET') return await handleCardImage(res, cardImage[1]);
-    const syncPdfPath = /^\/card\/([\w.-]+)\.pdf$/.exec(url.pathname);
-    if (syncPdfPath && req.method === 'GET') return await handleSyncPdf(res, syncPdfPath[1]);
     const cardPage = /^\/m\/([\w.-]+?)(?:\/(\w+))?$/.exec(url.pathname);
     if (cardPage && (req.method === 'GET' || req.method === 'POST')) return await handleCardPage(req, res, cardPage[1], cardPage[2]);
     const moved = req.method === 'GET' && site.redirectFor(url.pathname);
@@ -767,7 +740,6 @@ async function main() {
     require('./lib/quiz').sweep();
     require('./lib/party').sweep();
     require('./lib/waitlist').announce();
-    psyche.remindUnopened().catch(err => console.error('[psyche] reminder check failed:', err.message));
     // Psyche Pair's weekly drop (lib/pairdrop.js runWeek): made once a week for everyone who shared, before the digest.
     const pairWeek = require('./lib/pairweb').enabled() ? require('./lib/pairdrop').runWeek().catch(err => console.error('[pair] weekly drop failed:', err.message)) : Promise.resolve();
     pairWeek.then(() => notify.digest(Date.now(), { hasNewDrop: weekly.hasNewDrop }));
