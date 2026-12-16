@@ -24,8 +24,17 @@ services:
         sync: false
       - key: RESEND_API_KEY
         sync: false
-      # Psyche Pair: reads "Anything else" into suggested settings (lib/notemap.js). Use a key on a billed Google Cloud
-      # project: Google's paid Gemini API terms keep prompts out of product improvement.
+      # Psyche Pair: reads "Anything else" for suggested settings and the matchmaker (lib/notemap.js). Either Vertex AI with
+      # the same service account as psycheai.io (the four GOOGLE_ values below; GOOGLE_APPLICATION_CREDENTIALS is the
+      # account's JSON or a path to a secret file), or PSYCHE_GEMINI_KEY on a billed project. Vertex wins when both are set.
+      - key: GOOGLE_GENAI_USE_VERTEXAI
+        sync: false
+      - key: GOOGLE_CLOUD_PROJECT
+        sync: false
+      - key: GOOGLE_CLOUD_LOCATION
+        sync: false
+      - key: GOOGLE_APPLICATION_CREDENTIALS
+        sync: false
       - key: PSYCHE_GEMINI_KEY
         sync: false
       - key: MAIL_FROM

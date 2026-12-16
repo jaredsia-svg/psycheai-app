@@ -10029,6 +10029,49 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
 }
 
 {
+  // Gemini through Vertex AI (16 Dec 2026, asked by Jared: "can i use vertex AI google cloud?"): the same four variables as
+  // psycheai.io's reports; the service account signs a JWT (RS256) for an access token, kept until near its end; the call
+  // goes to the project's Vertex endpoint with a bearer token; the account's JSON may be the variable or a file; without
+  // Vertex the API key is used as before.
+  const N = require('../lib/notemap.js'), nodeCrypto = require('node:crypto'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+  const keep = ['GOOGLE_GENAI_USE_VERTEXAI', 'GOOGLE_CLOUD_PROJECT', 'GOOGLE_CLOUD_LOCATION', 'GOOGLE_APPLICATION_CREDENTIALS', 'PSYCHE_GEMINI_KEY'].map(k => [k, process.env[k]]);
+  const { privateKey, publicKey } = nodeCrypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const sa = { type: 'service_account', client_email: 'pair@test-proj.iam.gserviceaccount.com', private_key_id: 'k1', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }), token_uri: 'https://oauth2.googleapis.com/token' };
+  const realFetch = globalThis.fetch, calls = [];
+  globalThis.fetch = async (url, o) => { calls.push({ url, o });
+    return { ok: true, json: async () => (/oauth2/.test(url) ? { access_token: 'tok-1', expires_in: 3600 } : { candidates: [{ content: { parts: [{ text: '{"suggest":[],"wishes":[]}' }] } }] }) }; };
+  let got = {};
+  try {
+    for (const k of keep.map(x => x[0])) delete process.env[k];
+    const off = N.enabled();
+    process.env.GOOGLE_GENAI_USE_VERTEXAI = 'True'; process.env.GOOGLE_CLOUD_PROJECT = 'test-proj'; process.env.GOOGLE_CLOUD_LOCATION = 'us-central1';
+    process.env.GOOGLE_APPLICATION_CREDENTIALS = JSON.stringify(sa); process.env.PSYCHE_GEMINI_KEY = 'api-key-x';
+    N.forgetToken();
+    const read = await N.readNote(['Loves hiking']), read2 = await N.readNote(['Loves hiking, and dogs']);
+    const tokenCalls = calls.filter(c => /oauth2/.test(c.url)), model = calls.filter(c => /aiplatform/.test(c.url));
+    const jwt = new URLSearchParams(tokenCalls[0] ? tokenCalls[0].o.body : '').get('assertion') || '';
+    const [h, b, sig] = jwt.split('.'), claims = b ? JSON.parse(Buffer.from(b, 'base64url').toString()) : {};
+    const signed = !!sig && nodeCrypto.verify('RSA-SHA256', Buffer.from(h + '.' + b), publicKey, Buffer.from(sig, 'base64url'));
+    // A path to the account's JSON (a Render secret file) works the same.
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vertex-')), file = path.join(dir, 'sa.json');
+    fs.writeFileSync(file, JSON.stringify(sa)); process.env.GOOGLE_APPLICATION_CREDENTIALS = file; process.env.GOOGLE_CLOUD_LOCATION = 'global'; N.forgetToken();
+    const t2 = await N.target();
+    delete process.env.GOOGLE_GENAI_USE_VERTEXAI; const t3 = await N.target();
+    got = { off, read: !!read, read2: !!read2, tokenCalls: tokenCalls.length, model: model.length, signed, claims, url: model[0] && model[0].url, auth: model[0] && model[0].o.headers.Authorization, apiKeyThere: model[0] && 'x-goog-api-key' in model[0].o.headers, t2: t2 && t2.url, t3: t3 && t3.url, t3key: t3 && t3.headers['x-goog-api-key'] };
+  } finally {
+    globalThis.fetch = realFetch; N.forgetToken();
+    for (const [k, v] of keep) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  }
+  const ok = got.off === false && got.read && got.read2 && got.tokenCalls === 1 && got.model === 2 && got.signed && got.claims.iss === sa.client_email &&
+    got.claims.scope === 'https://www.googleapis.com/auth/cloud-platform' && got.claims.aud === sa.token_uri && got.claims.exp - got.claims.iat === 3600 &&
+    got.url === 'https://us-central1-aiplatform.googleapis.com/v1/projects/test-proj/locations/us-central1/publishers/google/models/gemini-2.5-flash:generateContent' &&
+    got.auth === 'Bearer tok-1' && !got.apiKeyThere && got.t2 === 'https://aiplatform.googleapis.com/v1/projects/test-proj/locations/global/publishers/google/models/gemini-2.5-flash:generateContent' &&
+    /generativelanguage\.googleapis\.com/.test(got.t3 || '') && got.t3key === 'api-key-x' && !/console\.|log\(/.test(fs.readFileSync('lib/notemap.js', 'utf8'));
+  check('Gemini through Vertex AI (16 Dec 2026): off with nothing set; the same four variables as psycheai.io; a JWT signed by the service account for one token, reused; the regional or global Vertex endpoint with a bearer token and no API key; the account as JSON or a file; the API key when Vertex is off; nothing logged',
+    ok, JSON.stringify({ ...got, claims: undefined }).slice(0, 700));
+}
+
+{
   // The matchmaker (16 Dec 2026, asked by Jared: "let's do this using gemini… a wider range depending on how niche and
   // specific this requirement is… how can we use gemini to structure questions to the candidates"): the note becomes
   // wishes; a wish no profile can show becomes an open yes / maybe / no question, never attributed; the pool widens with
