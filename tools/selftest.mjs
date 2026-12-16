@@ -10072,6 +10072,37 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
 }
 
 {
+  // Jared's walk-through (16 Dec 2026): Pair's own sender with replies to admin@; Copy doesn't move on; birthday as
+  // DD / MMM / YYYY; "Other" opens a few words of their own; qualification and marital status asked; "All" and "Not
+  // sure"; the note's example from their read; ages (two handles, or any) and distance in Dealbreakers; three values
+  // suggested; headings that stand alone (old ones still read); What I value with a line each and the lowest; activity
+  // and travel Private, care Visible; MBTI letters shown.
+  const P = require('../lib/pairschema.js'), pa = require('../lib/pairapp.js'), mail = require('../lib/mail.js');
+  process.env.PSYCHE_PAIR_WEB = '1';
+  await pa.route('/pair/web/signin', 'POST', { email: 'sender.check@example.com' }, {}, Date.now());
+  const m = mail.outbox[mail.outbox.length - 1];
+  delete process.env.PSYCHE_PAIR_WEB;
+  const sender = m.from === 'Psyche Pair <pair@psycheai.io>' && m.replyTo === 'admin@psycheai.io' && /reply_to: replyTo/.test(require('node:fs').readFileSync('lib/mail.js', 'utf8'));
+  const b = P.validateBasics({ does: 'other', doesOther: 'Tea sommelier', marital: 'divorced' }).basics, b2 = P.validateBasics({ does: 'other', doesOther: 'see www.me.com' }).basics,
+    b3 = P.validateBasics({ does: 'tech', doesOther: 'x', marital: 'married' }).basics;
+  const about = b.doesOther === 'Tea sommelier' && b.marital === 'divorced' && !('doesOther' in b2) && !('doesOther' in b3) && !('marital' in b3) &&
+    P.ABOUT_REQUIRED.includes('qualification') && P.ABOUT_REQUIRED.includes('marital') && !P.ABOUT_OPTIONAL.includes('qualification') && P.ABOUT_SHARE.marital === 'show';
+  const vis = P.VISIBILITY.activity === 'match' && P.VISIBILITY.travel === 'match' && P.VISIBILITY.care === 'show' &&
+    P.MOTIVATIONS.every(x => P.MOTIVATION_LINES[x] && P.MOTIVATION_LINES[x].high && P.MOTIVATION_LINES[x].low) &&
+    JSON.stringify(P.validatePrefs({ partnerValues: [] }, 30).prefs.partnerValues) === '[]' && P.validatePrefs({}, 30).prefs.partnerValues === undefined;
+  const heads = P.PROMPTS.length === 12 && !P.PROMPTS.some(x => /^(I'm|I geek|Currently|A thing I'll)/.test(x)) && P.PROMPTS.includes('Something I geek out on') &&
+    P.validatePairProfile({ facts: [{ prompt: 'I geek out on', fact: 'Builds tiny robots from old phones.', kind: 'creative' }] }).profile.facts[0].prompt === 'Something I geek out on' &&
+    /stands on its own, never the end of the heading's words/.test(require('node:fs').readFileSync('pair/READ.md', 'utf8'));
+  const js = pa.PAGE_JS;
+  const page = /'Not sure'/.test(js) && /\['all','All'\]/.test(js) && /function bornPicker/.test(js) && /'MMM'|>MMM</.test(js) && /function copyLine/.test(js) && !/nextStep\(\);toast\('Copied/.test(js) &&
+    /fn:nextStep,hint:/.test(js) && /id="doesother"/.test(js) && /class="dual"/.test(js) && /'Any age'/.test(js) && /VALUES_START=\['kindness','honesty','humour'\]/.test(js) &&
+    /function noteHint/.test(js) && !/Like: I/.test(js) && !/divorced, so someone/.test(js) && /Matters least: /.test(js) && /How I show care/.test(js) &&
+    js.indexOf("agesQ(put)+") > js.indexOf("<h2>Dealbreakers</h2>") && js.indexOf("agesQ(put)+") < js.indexOf("<h2>Nice to have</h2>") && !/Already set for you/.test(js);
+  check('Jared\'s walk-through (16 Dec 2026): Pair mail from pair@ with replies to admin@; Copy doesn\'t move on; DD / MMM / YYYY; Other opens its own words (no handle or address); qualification and marital status asked; All and Not sure; the note\'s example from their read, never "I\'m divorced"; ages and distance in Dealbreakers, any age allowed; three values suggested, clearing kept; headings that stand alone, old ones still read; What I value with a line each and the lowest; activity and travel Private, care Visible',
+    sender && about && vis && heads && page, JSON.stringify({ sender, about, vis, heads, page, from: m && m.from }));
+}
+
+{
   // The matchmaker (16 Dec 2026, asked by Jared: "let's do this using gemini… a wider range depending on how niche and
   // specific this requirement is… how can we use gemini to structure questions to the candidates"): the note becomes
   // wishes; a wish no profile can show becomes an open yes / maybe / no question, never attributed; the pool widens with
@@ -10156,8 +10187,8 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const noCookie = (await pa.route('/pair/web/basics', 'POST', { basics: { name: 'Sam' } }, {}, now)).status === 401;
   const early = (await pa.route('/pair/web/share', 'POST', {}, ctx, now)).status === 400;
   const young = P.validateBasics({ born: '2015-01-01' }, now).tooYoung === true && (await pa.route('/pair/web/about', 'POST', { about: { born: '2015-01-01' } }, ctx, now)).status === 400;
-  const about = { name: 'Sam', born: '1996-03-02', gender: 'man', city: 'Singapore', height: 172, religion: 'buddhist', family: 'both', drinking: 'sometimes', smoking: 'no', does: 'tech' };
-  const half = (await pa.route('/pair/web/about', 'POST', { about: { name: 'Sam', born: '1996-03-02' } }, ctx, now)).body.missing.length === 8;
+  const about = { name: 'Sam', born: '1996-03-02', gender: 'man', city: 'Singapore', height: 172, marital: 'never_married', religion: 'buddhist', family: 'both', drinking: 'sometimes', smoking: 'no', does: 'tech', qualification: 'bachelor' };
+  const half = (await pa.route('/pair/web/about', 'POST', { about: { name: 'Sam', born: '1996-03-02' } }, ctx, now)).body.missing.length === 10;
   const saved = (await pa.route('/pair/web/about', 'POST', { about }, ctx, now)).body;
   const noWant = (await pa.route('/pair/web/share', 'POST', {}, ctx, now)).status === 400;
   const age = P.ageOf('1996-03-02', now);
@@ -10345,9 +10376,9 @@ print(json.dumps([ok(l) for l in ['The planner who gets everyone home', 'A night
   const care = JSON.stringify(j.read.care.value) === '["time together","words"]';
   const refused = !P.validatePairProfile({ read: { motivations: { value: M.slice(0, 9) } } }).profile.read.motivations &&
     !P.validatePairProfile({ read: { mbti: { value: { ei: { letter: 'E', strength: 'moderate' } } } } }).profile.read.mbti;
-  const shares = j.share.motivations === 'show' && j.share.travel === 'match' && j.share.care === 'match' && j.share.pets === P.VISIBILITY.pets && !('vibeWords' in j.share);
+  const shares = j.share.motivations === 'show' && j.share.travel === 'match' && j.share.care === 'show' && j.share.pets === P.VISIBILITY.pets && !('vibeWords' in j.share);
   const seen = P.visible(j, 'drop'), picked = P.visible(j, 'picked');
-  const vis = JSON.stringify(seen.motivations) === '["excitement","freedom","enjoyment"]' && seen.mbti === 'ENxP' && seen.activity === 4 && !('travel' in seen) && !('care' in seen) &&
+  const vis = JSON.stringify(seen.motivations) === '["excitement","freedom","enjoyment"]' && seen.mbti === 'ENTP' && seen.activity === 4 && !('travel' in seen) && 'care' in seen && seen.motivationLow === j.read.motivations.value[9] &&
     !('facts' in seen) && picked.facts.length === 3 && picked.facts[0].prompt === 'The most unexpected place I\'ve woken up' && !JSON.stringify(picked).includes('jared.s');
   // Scoring: the same person twice is a match, pets rule a pair out, an empty field is left out, too few fields is no score.
   const twin = S.scorePair(j, j), again = S.scorePair(j, j);
@@ -10381,7 +10412,7 @@ print(json.dumps([ok(l) for l in ['The planner who gets everyone home', 'A night
   check('Pair: "I need my partner to be into …" is a dealbreaker: every interest picked must be in the other\'s interests or Things about me tags (16 Dec 2026)',
     S.scorePair(into(['musicals', 'dance']), j) !== null && S.ruledOut(into(['musicals']), bare) === 'interests' && S.ruledOut(bare, into(['musicals'])) === 'interests' &&
     S.ruledOut(into(['tennis', 'chess']), j) === 'interests' && S.ruledOut(into(['hiking']), j) === null, JSON.stringify({ a: S.ruledOut(into(['musicals', 'dance']), j), b: S.ruledOut(into(['hiking']), j) }));
-  check('Pair from the website, step 1: unknown fields dropped; activity and travel worked out from counts (Jared\'s give 4 and 4); interests deduped, linked to the list, handles refused; facts checked (people in their life, over 100 characters), faith facts untagged; care up to 2; Show or Match only per field; the drop shows only Show, the top 3 motivations and ENxP; facts only after a pick; scoring repeatable, pets rule out, empty fields left out, under 4 fields no score, each word once in spark, slight MBTI letters not compared',
+  check('Pair from the website, step 1: unknown fields dropped; activity and travel worked out from counts (Jared\'s give 4 and 4); interests deduped, linked to the list, handles refused; facts checked (people in their life, over 100 characters), faith facts untagged; care up to 2; Show or Match only per field; the drop shows only Show, the top 3 motivations and the lowest, every MBTI letter (ENTP) and care; facts only after a pick; scoring repeatable, pets rule out, empty fields left out, under 4 fields no score, each word once in spark, slight MBTI letters not compared',
     keysOk && counted && words && facts && care && refused && shares && vis && scoring,
     JSON.stringify({ keysOk, counted, words, facts, care, refused, shares, vis, scoring, twin, problems: v.problems }).slice(0, 900));
 }
@@ -10408,8 +10439,8 @@ print(json.dumps([ok(l) for l in ['The planner who gets everyone home', 'A night
     activity: { counts: { kinds: { hiking: 9, skiing: 6 }, months: 2 }, confidence: 0.9 }, travel: { trips: [{ when: new Date().getFullYear() + '-03', where: 'Japan' }, { when: new Date().getFullYear() + '-05', where: 'Malaysia' }], confidence: 0.7 },
     interests: { value: [{ word: 'onsen', item: null, from: 'posts' }, { word: 'hiking', item: 'hiking', from: 'posts' }], confidence: 0.8 }, care: { value: ['time together'], confidence: 0.5 } },
     facts: [{ prompt: 'A first I\'m proud of', fact: 'Skied the powder of Shiga Kogen for the first time in 2022.', kind: 'adventure', tags: [{ word: 'skiing', item: 'skiing' }], standout: 1 },
-      { prompt: 'The story I always end up telling', fact: 'Watched the impeachment vote in Seoul as it happened, in 2024.', kind: 'learning', tags: [], standout: 2 },
-      { prompt: 'Currently obsessed with', fact: 'Saves every tennis drill video going.', kind: 'fitness and sports', tags: [{ word: 'tennis', item: 'tennis' }], from: 'saves' }],
+      { prompt: 'A story I always end up telling', fact: 'Watched the impeachment vote in Seoul as it happened, in 2024.', kind: 'learning', tags: [], standout: 2 },
+      { prompt: 'Current obsession', fact: 'Saves every tennis drill video going.', kind: 'fitness and sports', tags: [{ word: 'tennis', item: 'tennis' }], from: 'saves' }],
     line: 'The hiker who plans trips around onsen' };
   const bad = { read: { motivations: { value: M.slice(0, 9), confidence: 0.7 }, interests: { value: [{ word: 'Mei', item: null, from: 'posts' }], confidence: 0.9 } },
     facts: [{ fact: 'Climbed Kinabalu with my boyfriend in 2023.', kind: 'adventure', tags: [{ word: 'climbing', item: 'climbing' }], standout: 1 }], name: 'x', line: 'She hikes' };

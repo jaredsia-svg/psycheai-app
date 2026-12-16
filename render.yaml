@@ -37,6 +37,11 @@ services:
         sync: false
       - key: PSYCHE_GEMINI_KEY
         sync: false
+      # Psyche Pair's sign-in mail: its own sender, replies to admin@ (defaults in lib/pairapp.js).
+      - key: PSYCHE_PAIR_MAIL_FROM
+        value: Psyche Pair <pair@psycheai.io>
+      - key: PSYCHE_PAIR_REPLY_TO
+        value: admin@psycheai.io
       - key: MAIL_FROM
         value: PsycheAI <app@psycheai.io>
       - key: PSYCHE_CHAT_KEY
