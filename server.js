@@ -32,7 +32,6 @@ const psyche = require('./lib/psyche');
 const keys = require('./lib/keys');
 const sync = require('./lib/sync');
 const plus = require('./lib/plus');
-const join = require('./lib/join');
 const links = require('./lib/links');
 const pages = require('./lib/pages');
 const site = require('./lib/site');
@@ -378,12 +377,6 @@ async function route(req, res) {
       return sendResult(res, await oauth.finishSocial(socialPath[1], params));
     }
     if (url.pathname === '/plus' && req.method === 'GET') return sendResult(res, oauth.startWeb('plus'));
-    if (url.pathname === '/join' && req.method === 'POST') {
-      // A top-level form post from psycheai.io: the read is in the field "read".
-      const held = join.hold((await readParams(req)).get('read') || '');
-      if (held.error) return send(res, 400, page('Not sent', esc(held.error)), 'text/html');
-      return sendResult(res, oauth.startWeb('join', { joinId: held.id }));
-    }
     // A sample of the report file the skill makes, for someone deciding whether to try it (README "A sample report").
     if (/^\/sample\/?$/.test(url.pathname) && (req.method === 'GET' || req.method === 'HEAD')) {
       const html = sampleReport();
@@ -735,7 +728,6 @@ async function main() {
     psyche.sweep();
     require('./lib/pdfhold').sweep();
     sync.sweep();
-    join.sweep();
     require('./lib/together').sweep().catch(() => {});
     require('./lib/quiz').sweep();
     require('./lib/party').sweep();

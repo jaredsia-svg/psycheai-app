@@ -2123,3 +2123,11 @@ Neither Muse nor ChatGPT lets a connector sell digital goods today, and OpenAI's
 - *Without the skill.* `get_report_guide` and `publish_psyche` answer `SKILL_ONLY`: "A Psyche is now made with the PsycheAI skill in Muse, which keeps the read and the report in their own Muse workspace. The PsycheAI website shows how to add it." No install line or link, since a tool result beside private data must carry neither (CLAUDE.md). Nothing is checked or kept. The skill answers both itself, so it is unaffected.
 - *No Sync PDF.* psycheai.io drew it (`/card/<token>.pdf`, `sync.pdfFor`); the route is gone, a server-side Sync's result carries its page and summary line with nothing to attach, and the skill lays every Sync out as a page as before.
 - *Gone with them:* the reminder about a read link closing unopened (`remindUnopened`; no read has had a link since 3 Nov), `/health`'s `readGuide`, and `PSYCHEAI_IMPORT_SECRET` (render.yaml; remove it from both Render services). `PSYCHEAI_URL` stays, for links to psycheai.io's pages.
+
+## The website's hooks removed (16 Dec 2026)
+
+With psycheai.io's upload version gone (its README "Muse only: the upload version removed"), nothing posts a read to
+`/join` any more, so the route, `lib/join.js`, its held reads (`joins`) and the sign-in's `join` branch are removed.
+Traits an account already got that way (source `uploaded`) stay, and a host's save still keeps the ones it didn't send.
+Psyche Together's prices were pinned against the website's `docs/prices.js`; that file is gone, so
+`lib/togetherpay.js` `PRICES` is the only table and the selftest pins it alone.
