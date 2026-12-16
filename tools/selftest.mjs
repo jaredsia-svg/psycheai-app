@@ -5070,6 +5070,7 @@ spec = importlib.util.spec_from_file_location('p', 'skill/bin/psyche.py'); m = i
 d = tempfile.mkdtemp()
 m.REPORT = os.path.join(d, 'report.json'); m.write_private([m.REPORT], {'report': {}})
 m.KEYS = m.KEYS_KEPT = os.path.join(d, 'keys.json'); m.TOGETHER_STATE = os.path.join(d, 'none.json'); m.NEWS = os.path.join(d, 'news.json')
+m.QUIZ_KEPT = m.QUIZ_KEPT_SPARE = os.path.join(d, 'no-quiz.json')
 calls = []
 m.post_tool = lambda t, a: calls.append(t) or {}
 first = m.news_for(True)
@@ -6966,7 +6967,7 @@ print(json.dumps(out))`, require('node:path').join(process.cwd(), 'skill', 'bin'
       P.openNoQuiz.party.host === true && P.openNoQuiz.forParty === true && P.openPending.shown === true && P.openPending.role === 'host' &&
       JSON.stringify(P.openCalls.map(c => [c[0], c[1]])) === '[["party_put",0],["party_join",6]]' && P.openCalls[1][2] === P.openCalls[0][2] && P.openCalls[1][3] === P.openCalls[0][3] &&
       /^Your questions are in your Psyche Party 🎉 Keep playing on your open page, or \[open it here\]\(/.test(P.openFilled.say) && P.openFilled.party.play === P.openNoQuiz.party.play &&
-      /p_ = PARTY_E2E\.search\(str\(link or ''\)\)\n    if p_:[^\n]*\n        return party_preview\(p_\.group\(1\), p_\.group\(2\), p_\.group\(3\)\)/.test(py),
+      /p_ = PARTY_E2E\.search\(str\(link or ''\)\)\n    if p_:[^\n]*\n        return party_preview\(p_\.group\(1\), p_\.group\(2\), p_\.group\(3\)(, more=bool\(p_\.group\(4\)\))?\)/.test(py),
     perr || JSON.stringify(P).slice(0, 1500));
 
   // README "A lighter read for a party" (release 293): a friend's party invite, no Psyche yet.
