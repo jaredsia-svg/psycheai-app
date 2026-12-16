@@ -68,11 +68,7 @@ email links ─────────────► /intro/:id  answer an int
 Everything about dating (the one setup message, the matching fields, the weekly visit) is in `PAIR_MUSE`. That reaches the host only through `get_pair_guide`, once the user says yes. So a user who only wants their read is never asked about religion or kids. It also means dating can become a connector of its own if Meta approves PsycheAI but not dating.
 
 **The read is PsycheAI's, written by Muse** (`lib/psyche.js`).
-- **Guide:** `get_report_guide` fetches PsycheAI's read spec (sources, a reading plan, the standards, and the wellness, attachment and ideal partner standards Psyche Pair relies on) and its schema from `psycheai.io/api/import/guide`, cached for five minutes. The rules live in one place.
-- **Publish:** `publish_psyche` sends Muse's answer and the user's name to `psycheai.io/api/import`, signed with `PSYCHEAI_IMPORT_SECRET`, which both servers share.
-  - PsycheAI checks the answer exactly as it checks a provider's merged answer, seals it under a key it makes for it, and returns `psycheai.io/?m=<id>#<key>`.
-  - A refused answer comes back with its problems, for Muse to fix silently.
-  - The page opens the read in the browser with the key that never reaches either server, and keeps it there like any other read.
+- **Guide and publish (16 Dec 2026, "One server for Muse" below):** the skill writes the read against the guide signed with it (`skill/guide.json`) and lays out the report itself, in Muse. Without the skill, `get_report_guide` and `publish_psyche` answer only that a Psyche is made with the PsycheAI skill. Before that, `get_report_guide` fetched the guide from `psycheai.io/api/import/guide`, and `publish_psyche` sent the read to `psycheai.io/api/import` (signed with `PSYCHEAI_IMPORT_SECRET`), which checked it and sealed it behind a link.
 - **What this server keeps:** for 7 days, a card-level summary (character, why, headline, type, pattern names, top motivations, a few interests, Big Five scores) to draw the card image beside the link, then it's swept. Never the report.
 - **Ask PsycheAI** for Muse reads is answered in Muse, from the read it wrote. There's no Gemini call on the Muse path.
 
@@ -2119,3 +2115,9 @@ Neither Muse nor ChatGPT lets a connector sell digital goods today, and OpenAI's
 - **A lawyer's review** of the plugin's privacy, terms and safety (psycheai.io/muse), which are drafts.
 - **Payments** on the website.
 - **ChatGPT widgets** for the card, with real buttons in the chat.
+
+**One server for Muse (16 Dec 2026, asked by Jared; stage 1 of removing psycheai.io's upload version).** Nothing here calls psycheai.io any more, so psycheai.io's own read and import code can be deleted. psycheai.io's stats showed no read through `/api/import` since 3 Nov (the skill has made the Psyche in Muse since release 163) and no Sync PDF since 6 Nov.
+- *The guides live here.* `skill/guide.json` is now the source of the reading guide and the Sync guide, edited here and signed with the skill; it was copied from psycheai.io's `lib/museimport.js` and `lib/prompts.js`, and the copy here was left as it was, byte for byte. `tools/pin-guide.mjs` now only copies `lib/quizguide.js` into it as `quiz`. `get_sync` gives the signed Sync guide (`psyche.fetchGuide('sync')`), with no fetch.
+- *Without the skill.* `get_report_guide` and `publish_psyche` answer `SKILL_ONLY`: "A Psyche is now made with the PsycheAI skill in Muse, which keeps the read and the report in their own Muse workspace. The PsycheAI website shows how to add it." No install line or link, since a tool result beside private data must carry neither (CLAUDE.md). Nothing is checked or kept. The skill answers both itself, so it is unaffected.
+- *No Sync PDF.* psycheai.io drew it (`/card/<token>.pdf`, `sync.pdfFor`); the route is gone, a server-side Sync's result carries its page and summary line with nothing to attach, and the skill lays every Sync out as a page as before.
+- *Gone with them:* the reminder about a read link closing unopened (`remindUnopened`; no read has had a link since 3 Nov), `/health`'s `readGuide`, and `PSYCHEAI_IMPORT_SECRET` (render.yaml; remove it from both Render services). `PSYCHEAI_URL` stays, for links to psycheai.io's pages.

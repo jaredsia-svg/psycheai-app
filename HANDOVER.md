@@ -28,8 +28,8 @@ just before "**Instagram story image**". PLAN.md is the agreed roadmap.
 
 ## Release steps
 
-1. If `lib/quizguide.js` changed: `node tools/pin-guide.mjs` (needs the website repo; without it, set guide.json's
-   `quiz` to `require('./lib/quizguide.js')` with `JSON.stringify(g, null, 1)`).
+1. If `lib/quizguide.js` changed: `node tools/pin-guide.mjs`. The reading and Sync guides are edited in
+   `skill/guide.json` itself (README "One server for Muse"); the website repo isn't needed.
 2. If `skill/bin/psyche.py` or the guide changed: `node tools/sign-skill.mjs` (bumps the release; now **428**).
    Page and server changes (`lib/party*.js`) need no signing.
 3. Tests, against a local server (a cloud session can't reach app.psycheai.io):

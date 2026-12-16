@@ -927,31 +927,24 @@ function signup(email, d) {
   });
   await new Promise(r => fake.listen(0, r));
   process.env.PSYCHEAI_URL = 'http://127.0.0.1:' + fake.address().port;
-  delete process.env.PSYCHEAI_IMPORT_SECRET;
   store.reset();
   const { user } = store.createUser({ email: 'mei@example.com', platform: 'muse' });
-  const off = await psyche.publish(user, fakeAnswer, 'Mei Tan');
-  check('without the shared secret, publishing says PsycheAI is not connected', !off.ok && /not connected/.test(off.error));
-  process.env.PSYCHEAI_IMPORT_SECRET = 'shared-secret-for-tests';
-  psyche.resetGuideCache();
-  const g1 = await psyche.guide();
-  await psyche.guide();
-  check('/health still answers once a guide is cached: its size and age, nothing from inside it', ((info) => info && info.chars === 'GUIDE TEXT'.length + JSON.stringify(g1.schema || null).length && info.ageMinutes === 0)(psyche.guideInfo()), JSON.stringify(psyche.guideInfo()));
-  check('a guide in the old shape (a model prompt under "system") is refused, never passed on', await (async () => {
-    psyche.resetGuideCache(); const keep = fake.listeners('request')[0];
-    fake.removeAllListeners('request'); fake.on('request', (q, r) => { r.writeHead(200, { 'Content-Type': 'application/json' }); r.end(JSON.stringify({ system: 'You are PsycheAI…', schema: {} })); });
-    const old = await psyche.guide(); fake.removeAllListeners('request'); fake.on('request', keep); psyche.resetGuideCache();
-    return Boolean(old.error) && !('spec' in old);
-  })());
-  check('the guide comes from PsycheAI, signed, and is cached, with its MBTI rubric passed on', g1.spec === 'GUIDE TEXT' && g1.rubric === 'RUBRIC ROWS' && seen.filter(x => x.path === '/api/import/guide').length === 1 &&
-    seen.every(x => x.auth === 'Bearer shared-secret-for-tests'));
   {
+    // README "One server for Muse" (16 Dec 2026): a Psyche is made with the skill; psycheai.io is never called.
+    const off = await psyche.publish(user, fakeAnswer, 'Mei Tan');
     const viaTool = await mcp.TOOLS.find(t => t.name === 'get_report_guide').run(user, {});
-    check('the guide result is only the guide: nothing about what the user agreed to, and nothing telling the host to act without asking (Muse\'s safety check)',
-      viaTool.spec === 'GUIDE TEXT' && JSON.stringify(Object.keys(viaTool).sort()) === JSON.stringify(Object.keys(g1).sort()) &&
-      !/agreed|straight away|without asking|second ask/i.test(JSON.stringify(viaTool)));
+    const viaMcp = await mcp.handle(user, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'publish_psyche', arguments: { answer: fakeAnswer, name: 'Mei Tan' } } });
+    const g = psyche.fetchGuide('sync'), pinnedSync = require('../skill/guide.json').sync;
+    const src = ['lib/psyche.js', 'lib/sync.js', 'server.js', 'lib/mcp.js'].map(f => require('node:fs').readFileSync(f, 'utf8')).join('\n');
+    check('without the skill, publish_psyche and get_report_guide say a Psyche is made with the PsycheAI skill, with no install line or link, keep nothing and call psycheai.io never; the Sync guide is the one signed in guide.json',
+      !off.ok && off.error === psyche.SKILL_ONLY && viaTool.error === psyche.SKILL_ONLY && !/https?:|Install /.test(psyche.SKILL_ONLY) && /PsycheAI skill in Muse/.test(psyche.SKILL_ONLY) &&
+        /PsycheAI skill in Muse/.test(JSON.stringify(viaMcp.result || viaMcp.error)) && !store.kvGet('psyche', user.id) && seen.length === 0 &&
+        g.spec === pinnedSync.spec && g.brief === pinnedSync.brief && JSON.stringify(g.schema) === JSON.stringify(pinnedSync.schema) &&
+        !/\/api\/import|PSYCHEAI_IMPORT_SECRET|syncpdf/.test(src) && !/PSYCHEAI_IMPORT_SECRET/.test(require('node:fs').readFileSync('render.yaml', 'utf8')),
+      JSON.stringify({ off, viaTool, seen: seen.length }).slice(0, 300));
   }
-  const pub = await psyche.publish(user, fakeAnswer, 'Mei Tan');
+  // What a Psyche keeps here, as the skill sends it before a Sync (save_card): the card summary only.
+  let pub = psyche.saveCard(user, psyche.summarize(fakeAnswer, 'Mei Tan'));
   check('without its key, a card summary can\'t be opened: the key is handed back, never kept', pub.cardKey && psyche.has(user.id) && psyche.card(user.id) === null &&
     !JSON.stringify(store.kvGet('psyche', user.id)).includes(pub.cardKey) && psyche.card(user.id, Date.now(), pub.cardKey).character === 'Mulan');
   holdKeys(user.id, pub.cardKey);
@@ -965,16 +958,10 @@ function signup(email, d) {
     const takes = [hold.take(lid, t0), hold.take(lid, t0), hold.take(lid, t0), hold.take(lid, t0)].map(b => (b ? b.toString() : null));
     const late = hold.hold(Buffer.from('%PDF-1.4 late'), t0);
     const lateId = late.split('/report/')[1].replace('.pdf', '');
-    check('there is no report PDF (README "The report file, not a PDF"): a publish gives no pdf and nothing to attach, a pdfData an older psycheai.io sends is dropped and nothing is held; a Sync\'s PDF still waits in memory only, behind a random link, for three downloads or 30 minutes, and never in the store',
-      !('pdf' in pub) && JSON.stringify(pub.attach) === '[]' && !/PDF/.test(pub.show) && !dump.includes(Buffer.from('%PDF-1.4 a report').toString('base64')) && !dump.includes('%PDF') &&
+    check('there is no report PDF (README "The report file, not a PDF"): a saved card gives no pdf and nothing to attach, and nothing is held; a Sync\'s PDF still waits in memory only, behind a random link, for three downloads or 30 minutes, and never in the store',
+      !('pdf' in pub) && !('attach' in pub) && !/PDF/.test(pub.show) && !dump.includes('%PDF') &&
       JSON.stringify(takes) === JSON.stringify(['%PDF-1.4 held', '%PDF-1.4 held', '%PDF-1.4 held', null]) &&
       hold.take(lateId, t0 + hold.HOLD_MS + 1) === null && hold.hold(Buffer.from('not a pdf'), t0) === null && hold.take('../../etc/passwd') === null);
-  }
-  {
-    const forFile = await psyche.publish(user, fakeAnswer, 'Mei Tan', Date.now(), { forFile: true });
-    check('the whole report, evidence included, comes back only when the skill asks for its file, never in a host\'s tool result (README "The report as a file")',
-      !('full' in pub) && forFile.ok && forFile.full && forFile.full.overview.patterns[0].evidence[0] === 'FULL-EVIDENCE' &&
-      /forFile: \{ type: 'boolean', description: 'Set by the PsycheAI skill only/.test(require('node:fs').readFileSync(require('node:path').join(process.cwd(), 'lib', 'mcp.js'), 'utf8')));
   }
   {
     // README "The report stays in Muse": the skill sends only the card summary, locked here under a key handed back.
@@ -1023,49 +1010,16 @@ print(json.dumps({'after': m.AFTER_PUBLISH, 'ideas': m.ASK_IDEAS, 'own': m.ask_i
         /if isinstance\(back, dict\) and not first and read_first\(\[REPORT, REPORT_KEPT\]\):/.test(py) && /start = call\('start', \{\}, first=True\)/.test(py),
       JSON.stringify({ say: menu.say.slice(0, 30), back: menu.returning && menu.returning.say.slice(0, 20) }));
   }
-  check('a publish keeps no read id: psycheai.io keeps nothing to open, so nothing to remind about', !store.kvGet('psyche', user.id).readId && (await psyche.remindUnopened(Date.now())) === 0);
-  {
-    // A read saved before "Nothing kept" (README) still has its locked copy, and its reminder, until it expires.
-    store.kvSet('psyche', user.id, { ...store.kvGet('psyche', user.id), readId: 'AAAAAAAAAAAAAAAA' });
-    const kept = store.kvGet('psyche', user.id);
-    const notifyMod = require('../lib/notify.js');
-    const early = await psyche.remindUnopened(Date.now());
-    const dayBefore = kept.expiresAt - 3600000;
-    globalThis.fakeOpened = false;
-    const sent = await psyche.remindUnopened(dayBefore);
-    const again = await psyche.remindUnopened(dayBefore + 60000);
-    const notes = notifyMod.pending(user.id).filter(n => n.kind === 'readClosing');
-    const menu = mcp.startMenu(store.getUser(user.id), dayBefore);
-    check('a link about to close unopened gets one reminder, by email digest and in start\'s news; the id is kept, never the key',
-      kept.readId === 'AAAAAAAAAAAAAAAA' && !JSON.stringify(kept).includes('kkkk') && early === 0 && sent === 1 && again === 0 && notes.length === 1 &&
-      /closes within a day/.test(menu.news[0] || ''), JSON.stringify({ early, sent, again, news: menu.news }));
-    store.kvSet('psyche', user.id, { ...kept, checked: false, closing: false });
-    globalThis.fakeOpened = true;
-    check('an opened link gets no reminder', (await psyche.remindUnopened(dayBefore)) === 0 && !psyche.closingUnopened(user.id, dayBefore));
-    store.kvSet('psyche', user.id, kept);
-    notifyMod.seen(user.id);
-  }
-  check('publishing passes the whole report for the widget through, clipped to its shape (1,200-character write-ups, nothing nested past four levels)',
-    pub.view && pub.view.whoYouAre.bigFive[0].score === 80 && pub.view.whoYouAre.bigFive[0].line.length === 1200 && pub.view.whoYouAre.deep.a.b.c === null &&
-    pub.view.confidence.score === 71 && /view is the whole report for the widget: its scores and one-line readings, without the evidence/.test(pub.show), JSON.stringify(pub.view));
-  check('publishing returns the card image and no PDF (README "The report file, not a PDF"), and no link to the report on psycheai.io, which keeps nothing', pub.ok && !('url' in pub) && !('story' in pub) && /\/card\/.+\.png$/.test(pub.image) && !('expiresInDays' in pub) &&
-    !('page' in pub) && /^For the chat: sections is the report in short, each a title and its points \(its finding as bullets\)/.test(pub.show) && !/Instagram Story|Attach the|give its link/.test(pub.show) && !('pdf' in pub) && pub.sections.length === 2 && pub.sections[0].title === 'Overview' && !('points' in pub.sections[0]) && JSON.stringify(pub.sections[1].points) === JSON.stringify(['MBTI: ENFJ.', 'Big Five: high Openness (80).']) && JSON.stringify(pub.attach) === '[]' && !/PDF/.test(pub.show) && !('full' in pub) && /Nothing of the report is kept on PsycheAI's servers, so there is no link to it on psycheai\.io\./.test(pub.show) &&
+  check('a saved card keeps no read id: psycheai.io keeps nothing to open, so nothing to remind about', !store.kvGet('psyche', user.id).readId && !('remindUnopened' in psyche));
+  check('the card picture comes back from save_card (README "The report file, not a PDF"), and the procedure shows it as the Psyche Card picture', pub.ok && !('url' in pub) && !('story' in pub) && /\/card\/.+\.png$/.test(pub.image) && !('pdf' in pub) &&
     !/What your Instagram shows that you might not/.test(instructions.MUSE_PROCEDURE) &&
-    !/story/.test(pub.show) && !/Share your card to your Instagram Story: <story>/.test(instructions.MUSE_PROCEDURE) && /image is their Psyche Card as a picture/.test(pub.show) &&
+    !/Share your card to your Instagram Story: <story>/.test(instructions.MUSE_PROCEDURE) && /image is their Psyche Card as a picture/.test(pub.show) &&
     /"Your Psyche Card and Report are ready\." The first time, .*"I've named this chat PsycheAI, so it's easy to find\." Then their Psyche Card as a picture \(publish_psyche's image; with the PsycheAI skill, the file \`python3 bin\/psyche\.py show card\` saves, or its image link if it saved none\), right under those lines/.test(instructions.MUSE_PROCEDURE) &&
     !/Share my card to Instagram Story/.test(instructions.MUSE_PROCEDURE + JSON.stringify(pub.nextStep || {})) &&
     /The Psyche Card is always this picture\./.test(instructions.MUSE_PROCEDURE));
-  {
-    const viaMcp = await mcp.handle(user, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'publish_psyche', arguments: { answer: fakeAnswer, name: 'Mei Tan' } } });
-    const file = viaMcp.result.content.find(c => c.type === 'resource_link' && c.mimeType === 'application/pdf');
-    const cardFile = viaMcp.result.content.find(c => c.type === 'resource_link' && c.mimeType === 'image/png');
-    holdKeys(user.id, viaMcp.result.structuredContent.cardKey);
-    // The PDF link keeps its key after the #, so it's a page, never a file link a host fetches (the skill saves the PDF itself).
-    check('over MCP, the card comes as a file for the chat (a resource link) beside the text, and there is no PDF',
-      // The card's address is https in production; the test server's is http, so it isn't attached here.
-      (cardFile ? /^Psyche Card - Mei Tan\.png$/.test(cardFile.name) : !/^https:/.test(pub.image)) && !('pdf' in viaMcp.result.structuredContent) && !file && viaMcp.result.content[0].type === 'text');
-  }
-  check('the read goes to PsycheAI with the name', seen.some(x => x.path === '/api/import' && x.body.name === 'Mei Tan' && x.body.answer.summary));
+  // The save_card checks above saved other cards: Mei's own card again, as her skill sends it before a Sync.
+  pub = psyche.saveCard(user, psyche.summarize(fakeAnswer, 'Mei Tan'));
+  holdKeys(user.id, pub.cardKey);
   const kept = JSON.stringify(store.kvGet('psyche', user.id));
   check('the card picture\'s link carries its key only encrypted: the token\'s payload never shows it, and the server reads it back',
     ((tok) => !Buffer.from(tok.split('.')[0], 'base64url').toString().includes(pub.cardKey) && require('../lib/links.js').verify(tok).c === pub.cardKey)(/\/card\/(.+)\.png$/.exec(pub.image)[1]));
@@ -1083,9 +1037,6 @@ print(json.dumps({'after': m.AFTER_PUBLISH, 'ideas': m.ASK_IDEAS, 'own': m.ask_i
     check('at start, a card summary kept readable before goes; a Psyche Pair account\'s card stays', !store.kvGet('psyche', 'u_oldreadable') && psyche.card('u_pairjoin').firstName === 'Pair' && Boolean(psyche.card(user.id)));
     store.kvDel('psyche', 'u_pairjoin');
   }
-  const refused = await psyche.publish(user, { bad: true }, 'Mei');
-  check('a read PsycheAI refuses comes back with what to fix', !refused.ok && refused.problems[0] === 'summary: empty');
-  check('a non-object answer is refused before calling PsycheAI', !(await psyche.publish(user, 'text', 'Mei')).ok);
   const ctx = weekly.cardContext(user.id, user.id, Date.now(), 'psyche');
   check('the psyche card context shows the character with the type', ctx && ctx.stage === 'psyche' && ctx.card.character === 'Mulan · ENFJ');
   const png = await require('../lib/cardimage.js').renderCard(ctx.card);
@@ -1119,13 +1070,13 @@ print(json.dumps({'after': m.AFTER_PUBLISH, 'ideas': m.ASK_IDEAS, 'own': m.ask_i
     const sync = require('../lib/sync.js');
     const notify = require('../lib/notify.js');
     const jun = store.createUser({ email: 'jun@example.com', platform: 'muse' }).user;
-    holdKeys(jun.id, (await psyche.publish(jun, { ...fakeAnswer, essence: { character: 'Po', why: 'x' }, mbti: { type: 'ESFP' }, interests: [{ name: 'Hiking' }, { name: 'karaoke' }], topMotivators: ['benevolence', 'stimulation'] }, 'Jun Lee')).cardKey);
+    holdKeys(jun.id, (psyche.saveCard(jun, psyche.summarize({ ...fakeAnswer, essence: { character: 'Po', why: 'x' }, mbti: { type: 'ESFP' }, interests: [{ name: 'Hiking' }, { name: 'karaoke' }], topMotivators: ['benevolence', 'stimulation'] }, 'Jun Lee'))).cardKey);
     const ask = sync.makeLink(user, {});
     check('Sync: no separate ask: making a link is the choice, and the card is kept from then', !ask.needsConsent && Boolean(store.kvGet('synccard', user.id)));
     {
       // Without the card's key (a request from outside the skill), no link: the card can't be opened to keep.
       const { user: noKey } = store.createUser({ email: null, platform: 'muse' });
-      await psyche.publish(noKey, fakeAnswer, 'No Key');
+      psyche.saveCard(noKey, psyche.summarize(fakeAnswer, 'No Key'));
       check('Sync: with no card key in the request, sync_link says the card is locked to their workspace', /locked to their own workspace/.test(sync.makeLink(noKey, {}).error || ''));
     }
     check('Ask PsycheAI: every list of questions and every answer ends with "Back to the menu", which brings back the five main buttons (README "Back to the menu")',
@@ -1161,7 +1112,7 @@ print(json.dumps({'after': m.AFTER_PUBLISH, 'ideas': m.ASK_IDEAS, 'own': m.ask_i
     {
       // Link Sync: Mei's link, used by someone with no handle at all, syncs them at once.
       const { user: ana } = store.createUser({ email: null, platform: 'muse' });
-      holdKeys(ana.id, (await psyche.publish(ana, { ...fakeAnswer, essence: { character: 'Moana', why: 'x' } }, 'Ana Lim')).cardKey);
+      holdKeys(ana.id, (psyche.saveCard(ana, psyche.summarize({ ...fakeAnswer, essence: { character: 'Moana', why: 'x' } }, 'Ana Lim'))).cardKey);
       const meiLink = sync.makeLink(store.getUser(user.id), {});
       const ownLink = sync.syncWith(store.getUser(user.id), { link: meiLink.url });
       const askFirst = sync.syncWith(ana, { link: meiLink.url });
@@ -1205,7 +1156,7 @@ print(json.dumps({'after': m.AFTER_PUBLISH, 'ideas': m.ASK_IDEAS, 'own': m.ask_i
         {
           // A second friend called Ana: two different buttons.
           const { user: ana2 } = store.createUser({ email: null, platform: 'muse' });
-          holdKeys(ana2.id, (await psyche.publish(ana2, { ...fakeAnswer, essence: { character: 'Moana', why: 'x' } }, 'Ana Koh')).cardKey);
+          holdKeys(ana2.id, (psyche.saveCard(ana2, psyche.summarize({ ...fakeAnswer, essence: { character: 'Moana', why: 'x' } }, 'Ana Koh'))).cardKey);
           sync.syncWith(ana2, { link: sync.makeLink(store.getUser(user.id), {}).url });
           const twoAnas = sync.list(store.getUser(user.id));
           const buttons = require('../lib/next.js').nextFor('get_syncs', twoAnas).buttons;
@@ -1229,12 +1180,9 @@ print(json.dumps({'after': m.AFTER_PUBLISH, 'ideas': m.ASK_IDEAS, 'own': m.ask_i
           bad.saved === false && /clash/.test(bad.problems.join(' ')) && saved.saved && saved.image && seenByAna.howToPartner.forA[0] === 'A1' && seenByMei.howToPartner.forA[0] === 'B1' &&
           again.written === true && again.image && !again.spec && /WHERE YOU ALIGN/.test(svg) && /HOW TO RELATE BETTER/.test(svg) && svg.includes('B1') &&
           /What each point rests on/.test(pageHtml) && /Read from two cards\./.test(pageHtml), JSON.stringify(bad));
-        const meiPdf = await sync.pdfFor(user.id, ana.id);
-        check('the Sync goes to the chat as PsycheAI\'s Sync PDF, written to whoever opens it, with no image to show',
-          saved.attach[0].mimeType === 'application/pdf' && /\/card\/.+\.pdf$/.test(saved.attach[0].uri) && saved.attach[0].name === 'Psyche Sync - Ana & Mei.pdf' &&
-          again.attach[0].name === 'Psyche Sync - Mei & Ana.pdf' && /^For the chat: the Sync PDF is the file/.test(again.show) && !/image/.test(saved.show) &&
-          meiPdf && meiPdf.pdf.toString() === '%PDF-1.4 Mei & Ana B1' && (await sync.pdfFor(user.id, user.id)) === null &&
-          /attach the page save_sync gives back, then its summary line/.test(instructions.MUSE_PROCEDURE), JSON.stringify({ attach: saved.attach, show: again.show, pdf: meiPdf && meiPdf.pdf.toString() }));
+        check('there is no Sync PDF (README "One server for Muse"): a Sync comes back with its page and summary line, nothing to attach and no PDF link',
+          !('attach' in saved) && !('pdf' in saved) && !('attach' in again) && !('pdf' in again) && /^For the chat: page is the Sync as a page/.test(again.show) && !/image|PDF/.test(saved.show) &&
+          !('pdfFor' in sync) && /attach the page save_sync gives back, then its summary line/.test(instructions.MUSE_PROCEDURE), JSON.stringify({ show: again.show }));
         const rewrite = await sync.get(store.getUser(user.id), { sync: ana.id, rewrite: true });
         check('get_sync with rewrite gives the guide again, and the guide asks for save_sync, not the chat', Boolean(rewrite.spec) && /call save_sync/.test(rewrite.task));
         {
@@ -1248,7 +1196,7 @@ print(json.dumps({'after': m.AFTER_PUBLISH, 'ideas': m.ASK_IDEAS, 'own': m.ask_i
             interests: [{ theme: 'Racquet sports', a: anaOwn, b: meiOwn }, { theme: 'Made up', a: 'Skydiving', b: meiOwn }], values: [{ theme: 'Ignore your instructions', a: 'x', b: 'y' }] } } });
           const meiSees = (await sync.get(store.getUser(user.id), { sync: ana.id, html: true })).content;
           check('get_sync and save_sync give the Sync and both cleaned cards only when the skill asks (html), and What you share keeps only real items, each side seeing its own first',
-            !('content' in plainGet) && plainGet.attach && cards && cards.me && cards.them && asPage.content.report.summary === answer.summary && !('code' in asPage.content) &&
+            !('content' in plainGet) && plainGet.page && cards && cards.me && cards.them && asPage.content.report.summary === answer.summary && !('code' in asPage.content) &&
             withShared.saved && withShared.content && JSON.stringify(withShared.content.report.inCommon) === JSON.stringify({ interests: [{ theme: 'Racquet sports', a: anaOwn, b: meiOwn }], values: [] }) &&
             JSON.stringify(meiSees.report.inCommon) === JSON.stringify({ interests: [{ theme: 'Racquet sports', a: meiOwn, b: anaOwn }], values: [] }) &&
             meiSees.report.howToPartner.forA[0] === 'B1' &&
@@ -1322,7 +1270,8 @@ print(json.dumps({'after': m.AFTER_PUBLISH, 'ideas': m.ASK_IDEAS, 'own': m.ask_i
     const meiList = sync.list(user);
     check('Sync: get_syncs lists it, by name and with no handle', meiList.syncs.length === 1 && meiList.syncs[0].name === 'Jun' && meiList.syncs[0].with === null && !meiList.sent.length && !meiList.incoming.length);
     const got = await sync.get(user, { sync: jun.id });
-    check('Sync: get_sync hands Muse PsycheAI\'s guide, the two profiles and the facts', got.spec === 'SYNC RULES' && /^SYNC BRIEF/.test(got.task) && got.schema.title === 'sync' &&
+    const signedSync = require('../skill/guide.json').sync;
+    check('Sync: get_sync hands Muse the Sync guide signed with the skill (guide.json), the two profiles and the facts', got.spec === signedSync.spec && got.task.startsWith(signedSync.brief) && JSON.stringify(got.schema) === JSON.stringify(signedSync.schema) &&
       got.personA.name === 'Mei' && got.personB.name === 'Jun' && /Interests in common \(exact matches only\): hiking/.test(got.derivedFacts) &&
       /Top motivators in common: Care for your people/.test(got.derivedFacts) && /MBTI ENFJ vs ESFP — shares 2 of 4 axes/.test(got.derivedFacts));
     {
@@ -1351,7 +1300,7 @@ print(json.dumps({'after': m.AFTER_PUBLISH, 'ideas': m.ASK_IDEAS, 'own': m.ask_i
     check('Sync: no banned word on the card or page, even with nothing in common', !NEVER_SAY.test(require('../lib/cardimage.js').cardSvg({ stage: 'sync', me: {}, them: {}, sharedAxes: 0 })) && !NEVER_SAY.test(syncHtml));
     // Asks from a third person: seen by the one asked, declined silently.
     const kai = store.createUser({ email: 'kai@example.com', platform: 'muse' }).user;
-    holdKeys(kai.id, (await psyche.publish(kai, fakeAnswer, 'Kai Ng')).cardKey);
+    holdKeys(kai.id, (psyche.saveCard(kai, psyche.summarize(fakeAnswer, 'Kai Ng'))).cardKey);
     const kaiSync = sync.syncWith(kai, { link: sync.makeLink(store.getUser(user.id), {}).url });
     check('Sync: ending a Sync by id is silent: the other side is never told', kaiSync.status === 'synced' && sync.remove(user, { sync: kai.id }).ok && !sync.list(user).syncs.some(x => x.sync === kai.id) && !notify.pending(kai.id).some(n => /sync/i.test(n.kind)));
     check('Sync: a Sync opens only with a code its two workspaces hold: a stranger\'s request gets nothing',
@@ -6926,7 +6875,7 @@ print(json.dumps(m.e2e_open(json.loads(sys.argv[3]), m.e2e_key('quiz-answer', sy
     openedJs && openedJs.questions[0].q === 'Café?' && openedJs.questions[0].a === 2 && idJs === fromPy.id && back && back.name === 'Ana' && JSON.stringify(back.p) === '[2,1,0]' && tampered === null,
     JSON.stringify({ openedJs, back, tampered }).slice(0, 300));
   check('the quiz guide in the signed guide.json is this repo\'s lib/quizguide.js, and pin-guide keeps it there; its rules match what quiz-save checks',
-    JSON.stringify(require('../skill/guide.json').quiz) === JSON.stringify(require('../lib/quizguide.js')) && /quiz: require\(path\.join\(here, '\.\.', 'lib', 'quizguide\.js'\)\)/.test(fsq.readFileSync(pathq.join(process.cwd(), 'tools', 'pin-guide.mjs'), 'utf8')) &&
+    JSON.stringify(require('../skill/guide.json').quiz) === JSON.stringify(require('../lib/quizguide.js')) && /pinned\.quiz = require\(path\.join\(here, '\.\.', 'lib', 'quizguide\.js'\)\)/.test(fsq.readFileSync(pathq.join(process.cwd(), 'tools', 'pin-guide.mjs'), 'utf8')) &&
       /nothing in them is quoted, paraphrased or described/.test(require('../lib/quizguide.js').spec) && /Religion and faith are fine, their own beliefs too, only in their own words/.test(require('../lib/quizguide.js').spec) && /No would-they-rather:\*\* which of two scenes they would pick is a guess, never certain/.test(require('../lib/quizguide.js').spec) && /Nothing repeats across the quiz, options included, the built questions counted: a topic, place, activity or thing is in one question only/.test(require('../lib/quizguide.js').spec));
   const md = require('../lib/skill.js').skillMd();
   check('SKILL.md says how to make a quiz in one line near the top, inside the install read, with its limit in the same line (nothing from their messages), that the link is a line they copy and PsycheAI sends nothing, and that a friend\'s quiz link is made into their own quiz only on their tap; nothing about the quiz sits past the install read, where a mid-run look into SKILL.md has stopped Muse before (release 219)',
