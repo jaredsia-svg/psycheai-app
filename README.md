@@ -2143,3 +2143,12 @@ Asked by Jared: once the Psyche Card and Report are made, the products come next
 The pop quiz is no longer offered anywhere: Psyche Party is the game. Its code stays, since Psyche Party writes its questions with it, and so does everything for a quiz already made: its link still works for friends, a friend's quiz that came with an install still comes first, and "Show my friends' scores for my pop quiz" shows under More while a quiz already made has news. With a friend's party waiting, More no longer offers starting one of their own beside it.
 
 The website opens the two sample reports in a pop-up, so `/sample` and `/together/sample` now say who may frame them: psycheai.io only (`SAMPLE_FRAMED`).
+
+## Jared's read of 17 Dec 2026: five fixes (release 445)
+
+From reviewing Jared's own read (digest, report and the steps Muse took):
+- **MBTI strength.** Every letter showed "slight": the check that marks a letter slight when its line sounds hesitant (`LEAN`) matched the bare word "lean", and every letter's line starts "You lean X". It now matches only hesitant forms ("a slight lean", "You lean E, slightly", "only just", "narrowly"), so "You lean N clearly" keeps its strength.
+- **Dates on the card.** The card said "a May 2025 cave camp in Vietnam"; the digest has it in May 2023 (May 2025 was Kyoto). `card_date_problems` checks each month and year on the card (its line, headline and highlights) against the digest's lines from that month or the month either side: the words after the date must appear there, or check-answer sends it back with the date to look up. Only the card, so it stays quick: a plain text check, and a rewrite only when one is wrong.
+- **Confidence with messages.** The core brief said "read without their Instagram messages, at most 74", meant as a condition, and was taken as a cap: a read with 694 of his own messages scored exactly 74. It now says at most 79 when the digest says messages: included, and at most 74 when it says not included.
+- **Stood out for its year.** With his profile grid archived, the only posts with likes were 20 from 2012 to 2020, and a 2012 post with five likes "stood out" (1.7× a median of three). A post now needs `STOOD_OUT_LIKES` (15) likes as well, and the growth brief uses one only where it genuinely shows the point, never as a pattern's main evidence.
+- **The report's What to do next** now starts with Start a Psyche Party and Psyche Together with my partner, as What's next does, with Ask PsycheAI questions about myself and Sync with a friend kept after them (asked by Jared).
