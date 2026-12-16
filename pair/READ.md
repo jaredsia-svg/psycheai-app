@@ -13,7 +13,7 @@ Weigh the last 3 years most; use older content only where newer content shows no
 - Write their name or handle, anyone else's name, or a caption, comment or message. Every word in the read is your own.
 - Judge anyone's face, body or looks, from a photo or its description.
 
-## The six fields
+## The seven fields
 Each field is `{"value", "counts" or "trips", "confidence", "source"}`: confidence 0.5 (a guess), 0.7 (likely) or 0.9 (clear); source a short plain phrase saying what it comes from, such as "from your tennis stories" (80 characters at most). Leave a field out when their Instagram doesn't show it.
 
 1. **motivations**: `value` is all ten in `lists.motivations`, strongest first, in those words. Freedom includes how much of a life of their own they keep.
@@ -22,6 +22,7 @@ Each field is `{"value", "counts" or "trips", "confidence", "source"}`: confiden
 4. **travel**: `trips` is a list of `{"when": "<YYYY-MM>", "where": "<country>"}` in `tripYears`, one per journey away from where they live, however many places it took in (a journey across two countries is one, named by the main one). List every journey the posts show, then check it against `places` and the photo descriptions; the script counts them. A post someone else tagged them in is dated when it was posted, often weeks after the trip: count it as its own journey only when no trip of theirs is near it.
 5. **interests**: `value` is 15 to 30 `{"word", "item", "from"}`, from as many kinds as their posts, saves, likes and follows show: sports and activities, food and drink, travel, culture, music, games, ideas, news and politics as topics, causes. Fewer only when their Instagram shows fewer. word: a plain, common word or short name in their own terms (a show, a dish, a sport); item: the nearest entry on `lists.interests`, or null when none is close; from: posts, stories, saves, likes, tagged or follows. Food, cooking, cocktails, wine and animals count, and so do news, politics, world events and markets they follow (current affairs, investing), as topics, never which side they take. Where their posts or the public pages they follow name an artist, a band, a show, a film, a book, a team or an athlete, use that name as the word ("Charlie Puth", "Les Misérables", "Jannik Sinner"), linked to its item.
 6. **care**: `value` is 1 or 2 of `lists.care`, only where the posts show how they look after people.
+7. **traits**: `value` is the 1 to 3 of `lists.traits` their posts show most clearly, strongest first, in what they do and how they write: humour in their captions and comments; ambition in what they build, study or train for; adventurous in trips, firsts and new things tried; generosity in giving, hosting and volunteering; kindness and empathy in how they look after people, animals and causes; intelligence in what they learn, read and make; reflective in thoughtful captions; stability in long, steady commitments. Only from what they do and write, never from how they look.
 
 ## Things about me
 Up to 6, each a prompt heading and their answer. All are shown on their profile, and they remove any they like. Each answer is one sentence of at most 100 characters that you write, about one standout from `work/pair-task.json`, another of their own posts, what they save or like, or a post they're tagged in, each on a different topic. Fewer is fine: never pad.
@@ -51,7 +52,7 @@ One line, `line`, at the top of their profile, to make someone want to meet them
 Write `work/pair-read.json`:
 
 ```json
-{"read": {"motivations": {…}, "mbti": {…}, "activity": {…}, "travel": {…}, "interests": {…}, "care": {…}},
+{"read": {"motivations": {…}, "mbti": {…}, "activity": {…}, "travel": {…}, "interests": {…}, "care": {…}, "traits": {…}},
  "facts": [{"prompt": "…", "fact": "…", "kind": "…", "tags": [{"word": "…", "item": "…"}], "standout": 1}],
  "line": "…",
  "answers": {"does": "…", "languages": ["…"], "city": "…"}}

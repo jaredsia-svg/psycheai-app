@@ -9980,7 +9980,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 15 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 16 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets"]' && /Fill in, even as a guess: religion/.test(readMd);
@@ -10103,6 +10103,31 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
 }
 
 {
+  // Their own top traits (16 Dec 2026, asked by Jared: "can we also generate based on instagram data what the user's top
+  // traits are, so we can match them easier? add this to the matching algo"): the read gives up to 3 from the partner
+  // values list (only ones posts can show; honesty, loyalty and authenticity they add themselves), and each partner value
+  // the other's traits show adds to the score, both ways, capped; it never rules anyone out or lifts a pair over the floor.
+  const P = require('../lib/pairschema.js'), S = require('../lib/pairscore.js'), D = require('../lib/pairdrop.js'), fs = require('node:fs');
+  const read = (v, source = 'from your posts') => P.validatePairProfile({ read: { traits: { value: v, confidence: 0.7, source } } }).profile.read.traits;
+  const schema = JSON.stringify(read(['humour', 'honesty', 'adventurous', 'kindness', 'generosity']).value) === '["humour","adventurous","kindness"]' &&
+    JSON.stringify(read(['honesty', 'loyalty'], 'stated').value) === '["honesty","loyalty"]' && read(['physical attraction']) === undefined &&
+    !P.TRAITS.includes('physical attraction') && P.READ_FIELDS.includes('traits') && P.VISIBILITY.traits === 'show' &&
+    JSON.stringify(P.visible({ read: { traits: { value: ['humour'] } }, share: { traits: 'show' }, facts: [] }).traits) === '["humour"]' &&
+    JSON.stringify(require('../lib/pairweb.js').lists().traits) === JSON.stringify(P.TRAITS_READ);
+  const prof = (traits, values) => ({ read: traits ? { traits: { value: traits, confidence: 0.7 } } : {}, prefs: { partnerValues: values }, facts: [] });
+  const w = S.wanted(prof(['humour', 'kindness'], ['ambition']), prof(['ambition', 'adventurous'], ['humour', 'kindness', 'honesty']));
+  const none = S.wanted(prof(null, ['humour']), prof(null, ['kindness']));
+  const score = w.points === 6 && JSON.stringify(w.a) === '["ambition"]' && JSON.stringify(w.b) === '["humour","kindness"]' && none.points === 0 &&
+    S.WANTED_MAX === 4 && /fit \+ sp\.points \+ wd\.points/.test(fs.readFileSync('lib/pairscore.js', 'utf8')) && !/wanted/.test(S.ruledOut.toString()) &&
+    JSON.stringify(D.summary(prof(['humour'], [])).traits) === '["humour"]' && !/partnerValues/.test(D.wishesFor.toString());
+  const py = fs.readFileSync('pair/bin/pair.py', 'utf8'), md = fs.readFileSync('pair/READ.md', 'utf8');
+  const skill = /READ_FIELDS = \[[^\]]*'traits'\]/.test(py) && /'traits': 'TRAITS'/.test(py) && /read\.traits\.value must be 1 to 3/.test(py) &&
+    /7\. \*\*traits\*\*/.test(md) && /never from how they look/.test(md) && /## The seven fields/.test(md) && /Me in three words/.test(require('../lib/pairapp.js').PAGE_JS);
+  check('Their own top traits (16 Dec 2026): read from Instagram (only traits posts can show), shown as Me in three words, and each partner value the other shows adds to the score both ways, capped, never a filter, at no Gemini call',
+    schema && score && skill, JSON.stringify({ schema, score, skill, w }));
+}
+
+{
   // Location and the photo check (16 Dec 2026, asked by Jared: "Location yes. Photo checks do automatic checking (without
   // tokens wasted, something scripted)"). The phone's position, rounded to about a kilometre, names a city from this
   // server's own list and measures How far; it is never shown and never reaches Gemini. The photo check runs on the
@@ -10212,7 +10237,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   N.setCaller(null);
   const pwA = store.getUser(a).pairWeb, pwB = store.getUser(b).pairWeb, wk = require('../lib/weekly.js').weekKey(Date.UTC(2026, 11, 16));
   const pend = Q.pending(pwB, wk), ans = Q.answer(pwB, key, 'yes', wk), wrong = Q.answer(pwB, key, 'sure', wk);
-  const week = w1.made >= 3 && w2.made === 0 && calls === 1 && JSON.stringify(valueWishes) === '["kindness in a partner","open to a divorcee"]' && pwA.drop.ids.length >= 2 && pwA.noteRead.hash !== pwA.prefs.note[0] &&
+  const week = w1.made >= 3 && w2.made === 0 && calls === 1 && JSON.stringify(valueWishes) === '["open to a divorcee"]' && pwA.drop.ids.length >= 2 && pwA.noteRead.hash !== pwA.prefs.note[0] &&
     pend.length === 1 && pend[0].text === qText && ans && ans.answers[key] === 'yes' && Q.pending({ ...pwB, ask: ans }, wk).length === 0 && wrong === null && !(store.getUser(a).pairWeb.ask);
   for (const id of [a, b, c]) store.deleteUser(id);
   const app = require('node:fs').readFileSync('lib/pairapp.js', 'utf8');
@@ -10625,7 +10650,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three): an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 15;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 16;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a politician, a call to action or an address',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|Minister|merch|Spam/.test(digest), pubLine.slice(0, 300));

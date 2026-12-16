@@ -30,7 +30,7 @@ import urllib.parse
 import urllib.request
 from datetime import date
 
-RELEASE = 15
+RELEASE = 16
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
@@ -49,9 +49,9 @@ HOSTS = {_BASE_HOST} | ({'psycheai.io', 'app.psycheai.io'} if _BASE_HOST.endswit
 # Release 15 (16 Dec 2026, Jared's review: "anything repeated"): one copy of each list, on the server. `start` keeps them
 # with the line and in work/pair-task.json, so the read and the check below always use the website's current lists.
 
-LISTS = {'motivations': 'MOTIVATIONS', 'interests': 'INTEREST_ITEMS', 'kinds': 'FACT_KINDS', 'care': 'CARE', 'prompts': 'PROMPTS',
+LISTS = {'motivations': 'MOTIVATIONS', 'interests': 'INTEREST_ITEMS', 'kinds': 'FACT_KINDS', 'care': 'CARE', 'traits': 'TRAITS', 'prompts': 'PROMPTS',
          'does': 'DOES', 'qualifications': 'QUALIFICATIONS', 'languages': 'LANGUAGES'}
-MOTIVATIONS, INTEREST_ITEMS, FACT_KINDS, CARE, PROMPTS, DOES, QUALIFICATIONS, LANGUAGES = [], [], [], [], [], [], [], []
+MOTIVATIONS, INTEREST_ITEMS, FACT_KINDS, CARE, TRAITS, PROMPTS, DOES, QUALIFICATIONS, LANGUAGES = [], [], [], [], [], [], [], [], []
 
 
 def use_lists(lists):
@@ -69,7 +69,7 @@ def lists_now():
 MBTI_PAIRS = {'ei': ['E', 'I'], 'ns': ['N', 'S'], 'tf': ['T', 'F'], 'jp': ['J', 'P']}
 STRENGTHS = ['slight', 'moderate', 'clear']
 FROM = ['posts', 'stories', 'saves', 'likes', 'tagged', 'follows']
-READ_FIELDS = ['motivations', 'mbti', 'activity', 'travel', 'interests', 'care']
+READ_FIELDS = ['motivations', 'mbti', 'activity', 'travel', 'interests', 'care', 'traits']
 FACTS_MOST, FACT_MAX, WORD_MAX, INTERESTS_MOST, SOURCE_MAX = 6, 100, 30, 30, 80
 # 16 Dec 2026 (asked by Jared): each fact answers a prompt heading (lists.prompts), the one that fits it best, each
 # heading once; all are shown on the website and they remove any they like.
@@ -218,7 +218,7 @@ def problems(read, who=None, years=None):
         return ["The website's lists aren't here. Copy a new line from your Psyche Pair page and paste it here again."]
     found = ['"%s" is not part of the read.' % k for k in sorted(set(read) - {'read', 'facts', 'line', 'answers'})]
     fields = read.get('read') if isinstance(read.get('read'), dict) else {}
-    found += ['read.%s is not one of the six fields.' % k for k in sorted(set(fields) - set(READ_FIELDS))]
+    found += ['read.%s is not one of the seven fields.' % k for k in sorted(set(fields) - set(READ_FIELDS))]
     names = _names(who)
 
     def text_ok(at, x):
@@ -296,6 +296,11 @@ def problems(read, who=None, years=None):
         v = c.get('value')
         if not isinstance(v, list) or not 1 <= len(v) <= 2 or not all(x in CARE for x in v):
             found.append('read.care.value must be 1 or 2 of: %s.' % ', '.join(CARE))
+    c = cell('traits')
+    if c is not None:
+        v = c.get('value')
+        if not isinstance(v, list) or not 1 <= len(v) <= 3 or len(set(v)) != len(v) or not all(x in TRAITS for x in v):
+            found.append('read.traits.value must be 1 to 3 of: %s.' % ', '.join(TRAITS))
 
     facts = read.get('facts', [])
     if not isinstance(facts, list) or len(facts) > FACTS_MOST:
@@ -374,7 +379,7 @@ def problems(read, who=None, years=None):
 
 
 def to_send(read, task):
-    """What is locked: the six fields, the facts, the line and the suggested answers, nothing else, with the counting window set here, not by the model."""
+    """What is locked: the seven fields, the facts, the line and the suggested answers, nothing else, with the counting window set here, not by the model."""
     fields = {k: dict(v) for k, v in (read.get('read') or {}).items() if k in READ_FIELDS and v is not None}
     if 'activity' in fields:
         fields['activity']['counts'] = {'kinds': fields['activity']['counts']['kinds'], 'months': (task or {}).get('months') or COUNT_MONTHS}

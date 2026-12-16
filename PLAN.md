@@ -320,6 +320,7 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 - [ ] 5. The Pair card, theme and logo; matches on the website; "Be patient". The drop engine with the matchmaker is built (`lib/pairdrop.js` runWeek, 16 Dec 2026): step 5 schedules it and shows its picks.
 - [x] Review of the flow (16 Dec 2026, Jared's items 2 to 8, pair release 15): height in, drugs out; partner values as matchmaker wishes; one Gemini read per note; answers stored once; one visibility map; Copy and continue; /pair/test removed and the skill's lists served with the key.
 - [x] Jared's walk-through (16 Dec 2026): Pair's own sender, Copy without moving on, DD / MMM / YYYY, marital status and qualification asked, Other in words, All and Not sure, ages and distance in Dealbreakers, suggested values, the note's example from their read, standalone headings, What I value with lines, activity and travel Private, care Visible, MBTI letters.
+- [x] Their own top traits (16 Dec 2026): read from Instagram, Me in three words, scored against what the other wants in a partner.
 - [x] Location from the phone and the photo check (16 Dec 2026): Use my location (rounded, our own city list, How far in kilometres); MediaPipe on the phone finds one clear face and one whole body before photos are sent, and Share needs it.
 - [ ] 6. Switch Pair off in the Muse connector (no migration).
 - [ ] 7. The AI explainer: the line in the drop, Why you two, the Pair read, with the visible-fields-only input and its selftest.
