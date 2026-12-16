@@ -219,14 +219,14 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 **The dataset**
 
 *Answered on the website*
-- **About you** (16 Dec 2026, reworked): first name, birthday, gender, city, photos; religion, marriage and kids (one question), drinking, smoking, pets, what you do; optional qualification, height, politics, drugs. The Instagram handle is asked at the first mutual yes.
+- **About you** (16 Dec 2026, reworked): first name, birthday, gender, city, height, photos; religion, marriage and kids (one question), drinking, smoking, what you do; optional qualification and languages. Pets is one question in who you want; politics and drugs are not asked (Jared, 16 Dec 2026). The Instagram handle is asked at the first mutual yes.
 - **Who you want:** who they want to meet and what they're looking for; ages, distance and dealbreakers (all Nice) start as defaults, changed any time from the matches page.
 - **Intent:** something serious / open to see / casual; ready now / taking it slow.
 - **Dealbreakers, each Must or Nice:** kids (have / want), marriage, religion and how much it matters, drinking, smoking.
 - **Pets, one question:** I have a dog / a cat / another pet / none, and OK with a partner's pet? Yes / No.
 - **Work, one question:** studying or working, and the kind of work (from a list, never an employer).
 - **Highest qualification:** secondary, diploma, bachelor's, master's, doctorate.
-- **Optional:** height, politics, drugs.
+- **Height in a partner:** any, taller or shorter than them, at least or at most a height (Jared, 16 Dec 2026).
 
 *Read by the Pair skill: six fields, one question each* (table and rules in `docs/pair-principles.md`)
 - **Motivations** (all 10 ranked, `MOTIVATORS`), **MBTI** (each letter slight, moderate or clear; slight shows as x and is never matched on; a letter, E/I included, is matched only where both are moderate or clear).
@@ -318,6 +318,7 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 - [x] 3. Onboarding screens 1 and 2: sign-in, the line with code and key, the questions while Muse reads, photos and handle. Built 16 Dec 2026 (`lib/pairapp.js`, README "Steps 3 and 4") and reworked the same day: about you apart from who you want, six short steps with a progress bar, defaults first, the handle asked at the first mutual yes. Set `PSYCHE_PAIR_BASE=https://psycheai.io` on Render for Google and Apple sign-in.
 - [x] 4. Screen 3: unlock, review, Share. Built 16 Dec 2026 with steps 3's filters (basics both ways, Must dealbreakers) in `ruledOut`; checked in Chromium from sign-in to Share.
 - [ ] 5. The Pair card, theme and logo; matches on the website; "Be patient". The drop engine with the matchmaker is built (`lib/pairdrop.js` runWeek, 16 Dec 2026): step 5 schedules it and shows its picks.
+- [x] Review of the flow (16 Dec 2026, Jared's items 2 to 8, pair release 15): height in, drugs out; partner values as matchmaker wishes; one Gemini read per note; answers stored once; one visibility map; Copy and continue; /pair/test removed and the skill's lists served with the key.
 - [ ] 6. Switch Pair off in the Muse connector (no migration).
 - [ ] 7. The AI explainer: the line in the drop, Why you two, the Pair read, with the visible-fields-only input and its selftest.
 - [ ] 8. Active filter, compatible groups, ordering by mutual likelihood.

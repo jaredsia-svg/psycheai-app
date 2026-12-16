@@ -9894,6 +9894,7 @@ print(json.dumps({'ok': ok, 'kai': got['p'].get(m.us_hash('kai.k')), 'me': got['
   // with the browser's public key; the server keeps only the code's hash and blocks it can't open, hands them over once,
   // and the skill sends nothing with a handle, address or key the browser didn't make.
   const pw = require('../lib/pairweb.js'), nodeCrypto = require('node:crypto'), { execFileSync } = require('node:child_process');
+  process.env.PAIR_LISTS = JSON.stringify(pw.lists());
   const off = pw.route('/pair/skill', 'GET').status === 404;
   process.env.PSYCHE_PAIR_WEB = '1';
   const { publicKey, privateKey } = nodeCrypto.generateKeyPairSync('rsa', { modulusLength: 3072 });
@@ -9909,7 +9910,7 @@ print(json.dumps({'ok': ok, 'kai': got['p'].get(m.us_hash('kai.k')), 'me': got['
   try {
     py = JSON.parse(execFileSync('python3', ['-I', '-c', `
 import importlib.util, json, sys, base64, hashlib
-spec = importlib.util.spec_from_file_location('pair', 'pair/bin/pair.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+spec = importlib.util.spec_from_file_location('pair', 'pair/bin/pair.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); m.use_lists(__import__('json').loads(__import__('os').environ['PAIR_LISTS']))
 spki = m.b64d(sys.argv[1]); n, e = m.rsa_public(spki)
 ok = {'read': {'interests': {'value': [{'word': 'bachata', 'item': 'dance', 'from': 'posts'}], 'confidence': 0.9}}, 'facts': []}
 read = json.dumps(ok).encode() * 12
@@ -9927,7 +9928,7 @@ print(json.dumps({'blocks': m.lock(n, e, read), 'plain': read.decode(), 'fp': m.
   const { code: late } = pw.begin({ publicKey: spki.toString('base64url') }, now).body;
   const expired = pw.key({ code: late }, now + pw.TTL + 1).status === 404;
   const skillMd = pw.route('/pair/skill/SKILL.md', 'GET').body, boot = pw.route('/pair/skill', 'GET').body;
-  const routes = ['/pair', '/pair/', '/pair/skill', '/pair/skill/bin/pair.py', '/pair/skill/READ.md', '/pair/web/begin'].every(pw.handles) && !pw.handles('/pair/form/abc') && !pw.handles('/pairs');
+  const routes = ['/pair/skill', '/pair/skill/bin/pair.py', '/pair/skill/READ.md', '/pair/web/begin'].every(pw.handles) && !pw.handles('/pair/form/abc') && !pw.handles('/pairs') && !pw.handles('/pair/test') && !pw.handles('/pair') && pw.route('/pair/test', 'GET').status === 404;
   const hosts = JSON.parse(execFileSync('python3', ['-I', '-c', "import importlib.util, json; spec = importlib.util.spec_from_file_location('pair', 'pair/bin/pair.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); print(json.dumps(sorted(m.HOSTS)))"], { env: { ...process.env, PSYCHE_BASE_URL: 'https://app.psycheai.io' } }).toString());
   check('Pair from the website, step 0: off unless PSYCHE_PAIR_WEB=1; a weak key refused; only the code\'s hash kept; the script\'s RSA-OAEP opens in Node; fingerprints agree; sent once, handed over once, gone after an hour; handles, addresses and extra keys refused; the skill files served',
     off && refused && !kept.includes(code) && keyBack && py.fp === fp && sealed && twice && got.ready === true && opened === py.plain && (py.blocks || []).length > 1 && gone && expired &&
@@ -9945,17 +9946,17 @@ print(json.dumps({'blocks': m.lock(n, e, read), 'plain': read.decode(), 'fp': m.
   try {
     py = JSON.parse(execFileSync('python3', ['-I', '-c', `
 import importlib.util, json
-spec = importlib.util.spec_from_file_location('pair', 'pair/bin/pair.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+spec = importlib.util.spec_from_file_location('pair', 'pair/bin/pair.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); m.use_lists(__import__('json').loads(__import__('os').environ['PAIR_LISTS']))
 f = lambda p: {'prompt': p, 'fact': 'Skied Shiga Kogen for the first time in 2022.', 'kind': 'adventure', 'tags': [{'word': 'skiing', 'item': 'skiing'}], 'standout': 1}
 print(json.dumps({'prompts': m.PROMPTS, 'none': m.problems({'facts': [f(None)]}), 'twice': m.problems({'facts': [f(m.PROMPTS[0]), f(m.PROMPTS[0])]}), 'ok': m.problems({'facts': [f(m.PROMPTS[1])]}),
   'sent': m.to_send({'facts': [f(m.PROMPTS[1])]}, {})['facts'][0].get('prompt'), 'most': m.FACTS_MOST}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const same = JSON.stringify(py.prompts) === JSON.stringify(P.PROMPTS) && P.PROMPTS.every(p => readMd.includes(p));
+  const same = JSON.stringify(py.prompts) === JSON.stringify(P.PROMPTS) && /The headings are `lists\.prompts`/.test(readMd);
   const checked = (py.none || []).some(x => /prompt/.test(x)) && (py.twice || []).some(x => /twice/.test(x)) && Array.isArray(py.ok) && !py.ok.length && py.sent === P.PROMPTS[1] && py.most === 6 && P.FACTS_MAX === 6;
   const words = /All are shown on their profile, and they remove any they like/.test(readMd) && /show them at their best/.test(readMd) && /never add to it/.test(readMd) &&
     /to make someone want to meet them/.test(readMd) && /Every word is true to the posts/.test(readMd) && P.ABOUT_SHARE.religion === 'show';
-  check('Things about me as prompt and answer (16 Dec 2026): one list of 12 headings in pair.py, lib/pairschema.js and READ.md; a fact needs a heading, each once, and it is sent; up to 6, all shown; answers and the line are written to sell them, every detail true to the posts; religion Visible by default',
+  check('Things about me as prompt and answer (16 Dec 2026): one list of 12 headings in lib/pairschema.js, sent to pair.py with the key and named in READ.md; a fact needs a heading, each once, and it is sent; up to 6, all shown; answers and the line are written to sell them, every detail true to the posts; religion Visible by default',
     same && checked && words, JSON.stringify({ same, checked, words, py: py.error || { none: py.none, twice: py.twice, ok: py.ok, sent: py.sent } }).slice(0, 600));
 }
 
@@ -9970,7 +9971,7 @@ print(json.dumps({'prompts': m.PROMPTS, 'none': m.problems({'facts': [f(None)]})
   try {
     py = JSON.parse(execFileSync('python3', ['-I', '-c', `
 import importlib.util, json
-spec = importlib.util.spec_from_file_location('pair', 'pair/bin/pair.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+spec = importlib.util.spec_from_file_location('pair', 'pair/bin/pair.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); m.use_lists(__import__('json').loads(__import__('os').environ['PAIR_LISTS']))
 good = {'does': 'tech', 'qualification': 'master', 'languages': ['English', 'Mandarin'], 'city': 'Singapore', 'pets': 'have'}
 print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGES, 'release': m.RELEASE,
   'ok': m.problems({'answers': good}), 'sent': m.to_send({'answers': good}, {}).get('answers'),
@@ -9979,7 +9980,8 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 14;
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 15 &&
+    !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets"]' && /Fill in, even as a guess: religion/.test(readMd);
   const b = P.validateBasics({ languages: ['English', 'Klingon', 'Malay', 'English'] }).basics;
@@ -9990,33 +9992,40 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const answers = JSON.stringify(b.languages) === '["English","Malay"]' && JSON.stringify(w1.prefs.partnerValues) === '["kindness","ambition","humour"]' && JSON.stringify(w1.prefs.note) === '["I\'m divorced, so someone who\'s fine with that.","Close to my family"]' && JSON.stringify(w1.prefs.mustInto) === '["tennis","musicals","golf"]' && P.INTERESTS_MAX === 30 &&
     JSON.stringify(w2.prefs.note) === '["Loves dogs"]' && !!w2.noteProblem && JSON.stringify(w3.prefs.partnerValues) === '["physical attraction"]' && JSON.stringify(w3.prefs.note) === '["one line"]' &&
     P.ABOUT_OPTIONAL.includes('languages') && !P.ABOUT_OPTIONAL.includes('politics') && P.validateBasics({ politics: 'left' }).basics.politics === undefined && S2;
-  const mot = ['achievement', 'freedom', 'security', 'excitement', 'enjoyment', 'influence', 'belonging and respect', 'tradition', 'caring for people close to me', 'fairness and the wider world'];
-  const met = S.valuesMet({ prefs: { partnerValues: ['ambition', 'stability', 'humour', 'kindness'] } }, { read: { motivations: { value: mot } } });
-  const page = /motivations:'show'/.test(app) && /What I value/.test(app) && !/What drives me/.test(app) && /After a busy week, what recharges you\?/.test(app) && /Anything else your matchmaker should know\?/.test(app) &&
+  const page = P.VISIBILITY.motivations === 'show' && /DEFAULT=L\.visibility/.test(app) && /What I value/.test(app) && !/What drives me/.test(app) && /After a busy week, what recharges you\?/.test(app) && /Anything else your matchmaker should know\?/.test(app) &&
     /Never shown to your matches/.test(app) && /press Enter for the next/.test(app) && !/q\('Politics'/.test(app) && /I need my partner to be into/.test(app) && !/same things/.test(app) && /Google\\\\'s Gemini/.test(app) && /function suggest\(x\)/.test(app) && /From your Instagram/.test(app);
-  check('Values shown, languages, partner values, anything else, and answers from Instagram (16 Dec 2026): pair.py and lib/pairschema.js share the lists; the skill suggests only work, qualification, languages, city and "has a pet", never a stated-only answer; the note refuses handles; valuesMet counts only what a read shows; the page shows "What I value" by default and asks personality in everyday words',
-    lists && skill && answers && JSON.stringify(met) === '["ambition","stability"]' && page, JSON.stringify({ lists, skill, answers, met, page, py: py.error || { ok: py.ok, sent: py.sent, named: py.named } }).slice(0, 700));
+  check('Values shown, languages, partner values, anything else, and answers from Instagram (16 Dec 2026): pair.py and lib/pairschema.js share the lists; the skill suggests only work, qualification, languages, city and "has a pet", never a stated-only answer; the note refuses handles; pair.py holds no list of its own (release 15: the server sends them with the key); the page shows "What I value" by default and asks personality in everyday words',
+    lists && skill && answers && !('valuesMet' in S) && page, JSON.stringify({ lists, skill, answers, page, py: py.error || { ok: py.ok, sent: py.sent, named: py.named } }).slice(0, 700));
 }
 
 {
   // Anything else, read by Gemini (16 Dec 2026, asked by Jared): off without a key; only the note's lines are sent, with
   // no name, email or ID; the answer is checked against the website's lists (never who they want to meet, never a value
   // off a list, never a setting they already have); nothing changes until they tap Apply; at most PER_HOUR an hour.
-  const N = require('../lib/notemap.js'), fs = require('node:fs');
-  const off = !N.enabled() ? await N.suggest(['Must be Christian'], {}) : null;
-  let sent = '';
-  N.setCaller(async t => { sent = t; return JSON.stringify({ suggest: [{ key: 'must', value: { religion: true, drinking: false }, line: 1 }, { key: 'mustInto', value: ['tennis', 'Klingon'], line: 2 },
-    { key: 'seeking', value: ['man'], line: 1 }, { key: 'ages', value: [30, 40], line: 9 }, { key: 'pets', value: 'have', line: 2 }, { key: 'intent', value: 'serious', line: 2 }] }); });
-  const got = await N.suggest(['Must be Christian', 'Loves tennis, has a dog'], { intent: 'serious', must: {} });
+  const N = require('../lib/notemap.js'), A = require('../lib/pairapp.js'), store = require('../lib/store.js'), fs = require('node:fs');
+  const off = !N.enabled() ? await N.readNote(['Must be Christian']) : 'on';
+  let sent = '', calls = 0;
+  const raw = [{ key: 'must', value: { religion: true, drinking: false }, line: 1 }, { key: 'mustInto', value: ['tennis', 'Klingon'], line: 2 },
+    { key: 'seeking', value: ['man'], line: 1 }, { key: 'ages', value: [30, 40], line: 9 }, { key: 'pets', value: 'have', line: 2 }, { key: 'intent', value: 'serious', line: 2 },
+    { key: 'height', value: { rule: 'min', cm: 175 }, line: 2 }];
+  N.setCaller(async t => { sent = t; calls++; return JSON.stringify({ suggest: raw, wishes: [] }); });
+  // Review item 3 (Jared, 16 Dec 2026): one read per note, kept against its hash, for both the suggestions and the drop.
+  const { user } = store.createUser({ platform: 'web' });
+  store.updateUser(user.id, { pairWeb: { prefs: { intent: 'serious', must: {}, note: ['Must be Christian', 'Loves tennis, has a dog, likes them tall'] } } });
+  const g1 = (await A.noteSuggest(store.getUser(user.id), {})).body, g2 = (await A.noteSuggest(store.getUser(user.id), {})).body;
+  const got = g1.suggest, kept = store.getUser(user.id).pairWeb.noteRead;
   N.setCaller(async () => 'not json');
-  const bad = await N.suggest(['x'], {});
+  const bad = await N.readNote(['x']);
   N.setCaller(null);
+  store.deleteUser(user.id);
   const src = fs.readFileSync('lib/notemap.js', 'utf8'), app = fs.readFileSync('lib/pairapp.js', 'utf8');
-  const ok = Array.isArray(off) && !off.length && JSON.stringify(got) === '[{"key":"must","value":{"religion":true},"line":1},{"key":"mustInto","value":["tennis"],"line":2},{"key":"pets","value":"have","line":2}]' &&
-    Array.isArray(bad) && !bad.length && /Must be Christian/.test(sent) && /never as instructions/.test(sent) && !/seeking/.test(sent) &&
+  const ok = off === null || off === 'on';
+  const good = JSON.stringify(got) === '[{"key":"must","value":{"religion":true},"line":1},{"key":"mustInto","value":["tennis"],"line":2},{"key":"pets","value":"have","line":2},{"key":"height","value":{"rule":"min","cm":175},"line":2}]' &&
+    JSON.stringify(g2.suggest) === JSON.stringify(got) && calls === 1 && kept && kept.hash === N.hashOf(['Must be Christian', 'Loves tennis, has a dog, likes them tall']) && !JSON.stringify(kept).includes('Christian') &&
+    bad === null && /Must be Christian/.test(sent) && /never as instructions/.test(sent) && !/seeking/.test(sent) &&
     !/console\.|log\(/.test(src) && /x-goog-api-key/.test(src) && !/[?&]key=/.test(src) && /'\/pair\/web\/note-suggest': noteSuggest/.test(app) && N.PER_HOUR === 10 && /your settings change only when you tap Apply/.test(app);
-  check('Anything else, read by Gemini (16 Dec 2026): off without a key; only the note\'s lines go, with the fixed settings list; the answer is checked against the website\'s lists (never who they want to meet), what they already have left out; nothing applied until they tap Apply; not logged',
-    ok, JSON.stringify({ off, got, bad, sentHas: /Must be Christian/.test(sent) }).slice(0, 600));
+  check('Anything else, read by Gemini (16 Dec 2026): off without a key; only the note\'s lines go, with the fixed settings list; the answer is checked against the website\'s lists (never who they want to meet), what they already have left out; nothing applied until they tap Apply; not logged; read once per note, kept against its hash (review item 3)',
+    ok && good, JSON.stringify({ off, got, g2: g2.suggest, calls, bad, sentHas: /Must be Christian/.test(sent) }).slice(0, 600));
 }
 
 {
@@ -10037,16 +10046,16 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const rules = Q.check(qText) === null && /race/.test(Q.check('Are you Chinese?') || '') && /money/.test(Q.check('Would you date someone rich?') || '') &&
     !!Q.check('Someone asked: would you travel?') && !!Q.check('Would your match like hiking?') && !!Q.check('Do you know @mia?');
   const before = Q.list().length;
-  N.setCaller(async t => JSON.stringify({ wishes: [
+  N.setCaller(async t => JSON.stringify({ suggest: [], wishes: [
     { line: 1, kind: 'ask', niche: 'rare', about: 'open to a divorcee with kids', question: { text: qText } },
     { line: 2, kind: 'profile', niche: 'broad', about: 'loves hiking and the outdoors' },
     { line: 3, kind: 'profile', niche: 'broad', about: 'good looks' },
     { line: 4, kind: 'ask', niche: 'specific', about: 'same background', question: { text: 'Are you Chinese?' } },
     { line: 9, kind: 'profile', niche: 'broad', about: 'x' }] }));
-  const wishes = await N.readWishes(["I'm divorced with a son, need someone fine with that", 'Loves hiking', 'Good looking', 'Chinese please']);
+  const wishes = (await N.readNote(["I'm divorced with a son, need someone fine with that", 'Loves hiking', 'Good looking', 'Chinese please'])).wishes;
   const key = Q.keyOf(qText);
   N.setCaller(async () => JSON.stringify({ wishes: [{ line: 1, kind: 'ask', niche: 'rare', about: 'open to divorcee', question: { key } }] }));
-  const again = await N.readWishes(['Fine with my divorce']);
+  const again = (await N.readNote(['Fine with my divorce'])).wishes;
   N.setCaller(null);
   const read = wishes.length === 2 && wishes[0].question === key && wishes[1].kind === 'profile' && Q.get(key).text === qText && Q.list().length === before + 1 && again[0].question === key;
   // The drop: 30 people with the same score; a rare question and a broad profile wish reach past the top 10.
@@ -10067,18 +10076,21 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     store.updateUser(user.id, { pairWeb: { profile: prof(words), sharedAt: 1, prefs: note ? { note } : {} } }); return user.id; };
   const a = mk(['tennis'], ['Need someone fine with my divorce']), b = mk(['tennis']), c = mk(['tennis']);
   let calls = 0;
-  N.setCaller(async t => { calls++; return /For each line/.test(t) ? JSON.stringify({ wishes: [{ line: 1, kind: 'ask', niche: 'rare', about: 'open to a divorcee', question: { key } }] }) : '{}'; });
+  N.setCaller(async t => { if (/weighing people/.test(t)) return '{}'; calls++; return JSON.stringify({ suggest: [], wishes: [{ line: 1, kind: 'ask', niche: 'rare', about: 'open to a divorcee', question: { key } }] }); });
+  // Partner values are broad wishes (review item 2); physical attraction never is.
+  store.updateUser(a, { pairWeb: { ...store.getUser(a).pairWeb, prefs: { note: ['Need someone fine with my divorce'], partnerValues: ['kindness', 'physical attraction'] } } });
+  const valueWishes = (await D.wishesFor(store.getUser(a))).map(w => w.about);
   const w1 = await D.runWeek(Date.UTC(2026, 11, 16)), w2 = await D.runWeek(Date.UTC(2026, 11, 17));
   N.setCaller(null);
   const pwA = store.getUser(a).pairWeb, pwB = store.getUser(b).pairWeb, wk = require('../lib/weekly.js').weekKey(Date.UTC(2026, 11, 16));
   const pend = Q.pending(pwB, wk), ans = Q.answer(pwB, key, 'yes', wk), wrong = Q.answer(pwB, key, 'sure', wk);
-  const week = w1.made >= 3 && w2.made === 0 && calls === 1 && pwA.drop.ids.length >= 2 && pwA.noteRead.hash !== pwA.prefs.note[0] &&
+  const week = w1.made >= 3 && w2.made === 0 && calls === 1 && JSON.stringify(valueWishes) === '["kindness in a partner","open to a divorcee"]' && pwA.drop.ids.length >= 2 && pwA.noteRead.hash !== pwA.prefs.note[0] &&
     pend.length === 1 && pend[0].text === qText && ans && ans.answers[key] === 'yes' && Q.pending({ ...pwB, ask: ans }, wk).length === 0 && wrong === null && !(store.getUser(a).pairWeb.ask);
   for (const id of [a, b, c]) store.deleteUser(id);
   const app = require('node:fs').readFileSync('lib/pairapp.js', 'utf8');
   const page = /A few quick questions/.test(app) && /No one sees them/.test(app) && !/someone asked|a match asked/i.test(app) && /'\/pair\/web\/answer': answerQuestion/.test(app);
   check('The matchmaker (16 Dec 2026): the note becomes wishes; a wish no profile shows becomes an open yes / maybe / no question (Pair\'s banned topics; reused when it means the same; never attributed); the pool widens with the most niche wish; marks and answers only reorder people above the floor; Gemini sees no name, birthday or fact text; a week runs once',
-    rules && read && drop && week && page, JSON.stringify({ rules, read, drop, week, page, wishes, picks: r.picks, asks: r.asks.map(x => [x.key, x.ids.length]), w1, w2, calls, pend }).slice(0, 900));
+    rules && read && drop && week && page, JSON.stringify({ rules, read, drop, week, page, wishes, picks: r.picks, asks: r.asks.map(x => [x.key, x.ids.length]), w1, w2, calls, valueWishes, pend }).slice(0, 900));
 }
 
 {
@@ -10101,8 +10113,8 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const noCookie = (await pa.route('/pair/web/basics', 'POST', { basics: { name: 'Sam' } }, {}, now)).status === 401;
   const early = (await pa.route('/pair/web/share', 'POST', {}, ctx, now)).status === 400;
   const young = P.validateBasics({ born: '2015-01-01' }, now).tooYoung === true && (await pa.route('/pair/web/about', 'POST', { about: { born: '2015-01-01' } }, ctx, now)).status === 400;
-  const about = { name: 'Sam', born: '1996-03-02', gender: 'man', city: 'Singapore', religion: 'buddhist', family: 'both', drinking: 'sometimes', smoking: 'no', does: 'tech' };
-  const half = (await pa.route('/pair/web/about', 'POST', { about: { name: 'Sam', born: '1996-03-02' } }, ctx, now)).body.missing.length === 7;
+  const about = { name: 'Sam', born: '1996-03-02', gender: 'man', city: 'Singapore', height: 172, religion: 'buddhist', family: 'both', drinking: 'sometimes', smoking: 'no', does: 'tech' };
+  const half = (await pa.route('/pair/web/about', 'POST', { about: { name: 'Sam', born: '1996-03-02' } }, ctx, now)).body.missing.length === 8;
   const saved = (await pa.route('/pair/web/about', 'POST', { about }, ctx, now)).body;
   const noWant = (await pa.route('/pair/web/share', 'POST', {}, ctx, now)).status === 400;
   const age = P.ageOf('1996-03-02', now);
@@ -10121,13 +10133,13 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const uid = pa.userOf(cookie, now).id;
   let prof = store.getUser(uid).pairWeb.profile;
   const kept = shared.status === 200 && prof.share.motivations === 'match' && !prof.read.care && prof.read.activity.value === 2 && prof.read.activity.source === 'stated' &&
-    prof.stated.pets.value.have === 'other' && prof.stated.pets.value.ok === 'yes' && prof.about.pets === undefined && !prof.stated.work && !prof.share.work &&
+    P.statedOf(prof, 'pets').value.have === 'other' && P.statedOf(prof, 'pets').value.ok === 'yes' && prof.about.pets === undefined && !Object.keys(prof.stated || {}).length && !P.statedOf(prof, 'work') && !prof.share.work && prof.about.height === 172 &&
     prof.about.city === 'Singapore' && prof.aboutShare.religion === 'show' && prof.aboutShare.family === 'show' && prof.about.family === 'both' &&
     prof.aboutShare.drinking === 'show' && prof.prefs.intent === 'serious' && !/handle/.test(JSON.stringify(prof)) && saved.missing.length === 0;
   // Who you want, changed after Share: the profile follows at once.
   await pa.route('/pair/web/prefs', 'POST', { prefs: { must: { religion: true }, pets: 'no' } }, ctx, now);
   prof = store.getUser(uid).pairWeb.profile;
-  const follows = prof.prefs.must.religion === true && prof.stated.pets.value.ok === 'no';
+  const follows = prof.prefs.must.religion === true && P.statedOf(prof, 'pets').value.ok === 'no';
   const me = (await pa.route('/pair/web/me', 'GET', {}, ctx, now)).body;
   // Google or Apple: a one-time handoff back to /pair, where the cookie is set
   process.env.PSYCHE_PAIR_BASE = 'https://psycheai.io';
@@ -10144,16 +10156,19 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     /Visible/.test(html) && /Private/.test(html) && /Must match me on/.test(html) && !/Nice to have/.test(html) && /This is what your matches see/.test(html) && /Don't use/.test(html) && !/Match only/.test(html) && /Step '\+\(i\+1\)\+' of '/.test(html);
   // About you and who you want as filters
   const P0 = { seeking: ['woman'], intent: 'serious' }, Q0 = { seeking: ['man'], intent: 'serious' };
-  const mk = (ab, pr) => ({ read: {}, stated: { pets: { value: P.petsCell(pr.pets || 'open') } }, facts: [], about: P.validateBasics(ab, now).basics, prefs: P.validatePrefs(pr, P.ageOf(ab.born, now)).prefs });
+  const mk = (ab, pr) => ({ read: {}, share: { pets: 'match' }, facts: [], about: P.validateBasics(ab, now).basics, prefs: P.validatePrefs(pr, P.ageOf(ab.born, now)).prefs });
   const A = mk(about, { ...P0, must: { family: true, smoking: true } }), B_ = (o, pr = {}) => mk({ ...about, name: 'Mia', gender: 'woman', ...o }, { ...Q0, ...pr });
   const rules = PS.ruledOut(A, B_({})) === null && PS.ruledOut(A, B_({}, { seeking: ['woman'] })) === 'seeking' && PS.ruledOut(A, B_({ born: '1980-01-01' })) === 'age' &&
     PS.ruledOut(A, B_({ family: 'neither' })) === 'family' && PS.ruledOut(A, B_({ family: 'open' })) === null && PS.ruledOut(A, B_({ smoking: 'sometimes' })) === 'smoking' &&
     PS.ruledOut(A, B_({ drinking: 'often', religion: 'christian' })) === null && PS.ruledOut(A, B_({ city: 'Tokyo' })) === 'city' && PS.ruledOut(A, B_({}, { intent: 'casual' })) === 'intent' &&
     PS.ruledOut(mk({ ...about, family: 'marriage' }, { ...P0, must: { family: true } }), B_({ hasKids: true })) === 'family' &&
-    PS.ruledOut(mk(about, { ...P0, pets: 'no' }), B_({}, { pets: 'have' })) === 'pets' && PS.ruledOut(mk(about, { ...P0, pets: 'no' }), B_({}, { pets: 'open' })) === null;
+    PS.ruledOut(mk(about, { ...P0, pets: 'no' }), B_({}, { pets: 'have' })) === 'pets' && PS.ruledOut(mk(about, { ...P0, pets: 'no' }), B_({}, { pets: 'open' })) === null &&
+    PS.ruledOut(mk(about, { ...P0, height: { rule: 'taller' } }), B_({ height: 165 })) === 'height' && PS.ruledOut(mk(about, { ...P0, height: { rule: 'taller' } }), B_({ height: 180 })) === null &&
+    PS.ruledOut(mk(about, { ...P0, height: { rule: 'max', cm: 170 } }), B_({ height: 175 })) === 'height' && PS.ruledOut(mk(about, { ...P0, height: { rule: 'min', cm: 160 } }), B_({ height: 165 })) === null &&
+    PS.ruledOut(mk(about, { ...P0, height: { rule: 'shorter' } }), B_({ height: undefined })) === null && P.validatePrefs({ height: { rule: 'min', cm: 300 } }, 30).prefs.height === undefined && !('DRUGS' in P) && !P.ABOUT_OPTIONAL.includes('drugs');
   const del = await pa.route('/pair/web/delete', 'POST', {}, { cookie: pa.cookieFor(store.getUser(uid), now).split(';')[0] }, now);
   const deleted = del.status === 200 && !store.getUser(uid);
-  check('Pair from the website, steps 3 and 4, reworked (16 Dec 2026: about you apart from who you want, defaults first): off unless PSYCHE_PAIR_WEB=1; a code by email signs in once, a wrong one is refused, and the cookie is only for /pair; answers save as they go; under 18 is refused; only who, what and pets are asked (one pets question: have one, open, rather not), ages, distance and dealbreakers are defaults, every dealbreaker off and set in one row; Share needs every answer about them and 3 photos, keeps only what is kept, takes pets and work from their answers, never the browser, and holds no handle; who you want changed after Share reaches the profile; Google or Apple fill in a first name only when there is none; labels are Visible, Private and Don\'t use, by steps; Google or Apple hand back once; sign-out voids the cookie; delete removes the account; the page has no outside scripts and sells nothing; the basics filter both ways and a Must dealbreaker rules out a clash',
+  check('Pair from the website, steps 3 and 4, reworked (16 Dec 2026: about you apart from who you want, defaults first): off unless PSYCHE_PAIR_WEB=1; a code by email signs in once, a wrong one is refused, and the cookie is only for /pair; answers save as they go; under 18 is refused; only who, what and pets are asked (one pets question: have one, open, rather not), ages, distance and dealbreakers are defaults, every dealbreaker off and set in one row; Share needs every answer about them and 3 photos, keeps only what is kept, takes pets and work from their answers, never the browser, and holds no handle; who you want changed after Share reaches the profile; Google or Apple fill in a first name only when there is none; labels are Visible, Private and Don\'t use, by steps; Google or Apple hand back once; sign-out voids the cookie; delete removes the account; the page has no outside scripts and sells nothing; the basics filter both ways and a Must dealbreaker rules out a clash; height is asked, and taller, shorter, at least or at most rules out (none given never does); drugs are not asked',
     off && wrong && cookieOk && reused && noCookie && early && young && half && noWant && defaults && noPhotos && photosOk && kept && follows && me.shared === true && handoff && voided && clean && rules && deleted && named,
     JSON.stringify({ off, wrong, cookieOk, reused, noCookie, early, young, half, noWant, defaults, noPhotos, photosOk, kept, follows, prof: shared.body, shared: me.shared, handoff, voided, clean, rules, deleted, named }).slice(0, 700));
   delete process.env.PSYCHE_PAIR_WEB;
@@ -10287,13 +10302,13 @@ print(json.dumps([ok(l) for l in ['The planner who gets everyone home', 'A night
   const care = JSON.stringify(j.read.care.value) === '["time together","words"]';
   const refused = !P.validatePairProfile({ read: { motivations: { value: M.slice(0, 9) } } }).profile.read.motivations &&
     !P.validatePairProfile({ read: { mbti: { value: { ei: { letter: 'E', strength: 'moderate' } } } } }).profile.read.mbti;
-  const shares = j.share.motivations === 'show' && j.share.travel === 'match' && j.share.care === 'match' && j.share.pets === 'match' && !('vibeWords' in j.share);
+  const shares = j.share.motivations === 'show' && j.share.travel === 'match' && j.share.care === 'match' && j.share.pets === P.VISIBILITY.pets && !('vibeWords' in j.share);
   const seen = P.visible(j, 'drop'), picked = P.visible(j, 'picked');
   const vis = JSON.stringify(seen.motivations) === '["excitement","freedom","enjoyment"]' && seen.mbti === 'ENxP' && seen.activity === 4 && !('travel' in seen) && !('care' in seen) &&
-    !('facts' in seen) && picked.facts.length === 3 && picked.facts[0].prompt === 'The most unexpected place I\'ve woken up' && !('pets' in picked) && !JSON.stringify(picked).includes('jared.s');
+    !('facts' in seen) && picked.facts.length === 3 && picked.facts[0].prompt === 'The most unexpected place I\'ve woken up' && !JSON.stringify(picked).includes('jared.s');
   // Scoring: the same person twice is a match, pets rule a pair out, an empty field is left out, too few fields is no score.
   const twin = S.scorePair(j, j), again = S.scorePair(j, j);
-  const other = P.validatePairProfile({ ...jared, stated: { ...jared.stated, pets: { have: 'dog', ok: 'yes' } } }).profile;
+  const other = P.validatePairProfile({ ...jared, stated: { ...jared.stated, pets: { have: 'other', ok: 'yes' } } }).profile;
   const noPets = P.validatePairProfile({ ...jared, stated: { ...jared.stated, pets: { have: 'none', ok: 'no' } } }).profile;
   const noTravel = P.validatePairProfile({ ...jared, read: { ...jared.read, travel: undefined } }).profile;
   const thin = P.validatePairProfile({ read: { activity: jared.read.activity, travel: jared.read.travel }, stated: { work: { status: 'working' } } }).profile;
@@ -10366,7 +10381,7 @@ spec = importlib.util.spec_from_file_location('pair', 'bin/pair.py'); m = import
 sent = {}
 def post(path, body):
     if path == '/pair/web/key':
-        return {'publicKey': sys.argv[2]}
+        return {'publicKey': sys.argv[2], 'lists': json.loads(os.environ['PAIR_LISTS'])}
     sent['blocks'] = body['blocks']
     return {'ok': True}
 m.post = post
@@ -10411,7 +10426,7 @@ print(json.dumps(r))
   const lineP = P.validatePairProfile({ line: 'The hiker who plans trips around onsen', share: { line: 'show' } }).profile;
   const lineOk = lineP.line === 'The hiker who plans trips around onsen' && P.visible(lineP, 'picked').line === lineP.line && !('line' in P.visible(lineP, 'drop')) &&
     !P.validatePairProfile({ line: 'The friend she always calls first' }).profile.line && !P.validatePairProfile({ line: 'A builder of things at psycheai.io' }).profile.line &&
-    !P.validatePairProfile({ line: 'x '.repeat(9) }).profile.line && /In a few words/.test(fs_.readFileSync('pair/READ.md', 'utf8')) && /r\.line/.test(fs_.readFileSync('lib/pairweb.js', 'utf8'));
+    !P.validatePairProfile({ line: 'x '.repeat(9) }).profile.line && /In a few words/.test(fs_.readFileSync('pair/READ.md', 'utf8')) && /r\.line/.test(fs_.readFileSync('lib/pairapp.js', 'utf8'));
   const yNow = String(new Date().getFullYear()), tr = opened && opened.read.travel && opened.read.travel.counts || {};
   const newRules = tr.trips && tr.trips[yNow] === 2 && Object.keys(tr.trips).length === 3 && JSON.stringify(tr.journeys.map(x => x.where)) === '["Japan","Malaysia"]' &&
     opened.facts.length === 3 && opened.facts[1].tags.length === 0 && !('from' in opened.facts[2]) && opened.facts[0].prompt === 'A first I\'m proud of' &&
@@ -10482,7 +10497,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three): an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 14;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 15;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a politician, a call to action or an address',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|Minister|merch|Spam/.test(digest), pubLine.slice(0, 300));

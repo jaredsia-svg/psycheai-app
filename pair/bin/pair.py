@@ -30,7 +30,7 @@ import urllib.parse
 import urllib.request
 from datetime import date
 
-RELEASE = 14
+RELEASE = 15
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
@@ -45,36 +45,35 @@ MIN_BITS = 3072
 _BASE_HOST = urllib.parse.urlsplit(BASE).netloc
 HOSTS = {_BASE_HOST} | ({'psycheai.io', 'app.psycheai.io'} if _BASE_HOST.endswith('psycheai.io') else set())
 
-# ---------- the read's lists: the same as lib/pairschema.js (the selftest checks they match) ----------
+# ---------- the read's lists: the website's own (lib/pairschema.js), sent with the key for this line ----------
+# Release 15 (16 Dec 2026, Jared's review: "anything repeated"): one copy of each list, on the server. `start` keeps them
+# with the line and in work/pair-task.json, so the read and the check below always use the website's current lists.
 
-MOTIVATIONS = ['freedom', 'excitement', 'enjoyment', 'achievement', 'influence', 'security', 'belonging and respect', 'tradition',
-               'caring for people close to me', 'fairness and the wider world']
-INTEREST_ITEMS = ['tennis', 'golf', 'running', 'gym', 'yoga', 'pilates', 'cycling', 'swimming', 'football', 'basketball', 'badminton', 'padel',
-                  'pickleball', 'climbing', 'martial arts', 'dance', 'hiking', 'camping', 'diving', 'surfing', 'skiing', 'sailing', 'nature',
-                  'gardening', 'travel', 'road trips', 'theme parks', 'food', 'cooking', 'baking', 'street food', 'fine dining', 'coffee', 'tea',
-                  'wine', 'cocktails', 'craft beer', 'musicals', 'theatre', 'live music', 'film', 'TV series', 'books', 'art', 'museums', 'history',
-                  'photography', 'comedy', 'writing', 'anime', 'fashion', 'design', 'architecture', 'playing music', 'singing', 'DJing', 'gaming',
-                  'board games', 'puzzles', 'chess', 'technology', 'AI', 'space', 'science', 'cars', 'startups', 'investing', 'current affairs', 'philosophy',
-                  'psychology', 'languages', 'animals', 'dogs', 'cats', 'volunteering', 'environment', 'community', 'wellness', 'meditation',
-                  'festivals']
-FACT_KINDS = ['achievement', 'adventure', 'creative', 'culture', 'fitness and sports', 'caring', 'learning', 'faith']
-CARE = ['time together', 'words', 'gifts', 'doing things for people']
+LISTS = {'motivations': 'MOTIVATIONS', 'interests': 'INTEREST_ITEMS', 'kinds': 'FACT_KINDS', 'care': 'CARE', 'prompts': 'PROMPTS',
+         'does': 'DOES', 'qualifications': 'QUALIFICATIONS', 'languages': 'LANGUAGES'}
+MOTIVATIONS, INTEREST_ITEMS, FACT_KINDS, CARE, PROMPTS, DOES, QUALIFICATIONS, LANGUAGES = [], [], [], [], [], [], [], []
+
+
+def use_lists(lists):
+    """The website's lists, as /pair/web/key gave them: each a list of strings, or left empty."""
+    lists = lists if isinstance(lists, dict) else {}
+    for k, name in LISTS.items():
+        v = lists.get(k)
+        globals()[name] = [x for x in v if isinstance(x, str)] if isinstance(v, list) else []
+
+
+def lists_now():
+    return {k: globals()[name] for k, name in LISTS.items()}
+
+
 MBTI_PAIRS = {'ei': ['E', 'I'], 'ns': ['N', 'S'], 'tf': ['T', 'F'], 'jp': ['J', 'P']}
 STRENGTHS = ['slight', 'moderate', 'clear']
 FROM = ['posts', 'stories', 'saves', 'likes', 'tagged', 'follows']
 READ_FIELDS = ['motivations', 'mbti', 'activity', 'travel', 'interests', 'care']
 FACTS_MOST, FACT_MAX, WORD_MAX, INTERESTS_MOST, SOURCE_MAX = 6, 100, 30, 30, 80
-# 16 Dec 2026 (asked by Jared): each fact answers a prompt heading, the one that fits it best, each heading once; all are
-# shown on the website and they remove any they like. The same list is PROMPTS in lib/pairschema.js.
-PROMPTS = ["The story I always end up telling", "A first I'm proud of", "I'm weirdly good at", "Currently obsessed with", "A thing I'll travel far for", "The most unexpected place I've woken up", "My happy place", "I geek out on", "Ask me about", "The best trip I've taken", "A challenge I loved taking on", "Something I'll never stop doing"]
-# Answers the website may fill in for them to confirm (16 Dec 2026, asked by Jared): only these, each from these lists.
-# The same lists are DOES, QUALIFICATIONS and LANGUAGES in lib/pairschema.js.
-DOES = ['student', 'tech', 'finance', 'business and consulting', 'sales and marketing', 'creative and media', 'design', 'engineering',
-        'science and research', 'healthcare', 'education', 'law', 'public service', 'hospitality and food', 'trades', 'running my own business', 'other']
-QUALIFICATIONS = ['secondary', 'diploma', 'bachelor', 'master', 'doctorate']
-LANGUAGES = ['English', 'Mandarin', 'Cantonese', 'Hokkien', 'Malay', 'Indonesian', 'Tamil', 'Hindi', 'Bengali', 'Urdu', 'Punjabi',
-             'Tagalog', 'Thai', 'Vietnamese', 'Burmese', 'Khmer', 'Japanese', 'Korean', 'Arabic', 'Hebrew', 'Persian', 'Turkish', 'Russian',
-             'Ukrainian', 'Polish', 'German', 'Dutch', 'French', 'Spanish', 'Portuguese', 'Italian', 'Greek', 'Swedish', 'Norwegian', 'Danish', 'Finnish']
+# 16 Dec 2026 (asked by Jared): each fact answers a prompt heading (lists.prompts), the one that fits it best, each
+# heading once; all are shown on the website and they remove any they like.
+# Answers the website may fill in for them to confirm (16 Dec 2026, asked by Jared): only these, each from its list.
 ANSWERS = ('does', 'qualification', 'languages', 'city', 'pets')
 FACT_FROM = ('posts', 'saves', 'likes', 'tagged')      # 16 Dec 2026 (Jared): a fact may come from these, beside the standouts; posts: any of their own
 PHOTOS_YEARS, PHOTOS_MOST = 3, 200      # 16 Dec 2026: every wordless photo of the last 3 years, newest first, up to 200
@@ -215,6 +214,8 @@ def problems(read, who=None, years=None):
     that names them or anyone else: no handle, address or long number anywhere, and the rules for Things about me."""
     if not isinstance(read, dict):
         return ['The read must be one JSON object with "read" and "facts".']
+    if not all(lists_now().values()):
+        return ["The website's lists aren't here. Copy a new line from your Psyche Pair page and paste it here again."]
     found = ['"%s" is not part of the read.' % k for k in sorted(set(read) - {'read', 'facts', 'line', 'answers'})]
     fields = read.get('read') if isinstance(read.get('read'), dict) else {}
     found += ['read.%s is not one of the six fields.' % k for k in sorted(set(fields) - set(READ_FIELDS))]
@@ -409,7 +410,7 @@ def connect(line):
     except ValueError:
         spki = b''
     k = checked(spki, fp)
-    return k if isinstance(k, dict) else (code, spki)
+    return k if isinstance(k, dict) else (code, spki, got.get('lists') or {})
 
 
 def checked(spki, fp):
@@ -538,9 +539,10 @@ def start(line, account=None):
         k = connect(line)
         if isinstance(k, dict):
             return out(k)
-        code, spki = k
+        code, spki, lists = k
         m = LINK.search(line)
-        _keep(LINK_FILE, {'code': code, 'publicKey': b64e(spki), 'fp': m.group(3)})
+        use_lists(lists)
+        _keep(LINK_FILE, {'code': code, 'publicKey': b64e(spki), 'fp': m.group(3), 'lists': lists_now()})
     elif not _load(LINK_FILE):
         return out({'error': "There's no Psyche Pair line here yet. Copy the line from your Psyche Pair page on the website."})
     psyche = reader()
@@ -590,7 +592,7 @@ def start(line, account=None):
                  'today': today.isoformat(), 'standoutsSince': since, 'countSince': '%d-%02d' % (today.year - 3, today.month),
                  'months': months_counted(digest, today), 'tripYears': [str(today.year - i) for i in (2, 1, 0)],
                  'standouts': moments, 'places': places_by_month(digest, today), 'summary': summary,
-                 'lists': {'motivations': MOTIVATIONS, 'interests': INTEREST_ITEMS, 'kinds': FACT_KINDS, 'care': CARE}})
+                 'lists': lists_now()})
     return out(dict({'ok': True, 'read': summary, 'standouts': len(moments)}, **({'notes': notes} if notes else {})))
 
 
@@ -639,6 +641,8 @@ def main(argv):
         return out({'release': RELEASE})
     return out({'error': 'Commands: start "<your line>" [--account "<account>"], send, version.'})
 
+
+use_lists((_load(LINK_FILE) or {}).get('lists'))
 
 if __name__ == '__main__':
     sys.exit(main(sys.argv[1:]))

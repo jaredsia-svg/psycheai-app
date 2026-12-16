@@ -649,7 +649,7 @@ async function route(req, res) {
       const out = require('./lib/quiz').answer(quizAnswer[1], body);
       return send(res, out.error ? 400 : 200, out);
     }
-    // Psyche Pair from the website, build step 0 (lib/pairweb.js): the skill's files, the lock test page, and the locked
+    // Psyche Pair from the website, build step 0 (lib/pairweb.js): the skill's files and the locked
     // read handed from Muse to the browser that made the key. Off unless PSYCHE_PAIR_WEB=1.
     // Build steps 3 and 4 (lib/pairapp.js): sign-in, the questions while Muse reads, photos, review and Share at /pair.
     const pairApp = require('./lib/pairapp');
