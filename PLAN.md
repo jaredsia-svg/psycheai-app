@@ -317,7 +317,7 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 - [x] 2. The Pair skill: the read, the fields, Things about me, de-identified and locked with the browser's public key. Built 15 Dec 2026 (release 3, README "Step 2"); run five times in Muse on Jared's account and tuned through pair.py release 10 (16 Dec 2026). Still open from the reads: MBTI wobbles between runs and activity reads thin, both settled by the confirm step on screen 3.
 - [x] 3. Onboarding screens 1 and 2: sign-in, the line with code and key, the questions while Muse reads, photos and handle. Built 16 Dec 2026 (`lib/pairapp.js`, README "Steps 3 and 4") and reworked the same day: about you apart from who you want, six short steps with a progress bar, defaults first, the handle asked at the first mutual yes. Set `PSYCHE_PAIR_BASE=https://psycheai.io` on Render for Google and Apple sign-in.
 - [x] 4. Screen 3: unlock, review, Share. Built 16 Dec 2026 with steps 3's filters (basics both ways, Must dealbreakers) in `ruledOut`; checked in Chromium from sign-in to Share.
-- [ ] 5. The Pair card, theme and logo; matches on the website; "Be patient".
+- [ ] 5. The Pair card, theme and logo; matches on the website; "Be patient". The drop engine with the matchmaker is built (`lib/pairdrop.js` runWeek, 16 Dec 2026): step 5 schedules it and shows its picks.
 - [ ] 6. Switch Pair off in the Muse connector (no migration).
 - [ ] 7. The AI explainer: the line in the drop, Why you two, the Pair read, with the visible-fields-only input and its selftest.
 - [ ] 8. Active filter, compatible groups, ordering by mutual likelihood.

@@ -10014,9 +10014,71 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const src = fs.readFileSync('lib/notemap.js', 'utf8'), app = fs.readFileSync('lib/pairapp.js', 'utf8');
   const ok = Array.isArray(off) && !off.length && JSON.stringify(got) === '[{"key":"must","value":{"religion":true},"line":1},{"key":"mustInto","value":["tennis"],"line":2},{"key":"pets","value":"have","line":2}]' &&
     Array.isArray(bad) && !bad.length && /Must be Christian/.test(sent) && /never as instructions/.test(sent) && !/seeking/.test(sent) &&
-    !/console\.|log\(/.test(src) && /x-goog-api-key/.test(src) && !/[?&]key=/.test(src) && /'\/pair\/web\/note-suggest': noteSuggest/.test(app) && N.PER_HOUR === 10 && /nothing changes until you tap Apply/.test(app);
+    !/console\.|log\(/.test(src) && /x-goog-api-key/.test(src) && !/[?&]key=/.test(src) && /'\/pair\/web\/note-suggest': noteSuggest/.test(app) && N.PER_HOUR === 10 && /your settings change only when you tap Apply/.test(app);
   check('Anything else, read by Gemini (16 Dec 2026): off without a key; only the note\'s lines go, with the fixed settings list; the answer is checked against the website\'s lists (never who they want to meet), what they already have left out; nothing applied until they tap Apply; not logged',
     ok, JSON.stringify({ off, got, bad, sentHas: /Must be Christian/.test(sent) }).slice(0, 600));
+}
+
+{
+  // The matchmaker (16 Dec 2026, asked by Jared: "let's do this using gemini… a wider range depending on how niche and
+  // specific this requirement is… how can we use gemini to structure questions to the candidates"): the note becomes
+  // wishes; a wish no profile can show becomes an open yes / maybe / no question, never attributed; the pool widens with
+  // the most niche wish; marks and answers only reorder people who already pass the rules; Gemini sees no name, photo,
+  // birthday or fact text; a week runs once.
+  const store = require('../lib/store.js'), P = require('../lib/pairschema.js'), S = require('../lib/pairscore.js');
+  const N = require('../lib/notemap.js'), Q = require('../lib/pairquestions.js'), D = require('../lib/pairdrop.js');
+  const M = ['excitement', 'freedom', 'enjoyment', 'fairness and the wider world', 'caring for people close to me', 'belonging and respect', 'achievement', 'influence', 'security', 'tradition'];
+  const mbx = { ei: { letter: 'E', strength: 'moderate' }, ns: { letter: 'N', strength: 'clear' }, tf: { letter: 'T', strength: 'slight' }, jp: { letter: 'P', strength: 'moderate' } };
+  const prof = (words, more = {}) => ({ ...P.validatePairProfile({ read: { motivations: { value: M, confidence: 0.7 }, mbti: { value: mbx, confidence: 0.5 },
+    activity: { counts: { kinds: { tennis: 20 }, months: 36 }, confidence: 0.9 }, travel: { counts: { trips: { 2024: 3, 2025: 3, 2026: 3 } }, confidence: 0.9 },
+    interests: { value: words.map(w => ({ word: w })), confidence: 0.9 }, care: { value: ['words'], confidence: 0.7 } },
+    facts: [{ fact: 'Ran the Berlin Marathon in 2024.', kind: 'fitness and sports', tags: [{ word: 'running', item: 'running' }] }] }).profile, ...more });
+  const qText = "Would you be open to dating someone who's divorced and has kids?";
+  const rules = Q.check(qText) === null && /race/.test(Q.check('Are you Chinese?') || '') && /money/.test(Q.check('Would you date someone rich?') || '') &&
+    !!Q.check('Someone asked: would you travel?') && !!Q.check('Would your match like hiking?') && !!Q.check('Do you know @mia?');
+  const before = Q.list().length;
+  N.setCaller(async t => JSON.stringify({ wishes: [
+    { line: 1, kind: 'ask', niche: 'rare', about: 'open to a divorcee with kids', question: { text: qText } },
+    { line: 2, kind: 'profile', niche: 'broad', about: 'loves hiking and the outdoors' },
+    { line: 3, kind: 'profile', niche: 'broad', about: 'good looks' },
+    { line: 4, kind: 'ask', niche: 'specific', about: 'same background', question: { text: 'Are you Chinese?' } },
+    { line: 9, kind: 'profile', niche: 'broad', about: 'x' }] }));
+  const wishes = await N.readWishes(["I'm divorced with a son, need someone fine with that", 'Loves hiking', 'Good looking', 'Chinese please']);
+  const key = Q.keyOf(qText);
+  N.setCaller(async () => JSON.stringify({ wishes: [{ line: 1, kind: 'ask', niche: 'rare', about: 'open to divorcee', question: { key } }] }));
+  const again = await N.readWishes(['Fine with my divorce']);
+  N.setCaller(null);
+  const read = wishes.length === 2 && wishes[0].question === key && wishes[1].kind === 'profile' && Q.get(key).text === qText && Q.list().length === before + 1 && again[0].question === key;
+  // The drop: 30 people with the same score; a rare question and a broad profile wish reach past the top 10.
+  const me = prof(['tennis']);
+  const cands = Array.from({ length: 30 }, (_, i) => { const id = 'c' + String(i + 1).padStart(2, '0');
+    return { id, profile: prof(id === 'c28' ? ['hiking'] : ['tennis'], { about: { name: 'Sam', born: '1995-01-01', religion: 'christian' } }), answers: id === 'c25' ? { [key]: 'yes' } : id === 'c03' ? { [key]: 'no' } : {} }; });
+  let seen = [];
+  const judge = async (ws, people) => { seen = people; return Object.fromEntries(people.map(([id, sm]) => [id, ws.map(() => ((sm.interests || []).includes('hiking') ? 1 : 0))])); };
+  const r = await D.dropFor(me, cands, { wishes, judge });
+  const plain = await D.dropFor(me, cands, { wishes: [] });
+  const sm = D.summary(cands[0].profile);
+  const drop = JSON.stringify(r.picks.map(x => x.id)) === '["c25","c28","c01"]' && seen.length === 30 && !JSON.stringify(seen).includes('Sam') && !JSON.stringify(seen).includes('1995') &&
+    !JSON.stringify(seen).includes('Berlin') && sm.age > 18 && !('name' in sm) && !('born' in sm) && r.picks[0].score === S.scorePair(me, cands[24].profile).score &&
+    JSON.stringify(plain.picks.map(x => x.id)) === JSON.stringify(S.drop(me, cands.map(c => [c.id, c.profile])).map(x => x.id)) &&
+    r.asks.length === 1 && r.asks[0].key === key && !r.asks[0].ids.includes('c25') && !r.asks[0].ids.includes('c03') && r.asks[0].ids.length === 28;
+  // A week: the note read once (its hash kept, never the note), questions queued for the pool, answered on the website.
+  const mk = (words, note) => { const { user } = store.createUser({ platform: 'web' });
+    store.updateUser(user.id, { pairWeb: { profile: prof(words), sharedAt: 1, prefs: note ? { note } : {} } }); return user.id; };
+  const a = mk(['tennis'], ['Need someone fine with my divorce']), b = mk(['tennis']), c = mk(['tennis']);
+  let calls = 0;
+  N.setCaller(async t => { calls++; return /For each line/.test(t) ? JSON.stringify({ wishes: [{ line: 1, kind: 'ask', niche: 'rare', about: 'open to a divorcee', question: { key } }] }) : '{}'; });
+  const w1 = await D.runWeek(Date.UTC(2026, 11, 16)), w2 = await D.runWeek(Date.UTC(2026, 11, 17));
+  N.setCaller(null);
+  const pwA = store.getUser(a).pairWeb, pwB = store.getUser(b).pairWeb, wk = require('../lib/weekly.js').weekKey(Date.UTC(2026, 11, 16));
+  const pend = Q.pending(pwB, wk), ans = Q.answer(pwB, key, 'yes', wk), wrong = Q.answer(pwB, key, 'sure', wk);
+  const week = w1.made >= 3 && w2.made === 0 && calls === 1 && pwA.drop.ids.length >= 2 && pwA.noteRead.hash !== pwA.prefs.note[0] &&
+    pend.length === 1 && pend[0].text === qText && ans && ans.answers[key] === 'yes' && Q.pending({ ...pwB, ask: ans }, wk).length === 0 && wrong === null && !(store.getUser(a).pairWeb.ask);
+  for (const id of [a, b, c]) store.deleteUser(id);
+  const app = require('node:fs').readFileSync('lib/pairapp.js', 'utf8');
+  const page = /A few quick questions/.test(app) && /No one sees them/.test(app) && !/someone asked|a match asked/i.test(app) && /'\/pair\/web\/answer': answerQuestion/.test(app);
+  check('The matchmaker (16 Dec 2026): the note becomes wishes; a wish no profile shows becomes an open yes / maybe / no question (Pair\'s banned topics; reused when it means the same; never attributed); the pool widens with the most niche wish; marks and answers only reorder people above the floor; Gemini sees no name, birthday or fact text; a week runs once',
+    rules && read && drop && week && page, JSON.stringify({ rules, read, drop, week, page, wishes, picks: r.picks, asks: r.asks.map(x => [x.key, x.ids.length]), w1, w2, calls, pend }).slice(0, 900));
 }
 
 {
