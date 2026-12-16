@@ -3581,7 +3581,7 @@ print(json.dumps(out))`, new URL('../skill/bin/psyche.py', import.meta.url).path
           /Use their most liked post, and any that stood out for its year/.test(md) &&
           JSON.stringify(got[16]) === '[["golf","3 of their posts"],["food","their report"],["flight","3 of their posts"],null,null,null]' &&
           got[13][0].some(p => /question 2 of work\/quiz-slots\.json: this half has only top, saves, year, caption, place/.test(p)) && got[13][0].length === 1 &&
-          got[13][1].some(p => /question 4 of work\/quiz-findings\.json: this half has only niche, fake, free, reads, looked$/.test(p)) && got[13][2] === false &&
+          got[13][1].some(p => /question 4 of work\/quiz-findings\.json: this half has only niche, fake, free, reads, looked, follows$/.test(p)) && got[13][2] === false &&
           JSON.stringify(got[13][3]) === '{"ok":false,"waiting":["findings"]}' && JSON.stringify(got[13][4]) === '[{"ok":true,"merged":5,"checked":true},["top","niche","year","saves","niche"]]' &&
           JSON.stringify(got[13][5]) === '[["beer",7],["cave",7],["beer tent",5]]' && got[13][6].ok === false && got[13][6].problems.some(p => /question 2 of work\/quiz-slots\.json: this half has only/.test(p)) &&
           JSON.stringify(got[17]) === '[["relationship.x"],"It lands harder than you mean it to. You joked about it. See e.g. this. Three weeks in, and then. Fine — really.","include",true]' && /fix_mechanical\(args\['answer'\]\)      # release 271: once more, after the last edits/.test(fsx.readFileSync(new URL('../skill/bin/psyche.py', import.meta.url), 'utf8')) &&
@@ -7136,7 +7136,7 @@ print(json.dumps(out))`, dirL], { timeout: 30000 }).toString());
     check('Psyche Party, a lighter read (release 293): with a friend\'s party waiting and no Psyche, first-run has no messages question (partyRead, its own welcome saying their messages aren\'t read, posts only kept); the account tap takes their place in the party at once with their first name and gives the link to guess now; the quiz is written from their posts, counts and saves with no report and no finale, its findings found by Muse and proved by posts, counts or saves; once the questions are in, a full Psyche is offered, with or without their messages; SKILL.md carries the party brief (collect --no-messages, party-quiz, both halves, quiz-save) and the guide says where the findings come from',
       L && L.photo === 0 && JSON.stringify(L.linked) === '[]' && L.pq.quickIn === 4 && L.quickBox.qs.length === 4 && L.quickBox.character === '' && L.quickPend === true && /Your first questions join you there in about 2 minutes, the rest a few minutes later\./.test(L.tap.partyRead.say) && L.pq.halves.length === 2 && L.waitReady.ready === true && L.byType === true &&
       JSON.stringify(L.fullBox.slice(1, 5)) === JSON.stringify(['Which emoji does Mia use most? 0', 'Which emoji does Mia use most? 1', 'Which emoji does Mia use most? 2', 'Written 0']) && L.fullBox.length === 8 &&
-      L.first.partyRead === true && !L.first.connectMessages && /^You're joining Kai's Psyche Party 🎉 I'll read your Instagram posts, stories, saves and likes \(never your messages\) and write questions your friends will guess about you/.test(L.first.say) && /never your messages/.test(L.first.say) && !/invited/.test(L.first.say) && JSON.stringify(L.coming) === '[true]' && L.quickFlag === true && L.kept === 'posts' &&
+      L.first.partyRead === true && !L.first.connectMessages && /^You're joining Kai's Psyche Party 🎉 I'll read your Instagram posts, stories, saves, likes and the public pages you follow \(never your messages\) and write questions your friends will guess about you/.test(L.first.say) && /never your messages/.test(L.first.say) && !/invited/.test(L.first.say) && JSON.stringify(L.coming) === '[true]' && L.quickFlag === true && L.kept === 'posts' &&
         /no party read waiting/.test(L.noReadYet.error || '') && /hasn't been read yet/.test(L.noCollectYet.error || '') &&
         L.tap.messagesChoice === 'posts' && L.tap.partyRead && /^\[Open Psyche Party\]\(https:\/\/[^)]*\/party#PaRtYcOdE_0123456789-x\.p3\.[A-Za-z0-9_-]{22}\) to start guessing/.test(L.tap.partyRead.say) &&
         L.seatBox.name === 'Mia' && L.seatBox.qs.length === 0 && L.me.name === 'Mia' && JSON.stringify(L.me.report) === '{}' &&
@@ -10312,6 +10312,27 @@ print(json.dumps(out))`, new URL('../skill/bin/psyche.py', import.meta.url).path
     old.calls[0].startsWith('own-archive') && old.calls.some(l => /^own-stories-archive --account-id ACC1 --max-id 1/.test(l)) && !(old.out.notes || []).some(n => /story archive/.test(n));
   check('The story archive (15 Dec 2026): own-archive --type stories --count 100 first, paged with --after (its help; --max-id is ignored there), a repeated page said in a note, and no fallback while it works; on a CLI without it, own-stories-archive as before, with no note; the same stories either way',
     ok, JSON.stringify({ now: now.calls, old: old.calls, nowNotes: now.out && now.out.notes, err: now.error || old.error }).slice(0, 700));
+}
+
+{
+  // 16 Dec 2026 (asked by Jared, README "Which page they follow"): a follows question in a player's own quiz.
+  const v = JSON.parse(require('node:child_process').execFileSync('python3', ['-I', '-c', `import importlib.util, sys, json, os, tempfile
+spec = importlib.util.spec_from_file_location('p', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+d = tempfile.mkdtemp(); m.DIGEST = os.path.join(d, 'digest.md')
+open(m.DIGEST, 'w').write('# Mia\\npublic pages they follow (musicians, athletes, shows, media, brands and causes; never a person or a place they go): Athlete: Jannik Sinner, Carlos Alcaraz · Musician/band: Coldplay\\n## Posts and stories\\n')
+P = lambda **x: m.quiz_follows_probs(x)
+print(json.dumps([m.quiz_follows(),
+  P(o=['Novak Djokovic', 'Jannik Sinner', 'Daniil Medvedev', 'Casper Ruud'], a=1, pageKind='Athlete', q='Which tennis player does Mia follow on Instagram?'),
+  P(o=['Novak Djokovic', 'Roger Federer', 'Daniil Medvedev', 'Casper Ruud'], a=1, pageKind='Athlete'),
+  P(o=['Carlos Alcaraz', 'Jannik Sinner', 'Daniil Medvedev', 'Casper Ruud'], a=1, pageKind='Athlete'),
+  P(o=['Coldplay', 'Muse', 'Keane', 'Travis'], a=0, pageKind='Athlete'),
+  P(o=['Coldplay', 'Muse', 'Keane', 'Travis'], a=0, pageKind='Musician/band', q='Why does Mia follow this band?')]))`, new URL('../skill/bin/psyche.py', import.meta.url).pathname]).toString());
+  const pyF = require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8');
+  check('a follows question (README "Which page they follow"): the answer is a page on their "public pages they follow" line, under its kind, the other three none they follow, never why; one per player; in the findings half',
+    JSON.stringify(v[0]) === '{"Athlete":["Jannik Sinner","Carlos Alcaraz"],"Musician/band":["Coldplay"]}' && v[1].length === 0 &&
+    /isn't a page they follow/.test(v[2][0] || '') && /is a page they follow: the other three/.test(v[3][0] || '') && /pageKind is the kind/.test(v[4][0] || '') && /never why/.test(v[5][0] || '') &&
+    (pyF.match(/\('follows', 1\)/g) || []).length === 2 && /'findings': \('niche', 'fake', 'free', 'reads', 'looked', 'follows'\)/.test(pyF) &&
+    /same kind \(players for a player, bands for a band\), just as well known/.test(pyF) && /never '\s*'what following it says about them/.test(pyF), JSON.stringify(v));
 }
 
 // ---------- summary ----------
