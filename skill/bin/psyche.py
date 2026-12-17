@@ -11097,7 +11097,7 @@ def quiz_story_context(day, quote):
 
 def quiz_standouts(avoid=(), loose=False):
     """Up to QUIZ_STANDOUTS_MOST of their posts and stories, in full, as [{post, quote}]: the most commented, the ones that
-    stood out for their year, the most liked (ten each in the digest's header), their most liked stories (17 Dec 2026), then up to six highlights, up to four posts
+    stood out for their year, then the most liked posts and stories (ten each in the digest's header) as one list, by how many times their own median each got (17 Dec 2026), then up to six highlights, up to four posts
     and the stories, the most worded first; any length, with words of their own or a described photo. One per moment:
     never two from the same day, nor two within a week that share two key words. Never a post in avoid (date, text)."""
     rows = []
@@ -11130,12 +11130,21 @@ def quiz_standouts(avoid=(), loose=False):
     every_ = (lambda txt: re.findall(r'(\d{4}-\d\d-\d\d) \d+', txt)) if free_ else (lambda txt: [d for d, w in re.findall(
         r'(\d{4}-\d\d-\d\d) \d+(?: \([^)]*\))*?( \(no words\))?(?:,|$)', txt) if not w])
     has_ = lambda r_, n_: (r_[3] > 0 or bool(_quiz_day_photo(r_[0])) or bool(_quiz_day_gist(r_[0]))) if free_ else r_[3] >= n_
-    for d in every_(_digest_header('most comments: ')) + every_(_digest_header('stood out for their year: ')) + every_(liked):
+    for d in every_(_digest_header('most comments: ')) + every_(_digest_header('stood out for their year: ')):
         order += [r_ for r_ in rows if r_[0] == d and r_[1] == 'post' and has_(r_, QUIZ_STANDOUT_LIKED_WORDS)]
-    # 17 Dec 2026 (asked by Jared, README "Story likes, from insights"): then their most liked stories, by day and time.
+    # 17 Dec 2026 (asked by Jared, README "Story likes, from insights"): then their most liked posts and stories as one list,
+    # each by how many times its own median it got (a post against posts, a story against stories), so a story 3× their
+    # usual comes before a post at their usual (Jared's digest: 2012 posts with 5 likes, median 5, buried the dog rescue
+    # stories with 13 and 14, median 4). Ties keep posts first, then the more liked.
     sl_ = _digest_header('story likes: ')
-    for d, hm in re.findall(r'(\d{4}-\d\d-\d\d) (\d\d:\d\d) \d+', sl_.split('most liked: ', 1)[1] if 'most liked: ' in sl_ else ''):
-        order += [r_ for r_ in rows if r_[0] == d and r_[4] == hm and r_[1] in ('story', 'highlight') and has_(r_, QUIZ_STANDOUT_LIKED_WORDS)]
+    med_ = lambda line, what: max(1, int((re.search(r'median (\d+) a %s' % what, line) or [0, '1'])[1]))
+    pm_, sm_ = med_(liked_line, 'post'), med_(sl_, 'story')
+    liked_ok_ = set(every_(liked))
+    ranked_ = [(int(n_) / pm_, 0, -int(n_), k_, d, None) for k_, (d, n_) in enumerate(re.findall(r'(\d{4}-\d\d-\d\d) (\d+)', liked)) if d in liked_ok_]
+    ranked_ += [(int(n_) / sm_, 1, -int(n_), k_, d, hm) for k_, (d, hm, n_) in enumerate(re.findall(r'(\d{4}-\d\d-\d\d) (\d\d:\d\d) (\d+)', sl_.split('most liked: ', 1)[1] if 'most liked: ' in sl_ else ''))]
+    for _r, _k, _n, _i, d, hm in sorted(ranked_, key=lambda x: (-x[0],) + x[1:4]):
+        order += [r_ for r_ in rows if r_[0] == d and has_(r_, QUIZ_STANDOUT_LIKED_WORDS) and
+                  ((r_[1] == 'post') if hm is None else (r_[4] == hm and r_[1] in ('story', 'highlight')))]
     order += sorted([r_ for r_ in rows if r_[1] == 'highlight' and has_(r_, QUIZ_STANDOUT_WORDS)], key=lambda r_: (-r_[3], r_[0]))[:QUIZ_STANDOUT_HIGHLIGHTS]
     order += sorted([r_ for r_ in rows if r_[1] == 'post' and has_(r_, QUIZ_STANDOUT_POST_WORDS)], key=lambda r_: (-r_[3], r_[0]))[:QUIZ_STANDOUT_POSTS]
     order += sorted([r_ for r_ in rows if r_[1] == 'story' and has_(r_, QUIZ_STANDOUT_WORDS)], key=lambda r_: (-r_[3], r_[0]))
@@ -12351,8 +12360,17 @@ def quiz_photo_moments(avoid=()):
             rank.setdefault(m.group(1), int(m.group(2)))
     except OSError:
         pass
+    # 17 Dec 2026 (asked by Jared, README "Story likes, from insights"): the most liked posts and stories in the header come
+    # first, by how many times their own median each got, as quiz_standouts ranks them; then the rest of the marked posts.
+    lk_, sl_ = _digest_header('likes: '), _digest_header('story likes: ')
+    med_ = lambda line, what: max(1, int((re.search(r'median (\d+) a %s' % what, line) or [0, '1'])[1]))
+    for d, n_ in re.findall(r'(\d{4}-\d\d-\d\d) (\d+)', lk_.split('most liked: ', 1)[1].split(' · ')[0] if 'most liked: ' in lk_ else ''):
+        rank[d] = min(rank.get(d, 999), -int(n_) / med_(lk_, 'post'))
+    for d, hm, n_ in re.findall(r'(\d{4}-\d\d-\d\d) (\d\d:\d\d) (\d+)', sl_.split('most liked: ', 1)[1] if 'most liked: ' in sl_ else ''):
+        rank[(d, hm)] = min(rank.get((d, hm), 999), -int(n_) / med_(sl_, 'story'))
     for line in _digest_section('## Posts and stories').splitlines():
-        m = re.match(r'(\d{4}-\d{2}-\d{2})\s*(?:\d{1,2}:\d{2}\s*)?\[([a-z]+)\]\s*()(.*)', line.strip())
+        m = re.match(r'(\d{4}-\d{2}-\d{2})\s*(?:(\d{1,2}:\d{2})\s*)?\[([a-z]+)\]\s*(.*)', line.strip())
+        kind_, hm_ = (m.group(3), (m.group(2) or '00:00').zfill(5)) if m else ('', '')
         ph = re.search(r'\(photo: (.*)\)\s*$', m.group(4)) if m else None
         if not ph:
             continue
@@ -12363,7 +12381,7 @@ def quiz_photo_moments(avoid=()):
             continue
         if any(d == m.group(1) and str(t)[:30] and str(t)[:30] in words for d, t in avoid):
             continue
-        rows.append((rank.get(m.group(1), 999), m.group(1), dict({'post': m.group(1), 'photo': desc[:300]}, **({'words': words} if words else {}))))
+        rows.append((rank.get((m.group(1), hm_), 999) if kind_ in ('story', 'highlight') else rank.get(m.group(1), 999), m.group(1), dict({'post': m.group(1), 'photo': desc[:300]}, **({'words': words} if words else {}))))
     # 12 Dec 2026 (asked by Jared): photos others tagged only them in, by Instagram's description alone (never the poster's
     # words, never who posted), after their own.
     for line in _digest_section('## Tagged by others').splitlines():

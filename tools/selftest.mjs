@@ -10554,6 +10554,34 @@ print(json.dumps([[x['post'], x['quote'][:20]] for x in m.quiz_standouts()]))`, 
     JSON.stringify({ ins, st, err: on.error || off.error, notes: on.out && on.out.notes }).slice(0, 700));
 }
 {
+  // 17 Dec 2026 (asked by Jared, README "Story likes, from insights"): the most liked posts and stories are one list, each
+  // by how many times its own median it got, so a story far above their usual comes before a post at their usual.
+  const st = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, json, sys, tempfile, os
+spec = importlib.util.spec_from_file_location('p', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+d = tempfile.mkdtemp(); m.DIGEST = os.path.join(d, 'digest.md'); m.party_read = lambda: {'name': 'X'}
+open(m.DIGEST, 'w').write('\\n'.join(['# Psyche digest', 'likes: median 5 a post (20 with counts) · most liked: 2019-06-27 80, 2013-01-31 7, 2012-12-06 5',
+  'story likes: median 4 a story (92 with counts, the last two years) · most liked: 2025-12-30 01:51 8, 2025-05-16 19:11 6', '', '## Posts and stories',
+  '2012-12-06 12:58 [post] [most liked 3] Finally a night with my faithful buddy at the old place',
+  '2013-01-31 09:37 [post] [most liked 2] Sinful food everyday at the hall canteen',
+  '2019-06-27 08:22 [post] [most liked 1] Came back from the trek through the hills to the lake',
+  '2025-05-16 19:11 [story] [liked story 2] Sickest sunset over the bay tonight',
+  '2025-12-30 01:51 [story] [liked story 1] Finally getting an upgrade to the latest badminton racket']))
+print(json.dumps([x['post'] for x in m.quiz_standouts()][:5]))`, 'skill/bin/psyche.py']).toString());
+  const ph = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, json, sys, tempfile, os
+spec = importlib.util.spec_from_file_location('p', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+d = tempfile.mkdtemp(); m.DIGEST = os.path.join(d, 'digest.md')
+open(m.DIGEST, 'w').write('\\n'.join(['# Psyche digest', 'likes: median 5 a post (20 with counts) · most liked: 2013-01-31 7',
+  'story likes: median 4 a story (92 with counts, the last two years) · most liked: 2025-05-16 19:11 12 (no words)', '', '## Posts and stories',
+  '2013-01-31 09:37 [post] [most liked 1] (photo: A plate of fried noodles and satay on a canteen table at night.)',
+  '2025-05-16 19:10 [story] (photo: A quiet residential street with parked cars under a grey afternoon sky.)',
+  '2025-05-16 19:11 [story] [liked story 1] (photo: A vibrant sunset over the city skyline with orange clouds above the bay.)']))
+print(json.dumps([x['photo'][:12] for x in m.quiz_photo_moments()]))`, 'skill/bin/psyche.py']).toString());
+  check('A light read\'s photo questions rank the same way (17 Dec 2026): a story 3× its median before a post 1.4×, matched by its time',
+    JSON.stringify(ph) === '["A vibrant su","A plate of f"]', JSON.stringify(ph));
+  check('Standouts rank the most liked posts and stories as one list by how many times their own median each got (17 Dec 2026, asked by Jared): a post 16× first, a story 2× and 1.5× before posts 1.4× and 1×',
+    JSON.stringify(st) === '["2019-06-27","2025-12-30","2025-05-16","2013-01-31","2012-12-06"]', JSON.stringify(st));
+}
+{
   // 17 Dec 2026 (asked by Jared, PLAN.md "One digest for every product"): collect is the same for every product; the one step
   // that stays Party's is party_look_save (three image addresses for the Party quiz's second helper).
   const py = require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8');
