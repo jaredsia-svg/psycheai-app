@@ -2602,7 +2602,7 @@ print(json.dumps({'old': old, 'path': m.LAST_COLLECT, 'report': None if had_repo
       JSON.stringify(skillState.syncPage));
     check('no step needs SKILL.md (README "One command for every button"): every main and More button, tapped from a real menu, is answered by tap alone (Sync with a friend, My Syncs and Psyche Together by the command they stand for, named in via), with something to show and only known buttons; every known button is either one command or one the guide answers, never both',
       ((W) => W && W.labels.length >= 6 && W.walked.every(w => !w.unknown && !w.error && w.shows && (w.btns.length > 0 || w.write === 'quiz')) &&
-        ['sync_link', 'together-intro'].every(v => W.walked.some(w => w.via === v)) &&
+        ['sync-start', 'together-intro'].every(v => W.walked.some(w => w.via === v)) &&
         W.known.unknownButtons.length === 0 && W.known.unsorted.length === 0 && W.known.overlap.length === 0)(skillState.walk) &&
         /\*\*Menu taps:\*\* on any button from this skill's own results [^\n]*run `python3 bin\/psyche\.py tap "<the button>"` first and show its result[^\n]*With `unknown`, go on as the guide says for that button\./.test(require('../lib/skill.js').skillMd()),
       JSON.stringify(skillState.walk).slice(0, 900));
@@ -11087,8 +11087,8 @@ print(json.dumps({'start': start, 'short': short, 'ok': ok, 'after': after, 'sen
     opened = { made: made.ok, put: put.ok, idOk: f.hex(await f.keyFor('sync2-invite', I)) === create[1].id, quiz: await f.open(box, await f.keyFor('sync2-quiz', I)) };
   }
   const instr = require('../lib/instructions.js'), md = require('../lib/skill.js').skillMd();
-  check('Psyche Sync stage 2: sync-start opens the starter\'s page at once (20 places, the owner link with its key after the #); with no party questions it briefs the quiz writer for a Sync (Party\'s kinds, the finale built in, never what drives them) and quiz-save locks exactly 10 light questions onto the page (a problem naming how many more when short), keeps them as their questions for their next party, and says so in one line; with their last party\'s questions (played since their latest Psyche, 10 passing) it asks as a party does, "Use my questions from before" putting them on the page with nothing written and "Get fresh questions" writing new ones; the character question ends a Sync, as a party\'s finale does, and Party\'s other skips hold (no most-likes pick, what they do most for fun or what drives them); the page\'s own code opens what the skill locked; the "Sync with a friend" button stays on the old Sync until stage 3; SKILL.md\'s Sync section states the whole chat without naming the quiz past the install read',
-    v && opened && v.off === false && v.hook && v.how && v.start.syncPage === true && v.start.write === 'quiz' && /\/sync\/room#s\.[A-Za-z0-9_-]{22}\.o\.[A-Za-z0-9_-]{22}$/.test(v.start.page) &&
+  check('Psyche Sync stage 2: sync-start opens the starter\'s page at once (20 places, the owner link with its key after the #); with no party questions it briefs the quiz writer for a Sync (Party\'s kinds, the finale built in, never what drives them) and quiz-save locks exactly 10 light questions onto the page (a problem naming how many more when short), keeps them as their questions for their next party, and says so in one line; with their last party\'s questions (played since their latest Psyche, 10 passing) it asks as a party does, "Use my questions from before" putting them on the page with nothing written and "Get fresh questions" writing new ones; the character question ends a Sync, as a party\'s finale does, and Party\'s other skips hold (no most-likes pick, what they do most for fun or what drives them); the page\'s own code opens what the skill locked; the "Sync with a friend" button opens a Psyche Sync (stage 5); SKILL.md\'s Sync section states the whole chat without naming the quiz past the install read',
+    v && opened && v.off === true && v.hook && v.how && v.start.syncPage === true && v.start.write === 'quiz' && /\/sync\/room#s\.[A-Za-z0-9_-]{22}\.o\.[A-Za-z0-9_-]{22}$/.test(v.start.page) &&
       /^Your Psyche Sync is open\./.test(v.start.say) && v.sent[0][0] === '/sync/room/new' && v.sent[0][1].tickets.length === 20 &&
       JSON.stringify(v.briefs[0]) === '[true,["finale"]]' && v.order.length === 10 && v.order[9] === 'finale' && !v.order.includes('habit') && JSON.stringify(v.normalAlways) === '["finale","drive"]' &&
       v.short.saved === false && /9 of these count\. Add 1 more/.test(v.short.problems[0]) && !/quiz-save/.test(v.short.problems[0]) &&
@@ -11132,6 +11132,10 @@ it = lambda k: {'kind': 'favourite', 'about': 'feed', 'q': '%s Q%d?' % (me['firs
 if mode == 'start':
     st = m.sync2_start(); done = m.sync2_finish([it(k) for k in range(10)])
     print(json.dumps({'page': st['page'], 'done': done}))
+elif mode == 'menu':
+    menu = lambda: m.sync2_menu({'say': 'x', 'news': [], 'options': [{'id': 'party', 'label': 'Start a Psyche Party'}, {'id': 'more', 'label': 'More', 'buttons': ['Sync with a friend', 'My data and privacy']}]})
+    m1 = menu(); book = m.build_book(); m.sync2_seen(); m2 = menu()
+    print(json.dumps({'m1': m1, 'm2': m2, 'book': open(book).read() if book else ''}))
 elif mode == 'take':
     took = m.sync2_take(); store = m.sync_store(); book = m.build_book()
     e = next((v for k, v in store.items() if k.startswith('s2.')), None)
@@ -11152,7 +11156,7 @@ else:
   const homeA = fs.mkdtempSync(path.join(os.tmpdir(), 's2a-')), homeB = fs.mkdtempSync(path.join(os.tmpdir(), 's2b-'));
   fs.writeFileSync(path.join(homeA, 'who.json'), '"Mei"'); fs.writeFileSync(path.join(homeB, 'who.json'), '"Sam"');
   const env = { ...process.env, PSYCHEAI_BASE: base };
-  let a = null, b = null, err = '', view = null, stage4 = null;
+  let a = null, b = null, err = '', view = null, stage4 = null, stage5 = null;
   try {
     a = JSON.parse((await run('python3', ['-c', py, 'skill/bin/psyche.py', 'start', homeA], { env })).stdout);
     const I = a.page.split('#s.')[1].split('.o.')[0];
@@ -11171,6 +11175,11 @@ else:
     const aq = await f.open(d.quiz, await f.keyFor('sync2-quiz', I));
     await post('/sync/room/answer/' + id, { f: seat, i: j.i, picks: aq.questions.map((q, k) => (k < 2 ? (q.a + 1) % q.o.length : q.a)) });      // Sam: 8 of Mei's
     const b1 = await take(homeB);                                                    // Mei hasn't taken Sam's yet
+    // Stage 5: Mei's menu says Sam's quiz is ready, until she opens My Syncs; Sam opens his place from his own line.
+    const menuA = JSON.parse((await run('python3', ['-c', py, 'skill/bin/psyche.py', 'menu', homeA], { env })).stdout);
+    const byLine = await post('/sync/room/data/' + id, { w: f.hex(await f.keyFor('sync2-write', P)), i: j.i });
+    const byWrong = await post('/sync/room/data/' + id, { w: 'cd'.repeat(32), i: j.i });
+    stage5 = { menuA, byLine: Boolean(byLine.pair && byLine.pair.quiz && byLine.pair.answeredA), byWrong: !byWrong.pair };
     await post('/sync/room/answer/' + id, { o, i: j.i, picks: view.quiz.questions.map((q, k) => (k < 1 ? (q.a + 1) % q.o.length : q.a)) });   // Mei: 9 of Sam's
     const a2 = await take(homeA), b2 = await take(homeB);
     const room = require('../lib/syncroom'), later = Date.now() + 25 * 3600000;
@@ -11190,6 +11199,15 @@ else:
       view.quiz.name === 'Sam' && view.quiz.questions.length === 10 && view.quiz.card.character === 'Simba' &&
       view.read.report.summary === 'Two planners, one map.' && view.read.report.howToPartner.forA[0] === 'Mei tip 1' && view.read.report.howToPartner.forB[0] === 'Sam tip 1' && view.read.cards.a.firstName === 'Mei',
     err || JSON.stringify({ a, b, view }).slice(0, 900));
+  {
+    const z = stage5 || {}, m1 = (z.menuA || {}).m1 || {}, m2 = (z.menuA || {}).m2 || {}, more2 = (m2.options || []).find(o => o.id === 'more') || {};
+    check('Psyche Sync stage 5: the welcome-back menu says what\'s new in their Psyche Syncs ("Sam\'s quiz is ready for you") with "My Syncs (1 new)" first among the main buttons, until My Syncs is shown, then My Syncs sits under More; My Syncs lists Syncs in progress first, their turn at the top, each opening its page; a friend\'s own line opens their place on any device, and no other proof does; "Sync with a friend" opens a Psyche Sync',
+      Boolean(z.menuA) && JSON.stringify(m1.news) === JSON.stringify(['Sam\'s quiz is ready for you in your Psyche Sync.']) && m1.options[0].label === 'My Syncs (1 new)' &&
+        !(m2.news || []).length && m2.options[0].id === 'party' && JSON.stringify(more2.buttons) === JSON.stringify(['Sync with a friend', 'My Syncs', 'My data and privacy']) &&
+        /<section class="going"><h2>In progress<\/h2><a class="gorow turn" href="[^"]+\/sync\/room#s\.[A-Za-z0-9_-]{22}\.o\.[A-Za-z0-9_-]{22}"><b>Sam<\/b><span>Your turn: take Sam&#x27;s quiz\.<\/span>/.test(z.menuA.book) &&
+        /Take my Psyche Sync: [^<]+\/sync#s\.[A-Za-z0-9_-]{22}</.test(z.menuA.book) && z.byLine === true && z.byWrong === true,
+      err || JSON.stringify({ news: m1.news, o1: m1.options && m1.options[0], m2: m2.news, more2: more2.buttons, going: ((z.menuA || {}).book || '').split('class="going"')[1], byLine: z.byLine, byWrong: z.byWrong }).slice(0, 1500));
+  }
   let clickOk = false;
   try {
     // The Sync score's click (README "Psyche Sync: the Sync score"): fixed rules in code, the same number every time.
