@@ -10977,6 +10977,58 @@ print(json.dumps({'lean': [bool(m.LEAN.search(t)) for t in ('You lean N clearly:
     err || JSON.stringify(v));
 }
 
+// Psyche Sync, stage 1 (PLAN.md "Psyche Sync"; README "Psyche Sync: quiz each other, then see how you two click"): one
+// invite, up to 20 friends for 7 days, each with their own one-to-one Sync; a ticket is handed once; the other side's
+// answers only once both are done; the page shows a finished Sync for 24 hours; nothing on the server can be read.
+{
+  const sr = require('../lib/syncroom.js'), sp = require('../lib/syncpage.js'), nc = require('node:crypto');
+  const H = v => nc.createHash('sha256').update(String(v)).digest('hex'), R = () => nc.randomBytes(32).toString('hex');
+  const bx = (len = 30) => ({ v: 'e2e1', n: 'a'.repeat(22), c: 'b'.repeat(len), t: 'c'.repeat(43) });
+  const id = R(), o = R(), writes = Array.from({ length: 20 }, R), t0 = 1.9e12;
+  const made = sr.create({ id, owner: H(o), quiz: bx(), tickets: Array.from({ length: 20 }, () => bx()), mine: Array.from({ length: 20 }, () => bx()), writes: writes.map(H) }, 'ip-sync', t0);
+  const few = sr.create({ id: R(), owner: H(o), tickets: [bx()], mine: [bx()], writes: [H(R())] }, 'ip-sync', t0);
+  const seats = Array.from({ length: 21 }, R);
+  const joins = seats.map((s, k) => sr.join(id, { seat: s }, 'ip-j' + k, t0 + 1));
+  const again = sr.join(id, { seat: seats[0] }, 'ip-j0', t0 + 2);
+  const friend0 = sr.data(id, { f: seats[0], i: 0 }, t0 + 3), stranger = sr.data(id, { f: R(), i: 0 }, t0 + 3), anyone = sr.data(id, {}, t0 + 3);
+  const owner = sr.data(id, { o }, t0 + 3), notOwner = sr.data(id, { o: R() }, t0 + 3);
+  const badPut = sr.put(id, { i: 0, w: R(), quiz: bx() }, t0 + 4), goodPut = sr.put(id, { i: 0, w: writes[0], quiz: bx() }, t0 + 4);
+  const p10 = [0, 1, 2, 3, 0, 1, 2, 3, 0, 1];
+  const shortPicks = sr.answer(id, { i: 0, f: seats[0], picks: [0, 1] }, t0 + 5);
+  const a1 = sr.answer(id, { i: 0, f: seats[0], picks: p10 }, t0 + 5), twice = sr.answer(id, { i: 0, f: seats[0], picks: p10 }, t0 + 5);
+  const ownerMid = sr.data(id, { o }, t0 + 6).pairs[0], friendMid = sr.data(id, { f: seats[0], i: 0 }, t0 + 6).pair;
+  const a2 = sr.answer(id, { i: 0, o, picks: p10.slice().reverse() }, t0 + 7);
+  const friendDone = sr.data(id, { f: seats[0], i: 0 }, t0 + 8).pair;
+  const later = sr.data(id, { f: seats[0], i: 0 }, t0 + 7 + sr.RESULT_MS + 1).pair;
+  const otherSeat = sr.data(id, { f: seats[1], i: 0 }, t0 + 8).pair;
+  const removed = sr.manage(id, { o, do: 'remove', i: 1 }, t0 + 9), gone = sr.data(id, { f: seats[1], i: 1 }, t0 + 9).pair;
+  const id2 = R();
+  sr.create({ id: id2, owner: H(o), tickets: Array.from({ length: 20 }, () => bx()), mine: Array.from({ length: 20 }, () => bx()), writes: Array.from({ length: 20 }, () => H(R())) }, 'ip-sync2', t0);
+  const closeIt = sr.manage(id2, { o, do: 'close' }, t0 + 1), afterClose = sr.join(id2, { seat: R() }, 'ip-x', t0 + 2);
+  const id3 = R();
+  sr.create({ id: id3, owner: H(o), quiz: bx(), tickets: Array.from({ length: 20 }, () => bx()), mine: Array.from({ length: 20 }, () => bx()), writes: Array.from({ length: 20 }, () => H(R())) }, 'ip-sync3', t0);
+  const expired = sr.join(id3, { seat: R() }, 'ip-y', t0 + sr.JOIN_MS + 1);
+  const stored = JSON.stringify(require('../lib/store.js').kvGet(sr.TABLE, id));
+  const js = sp.JS;
+  check('Psyche Sync stage 1: an invite opens with exactly 20 places; each friend gets one ticket, once (the same seat comes back to its own), the 21st is turned away; a friend sees only their own Sync and a stranger none; only the starter sees every place; a friend\'s Muse writes only with its pair\'s proof; answers are 10 option numbers, once; neither side sees the other\'s answers until both are done; a finished Sync shows for 24 hours, then only that it closed; a removed friend\'s Sync is gone; a closed or week-old invite takes nobody; the server stores proofs only as hashes',
+    made.ok && few.error && joins.slice(0, 20).every((j, k) => j.ok && j.i === k) && joins[20].error && again.ok && again.i === 0 &&
+      friend0.pair && friend0.pair.i === 0 && !friend0.mine && !friend0.pairs && !stranger.pair && !anyone.pair && !anyone.mine &&
+      owner.owner && owner.pairs.length === 20 && owner.mine.length === 20 && !notOwner.owner && !notOwner.mine &&
+      badPut.error && goodPut.ok && shortPicks.error && a1.ok && twice.error &&
+      ownerMid.answeredA && ownerMid.toA === undefined && friendMid.toA && friendMid.toB === undefined &&
+      a2.ok && friendDone.toB && friendDone.doneAt === t0 + 7 && friendDone.closesAt === t0 + 7 + sr.RESULT_MS &&
+      later.closed && !later.quiz && !later.toA && !otherSeat && removed.ok && gone && gone.gone &&
+      closeIt.ok && afterClose.error && expired.error &&
+      !stored.includes(o) && !stored.includes(seats[0]) && !stored.includes(writes[0]) && stored.includes(H(o)),
+    JSON.stringify({ made, few, j20: joins[20], again, ownerMid, friendMid, later, afterClose, expired }).slice(0, 600));
+  check('Psyche Sync\'s page: opens everything in the browser with the keys after the # (sync2-* purposes), shows the other side\'s score as pending until they finish, says it closes 24 hours after both finish and is saved in Muse under My Syncs, ranks who knows the starter best for the starter only, and runs under a script-hash CSP with no outside hosts',
+    /keyFor\('sync2-invite',I\)/.test(js) && /keyFor\('sync2-mine',O\)/.test(js) && /keyFor\('sync2-ticket',I\)/.test(js) && /keyFor\('sync2-read',P\)/.test(js) &&
+      js.includes("'b wait'") && js.includes('This page closes 24 hours after you\\\'ve both finished') && js.includes('tap My Syncs any time') &&
+      js.includes("'Who knows you best'") && js.includes('Only you see this. Each friend sees their own score.') &&
+      /script-src 'sha256-[A-Za-z0-9+/=]+'/.test(sp.csp()) && /connect-src 'self';/.test(sp.csp()) && !/https?:\/\/(?!psycheai\.io)/.test(js.replace(/ORIGIN/g, '')),
+    sp.csp());
+}
+
 // ---------- summary ----------
 
 console.log(`${passed} passed, ${failures.length} failed`);

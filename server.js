@@ -434,7 +434,7 @@ async function route(req, res) {
           // A friend's Sync link opened in a browser (release 213): the code after # stays in this page, which only puts it
           // in the line to copy, so pasting it syncs them with their friend. Nothing is sent anywhere. A Psyche Party invite
           // (#party.<code>, release 281) goes to the party page, which shows its own line to paste.
-          (syncLink ? `<script>(function(){var h=location.hash;var pm=/^#party\\.([A-Za-z0-9_-]{22})(\\.p\\d{1,2}\\.[A-Za-z0-9_-]{22})?$/.exec(h);if(pm){location.replace('/party#party.'+pm[1]);return;}if(!/^#[A-Za-z0-9_-]{22}$/.test(h))return;` +
+          (syncLink ? `<script>(function(){var h=location.hash;var pm=/^#party\\.([A-Za-z0-9_-]{22})(\\.p\\d{1,2}\\.[A-Za-z0-9_-]{22})?$/.exec(h);if(pm){location.replace('/party#party.'+pm[1]);return;}if(/^#s\\.[A-Za-z0-9_-]{22}(\\.|$)/.test(h)){location.replace('/sync/room'+h);return;}if(!/^#[A-Za-z0-9_-]{22}$/.test(h))return;` +
             `document.querySelector('h1').textContent=${JSON.stringify(shared.title)};` +
             `document.getElementById('invite').textContent=${JSON.stringify(skill.syncPrompt(''))}+h.slice(1);})();</script>` : '') +
           `<p>Free. Your posts and messages are read in Muse, on your own account: PsycheAI never stores them.</p>`, { head: preview.tags({ ...shared, url: BASE + url.pathname, base: BASE }) }), 'text/html');
@@ -527,6 +527,29 @@ async function route(req, res) {
       const html = togetherSample();
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'Content-Length': html.length, 'Content-Security-Policy': SAMPLE_FRAMED });
       return res.end(req.method === 'HEAD' ? undefined : html);
+    }
+    // Psyche Sync's page (PLAN.md "Psyche Sync", lib/syncroom.js, lib/syncpage.js): quiz each other, then see how you two
+    // click. Every call is a POST with its proofs in the body, so nothing that opens a Sync is ever in an address or a log.
+    if (/^\/sync\/room\/?$/.test(url.pathname) && (req.method === 'GET' || req.method === 'HEAD')) {
+      const sp = require('./lib/syncpage');
+      return send(res, 200, sp.page(), 'text/html', { 'Content-Security-Policy': sp.csp(), 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex' });
+    }
+    const syncRoom = /^\/sync\/room\/(new|data|join|answer|put|manage|own)(?:\/([0-9a-f]{64}))?$/.exec(url.pathname);
+    if (syncRoom && req.method === 'POST' && (syncRoom[1] === 'new') === !syncRoom[2]) {
+      const room = require('./lib/syncroom');
+      let body = {};
+      try { body = JSON.parse(await readBody(req, syncRoom[1] === 'new' || syncRoom[1] === 'own' || syncRoom[1] === 'put' ? 600000 : 16384) || '{}') || {}; }
+      catch { return send(res, 400, { error: 'That couldn\'t be read.' }); }
+      const ip = clientIp(req), id = syncRoom[2];
+      const out = syncRoom[1] === 'new' ? room.create(body, ip) : syncRoom[1] === 'data' ? room.data(id, body) : syncRoom[1] === 'join' ? room.join(id, body, ip)
+        : syncRoom[1] === 'answer' ? room.answer(id, body) : syncRoom[1] === 'put' ? room.put(id, body) : syncRoom[1] === 'own' ? room.putOwnQuiz(id, body) : room.manage(id, body);
+      if (syncRoom[1] === 'data' && !out.error) {
+        // An unchanged Sync answers with its fingerprint only (h), as a party does.
+        const json = JSON.stringify(out), h = require('node:crypto').createHash('sha256').update(json).digest('base64url').slice(0, 16);
+        if (body.h === h) return send(res, 200, { same: true, h }, 'application/json', { 'X-Robots-Tag': 'noindex' });
+        return send(res, 200, json.slice(0, -1) + ',"h":"' + h + '"}', 'application/json', { 'X-Robots-Tag': 'noindex' });
+      }
+      return send(res, out.error ? (syncRoom[1] === 'data' ? 404 : 400) : 200, out, 'application/json', { 'X-Robots-Tag': 'noindex' });
     }
     // Psyche Party (lib/party.js, lib/partypage.js): the page, the party by id, and a player's move.
     if (/^\/party\/?$/.test(url.pathname) && (req.method === 'GET' || req.method === 'HEAD')) return send(res, 200, require('./lib/partypage').page(), 'text/html', { 'Content-Security-Policy': require('./lib/partypage').csp(), 'Referrer-Policy': 'no-referrer' });      // 15 Dec 2026: indexed (lib/partypage.js page_)
@@ -734,6 +757,7 @@ async function main() {
     require('./lib/together').sweep().catch(() => {});
     require('./lib/quiz').sweep();
     require('./lib/party').sweep();
+    require('./lib/syncroom').sweep();
     require('./lib/waitlist').announce();
     // Psyche Pair's weekly drop (lib/pairdrop.js runWeek): made once a week for everyone who shared, before the digest.
     const pairWeek = require('./lib/pairweb').enabled() ? require('./lib/pairdrop').runWeek().catch(err => console.error('[pair] weekly drop failed:', err.message)) : Promise.resolve();
