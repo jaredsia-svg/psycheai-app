@@ -40,6 +40,7 @@ npm start      # production: Upstash, Resend and OAuth from the environment (ren
 - **Nothing is sold inside the host.** Psyche Pair Plus is priced and bought only on the website (`lib/plus.js`). Instructions and tool descriptions never mention prices, Plus or upgrading, and a limit is worded as a limit. A result may say plainly that a one-time payment on the website is needed (Psyche Together), never the price. The selftest checks this. Only a signed Stripe webhook changes a plan.
 - **Handles are like emails.** Sync's Instagram handles never appear in a Redis key: use `store.handleKey`.
 - **Stated always wins.** Traits from a psycheai.io read (source `uploaded`, from accounts that joined Pair from the website before 16 Dec 2026, when `/join` was removed) never replace a stated one.
+- **One process across products** (Jared, 17 Dec 2026: "keep the same processes as much as possible across various products, unless there is a strong need to deviate"). A new product reuses an existing one's steps, filters, buttons and wording (Psyche Sync's questions are Psyche Party's); deviate only for a strong reason, and record the reason in README.
 - **Plain Node, one dependency** (`@resvg/resvg-js`, for card images), CommonJS in `lib/`, `node:http` server.
 
 ## Muse safety check: never trip it

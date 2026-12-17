@@ -2162,6 +2162,100 @@ From reviewing Jared's own read (digest, report and the steps Muse took):
 - **Stood out for its year.** With his profile grid archived, the only posts with likes were 20 from 2012 to 2020, and a 2012 post with five likes "stood out" (1.7× a median of three). A post now needs `STOOD_OUT_LIKES` (15) likes as well, and the growth brief uses one only where it genuinely shows the point, never as a pattern's main evidence.
 - **The report's What to do next** now starts with Start a Psyche Party and Psyche Together with my partner, as What's next does, with Ask PsycheAI questions about myself and Sync with a friend kept after them (asked by Jared).
 
+## Two fixes from the review of 17 Dec 2026 (release 446, to sign)
+
+- **Card dates and posts in another language.** `card_date_problems` (release 445) looks for the card's words after a date in their digest lines from that month. The card is in English, so for someone who posts in Chinese, Spanish or Russian the words never match, and check-answer kept sending the card back with a date it could not fix. `mostly_foreign` now skips a date when most of that month's lines with words are in another language: mostly another script, or more common words of another language (`OTHER_WORDS`) than of English. A line of only a place or a photo description counts for neither, so "(place: Arashiyama Bamboo Forest)" still lets the May 2025 date be caught, and a month with nothing of theirs at all is still caught.
+- **A followed page with a comma in its name.** `quiz_follows` splits the digest's "public pages they follow" line on ", ", so "Earth, Wind & Fire" became "Earth", and an answer naming the band in full was refused. `quiz_follows_probs` now also matches a name whole against its kind's list as the line has it (`quiz_follows(raw=True)`), for the answer, its kind and the three wrong options.
+
+`skill/SIGNATURE.json` and `PARTY-SIGNATURE.json` need `node tools/sign-skill.mjs` with the signing key before this is merged into main: until then the selftest's three signature checks fail.
+
+## Psyche Sync: quiz each other, then see how you two click (stage 1, 17 Dec 2026)
+
+Asked by Jared: a two-person Psyche Party for friends and family, not couples. Each person takes a 10-question quiz about the other, on their own time, then both see the scores, what each got wrong, and today's Sync (where you align, where you differ, how to make the most of it). Both people use Muse; there is no way in without it. PLAN.md "Psyche Sync" has the whole design and its stages; this is stage 1, the page.
+
+- **One page, `/sync/room`** (`lib/syncpage.js`, also at psycheai.io/sync/room through the website). The starter's link (`#s.<I>.o.<O>`) opens their list: the invite to copy or share, each friend's status ("Your turn: take Sam's quiz" first), close the invite, and, once two friends have finished, who knows them best (only the starter sees the ranking; each friend sees their own score). A friend's link (`#s.<I>`) opens a join, then their Sync. Old Sync links of the form `/sync#s.…` go to it.
+- **One invite, many one-to-one Syncs.** Up to 20 friends for 7 days. Each friend who joins takes the same 10 questions about the starter and gets their own Sync; the starter takes each friend's own quiz.
+- **Nothing on the server can be read** (`lib/syncroom.js`). The keys stay after the # in links, which browsers never send. The starter's Muse makes 20 pair keys at once, each locked as a ticket under the invite key and again under the starter's own key; a friend who joins is handed one ticket, once, so friends can't open each other's Syncs. A pair's quiz and Sync text are locked under its pair key. The server keeps proofs only as hashes, and answers only as option numbers (the right answers are inside the locked quizzes).
+- **No peeking.** Each side sees the other's answers only once both are done, so nobody changes an answer after seeing the other's.
+- **Pending, not blank.** Until the other finishes, the result shows your score, your misses (you saw them during the quiz), a pending ring for theirs, placeholders for their misses and a line to send them. The page checks for changes every few seconds, so it fills in by itself: their questions, their score, the Sync text.
+- **24 hours on the page, kept in Muse.** A finished Sync shows on the page for 24 hours and says so; then only that it closed. Muse users give no email, so there is no email nudge: the page, the line to send and the Muse menu are the nudges. An unfinished invite goes after 30 days, as Sync links always have.
+- **Light on purpose.** Sync's quiz is interests, favourites, moments and "would they rather"; no "what drives them". Depth comes from the Sync text. Psyche Together stays for couples and Psyche Party for groups.
+
+## Psyche Sync: the starter's side (stage 2, 17 Dec 2026)
+
+"Sync with a friend" becomes `python3 bin/psyche.py sync-start` once the friend's side is in (stage 3 sets `SYNC2_ON`). It opens the starter's Sync page at once: the invite and its 20 places are made in their workspace (the keys stay there and after the # in the page's links), and the page link is the first thing they see.
+
+- **Questions the way Psyche Party makes them** (asked by Jared: "align how questions are generated to be similar to how psyche party generates them … less duplicated work"). Nothing is read from Instagram again. A Psyche Party host with a Psyche gets questions from their kept questions, or from the quiz writer working from their kept report and the digest their Psyche was written from (`party_go`). A Sync does the same:
+  - **Their last party's questions, or fresh ones: they choose, as a party host does.** If a party played their kept questions since their latest Psyche, and 9 pass Party's own filter (`party_box`), Muse asks Party's own question with Party's buttons, "Use my questions from before" or "Get fresh questions" (`sync2_choosing`, `sync2_choose`). An earlier Sync's questions, or a pop quiz no party played, are never reused.
+  - **Otherwise the quiz writer**, briefed for a Sync while it waits (`sync2_pending`): 10 or 11 between the two helpers, as for a party. quiz-save runs every check it always does, then locks 10 onto the page (`sync2_finish`) instead of making a pop quiz.
+  - **The same kinds as Party, the same finale** (Jared, 17 Dec 2026: "add the character question back as the finale. Just align with psyche party"). Party leaves out which post got the most likes and what they do most for fun (Jared, 11 Dec), and so does a Sync; "what is their most liked post about?" stays. What drives them is left out, as Party's group round asks it and a Sync is kept light. Party ends in its own "Who's who?" round; a Sync has no rounds, so its 10th question is the character one, built by PsycheAI from their Psyche (`quiz_finale`, `sync2_finale`) and shown with the character pictures as Party shows them.
+- **One set of questions, shared.** Whichever way they arrive, they are kept as their questions (`QUIZ_KEPT`, with each answer's fact), so their next Psyche Party can use them too, as a party's own are.
+- **What the page gets:** their first name, character and headline, their Sync card (for the friend's Muse to write the Sync from, stage 3) and the 10 questions, locked with the invite key.
+- **The chat:** with questions from before, one message with Party's two buttons, then the tap's message; otherwise two in one turn (the page, then "Your 10 questions are on your Sync page"). Nothing about it names the quiz past SKILL.md's install read, where that has stopped Muse before (release 219), and no result names a command to run.
+
+## Psyche Sync: the friend's side (stage 3, 17 Dec 2026)
+
+Both people make a full Psyche (asked by Jared: "For sync, both should do full, no manual entry questions"); nobody types questions in.
+
+- **The line.** After joining on the starter's page, the friend copies one line into Muse: the install line every friend's Psyche link uses, with their place in it (`/sync#s.<I>.f<i>.<P>`). The page opens that link as the invite too.
+- **What it shares, first.** sync-preview names the starter from their Sync card, which goes up with the invite (locked with the invite key, `sync2-card`), and says what a Sync shares before the "Sync with <name>" tap. A friend without a Psyche makes theirs first; What's next then starts with that tap, as with any friend's Psyche link.
+- **One turn after the tap.** Their place is marked as coming (the starter's page says Muse is writing), their 10 questions come as the starter's do (Party's choice when they have questions from before, else the quiz writer, the character question last) and go up locked with the pair key, then their Sync is written as any Sync is (`to_write`, guide.json's sync, `save_sync` with a "s2." id) and goes on the page with both cards. It is written with them as person A, so its advice is turned round for the page, where A is the starter. Two messages: the start, and "Your Sync with <name> is on your Sync page".
+- **Still behind `SYNC2_ON`:** the "Sync with a friend" button moves over once My Syncs lists these Syncs (stages 4 and 5).
+
+## Psyche Sync: Muse's copy (stage 4, 17 Dec 2026)
+
+The page shows a finished Sync for 24 hours; the lasting copy is in each person's My Syncs in Muse, in the Sync file's own design.
+
+- **When Muse collects it.** Muse only runs while its person is in the chat, so it fetches whenever My Syncs is shown or the morning check runs (`sync2_take`, in the `get_syncs` hook): every Psyche Sync whose keys are in this workspace, from `/sync/room/take` (the starter's Muse with its owner proof gets every friend's Sync, a friend's Muse with its write proof its own). Everything is opened here and kept in `syncs.json` as any Sync is, under `s2.<id>.<i>`. Fetching updates each Sync's entry in place, so it never changes which Sync is being written (`_sync2_save(move=False)`).
+- **The locked copy waits for Muse.** A finished Sync's locked contents stay on the server, still unreadable to it, until both people's Muse have kept a copy with both answers in (the next fetch says so: `kept`), or 30 days after both finished, whichever is first. The page says "closed" after 24 hours either way. An invite lasts 30 days from opening, or 30 days after its last Sync finished. Before this, the contents went at 24 hours, and someone who didn't open Muse that day would have lost their Sync.
+- **The quiz in My Syncs** (`sync_quiz_html`, after "You two", as on the page): both score rings, "who knows who better", and each miss with the question, what was said, the right answer and its fact (the character question's: "PsycheAI says they're Moana."). Until the other person finishes, their ring is pending, as on the page, and their answers are never fetched (the server holds them back). Each side's own advice is "For you". A Psyche Sync has no "Write my Sync again" line: Muse can't rewrite one.
+- **Gone and closed.** A friend the starter removed is dropped from My Syncs; a Sync whose page has gone stays as it was last kept, and isn't fetched again. "Forget everything" now deletes Psyche Sync's keys too (`SYNC2`).
+- **Fixed on the page too:** the other person's score line read "You know you well."; it now reads "Sam knows you well.", and a pending ring no longer shows a dot.
+
+## Psyche Sync: the Sync score (17 Dec 2026)
+
+Asked by Jared: "an overall % sync score that is based on both psyches, and the scores of both person's quizzes". Agreed: keep the number honest and describe it warmly.
+
+- **Two halves, averaged:** *Know each other* is both quiz scores together (9/10 and 7/10 are 80%). *Click* is how much the two Psyches overlap (`sync2_click`), by fixed rules in code, never judged by a model, so the same two cards always give the same number: the average of whichever of these both cards have:
+  - The ten motivations: 100 less the average gap.
+  - What the Sync found in common (interests and values): 4 or more is full marks.
+  - Not MBTI or the Big Five (Jared, 17 Dec 2026, after looking at the research): how alike two people's Big Five are explains very little of how well they get on (about half a percent of couples' satisfaction across 23,000 couples, Dyrenforth et al. 2010), real similarity barely predicts who becomes friends while shared interests and values do (Selfhout et al. 2010; McPherson et al. 2001), and MBTI types often change on retest. The Sync still describes both in its own sections; they don't count toward the score. Openness, the one trait with some support, isn't counted either (Jared).
+- **Worked out once.** The friend's Muse works out Click when it saves the Sync and locks it in with it (`click` in the Sync's box), so the page and both people's My Syncs show the same number. The score itself is built where it's shown, from the two quiz scores: on the page (`total`) and in Muse (`sync2_score`), which round the same way (42.5 is 43 on both; Python's own `round` gives 42), and the selftest checks they agree.
+- **A warm name at every level:** Practically twins (90+), Seriously in sync (80+), A great pair (70+), Easy company (60+), Different in good ways (50+), Plenty to discover. A low number is never a verdict: the old Sync keeps words like "incompatible" out for the same reason.
+- **Only when both have finished.** Until then it shows "Your Sync score: when you've both finished", at the top of "How well you know each other", on the page and in My Syncs.
+
+## Psyche Sync: My Syncs as the one place (stage 5, 17 Dec 2026)
+
+"Sync with a friend" now opens a Psyche Sync (`SYNC2_ON`): the page at once, and the questions as stage 2 writes them. Old Sync links people already have still open as before. On the connector without the skill, "Sync with a friend" is still the old Sync, as the quiz needs the skill.
+
+- **The menu says what's new.** Opening PsycheAI fetches each Psyche Sync (`sync2_take`, as My Syncs does) and records where it is for this side (`_sync2_state`: their questions coming, joined, your turn, waiting for them, done). A quiz ready for them, or a Sync just finished, is news ("Sam's quiz is ready for you in your Psyche Sync.", "Your Psyche Sync with Sam is ready.") with "My Syncs (N new)" first among the main buttons (`sync2_menu`), until they open My Syncs (`sync2_seen`; the morning check doesn't count). Otherwise My Syncs sits under More once they have a Psyche Sync. There's no email: Muse users give none.
+- **My Syncs lists Syncs in progress first** ("In progress", their turn at the top and outlined), each opening its page: the starter's with their own link, a friend's with their own line. Finished Syncs follow, as stage 4 keeps them. Its invite section is their newest open Psyche Sync invite, with the page's own invite line.
+- **A friend's place opens from their own line on any device.** A friend's place was tied to the browser they joined in, so opening it from My Syncs on another phone showed the invite again. Their line's write proof, which only they and their Muse hold, now opens their place on the page and takes their answers (`pairOf` in `lib/syncroom.js`), as their seat does.
+- **"Sync with a friend" reads "How well you know each other, and how you sync"** in What to do next, the agreed line (Jared, 17 Dec 2026: not "Quiz each other").
+- **Muse's safety check:** the news lines carry no link. The page links are only in the My Syncs file, beside that person's own Syncs, as its invite line already was.
+
+
+## The old Sync removed (17 Dec 2026)
+
+Asked by Jared: "can remove" the old Sync, now that Psyche Sync (stages 1 to 5 above) does its job, and "yes" to dropping
+"Sync with a friend" for Muse without the skill and letting old Sync links close.
+
+- **The server keeps nothing of it.** `lib/sync.js` is gone, with its tools (`sync_link`, `sync_with`, `get_syncs`, `get_sync`,
+  `save_sync`, `remove_sync`), its news and its next steps. On each start the server deletes every row the old Sync kept
+  (`synccard`, `sync`, `synccode`, `synccodeof`, `synchandle`, `syncreq`, `syncwrite`), so nothing of it stays.
+- **Old links close.** `/sync/<code>`, `/p/<code>` and `/s/<id>` answer 410 "This Sync has closed", for a browser and for Muse.
+  `/sync#<code>` (a locked link) opened in a browser says the same, from the page's own script, which sends nothing; a Psyche Sync
+  invite (`#s.`) still goes to its page and a party invite (`#party.`) to the party. In the skill, `sync-preview`, `sync-with` and
+  `call sync_with` answer an old link with the same line and "Sync with a friend".
+- **Sync is made with the skill only.** The connector's own menu (Muse without the skill, later ChatGPT) no longer offers
+  "Sync with a friend": that tap called `sync_link`, which made an old Sync link on the server. Psyche Sync needs the skill (its
+  questions and its read are written in Muse), so only the skill's menu offers it. Pair's next steps that offered Sync now offer Ask.
+- **My Syncs is made in Muse.** `call get_syncs` is answered by the skill: each Psyche Sync's latest from its page, then one book
+  with every Sync kept in the workspace (older Syncs already there stay, and no longer change). "Show our results" and `sync-ready`,
+  the old Sync's, open My Syncs. `sync-check` says what's new in their Psyche Syncs. "Show my Sync with <name>" and `let-know` are gone.
+- **What stays:** the Sync guide in `guide.json`, the Sync page and the book (`sync_html`, `sync_book_html`), `save_sync` for a
+  Psyche Sync's read (`s2.` ids), and the key plumbing the card key shares.
+
 ## Story likes, from insights (17 Dec 2026)
 
 Asked by Jared: Psyche Party's standout moments took the most liked and most commented posts first, but a story could only stand out by how much they wrote, because the story archive returns 0 likes for every story. Muse's `insights-media-list` (the app's Content tab, also on a private personal account) gives each of their own stories its likes in `metrics.likes` ("the number of likes on your story minus the number of unlikes"). Checked in Jared's Muse: the 25 Dec 2025 dog rescue stories had 14 and 13 likes; replies, shares, viewers and views are "Not available." on a private account.
