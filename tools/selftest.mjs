@@ -6874,7 +6874,7 @@ print(json.dumps(out))`, dirM], { timeout: 30000 }).toString());
           pj.includes("function museRow(){var r2=el('div','p-row p-row-21');r2.appendChild(btn('📸 Instagram through Muse',function(){musePop();},'p-muse'));r2.appendChild(btn('✍️ Manual',handPop,'ghost'));return r2;}") &&
           css.includes('.p-help-go{border:2px solid color-mix(in srgb,var(--accent) 45%,transparent);') && !css.includes('#f97316,#ec4899') &&
           !pj.includes('Type them') && !pj.includes('Get questions about you') && pj.includes("'https://psycheai.io/party':location.origin+'/party'") &&
-          !/location\.host\+'\/party'/.test(pj) && pj.includes("var so=el('button','p-small p-restart p-host','🔄 Start over');") && pj.includes("if(st.phase==='end'&&st.over){") && /if \(st\.phase === 'lobby'\) st\.over = true;/.test(require('node:fs').readFileSync('lib/party.js', 'utf8')) && pj.includes("var hm=el('a','p-home','Psyche Party · psycheai.io/party');hm.href=partyHome();") && !pj.includes('Psyche Party home'), '');
+          !/location\.host\+'\/party'/.test(pj) && pj.includes("var so=el('button','p-small p-restart p-host','🔄 Start over');") && pj.includes("if(st.phase==='end'&&st.over){") && /if \(st\.phase === 'lobby'\) st\.over = true;/.test(require('node:fs').readFileSync('lib/party.js', 'utf8')) && !pj.includes("el('a','p-home'") && !pj.includes('Psyche Party home'), '');
     }
     {
       // 10 Dec 2026 (asked by Jared): the group's finale card, "Our Psyche Party": everyone's character and score, who
@@ -8735,10 +8735,10 @@ print(json.dumps({'a':a,'b':b,'c':c}))`], { encoding: 'utf8' });
 {
   // 13 Dec 2026 (asked by Jared): the end page follows the share card; "Go deeper" is its own section.
   const pp_ = require('../lib/partypage.js'), js_ = pp_.JS, endB = js_.slice(js_.indexOf('function end(st,box,fresh){'), js_.indexOf('})();', js_.indexOf('function end(st,box,fresh){')));
-  check('End page like the share card: character first, a podium with characters and stars, the night in big numbers and its titles from the same nightFacts as the card; "Go deeper" its own section under the card, the Psyche Party link at the card\'s foot',
+  check('End page like the share card: character first, a podium with characters and stars, the night in big numbers and its titles from the same nightFacts as the card; "Go deeper" its own section under the card; no Psyche Party link at its foot, the host gets Host a new game after Play again (17 Dec 2026)',
     endB.indexOf('myChar(box);') < endB.indexOf("el('div','p-e-pod')") && endB.indexOf("el('div','p-e-pod')") < endB.indexOf('nightFacts(t,rank)') &&
     endB.includes("el('i','p-e-ch',pp.character)") && endB.includes("el('div','p-e-titles'") && /var NF=nightFacts\(t,rank\),stats=NF\.stats/.test(js_) &&
-    !endB.includes("el('div','p-tiles')") && endB.indexOf("var hm=el('a','p-home'") < endB.indexOf("el('div','q-glass p-psy-sec')") && endB.includes('box.psy=sec;') &&
+    !endB.includes("el('div','p-tiles')") && !endB.includes("p-home") && endB.includes("var hn=btn('🎉 Host a new game',function(){leaving=true;location.href=location.origin+location.pathname;},'ghost');") && endB.indexOf("var hn=btn(") > endB.indexOf("if(isHost()){var pa=btn('🔁 Play again'") && endB.includes('box.psy=sec;') &&
     js_.includes("var psy_=box.psy;box.psy=null;if(st.phase==='end'&&psy_)hb.appendChild(psy_);") && !/\.p-e-st\.num/.test(pp_.CSS) && /\.p-e-stats\{/.test(pp_.CSS));
   // 13 Dec 2026 (asked by Jared: "an awkward pause at 23 seconds"): the trailer's radar hold is slow motion, not a freeze.
   const rl_ = require('node:fs').readFileSync('marketing/reel-src/reel/reel.html', 'utf8');
