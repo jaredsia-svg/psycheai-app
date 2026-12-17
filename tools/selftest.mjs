@@ -9823,18 +9823,25 @@ print(json.dumps({'blocks': m.lock(n, e, read), 'plain': read.decode(), 'fp': m.
 `, spki.toString('base64url')]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
   const sealed = pw.seal({ code, blocks: py.blocks || [] }, now).status === 200;
-  const twice = pw.seal({ code, blocks: py.blocks || [] }, now).status === 409;
+  const twice = pw.seal({ code, blocks: py.blocks || [] }, now).status === 200;      // 17 Dec 2026: a newer read takes the place of one waiting
   const got = pw.collect({ code }, now).body;
   let opened = '';
   try { opened = Buffer.concat((got.blocks || []).map(b => nodeCrypto.privateDecrypt({ key: privateKey, padding: nodeCrypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, Buffer.from(b, 'base64url')))).toString(); } catch (e) { opened = 'error ' + e.message; }
-  // 16 Dec 2026 (photos Muse picks): the code stays, taken, for photos; it takes no second read and hands nothing over again.
-  const again = pw.collect({ code }, now).body, gone = again.ready === false && pw.key({ code }, now).status === 404 && pw.seal({ code, blocks: py.blocks || [] }, now).status === 409;
+  // 17 Dec 2026 (asked by Jared: "make the process more seamless"): one line per browser, used again for every read. A read
+  // is handed over once; the line takes the next one, says when Muse has started it, and lasts 30 days from its last use;
+  // a read left waiting goes after a day.
+  const again = pw.collect({ code }, now).body, notYet = again.ready === false && again.started === false && pw.key({ code }, now + 5).status === 200 &&
+    pw.collect({ code }, now + 6).body.started === true && pw.seal({ code, blocks: py.blocks || [] }, now + 7).status === 200 && pw.collect({ code }, now + 8).body.ready === true &&
+    pw.collect({ code }, now + 9).body.started === false;
+  const { code: stale } = pw.begin({ publicKey: spki.toString('base64url') }, now).body;
+  pw.seal({ code: stale, blocks: py.blocks || [] }, now);
+  const gone = notYet && pw.collect({ code: stale }, now + pw.READ_WAITS + 1).body.ready === false && pw.TTL === 30 * 24 * pw.HOUR;
   const { code: late } = pw.begin({ publicKey: spki.toString('base64url') }, now).body;
-  const expired = pw.key({ code: late }, now + pw.TTL + 1).status === 404;
+  const expired = pw.key({ code: late }, now + pw.TTL + 1).status === 404 && pw.key({ code }, now + pw.TTL - 1).status === 200 && pw.key({ code }, now + 2 * pw.TTL - 2).status === 200;
   const skillMd = pw.route('/pair/skill/SKILL.md', 'GET').body, boot = pw.route('/pair/skill', 'GET').body;
   const routes = ['/pair/skill', '/pair/skill/bin/pair.py', '/pair/skill/READ.md', '/pair/web/begin'].every(pw.handles) && !pw.handles('/pair/form/abc') && !pw.handles('/pairs') && !pw.handles('/pair/test') && !pw.handles('/pair') && pw.route('/pair/test', 'GET').status === 404;
   const hosts = JSON.parse(execFileSync('python3', ['-I', '-c', "import importlib.util, json; spec = importlib.util.spec_from_file_location('pair', 'pair/bin/pair.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); print(json.dumps(sorted(m.HOSTS)))"], { env: { ...process.env, PSYCHE_BASE_URL: 'https://app.psycheai.io' } }).toString());
-  check('Pair from the website, step 0: off unless PSYCHE_PAIR_WEB=1; a weak key refused; only the code\'s hash kept; the script\'s RSA-OAEP opens in Node; fingerprints agree; sent once, handed over once, gone after an hour; handles, addresses and extra keys refused; the skill files served',
+  check('Pair from the website, step 0: off unless PSYCHE_PAIR_WEB=1; a weak key refused; only the code\'s hash kept; the script\'s RSA-OAEP opens in Node; fingerprints agree; one line used again for every read (each handed over once, a waiting one gone after a day, the line 30 days from its last use); handles, addresses and extra keys refused; the skill files served',
     off && refused && !kept.includes(code) && keyBack && py.fp === fp && sealed && twice && got.ready === true && opened === py.plain && (py.blocks || []).length > 1 && gone && expired &&
       Array.isArray(py.clean) && !py.clean.length && py.handle.length === 1 && py.extra.length === 1 && py.wrongHost === true &&
       /python3 bin\/pair\.py start "<their link>"/.test(skillMd) && !/pair\.py send "</.test(skillMd) && !/'next'|"next"|nextStep/.test(require('node:fs').readFileSync('pair/bin/pair.py', 'utf8')) && /pair\/skill\/bin\/pair\.py/.test(boot) && routes && JSON.stringify(hosts) === '["app.psycheai.io","psycheai.io"]' && !/https?:\/\/\S+\s*$/.test(boot.trim().split('\n').pop()),
@@ -9884,7 +9891,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 20 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 21 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets"]' && /Fill in, even as a guess: religion/.test(readMd);
@@ -10420,7 +10427,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const langs = P.topLanguages('SG').join() === 'English,Mandarin,Malay,Tamil,Hokkien' && P.topLanguages('MY', ['Korean'])[0] === 'Korean' && P.topLanguages('MY', ['Korean']).length === 5 &&
     P.topLanguages(null).length === 5 && P.topLanguages('XX').every(l => P.LANGUAGES.includes(l)) && places.countryOf('kuala lumpur') === 'MY' && places.countryOf('Nowhere') === null &&
     /function langQ\(\)/.test(js) && /More languages/.test(js) && /S\.langTop=m\.langTop/.test(js);
-  const steps = /\{id:'you',t:'You',/.test(js) && /\{id:'want',t:'Preferences',/.test(js) && !/\{id:'life'/.test(js) && !/function stepLife/.test(js) && /familyQ\(\)\+wantPanels\(!!S\.edit\)/.test(js) &&
+  const steps = /\{id:'you',t:'You',/.test(js) && /\{id:'want',t:'Preferences',/.test(js) && !/\{id:'life'/.test(js) && !/function stepLife/.test(js) && /familyQ\(\)\+wantPanels\(shared\(\)\)/.test(js) &&
     /S\.about\.family!==undefined/.test(js);
   const pc = js.slice(js.indexOf('function profileCard('), js.indexOf('function pillsHtml('));
   // 17 Dec 2026 (asked by Jared): the photos one carousel at the top; About me after what they share.
@@ -10754,7 +10761,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three): an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 20;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 21;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a politician, a call to action or an address',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|Minister|merch|Spam/.test(digest), pubLine.slice(0, 300));
@@ -10804,7 +10811,7 @@ print(json.dumps({'ok': m.picks_problems({'picks': [{'n': 1}, {'n': 2, 'crop': [
   const badIv = pw.photo({ ...one(1), iv: 'short' }, now).status === 400, badOf = pw.photo({ ...one(1), of: 7 }, now).status === 400;
   const b = pw.photo(one(1), now).status === 200;
   const inStore = JSON.stringify(store_.kvAll('pairweb')).includes('d'.repeat(100));
-  const got = pw.photosCollect({ code }, now).body, twice = pw.photosCollect({ code }, now).body.ready === false && pw.photo(one(0), now).status === 409;
+  const got = pw.photosCollect({ code }, now).body, twice = pw.photosCollect({ code }, now).body.ready === false && pw.photo(one(0), now).status === 200 && pw.photosCollect({ code }, now).body.came === 1;      // the next set starts afresh
   const late = pw.photo(one(0), now + pw.TTL + 1).status === 404;
   process.env.PSYCHE_PAIR_WEB = prev;
   const server = a && half && badIv && badOf && b && !inStore && got.ready === true && got.photos.length === 2 && twice && late && pw.bodyLimit('/pair/web/sealed-photo') === 600 * 1024;
@@ -10812,6 +10819,23 @@ print(json.dumps({'ok': m.picks_problems({'picks': [{'n': 1}, {'n': 2, 'crop': [
   const page = /function pollPhotos\(\)/.test(pg) && /name:'AES-GCM',iv:unb64\(p\.iv\)/.test(pg) && /function autoAdd\(pics\)/.test(pg) && /return autoAdd\(pics\)/.test(pg) && /More from Muse/.test(pg) && /In Muse, tap Pick my photos/.test(pg);
   check('Photos Muse picks (16 Dec 2026, asked by Jared): only after they tap Pick my photos (each SKILL.md line that runs it says so); their face numbers never written or sent, the downloads deleted, models pinned; chosen by clarity, edits remove only words; 3 to 6 picks checked; the server holds each locked photo in memory only, hands them over once, all together, for the line\'s hour; the page opens them and adds them as they arrive, with Muse\'s marks, for them to remove any (17 Dec 2026)',
     guarded && neverKept && pinned && ask && unit && server && page, JSON.stringify({ guarded, neverKept, pinned, ask, v, server: { a, half, badIv, badOf, b, inStore, twice, late }, page }).slice(0, 700));
+}
+
+// A seamless flow (17 Dec 2026, asked by Jared: "the loading of muse can run even as I do other things in the app. The 3 menu
+// buttons below should be accessible throughout"): one line per browser kept for its 30 days and never cleared by Share or
+// Read again; the page listens for reads and photos on every screen; the tabs are on every screen from sign-in; after
+// Share a new read waits behind the pill and the profile banner, reviewed and applied with Update my profile.
+{
+  const pg = require('../lib/pairapp').PAGE_JS;
+  const fr = pg.slice(pg.indexOf('function frame('), pg.indexOf('function nextStep('));
+  const key = /LINE_LIFE=30\*24\*HOUR/.test(pg) && /function poll\(\)/.test(pg) && /setTimeout\(poll,document\.hidden\?20000:5000\)/.test(pg) &&
+    /idel\('blocks'\);S\.read=null;S\.me\.shared=true;done/.test(pg) && !/sessionStorage\.setItem\('pp-again'/.test(pg) && !/pagehide/.test(pg) &&
+    /return k&&Date\.now\(\)-Math\.max\(k\.at,k\.used\|\|0\)<LINE_LIFE\?k:newKey\(\)/.test(pg) && /Nothing from Muse yet\. Copy the line again/.test(pg);
+  const nav = /tabs\(id==='want'\?'prefs':'profile'\)/.test(fr) && /function setupHome\(\)/.test(pg) && /if\(!shared\(\)\)return setupHome\(\)/.test(pg) &&
+    /'Update my profile'/.test(fr) && /Your new read is in/.test(pg) && /New read is in · Review/.test(pg) && /Use these in place of mine/.test(pg) &&
+    /if\(m\.shared\)\{startMuse\(\)/.test(pg);
+  check('A seamless flow (17 Dec 2026): one lasting line per browser, never cleared by Share or Read again; reads and photos listened for on every screen; the three tabs on every screen from sign-in; a new read after Share reviewed and applied with Update my profile; Muse\'s new photos can take the place of a full set',
+    key && nav, JSON.stringify({ key, nav }));
 }
 
 // About me and A life well lived (17 Dec 2026, asked by Jared): a 3 to 5 sentence paragraph in their own voice under the
@@ -10852,7 +10876,7 @@ print(json.dumps({'ok': m.picks_problems({'picks': [{'n': 1}, {'n': 2, 'crop': [
     V.FILES['sface.onnx'].serverOnly === true && V.FILES['sface.onnx'].sha256 === '2b0e941e6f16cc048c20aee0c8e31f569118f65d702914540f7bfdc14048d78a' &&
     V.TARBALLS.ort.sha256 === 'bdccdb9fbb9ab537247c0c734e9b1d2b1b338b4f2a09faa58f0dc1cfa27c312c' && !/ort\.mjs|sface\.onnx/.test(pg);
   const flow = /Wait for Muse to pick my photos/.test(pg) && /museWaiting\(\)\}\}/.test(pg) && /ok:!!S\.read&&!!S\.photosChecked/.test(pg) && /iput\('museKeep'/.test(pg) &&
-    /t\.objectStore\('kv'\)\.put\(k,'museKeep'\)/.test(pg) && /function museState\(\)/.test(pg) && /r\.started&&!S\.museStarted/.test(pg);
+    /t\.objectStore\('kv'\)\.put\(k,'museKeep'\)/.test(pg) && /function museState\(\)/.test(pg) && /!!a\.started!==!!S\.museStarted/.test(pg);
   check('Same person in every photo (17 Dec 2026, asked by Jared): small aligned face crops compared on the server (SFace, ONNX Runtime, pinned, never served to the phone) at 0.363 with their photos already added, answering only same or not, nothing kept; a face too small to tell is refused; Muse\'s picks are added as they arrive and the rest kept on this browser; where Muse is up to always shown; Share waits for photos',
     same && server && offPhone && flow, JSON.stringify({ same, server, offPhone, flow, bad: bad.status, lone: lone.body, many: many.status }));
 }

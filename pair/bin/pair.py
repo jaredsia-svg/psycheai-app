@@ -35,7 +35,7 @@ import urllib.parse
 import urllib.request
 from datetime import date
 
-RELEASE = 20
+RELEASE = 21
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
@@ -605,7 +605,7 @@ def start(line, account=None):
     # saves): when Instagram says too many requests, the reader stops every call and still answers ok, with stopped. A read
     # missing part of their Instagram would become their profile, so nothing goes on from it.
     if got.get('stopped'):
-        return out({'error': 'Instagram asked to slow down partway through your read, so it would be missing parts of your Instagram. Nothing was sent. In an hour or so, open your Psyche Pair page for a new line and paste it here again.',
+        return out({'error': 'Instagram asked to slow down partway through your read, so it would be missing parts of your Instagram. Nothing was sent. In an hour or so, paste your Psyche Pair line here again.',
                     'read': got.get('read') or {}})
     with open(psyche.DIGEST, encoding='utf-8') as f:
         digest = f.read()
