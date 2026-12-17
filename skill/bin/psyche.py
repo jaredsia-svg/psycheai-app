@@ -1092,6 +1092,24 @@ SYNC_CSS = '''
 .viewer[hidden]{display:none}
 .viewer img{max-width:100%;max-height:calc(100vh - 60px);border-radius:14px}
 .viewer span{margin-top:10px;color:#fff;opacity:.75;font-size:13px}
+.qwait{display:flex;gap:12px;align-items:flex-start;margin:12px 0 4px;padding:12px 14px;border-radius:14px;background:#faf7fb;border:1px dashed #e2d3ea}
+.qwait i{flex:none;width:10px;height:10px;margin-top:5px;border-radius:50%;background:#c2571a;animation:beat 1.8s ease-in-out infinite}
+.qwait b{display:block;font-size:14.5px}.qwait span{display:block;font-size:13.5px;color:var(--soft);line-height:1.4}
+.qduo{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:start;margin-top:14px;text-align:center}
+.qduo small{display:block;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:6px}
+.qduo p{margin:6px 0 0;font-size:13px;color:var(--soft)}.qvs{align-self:center;font-weight:800;color:#cdb6dd;font-size:13px}
+.qring{position:relative;width:104px;height:104px;margin:0 auto}.qring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.qring circle{fill:none;stroke-width:10;stroke-linecap:round}.qring .t{stroke:#f1e8f5}.qring.a .f{stroke:#7b3fa0}.qring.b .f{stroke:#d1477a}
+.qring.wait .t{stroke-dasharray:6 8}.qring.wait .f{display:none}.qring.wait b{color:#cdb6dd}
+.qring b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;padding-bottom:12px}
+.qring em{position:absolute;left:0;right:0;bottom:28px;font-style:normal;font-size:10.5px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+.qbetter{margin:12px 0 2px;padding:11px 14px;border-radius:12px;background:#f6effa;font-weight:700;text-align:center}
+.qbetter.wait{background:#faf7fb;border:1px dashed #e2d3ea;color:var(--mute);font-weight:600}
+.qh{display:flex;align-items:center;gap:8px;margin:16px 0 8px;font-size:15px;font-weight:800}.qh em{font-style:normal;font-size:12px;font-weight:800;padding:1px 8px;border-radius:99px;background:#f6effa;color:#7b3fa0}
+.qmiss{padding:12px 14px;margin:0 0 8px;border-radius:14px;border:1px solid #ece4f1}.qmiss b{display:block;font-size:14.5px;margin-bottom:6px}
+.qmiss .no,.qmiss .yes{display:inline-block;margin:0 6px 4px 0;padding:3px 9px;border-radius:8px;font-size:13.5px}
+.qmiss .no{background:#fdecf1;color:#9b2c4f;text-decoration:line-through}.qmiss .yes{background:#e3f4ec;color:#22654a;font-weight:700}
+.qmiss p{margin:6px 0 0;font-size:13.5px;color:var(--soft)}
 '''
 SYNC_JS = '''(function(){[].slice.call(document.querySelectorAll('img[data-initial]')).forEach(function(i){function f(){var b=i.closest('button')||i,d=document.createElement('div');d.className='nopic';d.textContent=i.getAttribute('data-initial');b.parentNode.replaceChild(d,b);}if(i.complete&&i.getAttribute('src')&&!i.naturalWidth)f();else i.addEventListener('error',f);});})();
 (function(){var v=document.getElementById('viewer');if(!v)return;var big=v.querySelector('img');
@@ -1246,7 +1264,54 @@ def _sync_points(items, lead):
 SYNC_SKETCH_BELOW = 50      # release 198: under this on either card, the pill says "A first sketch", not "In sync"
 
 
-def sync_sections(report, me, them, pics=None, refresh=True):
+def _sync_ring(n, cls):
+    """A score ring, drawn here (the page's ring, without its script): n of 10, or a dashed ring while it's pending."""
+    dash = '%.1f 400' % (326.7 * n / SYNC2_Q) if isinstance(n, int) else '0 400'
+    return ('<div class="qring %s"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" class="t"/>'
+            '<circle cx="60" cy="60" r="52" class="f" stroke-dasharray="%s"/></svg><b>%s</b><em>%s</em></div>'
+            % (cls if isinstance(n, int) else cls + ' wait', dash, '%d/%d' % (n, SYNC2_Q) if isinstance(n, int) else '…', 'correct' if isinstance(n, int) else 'pending'))
+
+
+def _sync_tier(n, name, knower='You'):
+    """One line for a score: "You know Sam really well." for yours, "Sam knows you really well." for theirs."""
+    knows = 'You know ' + name if knower == 'You' else knower + ' knows you'
+    return ('Perfect. Wow.' if n >= 10 else knows + ' really well.' if n >= 8 else knows + ' well.' if n >= 6
+            else 'Getting there.' if n >= 4 else 'Lots still to learn.')
+
+
+def sync_quiz_html(qz, nb):
+    """Psyche Sync's quiz, as the page shows it (lib/syncpage.js quizBox): both scores, who knows who better, and each miss
+    with its answer's fact. qz is kept here (sync2_take): {mine: {score, misses}, theirs: {score, misses} or None until
+    they're done}. Their side shows as pending until both have finished."""
+    mine, theirs = qz.get('mine') if isinstance(qz.get('mine'), dict) else None, qz.get('theirs') if isinstance(qz.get('theirs'), dict) else None
+    ms, ts = (mine or {}).get('score'), (theirs or {}).get('score')
+    out = ''
+    if mine is None:
+        out += '<div class="qwait"><i></i><div><b>Your turn</b><span>You haven\'t taken %s\'s quiz yet. Take it on your Sync page.</span></div></div>' % _e(nb)
+    elif theirs is None:
+        out += '<div class="qwait"><i></i><div><b>Waiting for %s</b><span>%s hasn\'t taken your quiz yet. Their score joins this when they have.</span></div></div>' % (_e(nb), _e(nb))
+    out += ('<div class="qduo"><div><small>You on %s\'s quiz</small>%s<p>%s</p></div><div class="qvs">vs</div><div><small>%s on your quiz</small>%s<p>%s</p></div></div>'
+            % (_e(nb), _sync_ring(ms, 'a'), _e(_sync_tier(ms, nb)) if isinstance(ms, int) else 'Not taken yet',
+               _e(nb), _sync_ring(ts, 'b'), _e(_sync_tier(ts, 'you', nb)) if isinstance(ts, int) else 'Not taken yet'))
+    if isinstance(ms, int) and isinstance(ts, int):
+        out += '<div class="qbetter">%s</div>' % _e('A dead heat: you know each other equally well 🤝' if ms == ts else
+                                                    'You know %s better, by %d 🏆' % (nb, ms - ts) if ms > ts else '%s knows you better, by %d 🏆' % (nb, ts - ms))
+    else:
+        out += '<div class="qbetter wait">Who knows who better: when you\'ve both finished</div>'
+    def misses(side, said):
+        xs = [x for x in _l((side or {}).get('misses')) if isinstance(x, dict)]
+        if not xs:
+            return '<p class="soft">Nothing. A perfect score 🎉</p>'
+        return ''.join('<div class="qmiss"><b>%s</b><span class="no">%s: %s</span><span class="yes">%s</span>%s</div>'
+                       % (_e(x.get('q')), _e(said), _e(x.get('said') or '—'), _e(x.get('right')), '<p>%s</p>' % _e(x['f']) if x.get('f') else '') for x in xs)
+    if mine is not None:
+        out += '<div class="qh">What you got wrong about %s<em>%d</em></div>' % (_e(nb), len(_l(mine.get('misses')))) + misses(mine, 'You said')
+    if theirs is not None:
+        out += '<div class="qh">What %s got wrong about you<em>%d</em></div>' % (_e(nb), len(_l(theirs.get('misses')))) + misses(theirs, '%s said' % nb)
+    return out
+
+
+def sync_sections(report, me, them, pics=None, refresh=True, quiz=None):
     """A Sync's sections, as (first names, [(title, colour, html)]): the page and My Syncs both lay them out. A picture given as
     OWN_CARD is filled in by the page's script from the one copy of their own card (My Syncs embeds it once)."""
     me, them, pics = me if isinstance(me, dict) else {}, them if isinstance(them, dict) else {}, pics or {}
@@ -1279,7 +1344,7 @@ def sync_sections(report, me, them, pics=None, refresh=True):
     how = (('<p style="margin-top:6px">' + _e(report.get('caveats')) + '</p>' if report.get('caveats') else '')
            + ('<p class="soft" style="margin-bottom:0">Confidence score. The lower of the two is as far as this Sync can be trusted.</p><div class="conf">' + conf + '</div>' if conf else '')
            + (say_copy('To refresh this Sync with your latest Psyche Card, say this in your PsycheAI chat:', 'Write my Sync with %s again' % _first(them)) if refresh else ''))
-    sections = [('You two', '#7b3fa0', duo), ('At a glance', '#2d5fa8', glance),
+    sections = [('You two', '#7b3fa0', duo)] + ([('How well you know each other', '#c2571a', sync_quiz_html(quiz, nb))] if isinstance(quiz, dict) else []) + [('At a glance', '#2d5fa8', glance),
                 ('Where you align', '#2f7d6b', _sync_points(report.get('align'), 'What you have in common, or what suits each other, sharpest first.')),
                 ('Where you differ', '#c2571a', _sync_points(report.get('differ'), 'Real differences, and how each can work for you.')),
                 ('How to relate better', '#c2366d', tips), ('How this was read', '#6a4bb5', how)]
@@ -1409,14 +1474,14 @@ def keep_sync(sid, content, pic=None):
     cards = content.get('cards') if isinstance(content.get('cards'), dict) else {}
     if not pic and not old.get('pic'):
         pic = sync_card_pics(None, cards.get('them') or {}).get('them')
-    s[str(sid)] = {'report': content['report'], 'at': content.get('at'), 'cards': {'me': cards.get('me') or {}, 'them': cards.get('them') or {}},
-                   'pic': _small_pic(pic) if pic else old.get('pic')}
+    s[str(sid)] = dict({'report': content['report'], 'at': content.get('at'), 'cards': {'me': cards.get('me') or {}, 'them': cards.get('them') or {}},
+                        'pic': _small_pic(pic) if pic else old.get('pic')}, **({'quiz': content['quiz']} if isinstance(content.get('quiz'), dict) else {}))
     write_private([SYNC_STORE, SYNC_STORE_KEPT], s)
 
 
 def prune_syncs(ids):
     s = sync_store()
-    kept = {k: v for k, v in s.items() if k in ids}
+    kept = {k: v for k, v in s.items() if k in ids or k.startswith('s2.')}
     if len(kept) != len(s):
         write_private([SYNC_STORE, SYNC_STORE_KEPT], kept)
 
@@ -1458,7 +1523,7 @@ def sync_book_html(entries, own=None, invite=None):
         cards = e.get('cards') or {}
         me, them = cards.get('me') or {}, cards.get('them') or {}
         pics = {'me': OWN_CARD if own else None, 'them': e.get('pic')}
-        na, nb, sections = sync_sections(e['report'], me, them, pics)
+        na, nb, sections = sync_sections(e['report'], me, them, pics, refresh=not str(sid).startswith('s2.'), quiz=e.get('quiz'))
         thumb = lambda key, n: ('<img alt="" %s>' % ('data-me="1" src=""' if pics[key] == OWN_CARD else 'src="%s"' % _img_src(pics[key]))) if pics.get(key) else '<div class="nopic">%s</div>' % _e(n[:1])
         body = ''.join('<section class="box" style="--c:%s"><h2>%s</h2>%s</section>' % (c, _e(t), inner) for t, c, inner in sections)
         rows.append('<details class="sbk" data-name="%s"><summary><div class="thumbs">%s%s</div><div class="sline"><b>%s</b><span>%s</span></div><span class="sdate">%s</span></summary><div class="sbody">%s</div></details>'
@@ -8547,7 +8612,8 @@ def call(tool, args, first=False):
         # My Syncs (README "My Syncs"): only what the server still lists, made again as one book.
         if isinstance(out.get('syncs'), list):
             prune_syncs(set(str(x.get('sync')) for x in out['syncs'] if isinstance(x, dict)))
-        if isinstance(out.get('syncs'), list) or out.get('quiet') is False:
+        took = sync2_take()      # Psyche Syncs (stage 4): each one's latest, from its page, kept here
+        if isinstance(out.get('syncs'), list) or out.get('quiet') is False or took:
             book = build_book()
             if book:
                 out['book'] = book
@@ -9233,7 +9299,7 @@ def main(argv):
             shutil.rmtree(d, ignore_errors=True)
         if everything:
             # Without its keys, what PsycheAI keeps locked for them can't be opened by anyone.
-            for f in (REPORT, REPORT_KEPT, KEYS, KEYS_KEPT, COACH, COACH_KEPT, CORRECTIONS, CORRECTIONS_KEPT, TAG_KEPT, SYNC_STORE, SYNC_STORE_KEPT, SYNC_PENDING, NEWS, FIRST_RUN_KEPT, QUIZ_KEPT, QUIZ_KEPT_SPARE, QUIZ_DRAFT, QUIZ_REVS, QUIZ_LOG, QUIZ_PENDING, PARTY_PENDING, PARTY_KEPT, PARTY_READ, PARTY_QUICK, PARTY_FRIENDS):     # NEWS: which Syncs news has said (release 198)
+            for f in (REPORT, REPORT_KEPT, KEYS, KEYS_KEPT, COACH, COACH_KEPT, CORRECTIONS, CORRECTIONS_KEPT, TAG_KEPT, SYNC_STORE, SYNC_STORE_KEPT, SYNC_PENDING, SYNC2, NEWS, FIRST_RUN_KEPT, QUIZ_KEPT, QUIZ_KEPT_SPARE, QUIZ_DRAFT, QUIZ_REVS, QUIZ_LOG, QUIZ_PENDING, PARTY_PENDING, PARTY_KEPT, PARTY_READ, PARTY_QUICK, PARTY_FRIENDS):     # NEWS: which Syncs news has said (release 198)
                 if os.path.exists(f):
                     os.remove(f)
         print(json.dumps({'ok': True, 'deleted': ['work/', 'sources/', 'notes/'] + (['digest/', 'report.json', 'keys', 'check-ins', 'corrections'] if everything else [])}))
@@ -13089,8 +13155,15 @@ def sync2_list():
     return [x for x in (got.get('invites') if isinstance(got, dict) else None) or [] if isinstance(x, dict) and x.get('I') and (x.get('O') or x.get('role') == 'friend')]
 
 
-def _sync2_save(x):
-    xs = [y for y in sync2_list() if (y.get('I'), y.get('i')) != (x['I'], x.get('i'))] + [x]
+def _sync2_save(x, move=True):
+    """Keep one Sync's keys and state. A new or restarted one goes last (sync2_pending takes the last); move=False
+    updates one where it is, so fetching Syncs for My Syncs never changes which one is being written."""
+    xs = sync2_list()
+    at = next((k for k, y in enumerate(xs) if (y.get('I'), y.get('i')) == (x['I'], x.get('i'))), None)
+    if move or at is None:
+        xs = [y for y in xs if (y.get('I'), y.get('i')) != (x['I'], x.get('i'))] + [x]
+    else:
+        xs[at] = x
     write_private([SYNC2], {'invites': xs[-50:]})
 
 
@@ -13360,6 +13433,122 @@ def sync2_save_read(sid, answer):
         if os.path.exists(f):
             os.remove(f)
     return {'saved': True, 'syncPage': True, 'name': a['name'], 'say': SYNC2_READ_SAY % (a['name'], a['name'])}
+
+
+# ---------- Psyche Sync: Muse's copy (stage 4; README "Psyche Sync: Muse's copy") ----------
+# The page closes 24 hours after both finish; the lasting copy is in each person's My Syncs. Whenever My Syncs is shown
+# (or the morning check runs), each Psyche Sync this workspace has keys for is fetched from its page (/sync/room/take),
+# opened here and kept as any Sync is (syncs.json, "s2.<id>.<i>"), with the quiz: both scores and each miss with its
+# answer's fact, the other side pending until both are done. Once a copy with both answers is kept, the next fetch says
+# so (kept), and the server lets the locked contents go when both Muses have one (or 30 days after both finished).
+
+def _sync2_score(quiz, picks):
+    """How someone did on a quiz: {score, misses: [{q, said, right, f}]}, or None before they've answered it."""
+    qs = [q for q in _l((quiz or {}).get('questions')) if isinstance(q, dict)]
+    if not isinstance(picks, list) or not qs or len(picks) != len(qs):
+        return None
+    misses, score = [], 0
+    for q, j in zip(qs, picks):
+        o, a = _l(q.get('o')), q.get('a')
+        if j == a:
+            score += 1
+        elif isinstance(a, int) and 0 <= a < len(o):
+            misses.append({'q': str(q.get('q') or '')[:200], 'said': str(o[j])[:80] if isinstance(j, int) and 0 <= j < len(o) else '',
+                           'right': str(o[a])[:80], 'f': str(q.get('f') or '')[:200] or ('PsycheAI says they\'re %s.' % o[a] if q.get('k') == 'finale' else '')})
+    return {'score': score, 'misses': misses}
+
+
+def _sync2_keep(sid, rd, me_is_a, mine, theirs):
+    """One Psyche Sync into My Syncs, as this side reads it: True when what's kept changed."""
+    report = dict(rd.get('report') or {})
+    cards = rd.get('cards') if isinstance(rd.get('cards'), dict) else {}
+    if not me_is_a:      # the page's A is the starter: the friend's own advice is forB there
+        play = report.get('howToPartner') if isinstance(report.get('howToPartner'), dict) else {}
+        report['howToPartner'] = {'forA': play.get('forB') or [], 'forB': play.get('forA') or [], 'together': play.get('together') or []}
+    me, them = (cards.get('a'), cards.get('b')) if me_is_a else (cards.get('b'), cards.get('a'))
+    quiz = {'mine': mine, 'theirs': theirs if mine is not None else None}      # theirs only ever with both done
+    old = sync_store().get(sid) or {}
+    if old.get('report') == report and old.get('quiz') == quiz:
+        return False
+    keep_sync(sid, {'report': report, 'at': rd.get('at'), 'cards': {'me': me or {}, 'them': them or {}}, 'quiz': quiz})
+    return True
+
+
+def _sync2_forget(sid):
+    s = sync_store()
+    if s.pop(sid, None) is not None:
+        write_private([SYNC_STORE, SYNC_STORE_KEPT], s)
+        return True
+    return False
+
+
+def _sync2_places(x):
+    """The friends' places whose Sync the starter's Muse has kept with both answers (place 0 included)."""
+    return [i for i in (x.get('kept') if isinstance(x.get('kept'), list) else []) if isinstance(i, int) and not isinstance(i, bool)]
+
+
+def sync2_take():
+    """Every Psyche Sync this workspace has keys for, fetched, opened and kept in My Syncs: True when anything changed.
+    A Sync the starter removed goes; one whose page has gone stays as it was last kept."""
+    changed = False
+    for x in sync2_list():
+        if x.get('final') or (x.get('role') == 'friend' and not x.get('read')):
+            continue
+        friend = x.get('role') == 'friend'
+        body = {'i': x['i'], 'w': _sync2_proof('sync2-write', x['P']), 'kept': bool(x.get('kept'))} if friend else \
+            {'o': _sync2_proof('sync2-owner', x['O']), 'kept': _sync2_places(x)}
+        try:
+            status, got = post('/sync/room/take/' + x['id'], body)
+        except Exception:      # offline or busy: My Syncs shows what's kept, and the next one tries again
+            continue
+        if not isinstance(got, dict) or status >= 500:
+            continue
+        if got.get('error'):
+            if status in (400, 404):      # the invite has gone: what's kept stays
+                _sync2_save(dict(x, final=True), move=False)
+            continue
+        own = e2e_open(got.get('quiz'), e2e_key('sync2-quiz', x['I']))      # the starter's questions
+        if friend:
+            pr = got.get('pair') if isinstance(got.get('pair'), dict) else {}
+            sid = 's2.%s.%d' % (x['id'], x['i'])
+            if pr.get('gone'):
+                changed = _sync2_forget(sid) or changed
+                _sync2_save(dict(x, final=True), move=False)
+                continue
+            if pr.get('closed'):
+                _sync2_save(dict(x, final=True), move=False)
+                continue
+            rd = e2e_open(pr.get('read'), e2e_key('sync2-read', x['P']))
+            if not isinstance(rd, dict):
+                continue
+            mine = _sync2_score(own, pr.get('toA'))
+            theirs = _sync2_score(e2e_open(pr.get('quiz'), e2e_key('sync2-pair-quiz', x['P'])), pr.get('toB'))
+            changed = _sync2_keep(sid, rd, False, mine, theirs) or changed
+            if mine is not None and theirs is not None and not x.get('kept'):
+                _sync2_save(dict(x, kept=True), move=False)
+            continue
+        keys = [e2e_open(b, e2e_key('sync2-mine', x['O'])) for b in _l(got.get('mine'))]
+        kept = set(_sync2_places(x))
+        for pr in [p_ for p_ in _l(got.get('pairs')) if isinstance(p_, dict) and isinstance(p_.get('i'), int)]:
+            i = pr['i']
+            sid = 's2.%s.%d' % (x['id'], i)
+            if pr.get('gone'):
+                changed = _sync2_forget(sid) or changed
+                continue
+            P = (keys[i] or {}).get('k') if i < len(keys) and isinstance(keys[i], dict) else None
+            if pr.get('closed') or not P:
+                continue
+            rd = e2e_open(pr.get('read'), e2e_key('sync2-read', P))
+            if not isinstance(rd, dict):
+                continue
+            mine = _sync2_score(e2e_open(pr.get('quiz'), e2e_key('sync2-pair-quiz', P)), pr.get('toB'))
+            theirs = _sync2_score(own, pr.get('toA'))
+            changed = _sync2_keep(sid, rd, True, mine, theirs) or changed
+            if mine is not None and theirs is not None:
+                kept.add(i)
+        if kept != set(_sync2_places(x)):
+            _sync2_save(dict(x, kept=sorted(kept)), move=False)
+    return changed
 
 
 def _quiz_finish(items):

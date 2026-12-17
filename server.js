@@ -534,7 +534,7 @@ async function route(req, res) {
       const sp = require('./lib/syncpage');
       return send(res, 200, sp.page(), 'text/html', { 'Content-Security-Policy': sp.csp(), 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex' });
     }
-    const syncRoom = /^\/sync\/room\/(new|data|join|answer|put|manage|own)(?:\/([0-9a-f]{64}))?$/.exec(url.pathname);
+    const syncRoom = /^\/sync\/room\/(new|data|join|answer|put|manage|own|take)(?:\/([0-9a-f]{64}))?$/.exec(url.pathname);
     if (syncRoom && req.method === 'POST' && (syncRoom[1] === 'new') === !syncRoom[2]) {
       const room = require('./lib/syncroom');
       let body = {};
@@ -542,7 +542,7 @@ async function route(req, res) {
       catch { return send(res, 400, { error: 'That couldn\'t be read.' }); }
       const ip = clientIp(req), id = syncRoom[2];
       const out = syncRoom[1] === 'new' ? room.create(body, ip) : syncRoom[1] === 'data' ? room.data(id, body) : syncRoom[1] === 'join' ? room.join(id, body, ip)
-        : syncRoom[1] === 'answer' ? room.answer(id, body) : syncRoom[1] === 'put' ? room.put(id, body) : syncRoom[1] === 'own' ? room.putOwnQuiz(id, body) : room.manage(id, body);
+        : syncRoom[1] === 'answer' ? room.answer(id, body) : syncRoom[1] === 'put' ? room.put(id, body) : syncRoom[1] === 'own' ? room.putOwnQuiz(id, body) : syncRoom[1] === 'take' ? room.take(id, body) : room.manage(id, body);
       if (syncRoom[1] === 'data' && !out.error) {
         // An unchanged Sync answers with its fingerprint only (h), as a party does.
         const json = JSON.stringify(out), h = require('node:crypto').createHash('sha256').update(json).digest('base64url').slice(0, 16);

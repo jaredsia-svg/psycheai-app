@@ -1082,8 +1082,8 @@ print(json.dumps({'after': m.AFTER_PUBLISH, 'ideas': m.ASK_IDEAS, 'own': m.ask_i
     check('Ask PsycheAI: every list of questions and every answer ends with "Back to the menu", which brings back the five main buttons (README "Back to the menu")',
       /as buttons, one each: its questions, then "Back to the menu"/.test(instructions.MUSE_PROCEDURE) && /askButtons: \[\.\.\.ideas, 'Back to the menu'\]/.test(require('node:fs').readFileSync(require('node:path').join(process.cwd(), 'lib', 'mcp.js'), 'utf8')) && (require('node:fs').readFileSync(require('node:path').join(process.cwd(), 'lib', 'mcp.js'), 'utf8').match(/withAskButtons\(askIdeas\(/g) || []).length === 4 && /then "Ask something else" and "Back to the menu"/.test(instructions.MUSE_PROCEDURE) &&
         /"Ask something else": a few more questions they haven't seen[^.]*, then "Back to the menu"\./.test(instructions.MUSE_PROCEDURE) && /"Back to the menu", and "Done" where it ends a path: "What would you like to do\?" with the five buttons someone with a read gets/.test(instructions.MUSE_PROCEDURE) && /No path ends in a dead end: wherever one ends[^.]*, its last button is "Back to the menu"\./.test(instructions.MUSE_PROCEDURE));
-    check('forget --everything also deletes news.json, which Syncs news has already said (release 198), the kept first-run result (release 219) and the links to a Psyche Party (release 281)',
-      /SYNC_STORE, SYNC_STORE_KEPT, SYNC_PENDING, NEWS, FIRST_RUN_KEPT, QUIZ_KEPT, QUIZ_KEPT_SPARE, QUIZ_DRAFT, QUIZ_REVS, QUIZ_LOG, QUIZ_PENDING, PARTY_PENDING, PARTY_KEPT, PARTY_READ, PARTY_QUICK, PARTY_FRIENDS\):/.test(require('node:fs').readFileSync(require('node:path').join(process.cwd(), 'skill', 'bin', 'psyche.py'), 'utf8')));
+    check('forget --everything also deletes news.json, which Syncs news has already said (release 198), the kept first-run result (release 219), the links to a Psyche Party (release 281) and Psyche Sync\'s keys (stage 4)',
+      /SYNC_STORE, SYNC_STORE_KEPT, SYNC_PENDING, SYNC2, NEWS, FIRST_RUN_KEPT, QUIZ_KEPT, QUIZ_KEPT_SPARE, QUIZ_DRAFT, QUIZ_REVS, QUIZ_LOG, QUIZ_PENDING, PARTY_PENDING, PARTY_KEPT, PARTY_READ, PARTY_QUICK, PARTY_FRIENDS\):/.test(require('node:fs').readFileSync(require('node:path').join(process.cwd(), 'skill', 'bin', 'psyche.py'), 'utf8')));
     {
       // Release 201 (README "The install read, as it was"): Muse reads about the first 50 KB of SKILL.md when it installs. With the
       // menu, Ask, Sync, adding a source and their data in it (198 to 200), that read failed Muse's safety check on both devices;
@@ -11121,6 +11121,7 @@ spec = importlib.util.spec_from_file_location('m', sys.argv[1]); m = importlib.u
 m.KEEP = m.HERE = home; m.WORK = home + '/work'; m.SYNC2 = home + '/sync2.json'; m.SYNC_PENDING = home + '/pending.json'; m.REPORT = home + '/report.json'; m.REPORT_KEPT = home + '/kept.json'
 m.QUIZ_KEPT = home + '/q.json'; m.QUIZ_KEPT_SPARE = home + '/q2.json'; m.PARTY_PLAYED = home + '/played.json'
 m.SYNC_TASK_FILE = m.WORK + '/sync-task.json'; m.SYNC_ANSWER = m.WORK + '/sync-answer.json'
+m.SYNC_STORE = m.SYNC_STORE_KEPT = home + '/syncs.json'; m.SYNC_DIR = home + '/out'; m.sync_card_pics = lambda a, b: {}; m.current_out = lambda *a: None
 me = {'Mei': {'firstName': 'Mei', 'character': 'Moana', 'headline': 'Plans the trip'}, 'Sam': {'firstName': 'Sam', 'character': 'Simba', 'headline': 'First in the water'}}[json.load(open(home + '/who.json'))]
 json.dump({'name': me['firstName'], 'report': {}}, open(m.REPORT, 'w'))
 m._my_sync_card = lambda: me
@@ -11131,6 +11132,10 @@ it = lambda k: {'kind': 'favourite', 'about': 'feed', 'q': '%s Q%d?' % (me['firs
 if mode == 'start':
     st = m.sync2_start(); done = m.sync2_finish([it(k) for k in range(10)])
     print(json.dumps({'page': st['page'], 'done': done}))
+elif mode == 'take':
+    took = m.sync2_take(); store = m.sync_store(); book = m.build_book()
+    e = next((v for k, v in store.items() if k.startswith('s2.')), None)
+    print(json.dumps({'took': took, 'e': e, 'book': open(book).read() if book else '', 'x': m.sync2_list()[-1]}))
 else:
     pv = m.sync_preview(arg)
     go = m.route_tap(pv['nextStep']['buttons'][0] if pv.get('nextStep') else '')
@@ -11147,7 +11152,7 @@ else:
   const homeA = fs.mkdtempSync(path.join(os.tmpdir(), 's2a-')), homeB = fs.mkdtempSync(path.join(os.tmpdir(), 's2b-'));
   fs.writeFileSync(path.join(homeA, 'who.json'), '"Mei"'); fs.writeFileSync(path.join(homeB, 'who.json'), '"Sam"');
   const env = { ...process.env, PSYCHEAI_BASE: base };
-  let a = null, b = null, err = '', view = null;
+  let a = null, b = null, err = '', view = null, stage4 = null;
   try {
     a = JSON.parse((await run('python3', ['-c', py, 'skill/bin/psyche.py', 'start', homeA], { env })).stdout);
     const I = a.page.split('#s.')[1].split('.o.')[0];
@@ -11160,6 +11165,21 @@ else:
     b = JSON.parse((await run('python3', ['-c', py, 'skill/bin/psyche.py', 'friend', homeB, line], { env })).stdout);
     const d = await post('/sync/room/data/' + id, { f: seat, i: j.i });
     view = { quiz: await f.open(d.pair.quiz, await f.keyFor('sync2-pair-quiz', P)), read: await f.open(d.pair.read, await f.keyFor('sync2-read', P)), coming: d.pair.coming };
+    // Stage 4 (README "Psyche Sync: Muse's copy"): each Muse keeps the Sync in My Syncs, with the quiz.
+    const take = async home => JSON.parse((await run('python3', ['-c', py, 'skill/bin/psyche.py', 'take', home], { env })).stdout);
+    const O = a.page.split('.o.')[1], o = f.hex(await f.keyFor('sync2-owner', O));
+    const aq = await f.open(d.quiz, await f.keyFor('sync2-quiz', I));
+    await post('/sync/room/answer/' + id, { f: seat, i: j.i, picks: aq.questions.map((q, k) => (k < 2 ? (q.a + 1) % q.o.length : q.a)) });      // Sam: 8 of Mei's
+    const b1 = await take(homeB);                                                    // Mei hasn't taken Sam's yet
+    await post('/sync/room/answer/' + id, { o, i: j.i, picks: view.quiz.questions.map((q, k) => (k < 1 ? (q.a + 1) % q.o.length : q.a)) });   // Mei: 9 of Sam's
+    const a2 = await take(homeA), b2 = await take(homeB);
+    const room = require('../lib/syncroom'), later = Date.now() + 25 * 3600000;
+    const before = room.take(id, { o }, later);                                      // past the page's 24 hours, still for Muse
+    const pageLater = room.data(id, { o }, later);
+    await take(homeA); await take(homeB);                                            // both say they've kept it
+    room.sweep(later);
+    const after = room.take(id, { o }, later), b3 = await take(homeB);
+    stage4 = { b1, a2, b2, before: before.pairs[0], pageLater: pageLater.pairs[0], after: after.pairs[0], b3 };
   } catch (e) { err = String(e.stderr || e.message).slice(-700); }
   srv.close();
   check('Psyche Sync stage 3: the friend\'s line names the starter from the card that went up with the invite and says what it shares before "Sync with <name>"; the tap marks their place and writes their 10 questions as the starter\'s are written, which go up under the pair key, then their Sync is written as any Sync (both cards in the task) and saved onto the page with the advice turned to the starter as A; the same line again says it\'s done; both chats end on one line with no file or buttons',
@@ -11170,6 +11190,18 @@ else:
       view.quiz.name === 'Sam' && view.quiz.questions.length === 10 && view.quiz.card.character === 'Simba' &&
       view.read.report.summary === 'Two planners, one map.' && view.read.report.howToPartner.forA[0] === 'Mei tip 1' && view.read.report.howToPartner.forB[0] === 'Sam tip 1' && view.read.cards.a.firstName === 'Mei',
     err || JSON.stringify({ a, b, view }).slice(0, 900));
+  {
+    const z = stage4 || {}, sam1 = z.b1 && z.b1.e, mei = z.a2 && z.a2.e, sam = z.b2 && z.b2.e;
+    check('Psyche Sync stage 4: My Syncs keeps each Psyche Sync from its page in both Muses, with the quiz: before the other finishes, your score and misses with theirs pending; once both are done, both scores (each side the right way round), who knows who better and every miss with its fact, and each side\'s own advice as "For you"; past the page\'s 24 hours the locked copy waits for Muse, and goes once both Muses have kept it, the kept copy staying in My Syncs',
+      Boolean(sam1 && sam && mei) && sam1.quiz.mine.score === 8 && sam1.quiz.theirs === null && /Waiting for Mei/.test(z.b1.book) && /How well you know each other/.test(z.b1.book) &&
+        mei.quiz.mine.score === 9 && mei.quiz.theirs.score === 8 && sam.quiz.mine.score === 8 && sam.quiz.theirs.score === 9 &&
+        mei.quiz.theirs.misses.length === 2 && sam.quiz.theirs.misses.length === 1 && sam.quiz.mine.misses[0].f && sam.quiz.mine.misses[0].said &&
+        /You know Sam better, by 1/.test(z.a2.book) && /Mei knows you better, by 1/.test(z.b2.book) && !/Write my Sync with/.test(z.a2.book) && /Sam knows you really well\./.test(z.a2.book) && !/You know you/.test(z.a2.book + z.b2.book) &&
+        mei.report.howToPartner.forA[0] === 'Mei tip 1' && sam.report.howToPartner.forA[0] === 'Sam tip 1' && mei.cards.them.firstName === 'Sam' && sam.cards.them.firstName === 'Mei' &&
+        z.before && z.before.read && z.pageLater && z.pageLater.closed && !z.pageLater.read && z.after && z.after.closed && !z.after.read &&
+        z.b3 && z.b3.e && z.b3.e.quiz.theirs.score === 9 && z.b3.x.final === true,
+      err || JSON.stringify([sam1 && sam1.quiz, mei && mei.quiz, sam && sam.quiz, z.before && Object.keys(z.before), z.pageLater, z.after, z.b3 && z.b3.x, /Waiting for Mei/.test((z.b1||{}).book||''), /You know Sam better, by 1/.test((z.a2||{}).book||''), /Mei knows you better, by 1/.test((z.b2||{}).book||''), mei && mei.report.howToPartner.forA[0], sam && sam.report.howToPartner.forA[0]]).slice(0, 3000));
+  }
 }
 
 // ---------- summary ----------
