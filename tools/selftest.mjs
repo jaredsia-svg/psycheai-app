@@ -10967,6 +10967,17 @@ print(json.dumps([[x['post'], x['quote'][:20]] for x in m.quiz_standouts()]))`, 
     JSON.stringify({ ins, st, err: on.error || off.error, notes: on.out && on.out.notes }).slice(0, 700));
 }
 {
+  // 17 Dec 2026 (asked by Jared, PLAN.md "One digest for every product"): collect is the same for every product; the one step
+  // that stays Party's is party_look_save (three image addresses for the Party quiz's second helper).
+  const py = require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8');
+  const body = py.slice(py.indexOf('\ndef collect('), py.indexOf('\ndef ', py.indexOf('\ndef collect(') + 5));
+  const partyOnly = (body.match(/party_read_now\(\)|party_light\(\)/g) || []).length;
+  check('One digest for every product (17 Dec 2026): inside collect, only party_look_save runs for a party read alone; Party\'s photo picks and a light read\'s photos run on every read',
+    partyOnly === 1 && /if party_read_now\(\):      # 14 Dec 2026: their undescribed top posts, for the second helper\n\s+party_look_save\(/.test(body) &&
+      body.includes('                if not want:\n                    must = (must + party_photo_picks(') && body.includes('if not want and sum(1 for x in items'),
+    String(partyOnly));
+}
+{
   // 17 Dec 2026 (asked by Jared): the card and report read the story likes too; the read spec says what the marker means.
   const spec = JSON.parse(require('node:fs').readFileSync('skill/guide.json', 'utf8')).read.spec;
   check('the read spec explains [liked story N] beside [most liked N] (17 Dec 2026): what their friends reacted to most, the "story likes:" line, a story counted against stories and a post against posts',

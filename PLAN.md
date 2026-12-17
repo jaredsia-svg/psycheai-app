@@ -368,3 +368,14 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
   - Thin profiles for light posters.
   - Email-only nudges: make the website installable with push later.
   - Trust and safety: selfie verification soon.
+
+## One digest for every product (17 Dec 2026)
+
+Agreed with Jared: the digest is collected and built the same way for every product (Psyche card and report, Psyche Party, Sync, Psyche Pair), unless a product has a good reason to differ, written in README. What each product does with the digest (the read, the quiz, the Sync, the matching fields) is its own.
+- [x] Story likes from insights in every digest (`read_story_likes`, the "story likes:" line, `[liked story N]`), and in Party's standouts.
+- [x] The card and report's read spec explains `[liked story N]` beside `[most liked N]`.
+- [x] Party's photo picks (`party_photo_picks`) and light-read photos run on every read.
+- [ ] Prove story likes in a real Party read (Jared's).
+- [ ] Sync: it uses the card's fields only (`sync_card`), so check that story likes reach them through the read.
+- [ ] Pair: its read fields may use story likes (strength of an interest, what lands).
+- [x] A selftest that pins which steps in `collect` stay Party-only (today one: `party_look_save`, which the Party quiz's second helper uses), so new drift fails.

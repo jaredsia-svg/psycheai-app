@@ -4875,9 +4875,11 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                 must = [(pid, t_) for _, pid, t_, wordless in top_liked(liked_all) if wordless]
                 # 12 Dec 2026 (asked by Jared, README "A light read"): a party read with few posts of real words asks about a
                 # few selected photos, one call: their most liked posts and stories with no or few words of their own.
-                if party_read_now() and not want:
+                # 17 Dec 2026 (asked by Jared, README "One digest for every product"): every read does both, Party's or not, so
+                # the card, the report, Sync and Pair stand on the same digest; a few calls at once, about a second more.
+                if not want:
                     must = (must + party_photo_picks(liked_all, talked_all, fave_ids, {p_ for p_, _ in must}))[:len(must) + PARTY_STANDOUT_PHOTOS]
-                if party_read_now() and not want and sum(1 for x in items if x['kind'] in ('post', 'story') and len(re.findall(r"[A-Za-z]{2,}", str(x.get('text') or ''))) >= PARTY_LIGHT_WORDS) < PARTY_LIGHT_WORDY:
+                if not want and sum(1 for x in items if x['kind'] in ('post', 'story') and len(re.findall(r"[A-Za-z]{2,}", str(x.get('text') or ''))) >= PARTY_LIGHT_WORDS) < PARTY_LIGHT_WORDY:
                     lk_ = {pid_: l_ for l_, pid_, _t, _w in liked_all}
                     pool_ = sorted({e_[0]: e_[1] for e_ in list(no_caption) + list(short_cap)}.items(), key=lambda kv: (-lk_.get(kv[0], 0), -kv[1].timestamp()))
                     had_ = {p_ for p_, _ in must}
