@@ -11029,6 +11029,73 @@ print(json.dumps({'lean': [bool(m.LEAN.search(t)) for t in ('You lean N clearly:
     sp.csp());
 }
 
+// Psyche Sync, stage 2 (README "Psyche Sync: the starter's side"): sync-start opens the page at once with 20 places. Its
+// questions come as a Psyche Party host's do: their last party's (party_box), when a party played them since their latest
+// Psyche and 10 pass, locked at once with nothing written; else the quiz writer, briefed for 10 of Party's kinds (no
+// finale or what drives them), and quiz-save locks them on the page instead of a pop quiz. Either way they are kept as
+// their questions for their next party. What the skill sends is what lib/syncroom.js takes, and the page's code opens it.
+{
+  let v = null, err = '';
+  try {
+    v = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `
+import importlib.util, json, sys, tempfile, os, time
+src = open(sys.argv[1]).read()
+spec = importlib.util.spec_from_file_location('m', sys.argv[1]); m = importlib.util.module_from_spec(spec); sys.argv = ['x']; spec.loader.exec_module(m)
+d = tempfile.mkdtemp(); m.KEEP = d; m.HERE = d; m.SYNC2 = d + '/sync2.json'; m.QUIZ_KEPT = d + '/q.json'; m.QUIZ_KEPT_SPARE = d + '/q2.json'
+m.PARTY_PLAYED = d + '/played.json'; m.REPORT = d + '/report.json'; m.REPORT_KEPT = d + '/kept.json'
+json.dump({'name': 'Mei Tan', 'report': {}}, open(m.REPORT, 'w'))
+sent = []
+m.post = lambda path, body, *a, **k: (sent.append([path, body]) or (200, {'ok': True, 'until': 1}))
+m._my_sync_card = lambda: {'firstName': 'Mei', 'character': 'Moana', 'headline': 'Plans the trip'}
+m.kept_me = lambda: {'name': 'Mei Tan', 'report': {}}
+briefs = []
+def task(ahead=False):
+    briefs.append([m.sync2_pending() is not None, m.quiz_always()])
+    return {'write': 'quiz', 'task': 'work/quiz-task.json', 'say': 'x', 'halves': [{'half': 'slots'}]}
+m.quiz_task = task
+it = lambda k, kind='favourite', about='feed': {'kind': kind, 'about': about, 'q': 'Q%d?' % k, 'o': ['A', 'B', 'C', 'D'], 'a': k % 4, 'f': 'F%d' % k}
+start = m.sync2_start()
+short = m.sync2_finish([it(k) for k in range(9)] + [it(9, 'drive', 'motivation'), it(10, 'finale')])
+ok = m.sync2_finish([it(k) for k in range(12)])
+kept_after = json.load(open(m.QUIZ_KEPT))
+after = m.sync2_pending()
+n_write = len(sent)
+# a party played their questions since: the next Sync takes them at once, with nothing written
+time.sleep(0.02); json.dump({'questions': [{'q': 'P%d?' % k} for k in range(12)], 'at': int(time.time()) + 1}, open(m.QUIZ_KEPT, 'w'))
+time.sleep(0.02); json.dump({'codes': ['c']}, open(m.PARTY_PLAYED, 'w')); os.utime(m.PARTY_PLAYED, (time.time() + 5, time.time() + 5))
+m.party_box = lambda: {'qs': [dict(it(k), q='P%d?' % k, k='favourite') for k in range(11)] + [dict(it(11), q='P11?', k='drive')]}
+reused = m.sync2_start()
+briefs_n = len(briefs)
+fresh = m.route_tap('Write fresh questions')
+earlier_sync = json.load(open(m.QUIZ_KEPT)).get('sync')
+print(json.dumps({'start': start, 'short': short, 'ok': ok, 'after': after, 'sent': sent, 'nWrite': n_write, 'off': m.SYNC2_ON, 'briefs': briefs, 'briefsN': briefs_n,
+  'keptAfter': kept_after, 'reused': reused, 'fresh': fresh, 'normalAlways': list(m.QUIZ_BUILT_ALWAYS),
+  'hook': 'if sync2_pending():      # Psyche Sync (stage 2)' in src, 'how': 'A Psyche Sync: write 11 or 12' in src}))`, 'skill/bin/psyche.py'], { env: { ...process.env, PSYCHEAI_BASE: 'http://127.0.0.1:9' } }).toString());
+  } catch (e) { err = String(e.stderr || e.message).slice(-600); }
+  let opened = null;
+  if (v) {
+    const sr = require('../lib/syncroom.js'), create = v.sent[0], own = v.sent[v.nWrite - 1];
+    const I = v.start.page.split('#s.')[1].split('.o.')[0];
+    const made = sr.create(create[1], 'ip-stage2', 1.9e12), put = sr.putOwnQuiz(create[1].id, own[1], 1.9e12 + 1);
+    const f = new Function(require('../lib/quizpage.js').CRYPTO + '; return { keyFor, open, hex };')();
+    const box = sr.data(create[1].id, {}, 1.9e12 + 2).quiz;
+    opened = { made: made.ok, put: put.ok, idOk: f.hex(await f.keyFor('sync2-invite', I)) === create[1].id, quiz: await f.open(box, await f.keyFor('sync2-quiz', I)) };
+  }
+  const instr = require('../lib/instructions.js'), md = require('../lib/skill.js').skillMd();
+  check('Psyche Sync stage 2: sync-start opens the starter\'s page at once (20 places, the owner link with its key after the #); with no party questions it briefs the quiz writer for a Sync (no finale or what drives them) and quiz-save locks exactly 10 light questions onto the page (a problem naming how many more when short), keeps them as their questions for their next party, and says so in one line; with their last party\'s questions (played since their latest Psyche, 10 passing) the page gets those at once with nothing written, and "Write fresh questions" writes new ones; the page\'s own code opens what the skill locked; the "Sync with a friend" button stays on the old Sync until stage 3; SKILL.md\'s Sync section states the whole chat without naming the quiz past the install read',
+    v && opened && v.off === false && v.hook && v.how && v.start.sync === true && v.start.write === 'quiz' && /\/sync\/room#s\.[A-Za-z0-9_-]{22}\.o\.[A-Za-z0-9_-]{22}$/.test(v.start.page) &&
+      /^Your Psyche Sync is open\./.test(v.start.say) && v.sent[0][0] === '/sync/room/new' && v.sent[0][1].tickets.length === 20 &&
+      JSON.stringify(v.briefs[0]) === '[true,[]]' && JSON.stringify(v.normalAlways) === '["finale","drive"]' &&
+      v.short.saved === false && /9 of these are\. Add 1 more/.test(v.short.problems[0]) && !/quiz-save/.test(v.short.problems[0]) &&
+      v.ok.saved && v.ok.sync && v.ok.questions === 10 && v.after === null && /^\/sync\/room\/own\/[0-9a-f]{64}$/.test(v.sent[v.nWrite - 1][0]) &&
+      v.keptAfter.sync && v.keptAfter.questions.length === 10 && v.keptAfter.questions[0].f === 'F0' &&
+      v.reused.sync && !v.reused.write && /from your last Psyche Party/.test(v.reused.say) && JSON.stringify(v.reused.buttons) === '["Write fresh questions"]' && v.briefsN === 1 &&
+      v.sent.length === v.nWrite + 2 && v.fresh.via === 'sync-start' && v.fresh.write === 'quiz' && !v.fresh.page && /^Writing 10 fresh questions/.test(v.fresh.say) &&
+      opened.made && opened.put && opened.idOk && opened.quiz && opened.quiz.name === 'Mei' && opened.quiz.questions.length === 10 && opened.quiz.card.character === 'Moana' && opened.quiz.sync.firstName === 'Mei' &&
+      md.includes('a result with `via`: "sync-start"') && instr.MUSE_PROCEDURE.includes('"sync-start"') && /With buttons, that is the whole chat/.test(md),
+    err || JSON.stringify({ short: v && v.short, reused: v && v.reused, fresh: v && v.fresh && v.fresh.say, briefs: v && v.briefs, n: v && [v.sent.length, v.nWrite], opened: opened && [opened.made, opened.put, opened.idOk] }).slice(0, 700));
+}
+
 // ---------- summary ----------
 
 console.log(`${passed} passed, ${failures.length} failed`);
