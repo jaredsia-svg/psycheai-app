@@ -7018,10 +7018,41 @@ def card_date_problems(answer):
             for d in (-1, 0, 1):
                 y_, mo_ = year + (month + d - 1) // 12, (month + d - 1) % 12 + 1
                 near += by_month.get((y_, mo_), [])
+            # 17 Dec 2026 (review of release 445): the card is in English and their posts may not be. When their lines that
+            # month are mostly in another language, the card's words can't be found in them, so the date isn't sent back;
+            # a month with nothing of theirs at all is still caught.
+            if near and mostly_foreign(near):
+                continue
             if not any(w[:5] in line for w in words for line in near):
                 problems.append('%s says %s %s about "%s", but the digest has nothing like it then: find its date in the digest and use that'
                                 % (at, m.group(1), m.group(2), after.strip()[:60]))
     return problems
+
+
+ENGLISH_WORDS = frozenset('the and with for that this was my our to of in on at is it so we me you just from have had been'.split())
+# Common words of the other languages people post in most (Spanish, Portuguese, French, Italian, German, Indonesian, Malay).
+OTHER_WORDS = frozenset(('el los las del que con por para una muy pero como más mais não com uma você est pour avec une les des du '
+                         'sont nous mais très che per non sono della questo und ist mit ein eine ich nicht auch sehr yang dan ini itu '
+                         'aku dengan untuk tidak saya kita').split())
+
+
+def mostly_foreign(lines):
+    """Whether most of these digest lines with words of their own are in a language other than English: written mostly
+    in another script (Chinese, Cyrillic, Arabic, Thai...), or with more common words of another language than of English.
+    A line of only a place or a photo's description counts for neither."""
+    foreign = worded = 0
+    for line in lines:
+        text = re.sub(r'^\S+ \S+ \[[^\]]*\]\s*', '', line)
+        latin = len(re.findall(r'[a-z\u00c0-\u024f]', text))
+        other = len(re.findall(r'[^\W\d_a-z\u00c0-\u024f]', text))
+        words = set(re.findall(r"[a-z\u00c0-\u024f]+", text))
+        en, xx = len(ENGLISH_WORDS & words), len(OTHER_WORDS & words)
+        if other > latin or (xx >= 2 and xx > en):
+            foreign += 1
+            worded += 1
+        elif en:
+            worded += 1
+    return worded > 0 and foreign * 2 > worded
 
 
 MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -10835,6 +10866,9 @@ def quiz_follows_probs(x):
     """What's wrong with a follows question (README "Which page they follow"): four different pages, the answer one they
     follow, under the kind it names, and the other three none they follow."""
     pages = quiz_follows()
+    raw = quiz_follows(raw=True)
+    # 17 Dec 2026: a page whose own name has a comma ("Earth, Wind & Fire") is matched whole against its kind's list.
+    listed = lambda n, kinds: any((', ' + n + ', ').lower() in (', ' + raw[k] + ', ').lower() for k in kinds if k in raw)
     every = {n.lower() for v in pages.values() for n in v}
     o_ = [str(v).strip() for v in x.get('o')] if isinstance(x.get('o'), list) else []
     a_ = x.get('a') if isinstance(x.get('a'), int) and not isinstance(x.get('a'), bool) else -1
@@ -10842,26 +10876,27 @@ def quiz_follows_probs(x):
     if len(o_) != 4 or len({v.lower() for v in o_}) != 4 or not 0 <= a_ < 4:
         return ['slot follows: o is four different pages and a the index of the one they follow']
     probs = []
-    if o_[a_].lower() not in every:
+    if o_[a_].lower() not in every and not listed(o_[a_], raw):
         probs.append('slot follows: "%s" isn\'t a page they follow: the answer is one from pages, named as pages names it' % o_[a_])
-    elif kind not in pages or o_[a_].lower() not in {n.lower() for n in pages[kind]}:
+    elif kind not in pages or (o_[a_].lower() not in {n.lower() for n in pages[kind]} and not listed(o_[a_], [kind])):
         probs.append('slot follows: pageKind is the kind pages lists "%s" under' % o_[a_])
-    probs += ['slot follows: "%s" is a page they follow: the other three are pages they don\'t' % v for k, v in enumerate(o_) if k != a_ and v.lower() in every]
+    probs += ['slot follows: "%s" is a page they follow: the other three are pages they don\'t' % v for k, v in enumerate(o_) if k != a_ and (v.lower() in every or listed(v, raw))]
     if re.search(r'\bwhy\b|says about|because|means', str(x.get('q') or ''), re.I):
         probs.append('slot follows: ask which page they follow, never why or what it says about them')
     return probs
 
 
-def quiz_follows():
-    """The public pages they follow, from their digest's header (release 439): {kind: [names]}, or {}."""
+def quiz_follows(raw=False):
+    """The public pages they follow, from their digest's header (release 439): {kind: [names]}, or {}; with raw, {kind:
+    its names as the line has them, one string}, for names that hold a comma themselves."""
     line = _digest_header('public pages they follow')
     line = line.split('): ', 1)[1] if '): ' in line else ''
     out = {}
     for part in line.split(' \u00b7 '):
         kind, _, names = part.partition(': ')
-        names = [n.strip() for n in names.split(', ') if n.strip()]
-        if kind.strip() and names:
-            out[kind.strip()] = names
+        split_ = [n.strip() for n in names.split(', ') if n.strip()]
+        if kind.strip() and split_:
+            out[kind.strip()] = names.strip() if raw else split_
     return out
 
 

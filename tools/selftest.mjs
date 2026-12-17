@@ -10932,17 +10932,20 @@ print(json.dumps(out))`, new URL('../skill/bin/psyche.py', import.meta.url).path
   const v = JSON.parse(require('node:child_process').execFileSync('python3', ['-I', '-c', `import importlib.util, sys, json, os, tempfile
 spec = importlib.util.spec_from_file_location('p', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 d = tempfile.mkdtemp(); m.DIGEST = os.path.join(d, 'digest.md')
-open(m.DIGEST, 'w').write('# Mia\\npublic pages they follow (musicians, athletes, shows, media, brands and causes; never a person or a place they go): Athlete: Jannik Sinner, Carlos Alcaraz · Musician/band: Coldplay\\n## Posts and stories\\n')
+open(m.DIGEST, 'w').write('# Mia\\npublic pages they follow (musicians, athletes, shows, media, brands and causes; never a person or a place they go): Athlete: Jannik Sinner, Carlos Alcaraz · Musician/band: Coldplay, Earth, Wind & Fire\\n## Posts and stories\\n')
 P = lambda **x: m.quiz_follows_probs(x)
 print(json.dumps([m.quiz_follows(),
   P(o=['Novak Djokovic', 'Jannik Sinner', 'Daniil Medvedev', 'Casper Ruud'], a=1, pageKind='Athlete', q='Which tennis player does Mia follow on Instagram?'),
   P(o=['Novak Djokovic', 'Roger Federer', 'Daniil Medvedev', 'Casper Ruud'], a=1, pageKind='Athlete'),
   P(o=['Carlos Alcaraz', 'Jannik Sinner', 'Daniil Medvedev', 'Casper Ruud'], a=1, pageKind='Athlete'),
   P(o=['Coldplay', 'Muse', 'Keane', 'Travis'], a=0, pageKind='Athlete'),
-  P(o=['Coldplay', 'Muse', 'Keane', 'Travis'], a=0, pageKind='Musician/band', q='Why does Mia follow this band?')]))`, new URL('../skill/bin/psyche.py', import.meta.url).pathname]).toString());
+  P(o=['Coldplay', 'Muse', 'Keane', 'Travis'], a=0, pageKind='Musician/band', q='Why does Mia follow this band?'),
+  P(o=['Earth, Wind & Fire', 'Kool & the Gang', 'Chic', 'The Commodores'], a=0, pageKind='Musician/band'),
+  P(o=['Muse', 'Earth, Wind & Fire', 'Keane', 'Travis'], a=0, pageKind='Musician/band')]))`, new URL('../skill/bin/psyche.py', import.meta.url).pathname]).toString());
   const pyF = require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8');
-  check('a follows question (README "Which page they follow"): the answer is a page on their "public pages they follow" line, under its kind, the other three none they follow, never why; one per player; in the findings half',
-    JSON.stringify(v[0]) === '{"Athlete":["Jannik Sinner","Carlos Alcaraz"],"Musician/band":["Coldplay"]}' && v[1].length === 0 &&
+  check('a follows question (README "Which page they follow"): the answer is a page on their "public pages they follow" line, under its kind (a name with a comma in it, such as Earth, Wind & Fire, matched whole), the other three none they follow, never why; one per player; in the findings half',
+    v[0].Athlete.join() === 'Jannik Sinner,Carlos Alcaraz' && v[0]['Musician/band'][0] === 'Coldplay' && v[1].length === 0 &&
+    v[6].length === 0 && /is a page they follow: the other three/.test(v[7].join(' ')) &&
     /isn't a page they follow/.test(v[2][0] || '') && /is a page they follow: the other three/.test(v[3][0] || '') && /pageKind is the kind/.test(v[4][0] || '') && /never why/.test(v[5][0] || '') &&
     (pyF.match(/\('follows', 1\)/g) || []).length === 2 && /'findings': \('niche', 'fake', 'free', 'reads', 'looked', 'follows'\)/.test(pyF) &&
     /same kind \(players for a player, bands for a band\), just as well known/.test(pyF) && /never '\s*'what following it says about them/.test(pyF), JSON.stringify(v));
@@ -10955,7 +10958,7 @@ print(json.dumps([m.quiz_follows(),
   const home = fs_.mkdtempSync(path_.join(os_.tmpdir(), 'r445-'));
   fs_.mkdirSync(path_.join(home, 'bin')); fs_.mkdirSync(path_.join(home, 'digest'));
   fs_.copyFileSync('skill/bin/psyche.py', path_.join(home, 'bin', 'psyche.py'));
-  fs_.writeFileSync(path_.join(home, 'digest', 'digest.md'), '# Psyche digest\nbuilt: 2026-12-17 · messages: included\n## Posts and stories\n2019-07-07 06:41 [post] June 2019: Came to Myanmar for a trek\n2023-05-21 10:47 [highlight] One of the entrances of Hang En Cave, camping in Vietnam\n2025-05-31 00:32 [highlight] (place: Arashiyama Bamboo Forest)\n');
+  fs_.writeFileSync(path_.join(home, 'digest', 'digest.md'), '# Psyche digest\nbuilt: 2026-12-17 · messages: included\n## Posts and stories\n2019-07-07 06:41 [post] June 2019: Came to Myanmar for a trek\n2023-05-21 10:47 [highlight] One of the entrances of Hang En Cave, camping in Vietnam\n2025-05-31 00:32 [highlight] (place: Arashiyama Bamboo Forest)\n2018-03-04 09:00 [post] 在越南的洞穴露营，太美了\n');
   let v = null, err = '';
   try {
     v = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `
@@ -10963,11 +10966,11 @@ import importlib.util, json, sys
 spec = importlib.util.spec_from_file_location('m', sys.argv[1]); m = importlib.util.module_from_spec(spec); sys.argv = ['x']; spec.loader.exec_module(m)
 why = lambda y: {'essence': {'why': 'From a June 2019 trek through Myanmar to a May %d cave camp in Vietnam, then home again.' % y}}
 print(json.dumps({'lean': [bool(m.LEAN.search(t)) for t in ('You lean N clearly: a place', 'You lean T moderately', 'You lean E, slightly: you', 'A slight lean to E', 'You lean only slightly towards J')],
-  'wrong': m.card_date_problems(why(2025)), 'right': m.card_date_problems(why(2023)), 'prompts': [p[3] for p in m.PROMPTS], 'floor': m.STOOD_OUT_LIKES}))`, path_.join(home, 'bin', 'psyche.py')], { env: { ...process.env, PSYCHEAI_HOME: home } }).toString());
+  'wrong': m.card_date_problems(why(2025)), 'right': m.card_date_problems(why(2023)), 'foreign': m.card_date_problems({'essence': {'why': 'A March 2018 cave camp in Vietnam.'}}), 'empty': m.card_date_problems({'essence': {'why': 'A March 2021 cave camp in Vietnam.'}}), 'prompts': [p[3] for p in m.PROMPTS], 'floor': m.STOOD_OUT_LIKES}))`, path_.join(home, 'bin', 'psyche.py')], { env: { ...process.env, PSYCHEAI_HOME: home } }).toString());
   } catch (e) { err = String(e.stderr || e.message).slice(-500); }
   const md = require('../lib/skill.js').skillMd();
-  check('Jared\'s read of 17 Dec 2026 (release 445): "You lean N clearly" keeps its strength and only hesitant forms mark a letter slight; a month and year on the card must match the digest\'s lines then; the core brief caps confidence at 79 with messages and 74 without; a post stands out for its year only with 15 likes or more; the report\'s What to do next starts with Psyche Party and Psyche Together and keeps Ask and Sync',
-    v && JSON.stringify(v.lean) === '[false,false,true,true,true]' && v.wrong.length === 1 && /essence\.why says May 2025 about "cave camp in Vietnam"/.test(v.wrong[0]) && v.right.length === 0 &&
+  check('Jared\'s read of 17 Dec 2026 (release 445): "You lean N clearly" keeps its strength and only hesitant forms mark a letter slight; a month and year on the card must match the digest\'s lines then (not checked against a month written in another language, still caught with nothing then); the core brief caps confidence at 79 with messages and 74 without; a post stands out for its year only with 15 likes or more; the report\'s What to do next starts with Psyche Party and Psyche Together and keeps Ask and Sync',
+    v && JSON.stringify(v.lean) === '[false,false,true,true,true]' && v.wrong.length === 1 && /essence\.why says May 2025 about "cave camp in Vietnam"/.test(v.wrong[0]) && v.right.length === 0 && v.foreign.length === 0 && v.empty.length === 1 &&
       JSON.stringify(v.prompts.slice(0, 4)) === '["Start a Psyche Party","Psyche Together with my partner","Ask PsycheAI questions about myself","Sync with a friend"]' && v.floor === 15 &&
       /at most 79 when the digest says messages: included, and at most 74 when it says not included/.test(md) && !/read without their Instagram messages, at most 74/.test(md) &&
       /never as a pattern's main evidence/.test(md),
