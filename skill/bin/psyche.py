@@ -107,7 +107,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 443
+RELEASE = 445
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -489,10 +489,12 @@ footer b{color:var(--ink)}
 # to type and copies it (README "Say it in the chat").
 # What to do next, at the end of the report (README "The report ends in prompts to copy"): each a card with what it
 # does and the line to paste in their PsycheAI chat. Each line is one the chat already answers. Nothing sold here.
+# 17 Dec 2026 (asked by Jared): Psyche Party and Psyche Together first, as What's next has them; Ask and Sync stay.
 PROMPTS = [
+    ('🎉', '#c2571a', 'The party game about you and your friends', 'Start a Psyche Party'),
+    ('💞', '#c2366d', 'One private read of the two of you', 'Psyche Together with my partner'),
     ('💬', '#7b3fa0', 'Hard questions, answered from your data', 'Ask PsycheAI questions about myself'),
     ('🤝', '#2d5fa8', 'Where you click, and where you differ', 'Sync with a friend'),
-    ('💞', '#c2366d', 'One private read of the two of you', 'Psyche Together with my partner'),
     ('➕', '#2f7d5b', 'More of you, for a sharper Psyche', 'Add more data sources to raise my confidence score'),
     ('🔄', '#6a4bb5', 'Rewritten from your Instagram today', 'Fresh Psyche'),
     ('🔒', '#5a4f66', 'What\'s kept, and deleting it all', 'My data and privacy'),
@@ -3274,7 +3276,9 @@ def what_lands(items, meta):
         # stood out is a post's likes against its own year's median, so every year can show what landed then.
         if len(years) >= 2:
             ym = {y: max(1, mid(v)) for y, v in years.items()}
-            rel = [x for x in sorted(posts, key=lambda x: (-x['likes'] / ym[x['t'].year], x['t'])) if x['likes'] >= 1.5 * ym[x['t'].year]][:5]
+            # 17 Dec 2026 (Jared's read: five likes on a 2012 post "stood out"): at least STOOD_OUT_LIKES likes too.
+            rel = [x for x in sorted(posts, key=lambda x: (-x['likes'] / ym[x['t'].year], x['t']))
+                   if x['likes'] >= 1.5 * ym[x['t'].year] and x['likes'] >= STOOD_OUT_LIKES][:5]
             if rel:
                 out.append('stood out for their year: ' + ', '.join('%s %d (%.1f× %d\'s median)%s' % (day(x), x['likes'], x['likes'] / ym[x['t'].year], x['t'].year, '' if worded(x) else ' (no words)') for x in rel))
         cm = [x for x in posts if isinstance(x.get('comments'), int) and x['comments'] > 0]
@@ -3864,6 +3868,7 @@ def photo_target(own_chars):
     return next((n for cap, n in PHOTO_SCALE if own_chars < cap), 0)
 
 
+STOOD_OUT_LIKES = 15      # 17 Dec 2026: the least likes a post needs to have stood out for its year
 LIKED_MARKED = 30      # 11 Dec 2026: their 30 most liked posts say so on their lines ("[most liked 12]")
 TOP_LIKED = 5      # release 267: their five most liked posts, marked on their lines and never thinned out
 
@@ -6769,7 +6774,9 @@ def check_answer(path):
 
 SCHWARTZ = ('self-direction', 'stimulation', 'hedonism', 'achievement', 'power', 'security', 'conformity', 'tradition', 'benevolence', 'universalism')
 NAME_STOP = set('the a an of and in on at for to with your you their my our'.split())
-LEAN = re.compile(r'\b(a|slight|small|mild|gentle)\s+lean\b|\bleans?\b|\bnot a (loud|strong|clear) preference\b|\bonly just\b|\bnarrowly\b', re.I)
+# 17 Dec 2026 (Jared's read: "You lean N clearly" showed "slight"): the bare word "lean" is how every letter's line starts,
+# so it no longer counts; only the hesitant forms do.
+LEAN = re.compile(r'\b(a|slight|small|mild|gentle)\s+lean\b|\bleans?\s+(?:towards?\s+)?(?:[EINSTFJP]\b,?\s*)?(only\s+)?(slightly|a little|a touch|just)\b|\bnot a (loud|strong|clear) preference\b|\bonly just\b|\bnarrowly\b', re.I)
 
 
 def depth_problems(answer):
@@ -6973,6 +6980,50 @@ def date_problems(answer):
     return problems
 
 
+# 17 Dec 2026 (Jared's card: "a May 2025 cave camp in Vietnam", from May 2023): a month and year on the card (its line,
+# headline and highlights) has its words in the digest's lines from that month or the one either side. Only the card: it
+# is the part that is shared, and a few dates keep the check quick.
+def card_date_problems(answer):
+    if not isinstance(answer, dict) or not os.path.exists(DIGEST):
+        return []
+    try:
+        with open(DIGEST, encoding='utf-8') as f:
+            by_month = {}
+            for line in f.read().splitlines():
+                m = re.match(r'^(\d{4})-(\d{2})-\d{2}\b', line)
+                if m:
+                    by_month.setdefault((int(m.group(1)), int(m.group(2))), []).append(line.lower())
+    except OSError:
+        return []
+    if not by_month:
+        return []
+    texts = [('essence.why', (answer.get('essence') or {}).get('why') if isinstance(answer.get('essence'), dict) else None),
+             ('card.headline', (answer.get('card') or {}).get('headline') if isinstance(answer.get('card'), dict) else None)]
+    high = answer.get('cardHighlights')
+    texts += [('cardHighlights[%d]' % i, x) for i, x in enumerate(high if isinstance(high, list) else [high])]
+    problems = []
+    for at, text in texts:
+        if not isinstance(text, str):
+            continue
+        dates = list(MONTH_YEAR.finditer(text))
+        for k, m in enumerate(dates):
+            end = dates[k + 1].start() if k + 1 < len(dates) else len(text)
+            after = re.split(r'[,;:.!?]|\bthen\b', text[m.end():end])[0]
+            words = {w for w in re.findall(r"[a-z][a-z'-]+", after.lower()) if len(w) >= 4 and w not in PHRASE_STOP}
+            if not words:
+                continue
+            month = next(i + 1 for i, n in enumerate(MONTH_NAMES) if n.lower().startswith(m.group(1)[:3].lower()))
+            year = int(m.group(2))
+            near = []
+            for d in (-1, 0, 1):
+                y_, mo_ = year + (month + d - 1) // 12, (month + d - 1) % 12 + 1
+                near += by_month.get((y_, mo_), [])
+            if not any(w[:5] in line for w in words for line in near):
+                problems.append('%s says %s %s about "%s", but the digest has nothing like it then: find its date in the digest and use that'
+                                % (at, m.group(1), m.group(2), after.strip()[:60]))
+    return problems
+
+
 MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 LANDED_TIMES = 2        # a post with this many times their median likes or more is one the read must use
 
@@ -7012,6 +7063,7 @@ def answer_check(args):
     # What would stop or hold the publish: these are fixed first.
     problems = ['answer is missing the %s section' % k for k in schema.get('required', []) if k not in answer]
     problems += answer_problems(answer) + confidence_problems(answer) + quote_problems(answer)
+    problems += card_date_problems(answer)
     problems += ei_problems(answer) + holding_problems(answer) + edge_problems(answer) + plan_problems(answer) + list_problems(answer) + evidence_problems(answer) + sample_problems(answer) + depth_problems(answer) + reuse_problems(answer) + phrase_problems(answer) + date_problems(answer) + landed_problems(answer) + echo_problems(answer) + value_problems(answer)
     # The format's own words copied in place of a kind of work, as psycheai.io's bundleFrom refused.
     fit = (answer.get('careerAssessment') or {}).get('fit') if isinstance(answer.get('careerAssessment'), dict) else None

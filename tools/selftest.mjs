@@ -10924,6 +10924,32 @@ print(json.dumps([m.quiz_follows(),
     /same kind \(players for a player, bands for a band\), just as well known/.test(pyF) && /never '\s*'what following it says about them/.test(pyF), JSON.stringify(v));
 }
 
+// Jared's read of 17 Dec 2026 (README "Jared's read of 17 Dec 2026: five fixes"): the MBTI strength, card dates, confidence
+// with messages, what stood out, and the report's What to do next.
+{
+  const os_ = require('node:os'), path_ = require('node:path'), fs_ = require('node:fs');
+  const home = fs_.mkdtempSync(path_.join(os_.tmpdir(), 'r445-'));
+  fs_.mkdirSync(path_.join(home, 'bin')); fs_.mkdirSync(path_.join(home, 'digest'));
+  fs_.copyFileSync('skill/bin/psyche.py', path_.join(home, 'bin', 'psyche.py'));
+  fs_.writeFileSync(path_.join(home, 'digest', 'digest.md'), '# Psyche digest\nbuilt: 2026-12-17 · messages: included\n## Posts and stories\n2019-07-07 06:41 [post] June 2019: Came to Myanmar for a trek\n2023-05-21 10:47 [highlight] One of the entrances of Hang En Cave, camping in Vietnam\n2025-05-31 00:32 [highlight] (place: Arashiyama Bamboo Forest)\n');
+  let v = null, err = '';
+  try {
+    v = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `
+import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location('m', sys.argv[1]); m = importlib.util.module_from_spec(spec); sys.argv = ['x']; spec.loader.exec_module(m)
+why = lambda y: {'essence': {'why': 'From a June 2019 trek through Myanmar to a May %d cave camp in Vietnam, then home again.' % y}}
+print(json.dumps({'lean': [bool(m.LEAN.search(t)) for t in ('You lean N clearly: a place', 'You lean T moderately', 'You lean E, slightly: you', 'A slight lean to E', 'You lean only slightly towards J')],
+  'wrong': m.card_date_problems(why(2025)), 'right': m.card_date_problems(why(2023)), 'prompts': [p[3] for p in m.PROMPTS], 'floor': m.STOOD_OUT_LIKES}))`, path_.join(home, 'bin', 'psyche.py')], { env: { ...process.env, PSYCHEAI_HOME: home } }).toString());
+  } catch (e) { err = String(e.stderr || e.message).slice(-500); }
+  const md = require('../lib/skill.js').skillMd();
+  check('Jared\'s read of 17 Dec 2026 (release 445): "You lean N clearly" keeps its strength and only hesitant forms mark a letter slight; a month and year on the card must match the digest\'s lines then; the core brief caps confidence at 79 with messages and 74 without; a post stands out for its year only with 15 likes or more; the report\'s What to do next starts with Psyche Party and Psyche Together and keeps Ask and Sync',
+    v && JSON.stringify(v.lean) === '[false,false,true,true,true]' && v.wrong.length === 1 && /essence\.why says May 2025 about "cave camp in Vietnam"/.test(v.wrong[0]) && v.right.length === 0 &&
+      JSON.stringify(v.prompts.slice(0, 4)) === '["Start a Psyche Party","Psyche Together with my partner","Ask PsycheAI questions about myself","Sync with a friend"]' && v.floor === 15 &&
+      /at most 79 when the digest says messages: included, and at most 74 when it says not included/.test(md) && !/read without their Instagram messages, at most 74/.test(md) &&
+      /never as a pattern's main evidence/.test(md),
+    err || JSON.stringify(v));
+}
+
 // ---------- summary ----------
 
 console.log(`${passed} passed, ${failures.length} failed`);
