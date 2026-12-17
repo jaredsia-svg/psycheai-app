@@ -3253,6 +3253,26 @@ def thin(lines, cap):
 PSYCHE_INSTALL = re.compile(r'(psycheai\.io|\[link\]).{0,80}(generate|make|sync|my psyche|quiz)|\binstall\b.{0,80}(psyche|\[link\]|skill)|generate my psyche', re.I)
 
 
+def story_likes_top(items):
+    """Their most liked stories (and highlights), most first: up to STORY_LIKES_TOP with at least one like, once at least
+    five stories have counts."""
+    st = [x for x in items if x['kind'] == 'story' and isinstance(x.get('likes'), int)]
+    if len(st) < 5:
+        return []
+    return sorted((x for x in st if x['likes'] > 0), key=lambda x: (-x['likes'], x['t']))[:STORY_LIKES_TOP]
+
+
+def story_likes_line(items):
+    st = [x for x in items if x['kind'] == 'story' and isinstance(x.get('likes'), int)]
+    top = story_likes_top(items)
+    if not top:
+        return []
+    worded = lambda x: re.search(r'\w', str(x.get('text') or '')) is not None
+    return ['story likes: median %d a story (%d with counts, the last two years) · most liked: %s' % (
+        sorted(x['likes'] for x in st)[len(st) // 2], len(st),
+        ', '.join('%s %d%s' % (x['t'].strftime('%Y-%m-%d %H:%M'), x['likes'], '' if worded(x) else ' (no words)') for x in top))]
+
+
 def what_lands(items, meta):
     """The digest's header lines on what lands, what they keep and what they set aside (release 254, README "What lands,
     what they keep, what they set aside"): counts and dates only, each date one of their own posts or stories, so the read
@@ -3284,6 +3304,10 @@ def what_lands(items, meta):
         cm = [x for x in posts if isinstance(x.get('comments'), int) and x['comments'] > 0]
         if len(cm) >= 3:
             out.append('most comments: ' + ', '.join('%s %d%s' % (day(x), x['comments'], '' if worded(x) else ' (no words)') for x in sorted(cm, key=lambda x: (-x['comments'], x['t']))[:10]))      # 12 Dec 2026: ten
+    # 17 Dec 2026 (asked by Jared, README "Story likes, from insights"): their stories' likes, from insights, on a line of
+    # their own (a story gets far fewer likes than a post, so one list would bury them), with each one's time, since
+    # several stories often share a day. The last two years only: insights goes no further back.
+    out += story_likes_line(items)
     media = {}
     for x in items:
         if x['kind'] == 'post' and x.get('media') in ('image', 'video', 'carousel'):      # release 257: posts and reels only, never stories
@@ -3337,6 +3361,8 @@ def what_lands(items, meta):
     if grid or any(x.get('archive') for x in items):
         got_ = ['likes on %d of %d posts' % (sum(1 for x in grid if isinstance(x.get('likes'), int)), len(grid)), '%d highlights' % len(hls),
                 '%d archived stories' % sum(1 for x in items if x.get('archive')), '%d named collections' % len(meta.get('collections') or [])]
+        if any(x['kind'] == 'story' and isinstance(x.get('likes'), int) for x in items):      # 17 Dec 2026: from insights
+            got_.insert(1, 'likes on %d stories' % sum(1 for x in items if x['kind'] == 'story' and isinstance(x.get('likes'), int)))
         if any(x.get('archived') for x in items):      # release 438: posts they took off their profile
             got_.insert(3, '%d archived posts' % sum(1 for x in items if x.get('archived')))
         ph0 = meta.get('photos') if isinstance(meta.get('photos'), dict) else {}
@@ -3385,6 +3411,7 @@ def build_digest(given=None, given_meta=None):
     # once there are five to count, so the quiz's helpers see which posts landed with their friends.
     liked_ = [(x['likes'], x, x['t']) for x in items if x['kind'] == 'post' and isinstance(x.get('likes'), int)]
     rank = {id(x): k + 1 for k, (_, x, _t) in enumerate(sorted((e for e in liked_ if e[0] > 0), key=lambda e: (-e[0], e[2]))[:LIKED_MARKED] if top_liked(liked_) else [])}
+    srank = {id(x): k + 1 for k, x in enumerate(story_likes_top(items))}
     top_lines = set()
     for x in sorted((x for x in items if x['kind'] in ('post', 'story')), key=lambda x: x['t']):
         text = scrub(str(x.get('text') or ''))
@@ -3420,8 +3447,10 @@ def build_digest(given=None, given_meta=None):
         tag = ' [%s]' % x['src'] if x.get('src') in ('post', 'highlight', 'story') else ''
         if id(x) in rank:
             tag += ' [most liked %d]' % rank[id(x)]
+        if id(x) in srank:      # 17 Dec 2026: their most liked stories, from insights
+            tag += ' [liked story %d]' % srank[id(x)]
         posts.append('%s%s %s' % (stamp(x), tag, keep_ends(text) if len(text) > 1500 else text))
-        if id(x) in rank:
+        if id(x) in rank or id(x) in srank:
             top_lines.add(posts[-1])
     all_posts = len(posts)
     comments = thin(['%s %s' % (stamp(x), scrub(str(x.get('text') or ''))) for x in sorted((x for x in items if x['kind'] == 'comment'), key=lambda x: x['t'])
@@ -3805,6 +3834,72 @@ def highlight_story_id(p):
         if m:
             return m.group(1)
     return None
+
+
+# Story likes (17 Dec 2026, asked by Jared, README "Story likes, from insights"): the story archive always says 0 likes, but
+# insights-media-list (the app's Content tab) gives each of their own stories its likes (metrics.likes), private accounts
+# included. Counts only, never who. Its window starts at most 730 days back, and a window holding more than its 50 newest
+# items says "Newest posts only", so the two years are read a quarter at a time, sorted by likes, one page of ten each,
+# and a window that says so is split in half. The top ten of each whole window hold the top ten of all.
+STORY_LIKES_DAYS = 729
+STORY_LIKES_WINDOW = 91
+STORY_LIKES_CALLS = 24
+STORY_LIKES_TOP = 10
+STORY_PK = re.compile(r'(?:initial_media_id=|story_media_id=|/stories/(?!archive/|highlights/)[\w.]+/)(\d{5,30})')
+
+
+def story_keys(*ds):
+    """Every ID a story goes by in these answers: its media ID and the app's own number from its links (never the
+    archive day's or a highlight's, which many stories share)."""
+    out = set()
+    for d in ds:
+        if not isinstance(d, dict):
+            continue
+        for k in ('id', 'media_id', 'post_id'):
+            v = d.get(k)
+            if isinstance(v, (str, int)) and not isinstance(v, bool) and re.fullmatch(r'\w{2,40}', str(v)):
+                out.add(str(v))
+        for v in d.values():
+            if isinstance(v, str):
+                out.update(STORY_PK.findall(v))
+    return out
+
+
+def story_like_windows(today=None):
+    """The last two years in quarters, newest first, as (since, until) dates."""
+    end = (today or datetime.now()).date()
+    first = end - timedelta(days=STORY_LIKES_DAYS)
+    out = []
+    while end > first:
+        start = end - timedelta(days=STORY_LIKES_WINDOW)
+        start = first if (start - first).days < 14 else start      # a last few days join the window before them
+        out.append((start, end))
+        end = start
+    return out
+
+
+def read_story_likes(igc, account, today=None):
+    """{story ID: (likes, Instagram's own description or '')} for their stories of the last two years; raises RuntimeError."""
+    got, todo, calls = {}, story_like_windows(today), 0
+    while todo and calls < STORY_LIKES_CALLS:
+        since, until = todo.pop(0)
+        page = igc(IG_CLI, 'insights-media-list', '--account-id', account, '--content-type', 'stories', '--sort-by', 'likes',
+                   '--since', since.isoformat(), '--until', until.isoformat(), '--limit', STORY_LIKES_TOP)
+        calls += 1
+        for r in page.get('rows') or []:
+            lk = (r.get('metrics') or {}).get('likes') if isinstance(r.get('metrics'), dict) else None
+            if not isinstance(lk, int) or isinstance(lk, bool) or lk < 0:
+                continue      # "Not available." or none
+            um = r.get('unified_media') if isinstance(r.get('unified_media'), dict) else {}
+            said = re.sub(r'\s+', ' ', ' '.join(str(x) for x in find_all(um.get('understanding'), 'core_insight') if isinstance(x, str))).strip()
+            for k in story_keys(r, um):
+                got[k] = (lk, said)
+        cut = any(re.search(r'newest', str(n.get('title') or '') + ' ' + str(n.get('body') or ''), re.I)
+                  for n in page.get('notices') or [] if isinstance(n, dict))
+        if cut and (until - since).days > 7:
+            mid = since + (until - since) / 2
+            todo[:0] = [(mid, until), (since, mid)]
+    return got
 
 
 def archive_stories(page):
@@ -4393,6 +4488,7 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
     items, notes, stopped = [], [], None
     hl_ids, no_caption, engaged, described, liked_all, short_cap = {}, [], [], [], [], []
     img_of = {}      # 14 Dec 2026: a post's own image address, in memory only (party_look_save)
+    story_items, story_likes = [], {}      # 17 Dec 2026: their stories and the IDs each goes by; likes from insights, in memory only
     talked_all, fave_ids = [], []      # 12 Dec 2026 (README "Standouts and favourites, described"): for a party read
     own_handle, us_ = [''], {}
     meta = {'me': me or '', 'messages': bool(with_messages), 'counts': {}, 'interests': [], 'complete': [], 'sources': 'instagram'}
@@ -4458,6 +4554,8 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                                     it_['src'] = 'post' if kind == 'post' else 'highlight' if post_highlight(p) else 'story'
                                     if highlight_story_id(p):
                                         seen.add(highlight_story_id(p))
+                                    if kind == 'story':      # 17 Dec 2026: for its likes (read_story_likes)
+                                        story_items.append((it_, story_keys(p)))
                                     lk, cm, md, hl = post_count(p, 'like_count', 'likes_count', 'likes', 'num_likes'), post_count(p, 'comment_count', 'comments_count', 'comments', 'num_comments'), post_media(p), post_highlight(p)
                                     # Release 256: likes and comments only on posts and reels; a story's always come back 0 (Instagram
                                     # doesn't give them), and a reply to a story is a message, never a count.
@@ -4620,10 +4718,24 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                                     elif sid:
                                         (no_caption if no_words(words) else short_cap).append((sid, t, 'story'))
                                 items.append(it_)
+                                story_items.append((it_, story_keys(st, um)))      # 17 Dec 2026: for its likes (read_story_likes)
                                 read['stories'] += 1
 
                 arch = threading.Thread(target=archive)
                 arch.start()
+
+                def story_likes_():      # 17 Dec 2026 (README "Story likes, from insights"): beside the archive
+                    try:
+                        story_likes.update(read_story_likes(igc, account))
+                    except RuntimeError as err:
+                        if not re.search(r'unknown', str(err), re.I):      # a CLI without insights-media-list: no likes, nothing to say
+                            note('story likes', err)
+                    except RateLimited:
+                        halt.set()
+                    except Exception as err:
+                        note('story likes', 'stopped: ' + type(err).__name__)
+                slk = threading.Thread(target=story_likes_)
+                slk.start()
                 # Their own comments: the posts they commented on, then their comments on those.
                 try:
                     commented = []
@@ -4739,6 +4851,23 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                 except RuntimeError as err:
                     note('following', err)
                 arch.join()
+                slk.join()
+                # 17 Dec 2026 (README "Story likes, from insights"): each story's likes, matched by its IDs; a story without
+                # (enough) words of its own that insights describes takes that description, with no call.
+                if story_likes:
+                    matched_, described_ = 0, set()
+                    for it_, keys_ in story_items:
+                        hit_ = next((story_likes[k_] for k_ in keys_ if k_ in story_likes), None)
+                        if not hit_:
+                            continue
+                        it_['likes'] = hit_[0]
+                        matched_ += 1
+                        if hit_[1] and not it_.get('seen') and (no_words(it_.get('text')) or short_words(it_.get('text'))):
+                            it_['seen'] = hit_[1]
+                            described_.add(str(it_.get('pid') or ''))
+                    no_caption[:] = [e_ for e_ in no_caption if e_[0] not in described_]
+                    short_cap[:] = [e_ for e_ in short_cap if e_[0] not in described_]
+                    meta['storyLikes'] = matched_
                 # Photos on a sliding scale (release 255): more where their own words are fewer.
                 want = photo_target(sum(len(str(x.get('text') or '')) for x in items if x['kind'] in ('post', 'story', 'comment') and not no_words(x.get('text'))))
                 # Release 267 (README "The five most liked, marked"): their most liked posts with no words of their own are
@@ -9506,7 +9635,7 @@ def _digest_section(head):
             on = line.startswith(head)
             continue
         if on:
-            out.append(re.sub(r' \[most liked \d+\]', '', line))      # release 267: a marker for the read, never quiz text
+            out.append(re.sub(r' \[(?:most liked|liked story) \d+\]', '', line))      # release 267: a marker for the read, never quiz text (17 Dec 2026: and a story's)
     return '\n'.join(out).strip()
 
 
@@ -9905,6 +10034,9 @@ def quiz_task(ahead=False):
     if '[most liked ' in posts:      # a pop quiz too
         data['liked'] = ('"[most liked N]" marks their %d most liked feed posts: what their friends noticed most. '
                          'Write from these first where they say something.' % LIKED_MARKED)
+    if '[liked story ' in posts:      # 17 Dec 2026 (README "Story likes, from insights")
+        data['likedStories'] = ('"[liked story N]" marks their %d most liked stories of the last two years: what their friends reacted to. '
+                                'Write from these too where they say something.' % STORY_LIKES_TOP)
     if party_read():      # 9 Dec 2026: guide.json says 10 to 12, for a full quiz; a party asks anyone 6 at most
         # 11 Dec 2026 (Jared's third host run: "6 questions in all is enough" made the helpers drop good questions to land
         # on 6, and the saved quiz was 3 written ones, 2 built and the finale): write every one the plan offers; the party
@@ -11177,20 +11309,21 @@ def quiz_story_context(day, quote):
 
 def quiz_standouts(avoid=(), loose=False):
     """Up to QUIZ_STANDOUTS_MOST of their posts and stories, in full, as [{post, quote}]: the most commented, the ones that
-    stood out for their year, the most liked (ten each in the digest's header), then up to six highlights, up to four posts
+    stood out for their year, the most liked (ten each in the digest's header), their most liked stories (17 Dec 2026), then up to six highlights, up to four posts
     and the stories, the most worded first; any length, with words of their own or a described photo. One per moment:
     never two from the same day, nor two within a week that share two key words. Never a post in avoid (date, text)."""
     rows = []
     for line in _digest_section('## Posts and stories').splitlines():
-        m = re.match(r'(\d{4}-\d{2}-\d{2})\s*(?:\d{1,2}:\d{2}\s*)?\[([a-z]+)\]\s*(.*)', line.strip())
-        if m and (_no_photo(m.group(3)) or '(photo: ' in m.group(3) or '(comments: ' in m.group(3)):
-            t = re.sub(r'\s+', ' ', _no_photo(m.group(3))).strip()
+        m = re.match(r'(\d{4}-\d{2}-\d{2})\s*(?:(\d{1,2}:\d{2})\s*)?\[([a-z]+)\]\s*(.*)', line.strip())
+        m = m and (m.group(1), m.group(3), m.group(4), (m.group(2) or '00:00').zfill(5))
+        if m and (_no_photo(m[2]) or '(photo: ' in m[2] or '(comments: ' in m[2]):
+            t = re.sub(r'\s+', ' ', _no_photo(m[2])).strip()
             # 12 Dec 2026 (asked by Jared, README "A light read"): a light read also takes a post that tags or names someone,
             # counting only its other words; the person is never asked about (the digest holds no names: "[name]").
             bare_ = re.sub(r'\s+', ' ', re.sub(r'@[\w.]+|\[(?:name|handle)\]', ' ', t)).strip() if loose else t
-            if ((t or '(photo: ' in m.group(3) or '(comments: ' in m.group(3)) and (loose or not QUIZ_PLACEHOLDER.search(t)) and not QUIZ_IDENT.search(bare_ if loose else t) and not QUIZ_HEAVY.search(t)
+            if ((t or '(photo: ' in m[2] or '(comments: ' in m[2]) and (loose or not QUIZ_PLACEHOLDER.search(t)) and not QUIZ_IDENT.search(bare_ if loose else t) and not QUIZ_HEAVY.search(t)
                     and not QUIZ_SALE.search(t) and not any(rx.search(t) for rx, _ in QUIZ_NEVER)):
-                rows.append((m.group(1), m.group(2), t, _line_words('x] ' + bare_)))
+                rows.append((m[0], m[1], t, _line_words('x] ' + bare_), m[3]))
     # 12 Dec 2026 (Jared's latest host run: the hard moment quoted one sentence of the Hiroshima post, a standout in full):
     # a post is held back when another slot offers it whole or any part of it, matched by date and words.
     gone_ = [(d, re.sub(r'\s+', ' ', str(t)).strip().rstrip('…')[:40]) for d, t in avoid]
@@ -11211,13 +11344,17 @@ def quiz_standouts(avoid=(), loose=False):
     has_ = lambda r_, n_: (r_[3] > 0 or bool(_quiz_day_photo(r_[0])) or bool(_quiz_day_gist(r_[0]))) if free_ else r_[3] >= n_
     for d in every_(_digest_header('most comments: ')) + every_(_digest_header('stood out for their year: ')) + every_(liked):
         order += [r_ for r_ in rows if r_[0] == d and r_[1] == 'post' and has_(r_, QUIZ_STANDOUT_LIKED_WORDS)]
+    # 17 Dec 2026 (asked by Jared, README "Story likes, from insights"): then their most liked stories, by day and time.
+    sl_ = _digest_header('story likes: ')
+    for d, hm in re.findall(r'(\d{4}-\d\d-\d\d) (\d\d:\d\d) \d+', sl_.split('most liked: ', 1)[1] if 'most liked: ' in sl_ else ''):
+        order += [r_ for r_ in rows if r_[0] == d and r_[4] == hm and r_[1] in ('story', 'highlight') and has_(r_, QUIZ_STANDOUT_LIKED_WORDS)]
     order += sorted([r_ for r_ in rows if r_[1] == 'highlight' and has_(r_, QUIZ_STANDOUT_WORDS)], key=lambda r_: (-r_[3], r_[0]))[:QUIZ_STANDOUT_HIGHLIGHTS]
     order += sorted([r_ for r_ in rows if r_[1] == 'post' and has_(r_, QUIZ_STANDOUT_POST_WORDS)], key=lambda r_: (-r_[3], r_[0]))[:QUIZ_STANDOUT_POSTS]
     order += sorted([r_ for r_ in rows if r_[1] == 'story' and has_(r_, QUIZ_STANDOUT_WORDS)], key=lambda r_: (-r_[3], r_[0]))
     key = lambda t: {w_ for w_ in re.findall(r"[a-z]{4,}", t.lower()) if w_ not in QUIZ_STOP and w_ not in QUIZ_COMMON and w_ not in QUIZ_GENERIC}
     day = lambda d: time.mktime(time.strptime(d, '%Y-%m-%d')) / 86400
     out = []
-    for d, kind, t, _w in order:
+    for d, kind, t, _w, _hm in order:
         if any(o['post'] == d or (abs(day(o['post']) - day(d)) <= 7 and len(key(o['quote']) & key(t)) >= 2) for o in out):
             continue
         out.append({'post': d, 'quote': t})

@@ -10928,6 +10928,46 @@ print(json.dumps(out))`, new URL('../skill/bin/psyche.py', import.meta.url).path
 }
 
 {
+  // 17 Dec 2026 (asked by Jared, README "Story likes, from insights"): the archive says 0 likes for every story, so their
+  // stories' likes come from insights-media-list, two years a quarter at a time (a window that says "Newest posts only" is
+  // split), matched to the stories read by their IDs; a line of their own in the header, marked on their lines, and a
+  // standout after the most liked posts, the best liked of a day first.
+  const { execFileSync } = require('node:child_process'), fs_ = require('node:fs'), os_ = require('node:os'), path_ = require('node:path');
+  const fakes = path_.join(path_.dirname(new URL(import.meta.url).pathname), 'fakeig');
+  const run = extra => {
+    const tmp = fs_.mkdtempSync(path_.join(os_.tmpdir(), 'storylikes-'));
+    fs_.mkdirSync(path_.join(tmp, 'bin'));
+    fs_.copyFileSync('skill/bin/psyche.py', path_.join(tmp, 'bin', 'psyche.py'));
+    const env = { ...process.env, PSYCHEAI_HOME: path_.join(tmp, 'home'), PSYCHEAI_IG_CLI: path_.join(fakes, 'instagram-cli'), PSYCHEAI_IGM_CLI: path_.join(fakes, 'instagram-messages-cli'), FAKEIG_LOG: path_.join(tmp, 'calls.log'), FAKE_ARCHIVE: '1', FAKE_OWN_ARCHIVE: '1', ...extra };
+    try {
+      const out = JSON.parse(execFileSync('python3', ['-I', path_.join(tmp, 'bin', 'psyche.py'), 'collect', '--account-id', 'ACC1', '--no-messages', '--me', 'Mei Tan'], { env, timeout: 90000 }).toString());
+      return { out, calls: fs_.readFileSync(path_.join(tmp, 'calls.log'), 'utf8').split('\n'), digest: fs_.readFileSync(path_.join(tmp, 'digest', 'digest.md'), 'utf8') };
+    } catch (e) { return { error: String(e.message).slice(0, 300) }; }
+  };
+  const on = run({ FAKE_STORY_LIKES: '1' }), off = run({});
+  const ins = on.calls ? on.calls.filter(l => /^insights-media-list /.test(l)) : [];
+  const st = JSON.parse(execFileSync('python3', ['-c', `import importlib.util, json, sys, tempfile, os
+spec = importlib.util.spec_from_file_location('p', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+d = tempfile.mkdtemp(); m.DIGEST = os.path.join(d, 'digest.md')
+open(m.DIGEST, 'w').write('\\n'.join(['# Psyche digest', 'likes: median 40 a post (30 with counts) · most liked: 2022-05-01 300',
+  'story likes: median 2 a story (48 with counts, the last two years) · most liked: 2025-12-25 19:55 14, 2025-12-25 19:48 13, 2025-12-30 01:51 8, 2026-03-24 03:23 7', '', '## Posts and stories',
+  '2022-05-01 10:00 [post] [most liked 1] Finally made it to the top of Mount Kinabalu after two days of climbing, my legs are gone',
+  '2025-12-25 19:48 [story] [liked story 2] This Christmas season I visited a dog rescue foundation sheltering 800 dogs with a focus on senior dogs',
+  '2025-12-25 19:55 [story] [liked story 1] Playing with them was the best afternoon, the dogs are so well taken care of by the staff and their vet',
+  '2025-12-30 01:51 [story] [liked story 3] Finally getting an upgrade from my rusty old racket to the latest badminton racket today',
+  '2026-03-24 03:23 [story] [liked story 4] so good']))
+print(json.dumps([[x['post'], x['quote'][:20]] for x in m.quiz_standouts()]))`, 'skill/bin/psyche.py']).toString());
+  const d = on.digest || '';
+  check('Story likes (17 Dec 2026, asked by Jared): insights-media-list --content-type stories --sort-by likes, the last two years a quarter at a time with --since/--until (never before 730 days back), one page of 10 each, a window that says "Newest posts only" split in half; likes matched to the stories read by media ID or the app\'s number in a link; "story likes:" on a line of its own with each one\'s time, "[liked story N]" on their lines, insights\' description for a story without words; no call answers nothing and says nothing on a CLI without it; standouts take the most liked stories after the most liked posts, one a day, the best liked first, never one with too few words in a pop quiz',
+    on.out && on.out.ok && ins.length === 10 && ins.every(l => /--content-type stories --sort-by likes --since \d{4}-\d\d-\d\d --until \d{4}-\d\d-\d\d --limit 10$/.test(l)) &&
+      /^story likes: median \d+ a story \(8 with counts, the last two years\) · most liked: \d{4}-\d\d-\d\d \d\d:\d\d 12, /m.test(d) && /\[story\] \[liked story \d+\] archived story 0-1 at the night market/.test(d) &&
+      /^2020-03-03 21:12 \[story\] \[liked story \d+\] \(photo: A street food stall at night with lanterns\.\)$/m.test(d) && /likes on 8 stories/.test(d) &&
+      !(on.out.notes || []).some(n => /story likes/.test(n)) && off.out && off.out.ok && !/story likes:|\[liked story/.test(off.digest) && !(off.out.notes || []).some(n => /story likes/.test(n)) &&
+      JSON.stringify(st) === '[["2022-05-01","Finally made it to t"],["2025-12-25","Playing with them wa"],["2025-12-30","Finally getting an u"]]',
+    JSON.stringify({ ins, st, err: on.error || off.error, notes: on.out && on.out.notes }).slice(0, 700));
+}
+
+{
   // 16 Dec 2026 (asked by Jared, README "Which page they follow"): a follows question in a player's own quiz.
   const v = JSON.parse(require('node:child_process').execFileSync('python3', ['-I', '-c', `import importlib.util, sys, json, os, tempfile
 spec = importlib.util.spec_from_file_location('p', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
