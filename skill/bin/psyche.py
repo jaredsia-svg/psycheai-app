@@ -105,7 +105,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 449
+RELEASE = 450
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -948,7 +948,7 @@ def report_html(view, name='', when='', card_png=None, pages=None, doc_title=Non
 # is laid out here and saved in out/syncs/, and only its path goes on to Muse: the Sync's words and the
 # friend's card never pass through a tool result. Both cards small (tap for full size), the one line, then
 # everything open: MBTI, the Big Five, what motivates them, what they share, align, differ, tips, how read.
-SYNC_A, SYNC_B = '#7b3fa0', '#d1477a'
+SYNC_A, SYNC_B = '#2563eb', '#0891b2'      # 17 Dec 2026 (asked by Jared): Psyche Sync in blue
 OWN_CARD = '<own card>'      # in My Syncs, their own card is embedded once and each Sync borrows it
 SYNC_DIR = os.path.join(OUT, 'syncs')
 # Muse's Library shows ~/workspace/your_files, flat, with no folders (README "In Muse's Library"): the latest card,
@@ -999,38 +999,33 @@ def current_out(kind, ext):
 MOTIVE_ORDER = ['self-direction', 'stimulation', 'hedonism', 'achievement', 'power', 'security', 'conformity', 'tradition', 'benevolence', 'universalism']
 SYNC_TRAITS = [('openness', 'Openness'), ('conscientiousness', 'Conscientious'), ('extraversion', 'Extraversion'), ('agreeableness', 'Agreeable'), ('neuroticism', 'Sensitivity')]
 SYNC_ART = ('<svg class="link" viewBox="0 0 120 120" aria-hidden="true"><defs>'
-            '<linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7b3fa0"/><stop offset="1" stop-color="#d1477a"/></linearGradient>'
-            '<radialGradient id="sglow"><stop offset="0" stop-color="#ffd9ec" stop-opacity=".9"/><stop offset="1" stop-color="#ffd9ec" stop-opacity="0"/></radialGradient></defs>'
+            '<linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2563eb"/><stop offset="1" stop-color="#06b6d4"/></linearGradient>'
+            '<radialGradient id="sglow"><stop offset="0" stop-color="#cfe3ff" stop-opacity=".9"/><stop offset="1" stop-color="#cfe3ff" stop-opacity="0"/></radialGradient></defs>'
             '<circle cx="60" cy="60" r="58" fill="url(#sglow)"/>'
             '<g class="spin"><circle cx="46" cy="60" r="24" fill="none" stroke="url(#sg)" stroke-width="5"/><circle cx="74" cy="60" r="24" fill="none" stroke="url(#sg)" stroke-width="5" stroke-opacity=".85"/></g>'
             '<path class="beat" d="M60 70c-7-5-12-9-12-14a6 6 0 0 1 12-2 6 6 0 0 1 12 2c0 5-5 9-12 14z" fill="url(#sg)"/>'
             '<g fill="#f2b84b"><path class="tw" d="M18 22l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/><path class="tw d2" d="M100 16l1.5 4.5 4.5 1.5-4.5 1.5-1.5 4.5-1.5-4.5-4.5-1.5 4.5-1.5z"/>'
             '<path class="tw d3" d="M98 96l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></g></svg>')
 SYNC_CSS = '''
-.box{background:#fff;border:1px solid #e6dcec;border-top:4px solid var(--c);border-radius:20px;margin:0 0 14px;padding:4px 18px 18px;box-shadow:0 1px 2px rgba(36,26,46,.04),0 10px 30px rgba(36,26,46,.06)}
+.box{background:#fff;border:1px solid #e2e8f0;border-top:4px solid var(--c);border-radius:20px;margin:0 0 14px;padding:4px 18px 18px;box-shadow:0 1px 2px rgba(15,27,51,.04),0 10px 30px rgba(15,27,51,.06)}
 .box>h2{display:flex;align-items:baseline;gap:12px;margin:14px 0 4px;font-size:21px;letter-spacing:-.01em}
 .box>h2 i{font-style:normal;font-weight:800;font-size:22px;color:var(--c)}
-.duo{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 70px minmax(0,1fr);align-items:start;gap:6px;margin-top:18px;padding:16px 6px 10px;border-radius:18px;background:radial-gradient(120% 90% at 50% 30%,#fbf1f8 0%,#fff 70%)}
-.duo .beam{position:absolute;left:26%;right:26%;top:92px;height:3px;border-radius:3px;background:linear-gradient(90deg,#7b3fa0,#d1477a);opacity:.35}
+.duo{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 70px minmax(0,1fr);align-items:start;gap:6px;margin-top:18px;padding:16px 6px 10px;border-radius:18px;background:radial-gradient(120% 90% at 50% 30%,#f0f9ff 0%,#fff 70%)}
 .who{position:relative;text-align:center}
 .who button{all:unset;cursor:pointer;display:block;width:84px;max-width:100%;margin:0 auto;-webkit-tap-highlight-color:transparent}
-.who img{display:block;width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:10px;border:2px solid #fff;box-shadow:0 8px 22px rgba(91,42,134,.25)}
-.who .nopic{display:flex;align-items:center;justify-content:center;width:84px;aspect-ratio:9/16;margin:0 auto;border-radius:10px;background:linear-gradient(135deg,#7b3fa0,#d1477a);color:#fff;font-weight:800;font-size:26px}
-.who small{display:block;margin-top:10px;font-size:10px;font-weight:800;letter-spacing:.06em;white-space:nowrap;text-transform:uppercase;color:var(--mute)}
-.who b{display:block;font-size:18px;line-height:1.15;background:linear-gradient(135deg,#7b3fa0,#d1477a);-webkit-background-clip:text;background-clip:text;color:transparent}
-.who span{display:block;font-size:12px;color:var(--mute);line-height:1.35;margin-top:3px}
+.who img{display:block;width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:10px;border:2px solid #fff;box-shadow:0 8px 22px rgba(29,78,216,.25)}
+.who .nopic{display:flex;align-items:center;justify-content:center;width:84px;aspect-ratio:9/16;margin:0 auto;border-radius:10px;background:linear-gradient(135deg,#2563eb,#0891b2);color:#fff;font-weight:800;font-size:26px}
+.who b{display:block;font-size:18px;line-height:1.15;background:linear-gradient(135deg,#2563eb,#0891b2);-webkit-background-clip:text;background-clip:text;color:transparent}
 .who em{display:block;margin-top:5px;font-style:normal;font-size:10.5px;font-weight:700;color:var(--accent);opacity:.75}
 .mid{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;margin-top:38px}
 .mid .link{width:70px;height:70px}
-.mid i{font-style:normal;font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#c2366d;margin-top:2px}
 .spin{transform-origin:60px 60px;animation:spin 14s linear infinite}
 .beat{transform-origin:60px 60px;animation:beat 1.8s ease-in-out infinite}
 .tw{transform-box:fill-box;transform-origin:center;animation:tw 2.4s ease-in-out infinite}.tw.d2{animation-delay:.8s}.tw.d3{animation-delay:1.6s}
 @keyframes spin{to{transform:rotate(360deg)}}@keyframes beat{50%{transform:scale(1.12)}}@keyframes tw{50%{transform:scale(.4);opacity:.4}}
-@media (min-width:700px){.who button,.who .nopic{width:132px}.duo{grid-template-columns:minmax(0,1fr) 110px minmax(0,1fr)}.duo .beam{top:128px}.mid{margin-top:72px}.mid .link{width:86px;height:86px}.who small{font-size:11px}.who b{font-size:21px}.who span{font-size:13px}}
-@media (prefers-reduced-motion:reduce){.spin,.beat,.tw{animation:none}}
-.oneline{margin-top:14px;padding:14px 16px;border-radius:16px;background:linear-gradient(135deg,#f3e9f8,#fdf0f6);border:1px solid #ead9f1;font-size:16.5px;line-height:1.45;font-weight:650;color:#3b2a49}
-.oneline small{display:block;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin-bottom:4px}
+ .who button,.who .nopic{width:132px}.duo{grid-template-columns:minmax(0,1fr) 110px minmax(0,1fr)}.mid{margin-top:72px}.mid .link{width:86px;height:86px}.who b{font-size:21px}
+ .spin,.beat,.tw{animation:none}
+.oneline{margin-top:14px;padding:14px 16px;border-radius:16px;background:linear-gradient(135deg,#eff6ff,#ecfeff);border:1px solid #dbeafe;font-size:16.5px;line-height:1.45;font-weight:650;color:#1e293b}
 .key{display:flex;gap:14px;font-size:12.5px;color:var(--soft);margin:0 0 8px}
 .key i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 .mb{display:grid;grid-template-columns:52px repeat(4,1fr);gap:4px;align-items:center}
@@ -1041,77 +1036,46 @@ SYNC_CSS = '''
 .db{display:grid;grid-template-columns:104px 1fr 54px;gap:6px 10px;align-items:center}
 .db>span{font-size:13.5px;font-weight:650}
 .db>em{font-style:normal;font-size:12.5px;text-align:right;color:var(--mute);white-space:nowrap}
-.db>em b:first-child{color:#7b3fa0}.db>em b:last-child{color:#d1477a}
+.db>em b:first-child{color:#2563eb}.db>em b:last-child{color:#0891b2}
 .tr{position:relative;height:22px}
-.tr:before{content:"";position:absolute;left:0;right:0;top:10px;height:2px;border-radius:2px;background:#eee6f2}
-.tr .gap{position:absolute;top:9px;height:4px;border-radius:4px;background:#e2cfe9}
+.tr:before{content:"";position:absolute;left:0;right:0;top:10px;height:2px;border-radius:2px;background:#e2e8f0}
+.tr .gap{position:absolute;top:9px;height:4px;border-radius:4px;background:#bfdbfe}
 .tr .d{position:absolute;top:4px;width:14px;height:14px;margin-left:-7px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.18)}
 .ends{display:grid;grid-template-columns:104px 1fr 54px;gap:10px;font-size:10.5px;color:var(--mute);font-weight:700;letter-spacing:.04em;text-transform:uppercase;margin-top:2px}
 .ends div{display:flex;justify-content:space-between}
 .radar2{display:block;width:100%;max-width:420px;margin:0 auto}
-.radar2 text{font-size:11px;fill:#5a4f66}
-.radar2 text.top{font-weight:700;fill:#241a2e}
+.radar2 text{font-size:11px;fill:#475569}
+.radar2 text.top{font-weight:700;fill:#0f1b33}
 .tops{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px;font-size:13.5px}
-.tops div{padding:10px 12px;border-radius:12px;background:#faf6fc;border:1px solid #efe6f4}
+.tops div{padding:10px 12px;border-radius:12px;background:#f8fafc;border:1px solid #e0ecff}
 .tops b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px}
 .active{display:grid;grid-template-columns:92px 1fr;gap:12px;align-items:end}
-.ov{align-self:center;text-align:center;padding:12px 6px;border-radius:16px;background:linear-gradient(135deg,#f3e9f8,#fdf0f6);border:1px solid #ead9f1}
-.ov b{display:block;font-size:28px;line-height:1;background:linear-gradient(135deg,#7b3fa0,#d1477a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ov{align-self:center;text-align:center;padding:12px 6px;border-radius:16px;background:linear-gradient(135deg,#eff6ff,#ecfeff);border:1px solid #dbeafe}
+.ov b{display:block;font-size:28px;line-height:1;background:linear-gradient(135deg,#2563eb,#0891b2);-webkit-background-clip:text;background-clip:text;color:transparent}
 .ov span{display:block;margin-top:4px;font-size:10.5px;line-height:1.25;color:var(--mute);font-weight:650}
 .acs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .ac{text-align:center}
-.bars{display:flex;align-items:flex-end;justify-content:center;gap:3px;height:110px;padding-top:16px;border-bottom:2px solid #eee6f2}
+.bars{display:flex;align-items:flex-end;justify-content:center;gap:3px;height:110px;padding-top:16px;border-bottom:2px solid #e2e8f0}
 .bars i{position:relative;display:block;width:42%;max-width:22px;border-radius:6px 6px 2px 2px}
 .bars b{font-style:normal;position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:9.5px;font-weight:700;color:var(--soft);white-space:nowrap;padding-bottom:1px}
 .ac span{display:block;margin-top:5px;font-size:11px;line-height:1.25;color:var(--soft);font-weight:650}
 .wk{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
-.wk>div{padding:10px 12px;border-radius:12px;background:#faf6fc;border:1px solid #efe6f4;border-left:4px solid var(--c);font-size:12.5px;line-height:1.3;color:var(--soft)}
+.wk>div{padding:10px 12px;border-radius:12px;background:#f8fafc;border:1px solid #e0ecff;border-left:4px solid var(--c);font-size:12.5px;line-height:1.3;color:var(--soft)}
 .wk small{display:block;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--c)}
-.wk b{font-size:18px;color:#241a2e;margin-right:5px}.wk div div{display:inline}
+.wk b{font-size:18px;color:#0f1b33;margin-right:5px}.wk div div{display:inline}
 .wk em{display:block;font-style:normal;margin-top:2px}
-.shared{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.shared.one{grid-template-columns:minmax(0,1fr)}
 .sh{padding:12px;border-radius:14px;background:#eef8f2;border:1px solid #cfe9db}
-.sh p{margin:0 0 8px;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#22654a}
-.sh ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
-.sh li{padding:7px 9px;border-radius:10px;background:#fff}
-.sh li b{display:block;font-size:13.5px;line-height:1.3;color:#1f5a42}
-.sh li span{display:block;font-size:11.5px;line-height:1.35;color:var(--mute);margin-top:2px}
-.sh li i{font-style:normal;font-weight:700}.sh li i.ia{color:#7b3fa0}.sh li i.ib{color:#d1477a}
-.sh li.none{color:var(--mute);font-size:13px}
-.tips h4{margin:14px 0 6px;font-size:15px}
-.tips ul{margin:0;padding-left:20px}.tips li{margin:4px 0}
-.tips .both{margin-top:16px;padding:12px 14px;border-radius:14px;background:#fdf0f6;border:1px solid #f4d6e4}
-.tips .both h4{margin-top:0}
-.conf{display:grid;grid-template-columns:auto 1fr auto;gap:8px 10px;align-items:center;font-size:13.5px;margin-top:10px}
-.conf div{height:8px;border-radius:99px;background:#f1eaf5;overflow:hidden}.conf div i{display:block;height:100%;border-radius:99px}
 .viewer{position:fixed;inset:0;z-index:20;background:rgba(20,12,28,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}
 .viewer[hidden]{display:none}
 .viewer img{max-width:100%;max-height:calc(100vh - 60px);border-radius:14px}
 .viewer span{margin-top:10px;color:#fff;opacity:.75;font-size:13px}
-.qtotal{margin:14px 0 4px;padding:16px;border-radius:18px;text-align:center;background:linear-gradient(135deg,#f3e9f8,#fdf0f6);border:1px solid #ead9f1}
+.qtotal{margin:14px 0 4px;padding:16px;border-radius:18px;text-align:center;background:linear-gradient(135deg,#eff6ff,#ecfeff);border:1px solid #dbeafe}
 .qtotal small{display:block;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
-.qtotal b{display:block;font-size:44px;line-height:1.1;font-weight:800;background:linear-gradient(135deg,#7b3fa0,#d1477a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.qtotal b{display:block;font-size:44px;line-height:1.1;font-weight:800;background:linear-gradient(135deg,#2563eb,#0891b2);-webkit-background-clip:text;background-clip:text;color:transparent}
 .qtotal span{display:block;font-size:17px;font-weight:750}.qtotal p{margin:6px 0 0;font-size:13px;color:var(--soft)}
-.qtotal.wait{background:#faf7fb;border:1px dashed #e2d3ea}.qtotal.wait b{color:#cdb6dd;background:none}
-.qwait{display:flex;gap:12px;align-items:flex-start;margin:12px 0 4px;padding:12px 14px;border-radius:14px;background:#faf7fb;border:1px dashed #e2d3ea}
-.qwait i{flex:none;width:10px;height:10px;margin-top:5px;border-radius:50%;background:#c2571a;animation:beat 1.8s ease-in-out infinite}
-.qwait b{display:block;font-size:14.5px}.qwait span{display:block;font-size:13.5px;color:var(--soft);line-height:1.4}
-.qduo{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:start;margin-top:14px;text-align:center}
-.qduo small{display:block;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:6px}
-.qduo p{margin:6px 0 0;font-size:13px;color:var(--soft)}.qvs{align-self:center;font-weight:800;color:#cdb6dd;font-size:13px}
-.qring{position:relative;width:104px;height:104px;margin:0 auto}.qring svg{width:100%;height:100%;transform:rotate(-90deg)}
-.qring circle{fill:none;stroke-width:10;stroke-linecap:round}.qring .t{stroke:#f1e8f5}.qring.a .f{stroke:#7b3fa0}.qring.b .f{stroke:#d1477a}
-.qring.wait .t{stroke-dasharray:6 8}.qring.wait .f{display:none}.qring.wait b{color:#cdb6dd}
-.qring b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;padding-bottom:12px}
-.qring em{position:absolute;left:0;right:0;bottom:28px;font-style:normal;font-size:10.5px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
-.qbetter{margin:12px 0 2px;padding:11px 14px;border-radius:12px;background:#f6effa;font-weight:700;text-align:center}
-.qbetter.wait{background:#faf7fb;border:1px dashed #e2d3ea;color:var(--mute);font-weight:600}
-.qh{display:flex;align-items:center;gap:8px;margin:16px 0 8px;font-size:15px;font-weight:800}.qh em{font-style:normal;font-size:12px;font-weight:800;padding:1px 8px;border-radius:99px;background:#f6effa;color:#7b3fa0}
-.qmiss{padding:12px 14px;margin:0 0 8px;border-radius:14px;border:1px solid #ece4f1}.qmiss b{display:block;font-size:14.5px;margin-bottom:6px}
-.qmiss .no,.qmiss .yes{display:inline-block;margin:0 6px 4px 0;padding:3px 9px;border-radius:8px;font-size:13.5px}
-.qmiss .no{background:#fdecf1;color:#9b2c4f;text-decoration:line-through}.qmiss .yes{background:#e3f4ec;color:#22654a;font-weight:700}
-.qmiss p{margin:6px 0 0;font-size:13.5px;color:var(--soft)}
+.qtotal.wait{background:#f8fafc;border:1px dashed #cbd5e1}.qtotal.wait b{color:#cbd5e1;background:none}
+.qnums{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 0}.qnums div{padding:14px 8px;border-radius:18px;background:#eff6ff;text-align:center}.qnums b{display:block;font-size:34px;line-height:1.1;font-weight:850;color:#2563eb}.qnums small{display:block;margin-top:2px;color:#475569;font-size:13px;font-weight:650}.qnums .wait b{color:#cbd5e1}.qverdict{margin:12px 0 0;text-align:center;font-weight:750}.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:0 0 4px}.chips span{padding:5px 12px;border-radius:99px;background:#eff6ff;color:#1d4ed8;font-weight:700;font-size:13.5px}.sub{margin:16px 0 8px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#64748b}.pt{margin:0 0 10px}.pt b{display:block}.pt span{color:#475569;font-size:14.5px}.try{margin:0;padding-left:20px}.try li{margin:0 0 6px}
+.who{min-width:0}.who b{display:block;font-size:15px;text-align:center;overflow-wrap:anywhere}
 '''
 SYNC_JS = '''(function(){[].slice.call(document.querySelectorAll('img[data-initial]')).forEach(function(i){function f(){var b=i.closest('button')||i,d=document.createElement('div');d.className='nopic';d.textContent=i.getAttribute('data-initial');b.parentNode.replaceChild(d,b);}if(i.complete&&i.getAttribute('src')&&!i.naturalWidth)f();else i.addEventListener('error',f);});})();
 (function(){var v=document.getElementById('viewer');if(!v)return;var big=v.querySelector('img');
@@ -1144,10 +1108,6 @@ def _sync_key(na, nb):
 # where the chart's rows use the short labels.
 SYNC_TRAIT_WORDS = {'openness': 'openness', 'conscientiousness': 'conscientiousness', 'extraversion': 'extraversion',
                     'agreeableness': 'agreeableness', 'neuroticism': 'sensitivity'}
-
-
-def _and(xs):
-    return xs[0] if len(xs) == 1 else ', '.join(xs[:-1]) + ' and ' + xs[-1]
 
 
 def _sync_five(a, b, na, nb):
@@ -1237,91 +1197,56 @@ def _sync_motives(a, b, na, nb):
             + tops + note)
 
 
-def _sync_shared(report, a, b, na, nb):
-    """What you share: the Sync's own themes, or, for a Sync from before them, the exact matches on the two cards."""
-    common = report.get('inCommon') if isinstance(report.get('inCommon'), dict) else None
-    if common is None:
-        same = lambda xs, ys: [{'theme': x, 'a': x, 'b': x} for x in _l(xs) if isinstance(x, str) and x.lower() in [str(y).lower() for y in _l(ys)]]
-        common = {'interests': same(a.get('interests'), b.get('interests')), 'values': same(a.get('values'), b.get('values'))}
-
-    def column(title, items):
-        items = [x for x in _l(items) if isinstance(x, dict) and x.get('theme')]
-        rows = ''.join('<li><b>%s</b>%s</li>' % (_e(x['theme']), '' if str(x.get('a')).lower() == str(x.get('b')).lower() == str(x['theme']).lower() else
-                       '<span><i class="ia">%s</i> %s</span><span><i class="ib">%s</i> %s</span>' % (_e(na), _e(x.get('a')), _e(nb), _e(x.get('b')))) for x in items)
-        # An empty box is left out (README "No empty box in What you share"): "None in common yet" read as a mark against the pair.
-        return '<div class="sh"><p>%s</p><ul>%s</ul></div>' % (title, rows) if rows else ''
-    if not (_l(common.get('interests')) or _l(common.get('values'))):
-        return ''
-    cols = [c for c in (column('Interests', common.get('interests')), column('Values', common.get('values'))) if c]
-    return '<div class="shared%s">%s</div>' % (' one' if len(cols) == 1 else '', ''.join(cols)) if cols else ''
-
-
-def _sync_points(items, lead):
-    pts = [p for p in _l(items) if isinstance(p, dict) and p.get('title')]
-    return ('<p class="soft def">' + _e(lead) + '</p>' + ''.join(
-        '<div class="pat"><span class="n">%d</span><div><b>%s</b><span class="soft">%s</span>%s</div></div>' % (i + 1, _e(p['title']), _e(p.get('detail')), _ev(p.get('evidence')))
-        for i, p in enumerate(pts))) if pts else ''
-
-
-SYNC_SKETCH_BELOW = 50      # release 198: under this on either card, the pill says "A first sketch", not "In sync"
-
-
-def _sync_ring(n, cls):
-    """A score ring, drawn here (the page's ring, without its script): n of 10, or a dashed ring while it's pending."""
-    dash = '%.1f 400' % (326.7 * n / SYNC2_Q) if isinstance(n, int) else '0 400'
-    return ('<div class="qring %s"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" class="t"/>'
-            '<circle cx="60" cy="60" r="52" class="f" stroke-dasharray="%s"/></svg><b>%s</b><em>%s</em></div>'
-            % (cls if isinstance(n, int) else cls + ' wait', dash, '%d/%d' % (n, SYNC2_Q) if isinstance(n, int) else '…', 'correct' if isinstance(n, int) else 'pending'))
-
-
-def _sync_tier(n, name, knower='You'):
-    """One line for a score: "You know Sam really well." for yours, "Sam knows you really well." for theirs."""
-    knows = 'You know ' + name if knower == 'You' else knower + ' knows you'
-    return ('Perfect. Wow.' if n >= 10 else knows + ' really well.' if n >= 8 else knows + ' well.' if n >= 6
-            else 'Getting there.' if n >= 4 else 'Lots still to learn.')
+def _and(xs):
+    return xs[0] if len(xs) == 1 else ', '.join(xs[:-1]) + ' and ' + xs[-1]
 
 
 def sync_quiz_html(qz, nb):
-    """Psyche Sync's quiz, as the page shows it (lib/syncpage.js quizBox): both scores, who knows who better, and each miss
-    with its answer's fact. qz is kept here (sync2_take): {mine: {score, misses}, theirs: {score, misses} or None until
-    they're done}. Their side shows as pending until both have finished."""
+    """How well you know each other, as the page shows it (lib/syncpage.js knowBox): the two scores and who knows who
+    better, never the questions (asked by Jared, 17 Dec 2026). qz is kept here (sync2_take): {mine: {score}, theirs:
+    {score} or None until they're done}."""
     mine, theirs = qz.get('mine') if isinstance(qz.get('mine'), dict) else None, qz.get('theirs') if isinstance(qz.get('theirs'), dict) else None
     ms, ts = (mine or {}).get('score'), (theirs or {}).get('score')
-    total = sync2_score(qz.get('click'), ms, ts)
-    out = ''
+    num = lambda n, label: ('<div%s><b>%s</b><small>%s</small></div>' % ('' if isinstance(n, int) else ' class="wait"', '%d/%d' % (n, SYNC2_Q) if isinstance(n, int) else '…', _e(label)))
+    out = '<div class="qnums">' + num(ms, 'You on %s' % nb) + num(ts, '%s on you' % nb) + '</div>'
+    verdict = ('Take %s\'s quiz on your Sync page.' % nb if mine is None else '%s hasn\'t taken your quiz yet.' % nb if theirs is None
+               else 'A dead heat 🤝' if ms == ts else 'You know %s better, by %d 🏆' % (nb, ms - ts) if ms > ts else '%s knows you better, by %d 🏆' % (nb, ts - ms))
+    return out + '<p class="qverdict">%s</p>' % _e(verdict)
+
+
+def _sync_total(qz):
+    """The Sync score, as the page's hero shows it: the score and its band, or a wait state until you've both finished."""
+    total = sync2_score(qz.get('click'), (qz.get('mine') or {}).get('score'), (qz.get('theirs') or {}).get('score')) if isinstance(qz, dict) else None
     if total:
-        out += ('<div class="qtotal"><small>Your Sync score</small><b>%d%%</b><span>%s</span><p>Know each other %d%% · Click %d%%</p></div>'
+        return ('<div class="qtotal"><small>Your Sync score</small><b>%d%%</b><span>%s</span><p>Know each other %d%% · In common %d%%</p></div>'
                 % (total['score'], _e(total['name']), total['know'], total['click']))
-    elif isinstance(qz.get('click'), int):
-        out += '<div class="qtotal wait"><small>Your Sync score</small><b>…</b><p>When you\'ve both finished</p></div>'
-    if mine is None:
-        out += '<div class="qwait"><i></i><div><b>Your turn</b><span>You haven\'t taken %s\'s quiz yet. Take it on your Sync page.</span></div></div>' % _e(nb)
-    elif theirs is None:
-        out += '<div class="qwait"><i></i><div><b>Waiting for %s</b><span>%s hasn\'t taken your quiz yet. Their score joins this when they have.</span></div></div>' % (_e(nb), _e(nb))
-    out += ('<div class="qduo"><div><small>You on %s\'s quiz</small>%s<p>%s</p></div><div class="qvs">vs</div><div><small>%s on your quiz</small>%s<p>%s</p></div></div>'
-            % (_e(nb), _sync_ring(ms, 'a'), _e(_sync_tier(ms, nb)) if isinstance(ms, int) else 'Not taken yet',
-               _e(nb), _sync_ring(ts, 'b'), _e(_sync_tier(ts, 'you', nb)) if isinstance(ts, int) else 'Not taken yet'))
-    if isinstance(ms, int) and isinstance(ts, int):
-        out += '<div class="qbetter">%s</div>' % _e('A dead heat: you know each other equally well 🤝' if ms == ts else
-                                                    'You know %s better, by %d 🏆' % (nb, ms - ts) if ms > ts else '%s knows you better, by %d 🏆' % (nb, ts - ms))
-    else:
-        out += '<div class="qbetter wait">Who knows who better: when you\'ve both finished</div>'
-    def misses(side, said):
-        xs = [x for x in _l((side or {}).get('misses')) if isinstance(x, dict)]
-        if not xs:
-            return '<p class="soft">Nothing. A perfect score 🎉</p>'
-        return ''.join('<div class="qmiss"><b>%s</b><span class="no">%s: %s</span><span class="yes">%s</span>%s</div>'
-                       % (_e(x.get('q')), _e(said), _e(x.get('said') or '—'), _e(x.get('right')), '<p>%s</p>' % _e(x['f']) if x.get('f') else '') for x in xs)
-    if mine is not None:
-        out += '<div class="qh">What you got wrong about %s<em>%d</em></div>' % (_e(nb), len(_l(mine.get('misses')))) + misses(mine, 'You said')
-    if theirs is not None:
-        out += '<div class="qh">What %s got wrong about you<em>%d</em></div>' % (_e(nb), len(_l(theirs.get('misses')))) + misses(theirs, '%s said' % nb)
+    return '<div class="qtotal wait"><small>Your Sync score</small><b>…</b><p>When you\'ve both finished</p></div>' if isinstance(qz, dict) else ''
+
+
+def _sync_together(report, me, them, na, nb):
+    """How you two sync, as the page shows it (lib/syncpage.js syncBox): what you share as chips, where you align and
+    differ as titles with one line each, and the tips for you and for both, under Try this. Before them, the two cards side
+    by side as before (Jared, 17 Dec 2026): MBTI, Big Five, the motivation radar and when you're each active."""
+    glance = ''.join(_block(t, h) for t, h in (('MBTI', _sync_mbti(me, them, na, nb)), ('Big Five', _sync_five(me, them, na, nb)),
+                     ('What motivates you', _sync_motives(me, them, na, nb)), ('When you’re each active', _sync_active(me, them, na, nb))) if h)
+    ic = report.get('inCommon') if isinstance(report.get('inCommon'), dict) else {}
+    shared = [x['theme'] for x in _l(ic.get('interests')) + _l(ic.get('values')) if isinstance(x, dict) and isinstance(x.get('theme'), str) and x['theme']]
+    out = glance + ('<div class="sub">What you share</div><div class="chips">' + ''.join('<span>%s</span>' % _e(x) for x in shared) + '</div>' if shared else '')
+    for title, pts in (('Where you align', report.get('align')), ('Where you differ', report.get('differ'))):
+        pts = [x for x in _l(pts) if isinstance(x, dict) and x.get('title')]
+        if pts:
+            out += '<div class="sub">%s</div>' % title + ''.join('<div class="pt"><b>%s</b>%s</div>' % (_e(x['title']), '<span>%s</span>' % _e(x['detail']) if x.get('detail') else '') for x in pts)
+    play = report.get('howToPartner') if isinstance(report.get('howToPartner'), dict) else {}
+    tips = [t for t in _l(play.get('forA')) + _l(play.get('together')) if isinstance(t, str) and t]
+    if tips:
+        out += '<div class="sub">Try this</div><ul class="try">' + ''.join('<li>%s</li>' % _e(t) for t in tips) + '</ul>'
     return out
 
 
 def sync_sections(report, me, them, pics=None, refresh=False, quiz=None):
-    """A Sync's sections, as (first names, [(title, colour, html)]): the page and My Syncs both lay them out. A picture given as
-    OWN_CARD is filled in by the page's script from the one copy of their own card (My Syncs embeds it once)."""
+    """A Sync's sections, as (first names, [(title, colour, html)]), the page's three (README "Psyche Sync: Party's design, in
+    blue"): You two with the score, How well you know each other, How you two sync. A picture given as OWN_CARD is filled
+    in by the page's script from the one copy of their own card (My Syncs embeds it once)."""
     me, them, pics = me if isinstance(me, dict) else {}, them if isinstance(them, dict) else {}, pics or {}
     na, nb = _first(me), _first(them)
     if na == nb:
@@ -1333,29 +1258,11 @@ def sync_sections(report, me, them, pics=None, refresh=False, quiz=None):
         # A picture that still won't load gives way to their initial, never a broken image.
         img = ('<button type="button" data-big="1" aria-label="Open %s’s Psyche Card full size"><img alt="%s’s Psyche Card" data-initial="%s" %s><em>Tap to open</em></button>'
                % (_e(n), _e(n), _e(n[:1]), src) if pic else '<div class="nopic">%s</div>' % _e(n[:1]))
-        return ('<div class="who">' + img + ('<small>%s is most like</small><b>%s</b>' % (_e(n), _e(card.get('character'))) if card.get('character') else '')
-                + ('<span>%s</span>' % _e(card.get('headline')) if card.get('headline') else '') + '</div>')
-    confs = [_num(c.get('confidence')) for c in (me, them) if _num(c.get('confidence')) is not None]
-    pill = 'A first sketch' if confs and min(confs) < SYNC_SKETCH_BELOW else 'In sync'
-    duo = ('<div class="duo"><div class="beam"></div>' + who(me, na, 'me') + '<div class="mid">' + SYNC_ART + '<i>' + pill + '</i></div>' + who(them, nb, 'them') + '</div>'
-           + '<div class="oneline"><small>In one line</small>' + _e(report['summary']) + '</div>')
-    glance = (_block('MBTI', _sync_mbti(me, them, na, nb)) + _block('Big Five', _sync_five(me, them, na, nb))
-              + _block('What motivates you', _sync_motives(me, them, na, nb)) + _block('When you’re each active', _sync_active(me, them, na, nb))
-              + _block('What you share', _sync_shared(report, me, them, na, nb)))
-    play = report.get('howToPartner') if isinstance(report.get('howToPartner'), dict) else {}
-    li = lambda xs: '<ul>' + ''.join('<li>' + _e(x) + '</li>' for x in _l(xs) if isinstance(x, str)) + '</ul>'
-    tips = ('<div class="tips">' + ('<h4>For you, %s</h4>' % _e(na) + li(play.get('forA')) if _l(play.get('forA')) else '')
-            + ('<h4>For %s</h4>' % _e(nb) + li(play.get('forB')) if _l(play.get('forB')) else '')
-            + ('<div class="both"><h4>Both of you</h4>' + li(play.get('together')) + '</div>' if _l(play.get('together')) else '') + '</div>')
-    conf = ''.join('<span>%s</span><div><i style="width:%d%%;background:%s"></i></div><b>%d%%</b>' % (_e(n), _num(c.get('confidence')), col, _num(c.get('confidence')))
-                   for c, n, col in ((me, na, SYNC_A), (them, nb, SYNC_B)) if _num(c.get('confidence')) is not None)
-    how = (('<p style="margin-top:6px">' + _e(report.get('caveats')) + '</p>' if report.get('caveats') else '')
-           + ('<p class="soft" style="margin-bottom:0">Confidence score. The lower of the two is as far as this Sync can be trusted.</p><div class="conf">' + conf + '</div>' if conf else '')
-           + (say_copy('To refresh this Sync with your latest Psyche Card, say this in your PsycheAI chat:', 'Write my Sync with %s again' % _first(them)) if refresh else ''))
-    sections = [('You two', '#7b3fa0', duo)] + ([('How well you know each other', '#c2571a', sync_quiz_html(quiz, nb))] if isinstance(quiz, dict) else []) + [('At a glance', '#2d5fa8', glance),
-                ('Where you align', '#2f7d6b', _sync_points(report.get('align'), 'What you have in common, or what suits each other, sharpest first.')),
-                ('Where you differ', '#c2571a', _sync_points(report.get('differ'), 'Real differences, and how each can work for you.')),
-                ('How to relate better', '#c2366d', tips), ('How this was read', '#6a4bb5', how)]
+        return '<div class="who">' + img + ('<b>%s</b>' % _e(card.get('character')) if card.get('character') else '') + '</div>'
+    duo = ('<div class="duo">' + who(me, na, 'me') + '<div class="mid">' + SYNC_ART + '</div>' + who(them, nb, 'them') + '</div>'
+           + _sync_total(quiz) + '<div class="oneline">' + _e(report['summary']) + '</div>')
+    sections = [('You two', SYNC_A, duo)] + ([('How well you know each other', SYNC_B, sync_quiz_html(quiz, nb))] if isinstance(quiz, dict) else []) + [
+                ('How you two sync', SYNC_A, _sync_together(report, me, them, na, nb))]
     return na, nb, [x for x in sections if x[2]]
 
 
@@ -1368,7 +1275,7 @@ def sync_html(report, me, them, pics=None, when=''):
                    for i, (t, c, inner) in enumerate(sections))
     title = '%s & %s · Psyche Sync' % (na, nb)
     banner = ('<header class="banner" id="top">' + W_LOGO + '<div class="row"><div class="txt"><div class="facts">Psyche Sync</div>'
-              '<h1>' + _e(na) + ' &amp; ' + _e(nb) + '</h1><p class="lede">How you two click, from both your Psyche Cards: where you align, where you differ, and how to make the most of both.</p>'
+              '<h1>' + _e(na) + ' &amp; ' + _e(nb) + '</h1><p class="lede">How you two sync, from both your Psyche Cards.</p>'
               + '<div class="sub">' + _e(' · '.join(x for x in [when, 'written by Muse'] if x)) + '</div></div></div></header>')
     viewer = '<div class="viewer" id="viewer" role="dialog" aria-label="Psyche Card" hidden><img alt=""><span>Tap to close</span></div>' if pics else ''
     foot = '<footer><b>PsycheAI</b> · psycheai.io<br>This file was made in your own Muse workspace.</footer>'
@@ -7754,7 +7661,7 @@ def invite_text(link, character, name=''):
 INVITE_LINE = 'Install PsycheAI from this link and sync with my friend: %s'
 LINK_SAY = 'Send it to a friend, then tap below once you have.'
 LINK_LEAD = ('Here\'s your Sync link. Send it to a friend: they paste it into their Muse app to make their own Psyche Card '
-             'and see how you two click.')
+             'and see how you two sync.')
 # Release 199 (README "What a Sync shares, as data"): said before any Sync, in the result itself, so it never depends on
 # Muse judging whether it's "the first time in a chat" (a device once skipped it, reasoning from memory).
 SYNC_SHARES = ('To make it, your Psyche Card, plus your motivation scores and when in the day you\'re active, is shared with your friend, '
@@ -13186,7 +13093,7 @@ def sync2_preview(link):
     write_private([SYNC_PENDING], {'link': BASE + '/sync#s.%s.f%d.%s' % (x['I'], x['i'], x['P']), 'name': a['name']})
     out = {'own': False, 'with': a['name'], 'hasPsyche': has}
     if has:
-        out['nextStep'] = _step('%s invited you to a Psyche Sync: you quiz each other, then see how you two click.\n\n%s' % (a['name'], SYNC2_SHARES % a['name']),
+        out['nextStep'] = _step('%s invited you to a Psyche Sync: you quiz each other, then see how you two sync.\n\n%s' % (a['name'], SYNC2_SHARES % a['name']),
                                 [sync_label(a['name']), 'Not now'])
     else:
         try:

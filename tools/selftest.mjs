@@ -1884,14 +1884,16 @@ m.get = lambda *a, **k: (_ for _ in ()).throw(m.urllib.error.URLError('offline')
 with contextlib.redirect_stdout(buf):
     m.main(['status'])
 print(json.dumps({'keys': sorted(out.keys()), 'inSyncs': os.path.dirname(out.get('file') or '') == m.SYNC_DIR,
-  'page': {k: k in page for k in ['<svg class="radar2"', 'Racquet sports', 'Pickleball', 'Confidence score', 'What you share', 'In sync', 'Mei &amp; Ana', 'Where you differ']},
+  'page': {k: k in page for k in ['How you two sync', '<svg class="radar2"', 'What you share', '<span>Racquet sports</span>', 'Mei &amp; Ana', 'Where you differ', 'Try this', '<li>t1</li>', '<li>t3</li>']},
+  'lean': [k for k in ['Confidence score', 'At a glance', 'How this was read', 'How to relate', '<li>t2</li>', 'How you two click'] if k in page],
+  'active': [k in page for k in ['When you’re each active', '<div class="active">', '<b>80%</b><span>overlap', 'You both peak in the evening.', '<b>36%</b>activity on weekends', 'Most active: Saturdays', 'Most active: Sundays', 'Online activity only.']],
+  'glanceOrder': page.index('<h3>MBTI</h3>') < page.index('<h3>Big Five</h3>') < page.index('What motivates you') < page.index('When you’re each active') < page.index('What you share') < page.index('Where you align'),
   'book': [two.count('class="sbk"'), two.index('data-name="bo"') < two.index('data-name="ana"'), one.count('class="sbk"'), 'data-name="ana"' in one, gone],
   'receipt': [list(receipt[0]), list(receipt[1])],
   'escaped': '<img src=x' not in page, 'pics': 'src="data:image/jpeg;base64,/9j/AAAA"' in pic and 'src="data:image/png;base64,iVBORw0K"' in pic, 'summaryOnce': page.count('Mei plans, Ana sparks.') == 1,
-  'plain': {'radar': '<svg class="radar2"' in plain, 'tops': 'top three' in plain, 'reading': 'Reading' in plain}, 'empty': m.sync_html({}, ME, THEM),
+  'plain': {'radar': '<svg class="radar2"' in plain, 'chips': 'class="chips"' in plain, 'align': 'A1' in plain}, 'empty': m.sync_html({}, ME, THEM),
   'card': 'motives' in m.card_summary(ans, 'Mei'), 'syncCard': sorted((m.sync_card(ans, 'Mei').get('motives') or {}).keys()) == sorted(TEN),
-  'active': [k in page for k in ['When you’re each active', '<div class="active">', '<b>80%</b><span>overlap', 'You both peak in the evening.', '<b>36%</b>activity on weekends', 'Most active: Saturdays', 'Most active: Sundays', 'Online activity only.']],
-  'activeOrder': page.index('What motivates you') < page.index('When you’re each active') < page.index('What you share'), 'noActive': 'When you’re each active' not in noact,
+  'noActive': 'When you’re each active' not in noact,
   'digestActivity': digact, 'syncCardActivity': synccard.get('activity'), 'summaryActivity': 'activity' in m.card_summary(ans, 'Mei'),
   'partial': 'motives' in m.sync_card({'motivators': {'scores': [{'value': 'power', 'score': 5}]}}, 'Mei'), 'status': json.loads(buf.getvalue()).get('hasPsyche')}))`, pathx.join(dir, 'bin', 'psyche.py')], { env: { ...process.env, PSYCHEAI_BASE: base, PSYCHEAI_HOME: keep, NO_PROXY: '*', no_proxy: '*' }, timeout: 60000 })).stdout);
       // Sync, locked on the device (README "Sync, locked on the device"): two workspaces sync through this server, and nothing readable lands here.
@@ -2263,10 +2265,10 @@ print(json.dumps({'old': old, 'path': m.LAST_COLLECT, 'report': None if had_repo
       JSON.stringify({ unknown: skillState.leaving && skillState.leaving.labels, clean: skillState.leaving && skillState.leaving.clean }).slice(0, 500));
     check('/skill and /skill/ answer with the install page, and the install line is the plain one',
       Array.isArray(skillState.skillRoute) && skillState.skillRoute.every(t => /^# PsycheAI skill for Muse/.test(t)) && require('../lib/skill.js').installPrompt() === 'Install http://localhost:8787/install and generate my Psyche');
-    check('the Sync is a page made in the workspace (README "The Sync is a page"): get_sync asks with html, the page holds both cards\' charts, the radar, What you share and the Confidence score, a friend\'s text is escaped, and only the page\'s path reaches Muse; the ten scores ride only on the card a Sync uses, and status says whether a Psyche is kept',
+    check('the Sync is a page made in the workspace (README "The Sync is a page"): get_sync asks with html, the page holds the page\'s three sections (asked by Jared, 17 Dec 2026: How you two sync opens with both cards side by side, MBTI, Big Five, the motivation radar and when each is active, then what they share; no Confidence score), a friend\'s text is escaped, and only the page\'s path reaches Muse; the ten scores ride only on the card a Sync uses, and status says whether a Psyche is kept',
       ((p) => p && JSON.stringify(p.keys) === '["file"]' && p.inSyncs && Object.values(p.page).every(Boolean) && p.escaped && p.pics && p.summaryOnce && JSON.stringify(p.receipt) === JSON.stringify([[{ 'posts and stories': 239, comments: 30, threads: 15 }, 'Read here in Muse: 239 posts and stories, 30 comments and 15 conversations, names removed.'], [{ 'posts and stories': 1, comments: 1, threads: 0 }, 'Read here in Muse: 1 post or story and 1 comment, names removed.']]) && JSON.stringify(p.book) === '[2,true,1,true,true]' &&
-        p.plain.radar === false && p.plain.tops && p.plain.reading && p.empty === null && p.card === false && p.syncCard && p.partial === false && p.status === false &&
-        p.active.every(Boolean) && p.activeOrder && p.noActive && p.summaryActivity === false &&
+        p.plain.radar === false && p.plain.chips === false && p.plain.align && p.empty === null && p.lean.length === 0 && p.active.every(Boolean) && p.glanceOrder && p.card === false && p.syncCard && p.partial === false && p.status === false &&
+        p.noActive && p.summaryActivity === false &&
         JSON.stringify(p.digestActivity) === '{"late":0,"morning":3,"afternoon":0,"evening":97,"weekend":29,"day":"Mon"}' &&
         JSON.stringify(p.syncCardActivity) === JSON.stringify(p.digestActivity))(skillState.syncPage) &&
       !/activity times/.test(skillMd) &&
@@ -3714,19 +3716,19 @@ print(json.dumps({'size': list(b.size), 'diff': sum(d) / 3}))`, new URL('../skil
 spec = importlib.util.spec_from_file_location('p', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 me, them = {'firstName': 'Mei', 'interests': ['Reading'], 'values': ['Craft']}, {'firstName': 'Ana', 'interests': ['Reading'], 'values': ['Care']}
 rep = {'summary': 'S.', 'align': [], 'differ': [], 'howToPartner': {}, 'caveats': ''}
-one, none = m._sync_shared(rep, me, them, 'Mei', 'Ana'), m._sync_shared(rep, dict(me, interests=[]), them, 'Mei', 'Ana')
+one, none = m._sync_together(dict(rep, inCommon={'interests': [{'theme': 'Reading'}], 'values': []}), {}, {}, 'Mei', 'Ana'), m._sync_together(rep, {}, {}, 'Mei', 'Ana')
 inv = (m.LINK_LEAD, 'https://app.psycheai.io/sync#AbCdEfGhIjKlMnOpQrStUv')
 e = [('u_x', {'report': rep, 'cards': {'me': me, 'them': them}, 'at': 0})]
 bk, plain, first = m.sync_book_html(e, None, inv), m.sync_book_html(e), m.sync_book_html([], None, inv)
 src = open(sys.argv[1], encoding='utf-8').read()
-print(json.dumps({'one': 'class="shared one"' in one and 'Interests' in one and 'Values' not in one and 'None in common' not in one, 'none': none == '',
+print(json.dumps({'one': one == '<div class="sub">What you share</div><div class="chips"><span>Reading</span></div>', 'none': none == '',
                   'invite': 'Sync with another friend' in bk and ('data-copy="%s"' % (m.INVITE_LINE % inv[1])) in bk and bk.count('Install PsycheAI from this link and sync with my friend: https://') == 2 and m.SYNC_SHARES.replace("'", '&#x27;') in bk,
                   'plain': 'class="invite"' not in plain and 'Install' not in plain, 'first': 'Sync with a friend</h2>' in first,
                   'ring': "'CONFIDENCE', 16, 700" in src}))`,
         new URL('../skill/bin/psyche.py', import.meta.url).pathname]).toString());
       check('the card\'s ring is labelled CONFIDENCE in both drawings (README "The ring is labelled"), and never on a match card, whose ring is the fit',
         got.ring && />CONFIDENCE<\/text>/.test(require('../lib/cardimage.js').cardSvg({ stage: 'psyche', firstName: 'Mei', confidence: 80 })) && !/CONFIDENCE/.test(require('../lib/cardimage.js').cardSvg({ stage: 'picked', firstName: 'Mei', fit: 80, confidence: 80 })), JSON.stringify(got));
-      check('What you share leaves an empty box out (README "No empty box in What you share"): one box at full width, nothing when neither has any, and never "None in common yet"',
+      check('What you share leaves an empty box out (README "No empty box in What you share"; since 17 Dec 2026 as chips under How you two sync): only the themes they share, nothing when there are none, and never "None in common yet"',
         got.one && got.none, JSON.stringify(got));
       check('My Syncs invites the next one (README "My Syncs invites the next one", "The Sync link is the invite"): their own Sync link alone, with a Copy button and what a Sync shares, only when they have a link that still works',
         got.invite && got.plain && got.first, JSON.stringify(got));
@@ -5495,12 +5497,12 @@ full = m.sync_html(rep, card('Jared', 71, 82), card('Jeff', 80, 55))
 _, pron = m.clean_sync_report({'summary': 'Jeff and his friend', 'align': [{'title': 'x', 'detail': 'Jeff brings him along'}] * 2, 'differ': [{'title': 'y', 'detail': 'z'}], 'howToPartner': {'forA': ['a', 'b'], 'forB': ['a', 'b']}})
 ev = {'patterns': [{'id': 'p1', 'name': 'One', 'evidence': ['Your May 2018 messages'] * 2}, {'id': 'p2', 'name': 'Two', 'evidence': ['Your May 2018 messages'] * 2}],
       'attachment': {'why': 'I considered a plain secure read and an avoidant one'}}
-print(json.dumps({'sketch': '<i>A first sketch</i>' in thin, 'insync': '<i>In sync</i>' in full, 'menu': 'What to do next' in thin and 'Write my Sync with' not in thin and 'data-copy="My Syncs"' in thin,
-  'oneRefresh': thin.count('Write my Sync with') == 0, 'note': 'Closest on conscientiousness, extraversion, agreeableness and sensitivity; furthest apart on openness' in m._sync_five(card('a', 1, 82), card('b', 1, 55), 'a', 'b'),
+print(json.dumps({'menu': 'What to do next' in thin and 'Write my Sync with' not in thin and 'data-copy="My Syncs"' in thin,
+  'oneRefresh': thin.count('Write my Sync with') == 0 and full.count('Write my Sync with') == 0, 'note': 'Closest on conscientiousness, extraversion, agreeableness and sensitivity; furthest apart on openness' in m._sync_five(card('a', 1, 82), card('b', 1, 55), 'a', 'b'),
   'pron': any('gender' in x for x in pron), 'ev': [x for x in m.depth_problems(ev) if 'cited' in x or 'never as "I"' in x]}))
 `], { maxBuffer: 1 << 24 })).stdout); } catch (e) { return { error: String(e).slice(0, 400) }; } })();
-  check('Report and Sync refinements (release 198): the Sync page ends with What to do next (with no rewrite line since the old Sync went), says "A first sketch" when a card is under 50% confidence, names the Big Five in full; a Sync with he or she comes back to fix; a report citing one moment four times, or saying "I", comes back to fix',
-    r198.sketch === true && r198.insync === true && r198.menu === true && r198.oneRefresh === true && r198.note === true && r198.pron === true &&
+  check('Report and Sync refinements (release 198): the Sync page ends with What to do next (with no rewrite line since the old Sync went), names the Big Five in full (its "A first sketch" pill went on 17 Dec 2026); a Sync with he or she comes back to fix; a report citing one moment four times, or saying "I", comes back to fix',
+    r198.menu === true && r198.oneRefresh === true && r198.note === true && r198.pron === true &&
       (r198.ev || []).some(x => /cited 4 times/.test(x)) && (r198.ev || []).some(x => /never as "I"/.test(x)),
     JSON.stringify(r198).slice(0, 500));
   // Release 199 (README "Pasted output isn't them"): a pasted command output never reaches the digest; ordinary messages do.
@@ -10702,9 +10704,9 @@ print(json.dumps({'lean': [bool(m.LEAN.search(t)) for t in ('You lean N clearly:
       closeIt.ok && afterClose.error && expired.error &&
       !stored.includes(o) && !stored.includes(seats[0]) && !stored.includes(writes[0]) && stored.includes(H(o)),
     JSON.stringify({ made, few, j20: joins[20], again, ownerMid, friendMid, later, afterClose, expired }).slice(0, 600));
-  check('Psyche Sync\'s page: opens everything in the browser with the keys after the # (sync2-* purposes), shows the other side\'s score as pending until they finish, says it closes 24 hours after both finish and is saved in Muse under My Syncs, ranks who knows the starter best for the starter only, and runs under a script-hash CSP with no outside hosts',
+  check('Psyche Sync\'s page: opens everything in the browser with the keys after the # (sync2-* purposes), in blue with no nudge, no rings and no questions in the result (asked by Jared, 17 Dec 2026), shows the other side\'s score as pending until they finish, says it closes 24 hours after both finish and is saved in Muse under My Syncs, ranks who knows the starter best for the starter only, and runs under a script-hash CSP with no outside hosts',
     /keyFor\('sync2-invite',I\)/.test(js) && /keyFor\('sync2-mine',O\)/.test(js) && /keyFor\('sync2-ticket',I\)/.test(js) && /keyFor\('sync2-read',P\)/.test(js) &&
-      js.includes("'b wait'") && js.includes('This page closes 24 hours after you\\\'ve both finished') && js.includes('tap My Syncs any time') &&
+      js.includes("'num'+(x[0]==null?' wait':'')") && js.includes("'How you two sync'") && !/nudge|missCard|\bring\(/i.test(js) && /#2563eb/.test(sp.page()) && !/#7b3fa0/.test(sp.page()) && js.includes('This page closes 24 hours after you\\\'ve both finished') && js.includes('tap My Syncs any time') &&
       js.includes("'Who knows you best'") && js.includes('Only you see this. Each friend sees their own score.') &&
       /script-src 'sha256-[A-Za-z0-9+/=]+'/.test(sp.csp()) && /connect-src 'self';/.test(sp.csp()) && !/https?:\/\/(?!psycheai\.io)/.test(js.replace(/ORIGIN/g, '')),
     sp.csp());
@@ -10907,24 +10909,24 @@ print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score
     clickOk = JSON.stringify(got[0]) === JSON.stringify({ score: 83, parts: { motives: 90, shared: 75 } }) &&
       JSON.stringify(got[1]) === JSON.stringify({ score: 75, know: 80, click: 70, name: 'A great pair' }) && got[2] === null && got[3].name === 'Plenty to discover' &&
       (() => {      // the page's own code gives the same Sync score as Muse's copy, rounding included (42.5 is 43 on both)
-        const html = require('../lib/syncpage.js').page(), src = html.slice(html.indexOf('var BANDS='), html.indexOf('function quizBox('));
+        const html = require('../lib/syncpage.js').page(), src = html.slice(html.indexOf('var BANDS='), html.indexOf('function hero('));
         const t = new Function('var QN=10;' + src + 'return total;')();
         return JSON.stringify(t(70, 9, 7)) === JSON.stringify(got[1]) && t(0, 9, 8).score === 43 && t(70, 9, null) === null;
       })();
   } catch { clickOk = false; }
   {
     const z = stage4 || {}, sam1 = z.b1 && z.b1.e, mei = z.a2 && z.a2.e, sam = z.b2 && z.b2.e;
-    check('Psyche Sync stage 4: My Syncs keeps each Psyche Sync from its page in both Muses, with the quiz: before the other finishes, your score and misses with theirs pending; once both are done, both scores (each side the right way round), who knows who better and every miss with its fact, and each side\'s own advice as "For you"; the Sync score (both quiz scores and how much the Psyches overlap, worked out in code, with a warm name at every level) once both are done, pending before; past the page\'s 24 hours the locked copy waits for Muse, and goes once both Muses have kept it, the kept copy staying in My Syncs',
-      Boolean(sam1 && sam && mei) && sam1.quiz.mine.score === 8 && sam1.quiz.theirs === null && /Waiting for Mei/.test(z.b1.book) && /How well you know each other/.test(z.b1.book) &&
+    check('Psyche Sync stage 4: My Syncs keeps each Psyche Sync from its page in both Muses, with the quiz: before the other finishes, your score with theirs pending; once both are done, both scores (each side the right way round) and who knows who better, never the questions (asked by Jared, 17 Dec 2026), and each side\'s own advice as "For you"; the Sync score (both quiz scores and how much the Psyches overlap, worked out in code, with a warm name at every level) once both are done, pending before; past the page\'s 24 hours the locked copy waits for Muse, and goes once both Muses have kept it, the kept copy staying in My Syncs',
+      Boolean(sam1 && sam && mei) && sam1.quiz.mine.score === 8 && sam1.quiz.theirs === null && /Mei hasn&#x27;t taken your quiz yet\./.test(z.b1.book) && /How well you know each other/.test(z.b1.book) &&
         mei.quiz.mine.score === 9 && mei.quiz.theirs.score === 8 && sam.quiz.mine.score === 8 && sam.quiz.theirs.score === 9 &&
         mei.quiz.theirs.misses.length === 2 && sam.quiz.theirs.misses.length === 1 && sam.quiz.mine.misses[0].f && sam.quiz.mine.misses[0].said &&
-        /You know Sam better, by 1/.test(z.a2.book) && /Mei knows you better, by 1/.test(z.b2.book) && !/Write my Sync with/.test(z.a2.book) && /Sam knows you really well\./.test(z.a2.book) && !/You know you/.test(z.a2.book + z.b2.book) &&
+        /You know Sam better, by 1/.test(z.a2.book) && /Mei knows you better, by 1/.test(z.b2.book) && !/Write my Sync with/.test(z.a2.book) && /<b>9\/10<\/b><small>You on Sam<\/small><\/div><div><b>8\/10<\/b><small>Sam on you<\/small>/.test(z.a2.book) && !/What you got wrong|What Sam got wrong|qmiss/.test(z.a2.book) && /<li>Mei tip 1<\/li>/.test(z.a2.book) && !/You know you/.test(z.a2.book + z.b2.book) &&
         mei.report.howToPartner.forA[0] === 'Mei tip 1' && sam.report.howToPartner.forA[0] === 'Sam tip 1' && mei.cards.them.firstName === 'Sam' && sam.cards.them.firstName === 'Mei' &&
         z.before && z.before.read && z.pageLater && z.pageLater.closed && !z.pageLater.read && z.after && z.after.closed && !z.after.read &&
         z.b3 && z.b3.e && z.b3.e.quiz.theirs.score === 9 && z.b3.x.final === true &&
-        mei.quiz.click === 0 && /Your Sync score<\/small><b>43%<\/b><span>Plenty to discover<\/span><p>Know each other 85% · Click 0%/.test(z.a2.book) &&
+        mei.quiz.click === 0 && /Your Sync score<\/small><b>43%<\/b><span>Plenty to discover<\/span><p>Know each other 85% · In common 0%/.test(z.a2.book) &&
         /Your Sync score<\/small><b>…<\/b><p>When you've both finished/.test(z.b1.book) && clickOk,
-      err || JSON.stringify([sam1 && sam1.quiz, mei && mei.quiz, sam && sam.quiz, z.before && Object.keys(z.before), z.pageLater, z.after, z.b3 && z.b3.x, /Waiting for Mei/.test((z.b1||{}).book||''), /You know Sam better, by 1/.test((z.a2||{}).book||''), /Mei knows you better, by 1/.test((z.b2||{}).book||''), mei && mei.report.howToPartner.forA[0], sam && sam.report.howToPartner.forA[0], clickOk, mei && mei.quiz.click, ((z.a2||{}).book||'').split('class="qtotal')[1], ((z.b1||{}).book||'').split('class="qtotal')[1]]).slice(-1500));
+      err || JSON.stringify([sam1 && sam1.quiz, mei && mei.quiz, sam && sam.quiz, z.before && Object.keys(z.before), z.pageLater, z.after, z.b3 && z.b3.x, /Mei hasn&#x27;t taken your quiz yet/.test((z.b1||{}).book||''), /You know Sam better, by 1/.test((z.a2||{}).book||''), /Mei knows you better, by 1/.test((z.b2||{}).book||''), mei && mei.report.howToPartner.forA[0], sam && sam.report.howToPartner.forA[0], clickOk, mei && mei.quiz.click, ((z.a2||{}).book||'').split('class="qtotal')[1], ((z.b1||{}).book||'').split('class="qtotal')[1]]).slice(-1500));
   }
 }
 
