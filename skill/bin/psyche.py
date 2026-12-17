@@ -494,7 +494,7 @@ PROMPTS = [
     ('🎉', '#c2571a', 'The party game about you and your friends', 'Start a Psyche Party'),
     ('💞', '#c2366d', 'One private read of the two of you', 'Psyche Together with my partner'),
     ('💬', '#7b3fa0', 'Hard questions, answered from your data', 'Ask PsycheAI questions about myself'),
-    ('🤝', '#2d5fa8', 'Quiz each other, then see how you two click', 'Sync with a friend'),      # Psyche Sync's line (PLAN.md)
+    ('🤝', '#2d5fa8', 'How well you know each other, and how you sync', 'Sync with a friend'),      # Psyche Sync's line (PLAN.md)
     ('➕', '#2f7d5b', 'More of you, for a sharper Psyche', 'Add more data sources to raise my confidence score'),
     ('🔄', '#6a4bb5', 'Rewritten from your Instagram today', 'Fresh Psyche'),
     ('🔒', '#5a4f66', 'What\'s kept, and deleting it all', 'My data and privacy'),
@@ -512,7 +512,7 @@ def sync_prompts(them):
     """What to do next on a Sync's page (README "A Sync's What to do next"): the same copy-into-chat cards as the report's.
     The friend gets the same page, so each line works in their PsycheAI chat too."""
     return [('🔁', '#7b3fa0', 'Rewritten from both your latest Psyche Cards', 'Write my Sync with %s again' % them),
-            ('🤝', '#2d5fa8', 'Quiz each other, then see how you two click', 'Sync with a friend'),
+            ('🤝', '#2d5fa8', 'How well you know each other, and how you sync', 'Sync with a friend'),
             ('📚', '#2f7d5b', 'Every Sync you have, in one place', 'My Syncs'),
             ('💞', '#c2366d', 'One private read of the two of you', 'Psyche Together with my partner'),
             ('💬', '#c2571a', 'Hard questions, answered from your data', 'Ask PsycheAI questions about myself')]

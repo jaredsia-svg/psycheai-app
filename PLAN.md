@@ -373,7 +373,7 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 
 Agreed with Jared on 17 December 2026. Psyche Sync becomes the full version of "Sync with a friend": two people each take a 10-question quiz about the other, then see how they sync, in the Sync's own design. For friends and family, never dating and never couples (Psyche Together is for partners, Psyche Party for groups).
 
-**Positioning, one line each, used everywhere:** Party "The party game about you and your friends, played live." Sync "Quiz each other, then see how you two click. With any friend, anytime." Together "A relationship coach for you and your partner." Menus offer them by situation; on psycheai.io Sync gets its own box beside Party.
+**Positioning, one line each, used everywhere:** Party "The party game about you and your friends, played live." Sync "See how well you know each other, and how you two sync. With any friend, anytime." Together "A relationship coach for you and your partner." Menus offer them by situation; on psycheai.io Sync gets its own box beside Party.
 
 **Decisions**
 - Both people use Muse: no typed questions and no Muse-free path. Whoever has no Psyche makes one in the same step.
