@@ -11062,8 +11062,7 @@ QUIZ_COUNT_HOW = ('Only when one counts something they did themselves (never a f
 # 12 Dec 2026 (asked by Jared: "shortlist up to about 30 posts/stories ... kept in full"): the posts their friends reacted
 # to, then the highlights and posts they wrote most in, then long stories. Three questions are written from these
 # ("moments"); the faves, bests, milestones and counts still search every post, since a favourite isn't always a standout.
-QUIZ_STANDOUTS_MOST, QUIZ_STANDOUT_WORDS, QUIZ_STANDOUT_POST_WORDS = 30, 12, 20      # 14 Dec 2026: a party read has no word count (asked by Jared); a pop quiz keeps these
-QUIZ_STANDOUT_LIKED_WORDS = 8      # 12 Dec 2026, Jared's task file; since 14 Dec 2026 for a pop quiz only
+QUIZ_STANDOUTS_MOST = 30      # no word count for any standout (14 Dec 2026 for a party read; 17 Dec 2026 for everyone, asked by Jared)
 QUIZ_MOMENTS = 3
 # Standouts (12 Dec 2026, Jared's task file; asked by Jared): their own caption is what counts, news they passed on
 # included, and war and politics may stay; never abuse (a child, a rape, a kidnapping, a murder, a suicide), and never their
@@ -11124,14 +11123,12 @@ def quiz_standouts(avoid=(), loose=False):
     # needs words of its own or Instagram's description of its photo (a party read describes the most liked and commented),
     # and the lists keep their order: the most commented, the ones that stood out for their year, the most liked, then the
     # highlights, posts and stories they wrote most in.
-    # A pop quiz keeps its word counts (QUIZ_STANDOUT_*_WORDS, posts with words only): Psyche Party comes first, and the
-    # pop quiz follows it once Jared says so.
-    free_ = bool(party_read())
-    every_ = (lambda txt: re.findall(r'(\d{4}-\d\d-\d\d) \d+', txt)) if free_ else (lambda txt: [d for d, w in re.findall(
-        r'(\d{4}-\d\d-\d\d) \d+(?: \([^)]*\))*?( \(no words\))?(?:,|$)', txt) if not w])
-    has_ = lambda r_, n_: (r_[3] > 0 or bool(_quiz_day_photo(r_[0])) or bool(_quiz_day_gist(r_[0]))) if free_ else r_[3] >= n_
+    # 17 Dec 2026 (asked by Jared: "there should be no separate pop quiz rule"): the same for everyone, a player with a Psyche,
+    # a Sync and Psyche Pair too, since every read describes these posts (README "One digest for every product").
+    every_ = lambda txt: re.findall(r'(\d{4}-\d\d-\d\d) \d+', txt)
+    has_ = lambda r_: r_[3] > 0 or bool(_quiz_day_photo(r_[0])) or bool(_quiz_day_gist(r_[0]))
     for d in every_(_digest_header('most comments: ')) + every_(_digest_header('stood out for their year: ')):
-        order += [r_ for r_ in rows if r_[0] == d and r_[1] == 'post' and has_(r_, QUIZ_STANDOUT_LIKED_WORDS)]
+        order += [r_ for r_ in rows if r_[0] == d and r_[1] == 'post' and has_(r_)]
     # 17 Dec 2026 (asked by Jared, README "Story likes, from insights"): then their most liked posts and stories as one list,
     # each by how many times its own median it got (a post against posts, a story against stories), so a story 3× their
     # usual comes before a post at their usual (Jared's digest: 2012 posts with 5 likes, median 5, buried the dog rescue
@@ -11143,11 +11140,11 @@ def quiz_standouts(avoid=(), loose=False):
     ranked_ = [(int(n_) / pm_, 0, -int(n_), k_, d, None) for k_, (d, n_) in enumerate(re.findall(r'(\d{4}-\d\d-\d\d) (\d+)', liked)) if d in liked_ok_]
     ranked_ += [(int(n_) / sm_, 1, -int(n_), k_, d, hm) for k_, (d, hm, n_) in enumerate(re.findall(r'(\d{4}-\d\d-\d\d) (\d\d:\d\d) (\d+)', sl_.split('most liked: ', 1)[1] if 'most liked: ' in sl_ else ''))]
     for _r, _k, _n, _i, d, hm in sorted(ranked_, key=lambda x: (-x[0],) + x[1:4]):
-        order += [r_ for r_ in rows if r_[0] == d and has_(r_, QUIZ_STANDOUT_LIKED_WORDS) and
+        order += [r_ for r_ in rows if r_[0] == d and has_(r_) and
                   ((r_[1] == 'post') if hm is None else (r_[4] == hm and r_[1] in ('story', 'highlight')))]
-    order += sorted([r_ for r_ in rows if r_[1] == 'highlight' and has_(r_, QUIZ_STANDOUT_WORDS)], key=lambda r_: (-r_[3], r_[0]))[:QUIZ_STANDOUT_HIGHLIGHTS]
-    order += sorted([r_ for r_ in rows if r_[1] == 'post' and has_(r_, QUIZ_STANDOUT_POST_WORDS)], key=lambda r_: (-r_[3], r_[0]))[:QUIZ_STANDOUT_POSTS]
-    order += sorted([r_ for r_ in rows if r_[1] == 'story' and has_(r_, QUIZ_STANDOUT_WORDS)], key=lambda r_: (-r_[3], r_[0]))
+    order += sorted([r_ for r_ in rows if r_[1] == 'highlight' and has_(r_)], key=lambda r_: (-r_[3], r_[0]))[:QUIZ_STANDOUT_HIGHLIGHTS]
+    order += sorted([r_ for r_ in rows if r_[1] == 'post' and has_(r_)], key=lambda r_: (-r_[3], r_[0]))[:QUIZ_STANDOUT_POSTS]
+    order += sorted([r_ for r_ in rows if r_[1] == 'story' and has_(r_)], key=lambda r_: (-r_[3], r_[0]))
     key = lambda t: {w_ for w_ in re.findall(r"[a-z]{4,}", t.lower()) if w_ not in QUIZ_STOP and w_ not in QUIZ_COMMON and w_ not in QUIZ_GENERIC}
     day = lambda d: time.mktime(time.strptime(d, '%Y-%m-%d')) / 86400
     out = []

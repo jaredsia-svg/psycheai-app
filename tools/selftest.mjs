@@ -5959,6 +5959,7 @@ import importlib.util, json, os, sys
 os.environ['PSYCHEAI_HOME'] = os.path.join(sys.argv[1], 'home')
 spec = importlib.util.spec_from_file_location('p', os.path.join(sys.argv[1], 'bin', 'psyche.py')); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 m.QUIZ_SAVES_ON = True; m.QUIZ_ONE_PICK = False; m.QUIZ_PLAN_KEPT = False; m.QUIZ_SAVE_ONCE = False; m.SPEED['quizBuilt'] = False      # release 273: these fixtures hold the mechanisms of the earlier quiz; the new defaults are tested apart
+m.quiz_standouts = lambda *a, **k: []      # 17 Dec 2026: since standouts need no word count for anyone (asked by Jared), this fixture's short posts are standouts; it holds the earlier quiz's checks, made before standout moments, so it has none (their own checks test the moments)
 sent = []
 def post(tool, args):
     sent.append((tool, args)); return {'ok': True}
@@ -8346,7 +8347,7 @@ print(json.dumps({'dates': [x['post'] for x in st], 'full': any(x['quote'] == lo
   'caps': [m.QUIZ_STANDOUT_HIGHLIGHTS, m.QUIZ_STANDOUT_POSTS], 'ten': src.count("# 12 Dec 2026: ten") == 2}))`, 'skill/bin/psyche.py']).toString());
   const pj = require('../lib/partypage.js').JS, qg = require('../lib/quizguide.js');
   check('standout moments (12 Dec 2026): up to 30 standout posts kept in full (most commented, stood out for their year, most liked, then highlights, long posts and stories; one per moment), three questions from them; built questions only make up ten; no "most likes" or "most for fun"; the party never asks what drives them; the built "where" counts as built',
-    JSON.stringify(got.dates) === '["2020-02-02","2021-03-03","2019-07-07","2022-05-01","2023-04-04"]' && got.full && got.most === 30 && got.n === 3 && got.noLiked &&
+    JSON.stringify(got.dates) === '["2020-02-02","2021-03-03","2019-07-07","2022-05-01","2023-04-04","2024-06-06"]' && got.full && got.most === 30 && got.n === 3 && got.noLiked &&
       got.always.join() === 'finale,drive' && got.fill && JSON.stringify(got.caps) === '[6,4]' && got.ten && got.drive && got.where && got.halves && got.slot && pj.includes('likes:1,where:1}') &&
       qg.spec.includes('the three moments (their standout posts, the ones friends reacted to)'),
     JSON.stringify(got));
@@ -10545,12 +10546,12 @@ open(m.DIGEST, 'w').write('\\n'.join(['# Psyche digest', 'likes: median 40 a pos
   '2026-03-24 03:23 [story] [liked story 4] so good']))
 print(json.dumps([[x['post'], x['quote'][:20]] for x in m.quiz_standouts()]))`, 'skill/bin/psyche.py']).toString());
   const d = on.digest || '';
-  check('Story likes (17 Dec 2026, asked by Jared): insights-media-list --content-type stories --sort-by likes, the last two years a quarter at a time with --since/--until (never before 730 days back), one page of 10 each, a window that says "Newest posts only" split in half; likes matched to the stories read by media ID or the app\'s number in a link; "story likes:" on a line of its own with each one\'s time, "[liked story N]" on their lines, insights\' description for a story without words; no call answers nothing and says nothing on a CLI without it; standouts take the most liked stories after the most liked posts, one a day, the best liked first, never one with too few words in a pop quiz',
+  check('Story likes (17 Dec 2026, asked by Jared): insights-media-list --content-type stories --sort-by likes, the last two years a quarter at a time with --since/--until (never before 730 days back), one page of 10 each, a window that says "Newest posts only" split in half; likes matched to the stories read by media ID or the app\'s number in a link; "story likes:" on a line of its own with each one\'s time, "[liked story N]" on their lines, insights\' description for a story without words; no call answers nothing and says nothing on a CLI without it; standouts take the most liked stories after the most liked posts, one a day, the best liked first, with no word count for anyone (17 Dec 2026)',
     on.out && on.out.ok && ins.length === 10 && ins.every(l => /--content-type stories --sort-by likes --since \d{4}-\d\d-\d\d --until \d{4}-\d\d-\d\d --limit 10$/.test(l)) &&
       /^story likes: median \d+ a story \(8 with counts, the last two years\) · most liked: \d{4}-\d\d-\d\d \d\d:\d\d 12, /m.test(d) && /\[story\] \[liked story \d+\] archived story 0-1 at the night market/.test(d) &&
       /^2020-03-03 21:12 \[story\] \[liked story \d+\] \(photo: A street food stall at night with lanterns\.\)$/m.test(d) && /likes on 8 stories/.test(d) &&
       !(on.out.notes || []).some(n => /story likes/.test(n)) && off.out && off.out.ok && !/story likes:|\[liked story/.test(off.digest) && !(off.out.notes || []).some(n => /story likes/.test(n)) &&
-      JSON.stringify(st) === '[["2022-05-01","Finally made it to t"],["2025-12-25","Playing with them wa"],["2025-12-30","Finally getting an u"]]',
+      JSON.stringify(st) === '[["2022-05-01","Finally made it to t"],["2025-12-25","Playing with them wa"],["2025-12-30","Finally getting an u"],["2026-03-24","so good"]]',
     JSON.stringify({ ins, st, err: on.error || off.error, notes: on.out && on.out.notes }).slice(0, 700));
 }
 {
@@ -10580,6 +10581,13 @@ print(json.dumps([x['photo'][:12] for x in m.quiz_photo_moments()]))`, 'skill/bi
     JSON.stringify(ph) === '["A vibrant su","A plate of f"]', JSON.stringify(ph));
   check('Standouts rank the most liked posts and stories as one list by how many times their own median each got (17 Dec 2026, asked by Jared): a post 16× first, a story 2× and 1.5× before posts 1.4× and 1×',
     JSON.stringify(st) === '["2019-06-27","2025-12-30","2025-05-16","2013-01-31","2012-12-06"]', JSON.stringify(st));
+  const ppDrum = require('../lib/partypage.js');
+  check('The reveal\'s first beat reads as suspense (17 Dec 2026, asked by Jared): a pulsing drum, a bar that runs out with the beat in step across redraws, the options\' words dimmed and the faces bright; still 1.5 s',
+    ppDrum.JS.includes("var dr_=el('div','p-drum');") && ppDrum.JS.includes("bar_.style.animationDelay=(-(Date.now()-stagedAt)/1000)+'s';") && ppDrum.JS.includes("box.lastChild.className+=' p-drumming';") &&
+      ppDrum.JS.includes('Date.now()-stagedAt<1500') && ppDrum.CSS.includes('.q-opts.p-drumming button>i,.q-opts.p-drumming button>span:not(.p-ofaces){opacity:.4}') && ppDrum.CSS.includes('animation:p-drum-run 1.5s linear forwards'), '');
+  const qsSrc = require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8');
+  check('Standouts follow Psyche Party\'s rules for everyone (17 Dec 2026, asked by Jared: "no separate pop quiz rule"): no word count, the same with a Psyche or without',
+    !/QUIZ_STANDOUT_(LIKED_|POST_)?WORDS\b/.test(qsSrc) && !qsSrc.includes('free_ = bool(party_read())') && qsSrc.includes("has_ = lambda r_: r_[3] > 0 or bool(_quiz_day_photo(r_[0])) or bool(_quiz_day_gist(r_[0]))"), '');
 }
 {
   // 17 Dec 2026 (asked by Jared, PLAN.md "One digest for every product"): collect is the same for every product; the one step
