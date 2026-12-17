@@ -13451,21 +13451,13 @@ def _half_up(x):
 
 def sync2_click(a, b, report):
     """How much two Psyches overlap, 0 to 100, by fixed rules in code (never judged by a model), so the same two cards
-    always give the same number: the average of what both cards have of MBTI (a letter counts only where both are moderate
-    or clear on it, as Pair matches; a slight one counts half, as balance), the Big Five and the ten motivations (100 less
-    the average gap), and what the Sync found in common (interests and values, 4 or more is full marks). Its parts too."""
+    always give the same number: the average of how close their ten motivations are (100 less the average gap) and what
+    the Sync found in common (interests and values, 4 or more is full marks). Its parts too. Never MBTI or the Big Five
+    (Jared, 17 Dec 2026): matching on those barely predicts how well people get on, while shared interests and values do."""
     parts = {}
-    ma, mb = str(a.get('mbti') or ''), str(b.get('mbti') or '')
-    if re.match(r'^[EI][NS][TF][JP]$', ma) and re.match(r'^[EI][NS][TF][JP]$', mb):
-        strength = lambda c, i, m: next((l.get('strength') for l in _l(c.get('letters')) if isinstance(l, dict) and l.get('letter') == m[i]), None)
-        got = sum(0.5 if 'slight' in (strength(a, i, ma), strength(b, i, mb)) else 1.0 if ma[i] == mb[i] else 0.0 for i in range(4))
-        parts['mbti'] = _half_up(100 * got / 4)
-    gap = lambda xa, xb, keys: [abs(_num(xa.get(k)) - _num(xb.get(k))) for k in keys if isinstance(xa, dict) and isinstance(xb, dict)
-                                and _num(xa.get(k)) is not None and _num(xb.get(k)) is not None]
-    five = gap(a.get('bigFive'), b.get('bigFive'), ['openness', 'conscientiousness', 'extraversion', 'agreeableness', 'neuroticism'])
-    if len(five) >= 3:
-        parts['bigFive'] = _half_up(100 - sum(five) / len(five))
-    mot = gap(a.get('motives'), b.get('motives'), MOTIVE_ORDER)
+    ma, mb = a.get('motives'), b.get('motives')
+    mot = [abs(_num(ma.get(k)) - _num(mb.get(k))) for k in MOTIVE_ORDER if isinstance(ma, dict) and isinstance(mb, dict)
+           and _num(ma.get(k)) is not None and _num(mb.get(k)) is not None]
     if len(mot) == len(MOTIVE_ORDER):
         parts['motives'] = _half_up(100 - sum(mot) / len(mot))
     common = report.get('inCommon') if isinstance(report.get('inCommon'), dict) else {}

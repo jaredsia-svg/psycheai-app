@@ -11217,12 +11217,13 @@ spec = importlib.util.spec_from_file_location('m', sys.argv[1]); m = importlib.u
 L = lambda t, st: [{'letter': c, 'strength': x} for c, x in zip(t, st)]
 a = {'mbti': 'ENFP', 'letters': L('ENFP', ['clear', 'slight', 'clear', 'moderate']), 'bigFive': {'openness': 80, 'conscientiousness': 40, 'extraversion': 70, 'agreeableness': 60, 'neuroticism': 30}}
 b = {'mbti': 'INFJ', 'letters': L('INFJ', ['clear', 'clear', 'clear', 'clear']), 'bigFive': {'openness': 70, 'conscientiousness': 60, 'extraversion': 40, 'agreeableness': 60, 'neuroticism': 30}}
+a['motives'] = {k: 50 for k in m.MOTIVE_ORDER}; b['motives'] = {k: 60 for k in m.MOTIVE_ORDER}
 r = {'inCommon': {'interests': [{'theme': 'x'}, {'theme': 'y'}], 'values': [{'theme': 'z'}]}}
 print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score(70, 9, None), m.sync2_score(10, 2, 3)]))
 `;
     const got = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', cp, 'skill/bin/psyche.py']).toString());
-    // MBTI: E/I differ (0), N slight (0.5), F same (1), P/J differ (0) = 38; Big Five: gaps 10, 20, 30, 0, 0 = 88; shared 3 of 4 = 75
-    clickOk = JSON.stringify(got[0]) === JSON.stringify({ score: 67, parts: { mbti: 38, bigFive: 88, shared: 75 } }) &&
+    // No MBTI or Big Five (Jared, 17 Dec 2026), though both cards have them; motivations: every gap 10 = 90; shared 3 of 4 = 75
+    clickOk = JSON.stringify(got[0]) === JSON.stringify({ score: 83, parts: { motives: 90, shared: 75 } }) &&
       JSON.stringify(got[1]) === JSON.stringify({ score: 75, know: 80, click: 70, name: 'A great pair' }) && got[2] === null && got[3].name === 'Plenty to discover' &&
       (() => {      // the page's own code gives the same Sync score as Muse's copy, rounding included (42.5 is 43 on both)
         const html = require('../lib/syncpage.js').page(), src = html.slice(html.indexOf('var BANDS='), html.indexOf('function quizBox('));

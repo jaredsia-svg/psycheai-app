@@ -2217,9 +2217,9 @@ The page shows a finished Sync for 24 hours; the lasting copy is in each person'
 Asked by Jared: "an overall % sync score that is based on both psyches, and the scores of both person's quizzes". Agreed: keep the number honest and describe it warmly.
 
 - **Two halves, averaged:** *Know each other* is both quiz scores together (9/10 and 7/10 are 80%). *Click* is how much the two Psyches overlap (`sync2_click`), by fixed rules in code, never judged by a model, so the same two cards always give the same number: the average of whichever of these both cards have:
-  - MBTI: a letter counts only where both are moderate or clear on it, as Pair matches; a slight one counts half, as balance.
-  - Big Five and the ten motivations: 100 less the average gap.
+  - The ten motivations: 100 less the average gap.
   - What the Sync found in common (interests and values): 4 or more is full marks.
+  - Not MBTI or the Big Five (Jared, 17 Dec 2026, after looking at the research): how alike two people's Big Five are explains very little of how well they get on (about half a percent of couples' satisfaction across 23,000 couples, Dyrenforth et al. 2010), real similarity barely predicts who becomes friends while shared interests and values do (Selfhout et al. 2010; McPherson et al. 2001), and MBTI types often change on retest. The Sync still describes both in its own sections; they don't count toward the score. Openness, the one trait with some support, isn't counted either (Jared).
 - **Worked out once.** The friend's Muse works out Click when it saves the Sync and locks it in with it (`click` in the Sync's box), so the page and both people's My Syncs show the same number. The score itself is built where it's shown, from the two quiz scores: on the page (`total`) and in Muse (`sync2_score`), which round the same way (42.5 is 43 on both; Python's own `round` gives 42), and the selftest checks they agree.
 - **A warm name at every level:** Practically twins (90+), Seriously in sync (80+), A great pair (70+), Easy company (60+), Different in good ways (50+), Plenty to discover. A low number is never a verdict: the old Sync keeps words like "incompatible" out for the same reason.
 - **Only when both have finished.** Until then it shows "Your Sync score: when you've both finished", at the top of "How well you know each other", on the page and in My Syncs.
