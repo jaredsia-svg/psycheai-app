@@ -11083,17 +11083,86 @@ print(json.dumps({'start': start, 'short': short, 'ok': ok, 'after': after, 'sen
   }
   const instr = require('../lib/instructions.js'), md = require('../lib/skill.js').skillMd();
   check('Psyche Sync stage 2: sync-start opens the starter\'s page at once (20 places, the owner link with its key after the #); with no party questions it briefs the quiz writer for a Sync (no finale or what drives them) and quiz-save locks exactly 10 light questions onto the page (a problem naming how many more when short), keeps them as their questions for their next party, and says so in one line; with their last party\'s questions (played since their latest Psyche, 10 passing) the page gets those at once with nothing written, and "Write fresh questions" writes new ones; the page\'s own code opens what the skill locked; the "Sync with a friend" button stays on the old Sync until stage 3; SKILL.md\'s Sync section states the whole chat without naming the quiz past the install read',
-    v && opened && v.off === false && v.hook && v.how && v.start.sync === true && v.start.write === 'quiz' && /\/sync\/room#s\.[A-Za-z0-9_-]{22}\.o\.[A-Za-z0-9_-]{22}$/.test(v.start.page) &&
+    v && opened && v.off === false && v.hook && v.how && v.start.syncPage === true && v.start.write === 'quiz' && /\/sync\/room#s\.[A-Za-z0-9_-]{22}\.o\.[A-Za-z0-9_-]{22}$/.test(v.start.page) &&
       /^Your Psyche Sync is open\./.test(v.start.say) && v.sent[0][0] === '/sync/room/new' && v.sent[0][1].tickets.length === 20 &&
       JSON.stringify(v.briefs[0]) === '[true,[]]' && JSON.stringify(v.normalAlways) === '["finale","drive"]' &&
       v.short.saved === false && /9 of these are\. Add 1 more/.test(v.short.problems[0]) && !/quiz-save/.test(v.short.problems[0]) &&
-      v.ok.saved && v.ok.sync && v.ok.questions === 10 && v.after === null && /^\/sync\/room\/own\/[0-9a-f]{64}$/.test(v.sent[v.nWrite - 1][0]) &&
+      v.ok.saved && v.ok.syncPage && v.ok.questions === 10 && v.after === null && /^\/sync\/room\/own\/[0-9a-f]{64}$/.test(v.sent[v.nWrite - 1][0]) &&
       v.keptAfter.sync && v.keptAfter.questions.length === 10 && v.keptAfter.questions[0].f === 'F0' &&
-      v.reused.sync && !v.reused.write && /from your last Psyche Party/.test(v.reused.say) && JSON.stringify(v.reused.buttons) === '["Write fresh questions"]' && v.briefsN === 1 &&
+      v.reused.syncPage && !v.reused.write && /from your last Psyche Party/.test(v.reused.say) && JSON.stringify(v.reused.buttons) === '["Write fresh questions"]' && v.briefsN === 1 &&
       v.sent.length === v.nWrite + 2 && v.fresh.via === 'sync-start' && v.fresh.write === 'quiz' && !v.fresh.page && /^Writing 10 fresh questions/.test(v.fresh.say) &&
       opened.made && opened.put && opened.idOk && opened.quiz && opened.quiz.name === 'Mei' && opened.quiz.questions.length === 10 && opened.quiz.card.character === 'Moana' && opened.quiz.sync.firstName === 'Mei' &&
       md.includes('a result with `via`: "sync-start"') && instr.MUSE_PROCEDURE.includes('"sync-start"') && /With buttons, that is the whole chat/.test(md),
     err || JSON.stringify({ short: v && v.short, reused: v && v.reused, fresh: v && v.fresh && v.fresh.say, briefs: v && v.briefs, n: v && [v.sent.length, v.nWrite], opened: opened && [opened.made, opened.put, opened.idOk] }).slice(0, 700));
+}
+
+// Psyche Sync, stage 3 (README "Psyche Sync: the friend's side"): both make a full Psyche. The friend's line from the
+// page is a friend's Psyche link: sync-preview names the starter (from the card that went up with the invite) and says
+// what it shares before the tap; "Sync with <name>" marks their place as coming, their 10 questions go up under the pair
+// key, then their Sync is written as any Sync and saved with save_sync onto the page, its advice turned to the page's
+// sides. Run against this server, as both people's Muse, in two workspaces.
+{
+  const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
+  const srv = createServer();
+  await new Promise(r => srv.listen(0, r));
+  const base = 'http://127.0.0.1:' + srv.address().port;
+  const run = require('node:util').promisify(require('node:child_process').execFile);
+  const py = `
+import importlib.util, json, sys, tempfile, os
+mode, home, arg = sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else ''
+spec = importlib.util.spec_from_file_location('m', sys.argv[1]); m = importlib.util.module_from_spec(spec); sys.argv = ['x']; spec.loader.exec_module(m)
+m.KEEP = m.HERE = home; m.WORK = home + '/work'; m.SYNC2 = home + '/sync2.json'; m.SYNC_PENDING = home + '/pending.json'; m.REPORT = home + '/report.json'; m.REPORT_KEPT = home + '/kept.json'
+m.QUIZ_KEPT = home + '/q.json'; m.QUIZ_KEPT_SPARE = home + '/q2.json'; m.PARTY_PLAYED = home + '/played.json'
+m.SYNC_TASK_FILE = m.WORK + '/sync-task.json'; m.SYNC_ANSWER = m.WORK + '/sync-answer.json'
+me = {'Mei': {'firstName': 'Mei', 'character': 'Moana', 'headline': 'Plans the trip'}, 'Sam': {'firstName': 'Sam', 'character': 'Simba', 'headline': 'First in the water'}}[json.load(open(home + '/who.json'))]
+json.dump({'name': me['firstName'], 'report': {}}, open(m.REPORT, 'w'))
+m._my_sync_card = lambda: me
+m.kept_me = lambda: {'name': me['firstName'] + ' Lee', 'report': {}}
+m.first_run = lambda: {'say': 'welcome'}
+m.quiz_task = lambda ahead=False: {'write': 'quiz', 'task': 'work/quiz-task.json', 'say': 'x'}
+it = lambda k: {'kind': 'favourite', 'about': 'feed', 'q': '%s Q%d?' % (me['firstName'], k), 'o': ['A', 'B', 'C', 'D'], 'a': k % 4, 'f': 'F%d' % k}
+if mode == 'start':
+    st = m.sync2_start(); done = m.sync2_finish([it(k) for k in range(10)])
+    print(json.dumps({'page': st['page'], 'done': done}))
+else:
+    pv = m.sync_preview(arg)
+    go = m.route_tap(pv['nextStep']['buttons'][0] if pv.get('nextStep') else '')
+    qs = m.sync2_finish([it(k) for k in range(10)])
+    task = json.load(open(m.WORK + '/sync-task.json'))
+    ans = {'mode': 'platonic', 'summary': 'Two planners, one map.', 'caveats': '',
+           'align': [{'title': 'Food first', 'detail': 'Sam and Mei plan around food.', 'evidence': []}, {'title': 'Outdoors', 'detail': 'Both hike.', 'evidence': []}],
+           'differ': [{'title': 'Pace', 'detail': 'Mei plans; Sam jumps.', 'evidence': []}],
+           'howToPartner': {'forA': ['Sam tip 1', 'Sam tip 2', 'Sam tip 3'], 'forB': ['Mei tip 1', 'Mei tip 2', 'Mei tip 3'], 'together': ['One new place a month']}}
+    saved = m.call('save_sync', {'sync': qs.get('sync'), 'answer': ans})
+    again = m.sync_preview(arg)
+    print(json.dumps({'preview': pv, 'go': go, 'qs': qs, 'task': [task['personA']['name'], task['personB']['name']], 'saved': saved, 'again': again.get('already')}))
+`;
+  const homeA = fs.mkdtempSync(path.join(os.tmpdir(), 's2a-')), homeB = fs.mkdtempSync(path.join(os.tmpdir(), 's2b-'));
+  fs.writeFileSync(path.join(homeA, 'who.json'), '"Mei"'); fs.writeFileSync(path.join(homeB, 'who.json'), '"Sam"');
+  const env = { ...process.env, PSYCHEAI_BASE: base };
+  let a = null, b = null, err = '', view = null;
+  try {
+    a = JSON.parse((await run('python3', ['-c', py, 'skill/bin/psyche.py', 'start', homeA], { env })).stdout);
+    const I = a.page.split('#s.')[1].split('.o.')[0];
+    const f = new Function(require('../lib/quizpage.js').CRYPTO + '; return { keyFor, open, hex };')();
+    const id = f.hex(await f.keyFor('sync2-invite', I)), seat = 'ab'.repeat(32);
+    const post = async (pth, body) => (await fetch(base + pth, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+    const j = await post('/sync/room/join/' + id, { seat });
+    const P = (await f.open(j.ticket, await f.keyFor('sync2-ticket', I))).k;
+    const line = 'Install PsycheAI from this link and sync with my friend: ' + base + '/sync#s.' + I + '.f' + j.i + '.' + P;
+    b = JSON.parse((await run('python3', ['-c', py, 'skill/bin/psyche.py', 'friend', homeB, line], { env })).stdout);
+    const d = await post('/sync/room/data/' + id, { f: seat, i: j.i });
+    view = { quiz: await f.open(d.pair.quiz, await f.keyFor('sync2-pair-quiz', P)), read: await f.open(d.pair.read, await f.keyFor('sync2-read', P)), coming: d.pair.coming };
+  } catch (e) { err = String(e.stderr || e.message).slice(-700); }
+  srv.close();
+  check('Psyche Sync stage 3: the friend\'s line names the starter from the card that went up with the invite and says what it shares before "Sync with <name>"; the tap marks their place and writes their 10 questions as the starter\'s are written, which go up under the pair key, then their Sync is written as any Sync (both cards in the task) and saved onto the page with the advice turned to the starter as A; the same line again says it\'s done; both chats end on one line with no file or buttons',
+    a && b && view && b.preview.with === 'Mei' && /Psyche Sync/.test(b.preview.nextStep.say) && /10 questions about you/.test(b.preview.nextStep.say) && b.preview.nextStep.buttons[0] === 'Sync with Mei' &&
+      b.go.via === 'sync-with' && b.go.syncPage && /^You're in Mei's Psyche Sync\./.test(b.go.say) && b.go.write === 'quiz' && !b.go.page &&
+      b.qs.write === 'sync' && /^s2\.[0-9a-f]{64}\.\d+$/.test(b.qs.sync) && JSON.stringify(b.task) === '["Sam","Mei"]' &&
+      b.saved.saved && b.saved.syncPage && /^Your Sync with Mei is on your Sync page/.test(b.saved.say) && !b.saved.file && !b.saved.nextStep && b.again === true &&
+      view.quiz.name === 'Sam' && view.quiz.questions.length === 10 && view.quiz.card.character === 'Simba' &&
+      view.read.report.summary === 'Two planners, one map.' && view.read.report.howToPartner.forA[0] === 'Mei tip 1' && view.read.report.howToPartner.forB[0] === 'Sam tip 1' && view.read.cards.a.firstName === 'Mei',
+    err || JSON.stringify({ a, b, view }).slice(0, 900));
 }
 
 // ---------- summary ----------

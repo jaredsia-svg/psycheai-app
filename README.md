@@ -2191,3 +2191,12 @@ Asked by Jared: a two-person Psyche Party for friends and family, not couples. E
 - **One set of questions, shared.** Whichever way they arrive, they are kept as their questions (`QUIZ_KEPT`, with each answer's fact), so their next Psyche Party can use them too, as a party's own are.
 - **What the page gets:** their first name, character and headline, their Sync card (for the friend's Muse to write the Sync from, stage 3) and the 10 questions, locked with the invite key.
 - **The chat:** one message when last party's questions are used; otherwise two in one turn (the page, then "Your 10 questions are on your Sync page"). Nothing about it names the quiz past SKILL.md's install read, where that has stopped Muse before (release 219), and no result names a command to run.
+
+## Psyche Sync: the friend's side (stage 3, 17 Dec 2026)
+
+Both people make a full Psyche (asked by Jared: "For sync, both should do full, no manual entry questions"); nobody types questions in.
+
+- **The line.** After joining on the starter's page, the friend copies one line into Muse: the install line every friend's Psyche link uses, with their place in it (`/sync#s.<I>.f<i>.<P>`). The page opens that link as the invite too.
+- **What it shares, first.** sync-preview names the starter from their Sync card, which goes up with the invite (locked with the invite key, `sync2-card`), and says what a Sync shares before the "Sync with <name>" tap. A friend without a Psyche makes theirs first; What's next then starts with that tap, as with any friend's Psyche link.
+- **One turn after the tap.** Their place is marked as coming (the starter's page says Muse is writing), their 10 questions come as the starter's do (their last party's, else the quiz writer) and go up locked with the pair key, then their Sync is written as any Sync is (`to_write`, guide.json's sync, `save_sync` with a "s2." id) and goes on the page with both cards. It is written with them as person A, so its advice is turned round for the page, where A is the starter. Two messages: the start, and "Your Sync with <name> is on your Sync page".
+- **Still behind `SYNC2_ON`:** the "Sync with a friend" button moves over once My Syncs lists these Syncs (stages 4 and 5).
