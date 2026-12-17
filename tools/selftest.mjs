@@ -2739,7 +2739,7 @@ print(json.dumps(out))
       check('A party read in about 2 minutes: a half sends problems back twice to fix (11 Dec 2026, third host run), then keeps the questions that pass and leaves out the rest (never all, and only in a party read); the save leaves out the later of two that clash; each half joins the party as it passes',
         JSON.stringify(fast.first) === '[false,false]' && JSON.stringify(fast.half) === '[true,1,["A","C"],2]' && fast.all_bad === false && fast.not_party === false &&
           JSON.stringify(fast.left) === '[2,3,4,5]' && fast.left_count === null && fast.left_built === null &&
-          /if probs and party_read\(\) and _left < 3:/.test(py_) && /if argv\[1\] in QUIZ_HALVES and party_read\(\):\s+got_ = party_half_done\(argv\[1\], got_\)/.test(py_) &&
+          /if probs and quiz_party\(\) and _left < 3:/.test(py_) && /if argv\[1\] in QUIZ_HALVES and party_read\(\):\s+got_ = party_half_done\(argv\[1\], got_\)/.test(py_) &&
           /if party_read\(\):      # 10 Dec 2026 \(asked by Jared\): the first half joins their place now/.test(py_), JSON.stringify(fast));
     }
     check('The PsycheAI mark has its centre dot everywhere the app draws it: every page\'s header (the party page too), the card image, and the skill\'s card art',
@@ -7832,9 +7832,9 @@ long_ = 'A lone player practises serves on a floodlit court at night. ' * 8
 print(json.dumps({'pol': m.photo_said('An aerial photograph of Dubai at dusk, a scenic travel comparison without policy-violating content.'),
   'long': len(m.photo_said(long_)), 'commas': m.scrub('Great relationships - Simon Sinek - , , , , , ,'), 'zero': m.top_liked([(0, i, i) for i in range(7)])}))`, require('node:path').join(process.cwd(), 'skill', 'bin', 'psyche.py')]).toString());
   check('A party read: no reveals or about needed, no whole-quiz balance rules, one kind too many is left out rather than refused, only the finale required (added by the script); the digest: Instagram\'s safety wording out, descriptions cut near 300 characters at a sentence, empty commas gone, no "most liked" when nothing was liked',
-    /if party_read\(\) and about not in QUIZ_ABOUT:\n        about = 'feed'/.test(py) && /not x\.get\('revelation'\) and not party_read\(\):/.test(py) &&
+    /if quiz_party\(\) and about not in QUIZ_ABOUT:\n        about = 'feed'/.test(py) && /not x\.get\('revelation'\) and not quiz_party\(\):/.test(py) &&
       py.includes("probs.append('questions %d of %d: one %s question is enough in a party read'") &&
-      py.includes("if not party_read() and (len(found_) < QUIZ_FOUND_LEAST") && py.includes("if abouts.count('feed') > feed_most and not party_read():") &&
+      py.includes("if not quiz_party() and (len(found_) < QUIZ_FOUND_LEAST") && py.includes("if abouts.count('feed') > feed_most and not quiz_party():") &&
       got.pol === 'An aerial photograph of Dubai at dusk, a scenic travel comparison.' && got.long <= 300 && got.commas === 'Great relationships - Simon Sinek -' && got.zero.length === 0,
     JSON.stringify(got));
 }
@@ -7893,7 +7893,7 @@ check('The host, before the game, sees Muse\'s steps and one Copy button in "Loa
       !pj.includes('Preview my questions') && pj.includes("function myQs(st){") &&
       !/Jared|giant ants|quarantine/.test(g.slice(g.indexOf('## What makes one great'), g.indexOf('## The method'))));
   check('Party reads: no hashtag or for-fun filler in the saved quiz with posts to write from; a fave may hold one trap; a line\'s gap fits every option; findings ask the one specific thing with a trap',
-    py.includes("skip_ = ('likes', 'habit') if party_read() and not party_thin() and not party_light() else ('habit',) if party_read() else ()") && py.includes("except at most one trap: one their posts show they saw or did") &&
+    py.includes("skip_ = ('likes', 'habit') if quiz_party() and not party_thin() and not party_light() else ('habit',) if quiz_party() else ()") && py.includes("except at most one trap: one their posts show they saw or did") &&
       py.includes('the gap takes the words it replaces ("play') && py.includes('with one wrong option a casual friend would pick that a'));
   check('Party reads: the character step writes one more question (12 Dec 2026: a third standout moment, the second helper\'s own last step), checked as a half\'s are, one round of fixes, then left out if it fails; it goes last in their place',
     py.includes("out['extra'] = extra_[:1]") && !py.includes("end_ = mo_[2::3]") && py.includes("for x in xs[:1]:") &&
@@ -7990,7 +7990,7 @@ print(json.dumps(out))`]).toString());
   check('A party read writes every question its plan offers (about 8 since 12 Dec 2026; the party asks 6 a game): never "N questions in all is enough", and a repeat of the last quiz never leaves a slot out',
     py.includes("data['howMany'] = ('A party read: write one question for every slot and kind your half of the plan offers (a slot\\'s count, that many), about %d between the two helpers. '") &&
       py.includes('never stop early to reach a total') && !/%d questions in all is enough/.test(py) && /^PARTY_WRITTEN = 8 /m.test(py) &&
-      py.includes("if last and (not party_read() or party_fresh()):"), '');
+      py.includes("if last and (not quiz_party() or party_fresh()):"), '');
   check('Their 30 most liked feed posts are marked in the digest ("[most liked 12]"), once five are counted, and the quiz task file says to write from them first',
     /^LIKED_MARKED = 30 /m.test(py) && py.includes("[:LIKED_MARKED] if top_liked(liked_) else []") &&
       py.includes(`if '[most liked ' in posts:      # a pop quiz too`) && py.includes('Write from these first where they say something.'), '');
@@ -8009,7 +8009,7 @@ print(json.dumps([f(t) for t in ['He spotted one carved on a temple wall built i
   check('Religion and their own beliefs allowed (a temple wall, "thank god", their religion), from their own words only, as the guide says',
     got.every(x => x.length === 0) && /their own beliefs too, only in their own words/.test(require('../lib/quizguide.js').spec), JSON.stringify(got));
   check('Different questions mid-game: no lastQuiz in a party read; the read snapshots their questions already in the party when it starts (askedHere), never one of those, a saved quiz all asked already writes a new one; "➕ More questions" in the preview (12 Dec 2026, was 🔄 Different questions)',
-    py.includes('if last and (not party_read() or party_fresh()):') && py.includes('party_asked_snapshot()') &&
+    py.includes('if last and (not quiz_party() or party_fresh()):') && py.includes('party_asked_snapshot()') &&
       py.includes("out['askedHere'] = here_") && py.includes('already one of their questions in this party (askedHere)') &&
       py.includes("qs = [x for x in qs if _ans_key(x['o'][x['a']]) not in here_]") &&
       pj.includes("if(mine_().web)row.appendChild(btn('➕ More from Instagram',function(){musePop(true);}));row.appendChild(btn('✍️ Type one',function(){handPop();},'ghost'));"), '');
@@ -8374,7 +8374,7 @@ print(json.dumps({'dates': [x['post'] for x in st], 'full': any(x['quote'] == lo
       py.includes("gone += ['%s (%d of %d)' % (sl['slot'], have.count(sl['slot']), sl['count'])") && py.includes("def party_slots_empty():") &&
       py.includes("thin_ = name == 'slots' and ((party_thin() and not party_photo_slot()) or party_slots_empty())") &&
 
-      py.includes("ml_ = _quiz_mliked() if party_read() and any(x.get('k') == 'liked' for x in party_friend_qs()) else None"));
+      py.includes("ml_ = _quiz_mliked() if quiz_party() and any(x.get('k') == 'liked' for x in party_friend_qs()) else None"));
 }
 {
   // 12 Dec 2026 (Jared's sixth host run).
@@ -10738,7 +10738,12 @@ def task(ahead=False):
 m.quiz_task = task
 it = lambda k, kind='favourite', about='feed': {'kind': kind, 'about': about, 'q': 'Q%d?' % k, 'o': ['A', 'B', 'C', 'D'], 'a': k % 4, 'f': 'F%d' % k}
 start = m.sync2_start()
+built_ = m.quiz_built
+m.quiz_built = lambda n: []
 short = m.sync2_finish([it(k) for k in range(8)] + [it(9, 'drive', 'motivation'), it(10, 'finale'), it(11, 'liked')])
+m.quiz_built = lambda n: [dict(it(20, 'numbers'), built=True), dict(it(21, 'finale'), built=True)]      # 17 Dec 2026: what PsycheAI builds fills it, as in a party
+filled = [q.get('kind') for q in m.sync2_light(m.sync2_fill([it(k) for k in range(8)] + [it(10, 'finale'), it(9, 'drive', 'motivation')]))]
+m.quiz_built = built_
 order = [q.get('kind') for q in m.sync2_light([it(0), it(1, 'finale')] + [it(k) for k in range(2, 12)] + [it(12, 'habit')])]
 ok = m.sync2_finish([it(k) for k in range(12)])
 kept_after = json.load(open(m.QUIZ_KEPT))
@@ -10756,9 +10761,9 @@ n_took = len(sent)
 m.sync2_start()
 fresh = m.route_tap('Get fresh questions')
 earlier_sync = json.load(open(m.QUIZ_KEPT)).get('sync')
-print(json.dumps({'start': start, 'short': short, 'ok': ok, 'after': after, 'sent': sent, 'nWrite': n_write, 'off': m.SYNC2_ON, 'briefs': briefs, 'briefsN': briefs_n,
+print(json.dumps({'start': start, 'short': short, 'filled': filled, 'ok': ok, 'after': after, 'sent': sent, 'nWrite': n_write, 'off': m.SYNC2_ON, 'briefs': briefs, 'briefsN': briefs_n,
   'keptAfter': kept_after, 'reused': reused, 'took': took, 'nBefore': n_before, 'nTook': n_took, 'fresh': fresh, 'order': order, 'normalAlways': list(m.QUIZ_BUILT_ALWAYS),
-  'hook': 'if sync2_pending():      # Psyche Sync (stage 2)' in src, 'how': 'A Psyche Sync: write 10 or 11 between the two helpers, as for a Psyche Party. The Sync takes 9 of them and ends with' in src}))`, 'skill/bin/psyche.py'], { env: { ...process.env, PSYCHEAI_BASE: 'http://127.0.0.1:9' } }).toString());
+  'hook': 'if sync2_pending():      # Psyche Sync (stage 2)' in src, 'how': 'A Psyche Sync, written as for a Psyche Party: one question for every slot and kind your half of the plan offers' in src and 'PsycheAI adds the questions it builds and the character question to make 10' in src}))`, 'skill/bin/psyche.py'], { env: { ...process.env, PSYCHEAI_BASE: 'http://127.0.0.1:9' } }).toString());
   } catch (e) { err = String(e.stderr || e.message).slice(-600); }
   let opened = null;
   if (v) {
@@ -10774,6 +10779,7 @@ print(json.dumps({'start': start, 'short': short, 'ok': ok, 'after': after, 'sen
     v && opened && v.off === true && v.hook && v.how && v.start.syncPage === true && v.start.write === 'quiz' && /\/sync\/room#s\.[A-Za-z0-9_-]{22}\.o\.[A-Za-z0-9_-]{22}$/.test(v.start.page) &&
       /^Your Psyche Sync is open\./.test(v.start.say) && v.sent[0][0] === '/sync/room/new' && v.sent[0][1].tickets.length === 20 &&
       JSON.stringify(v.briefs[0]) === '[true,["finale"]]' && v.order.length === 10 && v.order[9] === 'finale' && !v.order.includes('habit') && JSON.stringify(v.normalAlways) === '["finale","drive"]' &&
+      JSON.stringify(v.filled) === JSON.stringify(['favourite', 'favourite', 'favourite', 'favourite', 'favourite', 'favourite', 'favourite', 'favourite', 'numbers', 'finale']) &&
       v.short.saved === false && /9 of these count\. Add 1 more/.test(v.short.problems[0]) && !/quiz-save/.test(v.short.problems[0]) &&
       v.ok.saved && v.ok.syncPage && v.ok.questions === 10 && v.after === null && /^\/sync\/room\/own\/[0-9a-f]{64}$/.test(v.sent[v.nWrite - 1][0]) &&
       v.keptAfter.sync && v.keptAfter.questions.length === 10 && v.keptAfter.questions[0].f === 'F0' &&
@@ -10784,6 +10790,31 @@ print(json.dumps({'start': start, 'short': short, 'ok': ok, 'after': after, 'sen
       opened.made && opened.put && opened.idOk && opened.quiz && opened.quiz.name === 'Mei' && opened.quiz.questions.length === 10 && opened.quiz.card.character === 'Moana' && opened.quiz.sync.firstName === 'Mei' &&
       md.includes('a result with `via`: "sync-start"') && instr.MUSE_PROCEDURE.includes('"sync-start"') && /With buttons \("Use my questions from before" or "Get fresh questions", as a Psyche Party asks\), that is the message/.test(md),
     err || JSON.stringify({ briefs: v && v.briefs, order: v && v.order, took: v && v.took, n: v && [v.sent.length, v.nWrite, v.nBefore, v.nTook], fresh: v && v.fresh && [v.fresh.via, v.fresh.write, v.fresh.say], opened: opened && [opened.made, opened.put, opened.idOk, opened.quiz && opened.quiz.questions.length] }).slice(0, 900));
+}
+
+{
+  // 17 Dec 2026 (asked by Jared: "move Sync onto Party's process"; README "Sync and Party, one way to write questions").
+  const g = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, json, sys, tempfile, os
+sys.argv = ['x']
+spec = importlib.util.spec_from_file_location('p', sys.argv[0] if False else 'skill/bin/psyche.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+d = tempfile.mkdtemp(); m.DIGEST = d + '/digest.md'
+open(m.DIGEST, 'w').write('# Psyche digest\\n## Posts and stories\\n' + ''.join('2025-01-%02d 10:00 [post] Morning run along the river with friends %d\\n' % (i + 1, i) for i in range(12)) + '## Interests\\n')
+m.party_read = lambda: None
+m.read_first = (lambda rf: lambda fs: {'name': 'Mei Tan', 'report': {'essence': {'character': 'Moana'}}} if fs and fs[0] == m.REPORT else rf(fs))(m.read_first)
+out = {}
+m.sync2_pending = lambda: None; m.party_pending = lambda: None
+out['pop'] = [m.quiz_party(), m.quiz_halves() is m.QUIZ_HALVES, m.quiz_min()]
+m.sync2_pending = lambda: {'I': 'x'}
+out['sync'] = [m.quiz_party(), m.quiz_halves() is m.QUIZ_HALVES, m.quiz_min(), m.quiz_linked([{'kind': 'niche', 'q': 'x'}], 1) == []]
+m.sync2_pending = lambda: None; m.party_pending = lambda: {'role': 'host', 'code': 'C0DE'}
+out['host'] = [m.quiz_party(), m.quiz_halves() is m.QUIZ_HALVES]
+m.party_read = lambda: {'name': 'Jeff'}
+out['guest'] = m.quiz_party()
+print(json.dumps(out))`]).toString());
+  check('Sync and Party, one way to write questions (17 Dec 2026): a Psyche Sync, and a Psyche Party whose player already has a Psyche, write their questions as a party read does (posts alone, about four a helper, Party\'s fix rounds and save rules, no revelations step); a pop quiz keeps its own',
+    JSON.stringify(g.pop) === '[null,true,10]' && JSON.stringify(g.sync) === '[{"name":"Mei","psyche":true},false,3,true]' &&
+      JSON.stringify(g.host) === '[{"name":"Mei","psyche":true},false]' && JSON.stringify(g.guest) === '{"name":"Jeff"}',
+    JSON.stringify(g));
 }
 
 // Psyche Sync, stage 3 (README "Psyche Sync: the friend's side"): both make a full Psyche. The friend's line from the
