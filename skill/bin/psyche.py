@@ -98,7 +98,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 453
+RELEASE = 454
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -12810,8 +12810,7 @@ def sync2_finale():
 
 def sync2_party_questions():
     """Their last Psyche Party's questions, when a party played them since their latest Psyche and 9 pass, with the character question last: party_box's
-    own list (with each answer's fact), so a Sync uses them as a party does. None otherwise: never an earlier Sync's, or a
-    pop quiz no party played."""
+    own list (with each answer's fact), so a Sync uses them as a party does. None otherwise: never an earlier Sync's."""
     kept = read_first([QUIZ_KEPT, QUIZ_KEPT_SPARE]) or {}
     try:
         played_at = os.path.getmtime(PARTY_PLAYED)
@@ -12976,7 +12975,7 @@ def sync2_finish(items):
 # Sync shares said first, writes their 10 questions as the starter's are written (their last party's, else the quiz
 # writer), then the Sync itself as any Sync is written (to_write, guide.json's sync, save_sync), both in one turn.
 SYNC2_JOIN = re.compile(r'/sync/?#s\.([A-Za-z0-9_-]{22})\.f(\d{1,2})\.([A-Za-z0-9_-]{22})(?![A-Za-z0-9_-])')
-SYNC2_SHARES = ('To make it, your Psyche Card and 10 questions about you, written from your Psyche, go to %s\'s Sync page, '
+SYNC2_SHARES = ('To make it, your Psyche Card and 10 questions about you, written from your Instagram, go to %s\'s Sync page, '
                 'locked so only you two can open them. Your report and your messages never leave Muse.')
 SYNC2_GO_SAY = ('You\'re in %s\'s Psyche Sync. I\'m writing 10 questions about you for %s now, and then your Sync: '
                 'take %s\'s quiz on the page meanwhile.')

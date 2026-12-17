@@ -2318,3 +2318,15 @@ Asked by Jared: "The 2nd section feels too long", then "build the five sections 
 
 Muse still writes two or three points and three tips each; only what is shown is shorter. The web page never had the charts. It now draws Side by side (`sideBox` in `lib/syncpage.js`, as `_sync_side` in `psyche.py`) from the two Sync cards already in each person's locked box (`'sync'` in `sync2_lock`), opened only in their two browsers, so nothing new leaves Muse. Only numbers and fixed labels go into the drawing, and names are escaped. Side by side and Try this appear once the written Sync is in. My Syncs had no styles for the shared themes, points and tips; it now has them.
 
+
+## Psyche Sync, reviewed end to end (17 Dec 2026)
+
+Asked by Jared: "Review full psyche sync flow and fix any other issues, or inconsistencies." Fixed:
+
+- **SKILL.md told Muse to write Sync questions "keeping to interests, favourites, moments, places and would-they-rather".** The quiz guide has refused would-they-rather since release 241, and a Sync now writes from its task file's plan as a party does. The clause is gone from both sides' steps.
+- **Timings:** "a Sync, about a minute" (the tone rules and the menu's closed-Pair line) is now "questions for a Sync, a few minutes", as the Sync's own messages already say.
+- **The welcome:** "Then sync with a connection to see how you click" is now "Then Sync with a friend to see how you two sync", the product's name for it.
+- **What a Sync shares** (`SYNC2_SHARES`, shown before a friend joins): their questions are "written from your Instagram", no longer "from your Psyche", since Sync writes Party's way from their posts.
+- A stale mention of the pop quiz in `sync2_party_questions` is gone.
+
+Checked and unchanged: starting a Sync (open page at once, reuse or fresh questions), the friend's join (preview, then the tap, then questions and the Sync in one turn), the halves going in directly, the page's sections and wording, My Syncs and the status lines. The website's Sync blurb is fixed in the site repo.
