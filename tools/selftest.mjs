@@ -11055,7 +11055,8 @@ def task(ahead=False):
 m.quiz_task = task
 it = lambda k, kind='favourite', about='feed': {'kind': kind, 'about': about, 'q': 'Q%d?' % k, 'o': ['A', 'B', 'C', 'D'], 'a': k % 4, 'f': 'F%d' % k}
 start = m.sync2_start()
-short = m.sync2_finish([it(k) for k in range(9)] + [it(9, 'drive', 'motivation'), it(10, 'finale')])
+short = m.sync2_finish([it(k) for k in range(8)] + [it(9, 'drive', 'motivation'), it(10, 'finale'), it(11, 'liked')])
+order = [q.get('kind') for q in m.sync2_light([it(0), it(1, 'finale')] + [it(k) for k in range(2, 12)] + [it(12, 'habit')])]
 ok = m.sync2_finish([it(k) for k in range(12)])
 kept_after = json.load(open(m.QUIZ_KEPT))
 after = m.sync2_pending()
@@ -11066,11 +11067,15 @@ time.sleep(0.02); json.dump({'codes': ['c']}, open(m.PARTY_PLAYED, 'w')); os.uti
 m.party_box = lambda: {'qs': [dict(it(k), q='P%d?' % k, k='favourite') for k in range(11)] + [dict(it(11), q='P11?', k='drive')]}
 reused = m.sync2_start()
 briefs_n = len(briefs)
-fresh = m.route_tap('Write fresh questions')
+n_before = len(sent)
+took = m.route_tap('Use my questions from before')
+n_took = len(sent)
+m.sync2_start()
+fresh = m.route_tap('Get fresh questions')
 earlier_sync = json.load(open(m.QUIZ_KEPT)).get('sync')
 print(json.dumps({'start': start, 'short': short, 'ok': ok, 'after': after, 'sent': sent, 'nWrite': n_write, 'off': m.SYNC2_ON, 'briefs': briefs, 'briefsN': briefs_n,
-  'keptAfter': kept_after, 'reused': reused, 'fresh': fresh, 'normalAlways': list(m.QUIZ_BUILT_ALWAYS),
-  'hook': 'if sync2_pending():      # Psyche Sync (stage 2)' in src, 'how': 'A Psyche Sync: write 11 or 12' in src}))`, 'skill/bin/psyche.py'], { env: { ...process.env, PSYCHEAI_BASE: 'http://127.0.0.1:9' } }).toString());
+  'keptAfter': kept_after, 'reused': reused, 'took': took, 'nBefore': n_before, 'nTook': n_took, 'fresh': fresh, 'order': order, 'normalAlways': list(m.QUIZ_BUILT_ALWAYS),
+  'hook': 'if sync2_pending():      # Psyche Sync (stage 2)' in src, 'how': 'A Psyche Sync: write 10 or 11 between the two helpers, as for a Psyche Party. The Sync takes 9 of them and ends with' in src}))`, 'skill/bin/psyche.py'], { env: { ...process.env, PSYCHEAI_BASE: 'http://127.0.0.1:9' } }).toString());
   } catch (e) { err = String(e.stderr || e.message).slice(-600); }
   let opened = null;
   if (v) {
@@ -11082,18 +11087,20 @@ print(json.dumps({'start': start, 'short': short, 'ok': ok, 'after': after, 'sen
     opened = { made: made.ok, put: put.ok, idOk: f.hex(await f.keyFor('sync2-invite', I)) === create[1].id, quiz: await f.open(box, await f.keyFor('sync2-quiz', I)) };
   }
   const instr = require('../lib/instructions.js'), md = require('../lib/skill.js').skillMd();
-  check('Psyche Sync stage 2: sync-start opens the starter\'s page at once (20 places, the owner link with its key after the #); with no party questions it briefs the quiz writer for a Sync (no finale or what drives them) and quiz-save locks exactly 10 light questions onto the page (a problem naming how many more when short), keeps them as their questions for their next party, and says so in one line; with their last party\'s questions (played since their latest Psyche, 10 passing) the page gets those at once with nothing written, and "Write fresh questions" writes new ones; the page\'s own code opens what the skill locked; the "Sync with a friend" button stays on the old Sync until stage 3; SKILL.md\'s Sync section states the whole chat without naming the quiz past the install read',
+  check('Psyche Sync stage 2: sync-start opens the starter\'s page at once (20 places, the owner link with its key after the #); with no party questions it briefs the quiz writer for a Sync (Party\'s kinds, the finale built in, never what drives them) and quiz-save locks exactly 10 light questions onto the page (a problem naming how many more when short), keeps them as their questions for their next party, and says so in one line; with their last party\'s questions (played since their latest Psyche, 10 passing) it asks as a party does, "Use my questions from before" putting them on the page with nothing written and "Get fresh questions" writing new ones; the character question ends a Sync, as a party\'s finale does, and Party\'s other skips hold (no most-likes pick, what they do most for fun or what drives them); the page\'s own code opens what the skill locked; the "Sync with a friend" button stays on the old Sync until stage 3; SKILL.md\'s Sync section states the whole chat without naming the quiz past the install read',
     v && opened && v.off === false && v.hook && v.how && v.start.syncPage === true && v.start.write === 'quiz' && /\/sync\/room#s\.[A-Za-z0-9_-]{22}\.o\.[A-Za-z0-9_-]{22}$/.test(v.start.page) &&
       /^Your Psyche Sync is open\./.test(v.start.say) && v.sent[0][0] === '/sync/room/new' && v.sent[0][1].tickets.length === 20 &&
-      JSON.stringify(v.briefs[0]) === '[true,[]]' && JSON.stringify(v.normalAlways) === '["finale","drive"]' &&
-      v.short.saved === false && /9 of these are\. Add 1 more/.test(v.short.problems[0]) && !/quiz-save/.test(v.short.problems[0]) &&
+      JSON.stringify(v.briefs[0]) === '[true,["finale"]]' && v.order.length === 10 && v.order[9] === 'finale' && !v.order.includes('habit') && JSON.stringify(v.normalAlways) === '["finale","drive"]' &&
+      v.short.saved === false && /9 of these count\. Add 1 more/.test(v.short.problems[0]) && !/quiz-save/.test(v.short.problems[0]) &&
       v.ok.saved && v.ok.syncPage && v.ok.questions === 10 && v.after === null && /^\/sync\/room\/own\/[0-9a-f]{64}$/.test(v.sent[v.nWrite - 1][0]) &&
       v.keptAfter.sync && v.keptAfter.questions.length === 10 && v.keptAfter.questions[0].f === 'F0' &&
-      v.reused.syncPage && !v.reused.write && /from your last Psyche Party/.test(v.reused.say) && JSON.stringify(v.reused.buttons) === '["Write fresh questions"]' && v.briefsN === 1 &&
-      v.sent.length === v.nWrite + 2 && v.fresh.via === 'sync-start' && v.fresh.write === 'quiz' && !v.fresh.page && /^Writing 10 fresh questions/.test(v.fresh.say) &&
+      v.reused.syncPage && !v.reused.write && /You have questions about you from before\. Use them again in this Sync, or get a fresh set\?/.test(v.reused.say) &&
+      JSON.stringify(v.reused.buttons) === '["Use my questions from before","Get fresh questions"]' && v.briefsN === 1 && v.nBefore === v.nWrite + 1 &&
+      v.took.via === 'sync-start' && v.took.saved && /^Your 10 questions are on your Sync page/.test(v.took.say) && v.nTook === v.nBefore + 1 &&
+      v.fresh.via === 'sync-start' && v.fresh.write === 'quiz' && !v.fresh.page && /^Writing 10 fresh questions/.test(v.fresh.say) &&
       opened.made && opened.put && opened.idOk && opened.quiz && opened.quiz.name === 'Mei' && opened.quiz.questions.length === 10 && opened.quiz.card.character === 'Moana' && opened.quiz.sync.firstName === 'Mei' &&
-      md.includes('a result with `via`: "sync-start"') && instr.MUSE_PROCEDURE.includes('"sync-start"') && /With buttons, that is the whole chat/.test(md),
-    err || JSON.stringify({ short: v && v.short, reused: v && v.reused, fresh: v && v.fresh && v.fresh.say, briefs: v && v.briefs, n: v && [v.sent.length, v.nWrite], opened: opened && [opened.made, opened.put, opened.idOk] }).slice(0, 700));
+      md.includes('a result with `via`: "sync-start"') && instr.MUSE_PROCEDURE.includes('"sync-start"') && /With buttons \("Use my questions from before" or "Get fresh questions", as a Psyche Party asks\), that is the message/.test(md),
+    err || JSON.stringify({ briefs: v && v.briefs, order: v && v.order, took: v && v.took, n: v && [v.sent.length, v.nWrite, v.nBefore, v.nTook], fresh: v && v.fresh && [v.fresh.via, v.fresh.write, v.fresh.say], opened: opened && [opened.made, opened.put, opened.idOk, opened.quiz && opened.quiz.questions.length] }).slice(0, 900));
 }
 
 // Psyche Sync, stage 3 (README "Psyche Sync: the friend's side"): both make a full Psyche. The friend's line from the
