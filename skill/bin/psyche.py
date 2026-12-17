@@ -1092,6 +1092,11 @@ SYNC_CSS = '''
 .viewer[hidden]{display:none}
 .viewer img{max-width:100%;max-height:calc(100vh - 60px);border-radius:14px}
 .viewer span{margin-top:10px;color:#fff;opacity:.75;font-size:13px}
+.qtotal{margin:14px 0 4px;padding:16px;border-radius:18px;text-align:center;background:linear-gradient(135deg,#f3e9f8,#fdf0f6);border:1px solid #ead9f1}
+.qtotal small{display:block;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.qtotal b{display:block;font-size:44px;line-height:1.1;font-weight:800;background:linear-gradient(135deg,#7b3fa0,#d1477a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.qtotal span{display:block;font-size:17px;font-weight:750}.qtotal p{margin:6px 0 0;font-size:13px;color:var(--soft)}
+.qtotal.wait{background:#faf7fb;border:1px dashed #e2d3ea}.qtotal.wait b{color:#cdb6dd;background:none}
 .qwait{display:flex;gap:12px;align-items:flex-start;margin:12px 0 4px;padding:12px 14px;border-radius:14px;background:#faf7fb;border:1px dashed #e2d3ea}
 .qwait i{flex:none;width:10px;height:10px;margin-top:5px;border-radius:50%;background:#c2571a;animation:beat 1.8s ease-in-out infinite}
 .qwait b{display:block;font-size:14.5px}.qwait span{display:block;font-size:13.5px;color:var(--soft);line-height:1.4}
@@ -1285,7 +1290,13 @@ def sync_quiz_html(qz, nb):
     they're done}. Their side shows as pending until both have finished."""
     mine, theirs = qz.get('mine') if isinstance(qz.get('mine'), dict) else None, qz.get('theirs') if isinstance(qz.get('theirs'), dict) else None
     ms, ts = (mine or {}).get('score'), (theirs or {}).get('score')
+    total = sync2_score(qz.get('click'), ms, ts)
     out = ''
+    if total:
+        out += ('<div class="qtotal"><small>Your Sync score</small><b>%d%%</b><span>%s</span><p>Know each other %d%% · Click %d%%</p></div>'
+                % (total['score'], _e(total['name']), total['know'], total['click']))
+    elif isinstance(qz.get('click'), int):
+        out += '<div class="qtotal wait"><small>Your Sync score</small><b>…</b><p>When you\'ve both finished</p></div>'
     if mine is None:
         out += '<div class="qwait"><i></i><div><b>Your turn</b><span>You haven\'t taken %s\'s quiz yet. Take it on your Sync page.</span></div></div>' % _e(nb)
     elif theirs is None:
@@ -13404,6 +13415,50 @@ def sync2_to_write(x, a=None):
     return to_write('s2.%s.%d' % (x['id'], x['i']), _my_sync_card(), a['card'])
 
 
+SYNC2_BANDS = ((90, 'Practically twins'), (80, 'Seriously in sync'), (70, 'A great pair'), (60, 'Easy company'),
+               (50, 'Different in good ways'), (0, 'Plenty to discover'))      # warm at every level (Jared, 17 Dec 2026)
+
+
+def _half_up(x):
+    """Rounding as the page's Math.round does (42.5 is 43), where Python's round gives 42: the score is the same on both."""
+    return int(math.floor(x + 0.5))
+
+
+def sync2_click(a, b, report):
+    """How much two Psyches overlap, 0 to 100, by fixed rules in code (never judged by a model), so the same two cards
+    always give the same number: the average of what both cards have of MBTI (a letter counts only where both are moderate
+    or clear on it, as Pair matches; a slight one counts half, as balance), the Big Five and the ten motivations (100 less
+    the average gap), and what the Sync found in common (interests and values, 4 or more is full marks). Its parts too."""
+    parts = {}
+    ma, mb = str(a.get('mbti') or ''), str(b.get('mbti') or '')
+    if re.match(r'^[EI][NS][TF][JP]$', ma) and re.match(r'^[EI][NS][TF][JP]$', mb):
+        strength = lambda c, i, m: next((l.get('strength') for l in _l(c.get('letters')) if isinstance(l, dict) and l.get('letter') == m[i]), None)
+        got = sum(0.5 if 'slight' in (strength(a, i, ma), strength(b, i, mb)) else 1.0 if ma[i] == mb[i] else 0.0 for i in range(4))
+        parts['mbti'] = _half_up(100 * got / 4)
+    gap = lambda xa, xb, keys: [abs(_num(xa.get(k)) - _num(xb.get(k))) for k in keys if isinstance(xa, dict) and isinstance(xb, dict)
+                                and _num(xa.get(k)) is not None and _num(xb.get(k)) is not None]
+    five = gap(a.get('bigFive'), b.get('bigFive'), ['openness', 'conscientiousness', 'extraversion', 'agreeableness', 'neuroticism'])
+    if len(five) >= 3:
+        parts['bigFive'] = _half_up(100 - sum(five) / len(five))
+    mot = gap(a.get('motives'), b.get('motives'), MOTIVE_ORDER)
+    if len(mot) == len(MOTIVE_ORDER):
+        parts['motives'] = _half_up(100 - sum(mot) / len(mot))
+    common = report.get('inCommon') if isinstance(report.get('inCommon'), dict) else {}
+    n = len(_l(common.get('interests'))) + len(_l(common.get('values')))
+    parts['shared'] = _half_up(100 * min(n, 4) / 4)
+    return {'score': _half_up(sum(parts.values()) / len(parts)), 'parts': parts}
+
+
+def sync2_score(click, mine, theirs):
+    """The Sync score, once both have finished: the average of how well they know each other (both quiz scores) and how
+    much their Psyches overlap (click), with its warm name; None before then or without a click."""
+    if not isinstance(click, int) or not isinstance(mine, int) or not isinstance(theirs, int):
+        return None
+    know = _half_up(100 * (mine + theirs) / (2 * SYNC2_Q))
+    total = _half_up((know + click) / 2)
+    return {'score': total, 'know': know, 'click': click, 'name': next(w for at, w in SYNC2_BANDS if total >= at)}
+
+
 def sync2_save_read(sid, answer):
     """save_sync for a Psyche Sync: checked as any Sync, the advice turned to the page's sides (A, the starter), locked
     with the pair key with both cards, and put on the page."""
@@ -13423,7 +13478,7 @@ def sync2_save_read(sid, answer):
             report.pop('inCommon')
     play = report.get('howToPartner') or {}      # written with this side as personA: the page's A is the starter
     report['howToPartner'] = {'forA': play.get('forB') or [], 'forB': play.get('forA') or [], 'together': play.get('together') or []}
-    box = {'report': report, 'cards': {'a': them, 'b': me}, 'at': int(time.time() * 1000)}
+    box = {'report': report, 'cards': {'a': them, 'b': me}, 'at': int(time.time() * 1000), 'click': sync2_click(them, me, report)}
     status, got = post('/sync/room/put/' + x['id'], {'i': x['i'], 'w': _sync2_proof('sync2-write', x['P']), 'read': e2e_seal(box, e2e_key('sync2-read', x['P']))})
     if status >= 300 or not isinstance(got, dict) or not got.get('ok'):
         err = got.get('error') if isinstance(got, dict) else None
@@ -13467,6 +13522,9 @@ def _sync2_keep(sid, rd, me_is_a, mine, theirs):
         report['howToPartner'] = {'forA': play.get('forB') or [], 'forB': play.get('forA') or [], 'together': play.get('together') or []}
     me, them = (cards.get('a'), cards.get('b')) if me_is_a else (cards.get('b'), cards.get('a'))
     quiz = {'mine': mine, 'theirs': theirs if mine is not None else None}      # theirs only ever with both done
+    click = (rd.get('click') or {}).get('score') if isinstance(rd.get('click'), dict) else None
+    if isinstance(click, int):
+        quiz['click'] = click
     old = sync_store().get(sid) or {}
     if old.get('report') == report and old.get('quiz') == quiz:
         return False

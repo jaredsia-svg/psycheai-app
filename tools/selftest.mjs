@@ -11190,17 +11190,41 @@ else:
       view.quiz.name === 'Sam' && view.quiz.questions.length === 10 && view.quiz.card.character === 'Simba' &&
       view.read.report.summary === 'Two planners, one map.' && view.read.report.howToPartner.forA[0] === 'Mei tip 1' && view.read.report.howToPartner.forB[0] === 'Sam tip 1' && view.read.cards.a.firstName === 'Mei',
     err || JSON.stringify({ a, b, view }).slice(0, 900));
+  let clickOk = false;
+  try {
+    // The Sync score's click (README "Psyche Sync: the Sync score"): fixed rules in code, the same number every time.
+    const cp = `
+import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location('m', sys.argv[1]); m = importlib.util.module_from_spec(spec); sys.argv = ['x']; spec.loader.exec_module(m)
+L = lambda t, st: [{'letter': c, 'strength': x} for c, x in zip(t, st)]
+a = {'mbti': 'ENFP', 'letters': L('ENFP', ['clear', 'slight', 'clear', 'moderate']), 'bigFive': {'openness': 80, 'conscientiousness': 40, 'extraversion': 70, 'agreeableness': 60, 'neuroticism': 30}}
+b = {'mbti': 'INFJ', 'letters': L('INFJ', ['clear', 'clear', 'clear', 'clear']), 'bigFive': {'openness': 70, 'conscientiousness': 60, 'extraversion': 40, 'agreeableness': 60, 'neuroticism': 30}}
+r = {'inCommon': {'interests': [{'theme': 'x'}, {'theme': 'y'}], 'values': [{'theme': 'z'}]}}
+print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score(70, 9, None), m.sync2_score(10, 2, 3)]))
+`;
+    const got = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', cp, 'skill/bin/psyche.py']).toString());
+    // MBTI: E/I differ (0), N slight (0.5), F same (1), P/J differ (0) = 38; Big Five: gaps 10, 20, 30, 0, 0 = 88; shared 3 of 4 = 75
+    clickOk = JSON.stringify(got[0]) === JSON.stringify({ score: 67, parts: { mbti: 38, bigFive: 88, shared: 75 } }) &&
+      JSON.stringify(got[1]) === JSON.stringify({ score: 75, know: 80, click: 70, name: 'A great pair' }) && got[2] === null && got[3].name === 'Plenty to discover' &&
+      (() => {      // the page's own code gives the same Sync score as Muse's copy, rounding included (42.5 is 43 on both)
+        const html = require('../lib/syncpage.js').page(), src = html.slice(html.indexOf('var BANDS='), html.indexOf('function quizBox('));
+        const t = new Function('var QN=10;' + src + 'return total;')();
+        return JSON.stringify(t(70, 9, 7)) === JSON.stringify(got[1]) && t(0, 9, 8).score === 43 && t(70, 9, null) === null;
+      })();
+  } catch { clickOk = false; }
   {
     const z = stage4 || {}, sam1 = z.b1 && z.b1.e, mei = z.a2 && z.a2.e, sam = z.b2 && z.b2.e;
-    check('Psyche Sync stage 4: My Syncs keeps each Psyche Sync from its page in both Muses, with the quiz: before the other finishes, your score and misses with theirs pending; once both are done, both scores (each side the right way round), who knows who better and every miss with its fact, and each side\'s own advice as "For you"; past the page\'s 24 hours the locked copy waits for Muse, and goes once both Muses have kept it, the kept copy staying in My Syncs',
+    check('Psyche Sync stage 4: My Syncs keeps each Psyche Sync from its page in both Muses, with the quiz: before the other finishes, your score and misses with theirs pending; once both are done, both scores (each side the right way round), who knows who better and every miss with its fact, and each side\'s own advice as "For you"; the Sync score (both quiz scores and how much the Psyches overlap, worked out in code, with a warm name at every level) once both are done, pending before; past the page\'s 24 hours the locked copy waits for Muse, and goes once both Muses have kept it, the kept copy staying in My Syncs',
       Boolean(sam1 && sam && mei) && sam1.quiz.mine.score === 8 && sam1.quiz.theirs === null && /Waiting for Mei/.test(z.b1.book) && /How well you know each other/.test(z.b1.book) &&
         mei.quiz.mine.score === 9 && mei.quiz.theirs.score === 8 && sam.quiz.mine.score === 8 && sam.quiz.theirs.score === 9 &&
         mei.quiz.theirs.misses.length === 2 && sam.quiz.theirs.misses.length === 1 && sam.quiz.mine.misses[0].f && sam.quiz.mine.misses[0].said &&
         /You know Sam better, by 1/.test(z.a2.book) && /Mei knows you better, by 1/.test(z.b2.book) && !/Write my Sync with/.test(z.a2.book) && /Sam knows you really well\./.test(z.a2.book) && !/You know you/.test(z.a2.book + z.b2.book) &&
         mei.report.howToPartner.forA[0] === 'Mei tip 1' && sam.report.howToPartner.forA[0] === 'Sam tip 1' && mei.cards.them.firstName === 'Sam' && sam.cards.them.firstName === 'Mei' &&
         z.before && z.before.read && z.pageLater && z.pageLater.closed && !z.pageLater.read && z.after && z.after.closed && !z.after.read &&
-        z.b3 && z.b3.e && z.b3.e.quiz.theirs.score === 9 && z.b3.x.final === true,
-      err || JSON.stringify([sam1 && sam1.quiz, mei && mei.quiz, sam && sam.quiz, z.before && Object.keys(z.before), z.pageLater, z.after, z.b3 && z.b3.x, /Waiting for Mei/.test((z.b1||{}).book||''), /You know Sam better, by 1/.test((z.a2||{}).book||''), /Mei knows you better, by 1/.test((z.b2||{}).book||''), mei && mei.report.howToPartner.forA[0], sam && sam.report.howToPartner.forA[0]]).slice(0, 3000));
+        z.b3 && z.b3.e && z.b3.e.quiz.theirs.score === 9 && z.b3.x.final === true &&
+        mei.quiz.click === 0 && /Your Sync score<\/small><b>43%<\/b><span>Plenty to discover<\/span><p>Know each other 85% · Click 0%/.test(z.a2.book) &&
+        /Your Sync score<\/small><b>…<\/b><p>When you've both finished/.test(z.b1.book) && clickOk,
+      err || JSON.stringify([sam1 && sam1.quiz, mei && mei.quiz, sam && sam.quiz, z.before && Object.keys(z.before), z.pageLater, z.after, z.b3 && z.b3.x, /Waiting for Mei/.test((z.b1||{}).book||''), /You know Sam better, by 1/.test((z.a2||{}).book||''), /Mei knows you better, by 1/.test((z.b2||{}).book||''), mei && mei.report.howToPartner.forA[0], sam && sam.report.howToPartner.forA[0], clickOk, mei && mei.quiz.click, ((z.a2||{}).book||'').split('class="qtotal')[1], ((z.b1||{}).book||'').split('class="qtotal')[1]]).slice(-1500));
   }
 }
 
