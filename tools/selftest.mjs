@@ -10811,6 +10811,34 @@ out['host'] = [m.quiz_party(), m.quiz_halves() is m.QUIZ_HALVES]
 m.party_read = lambda: {'name': 'Jeff'}
 out['guest'] = m.quiz_party()
 print(json.dumps(out))`]).toString());
+  const sh = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, json, sys, tempfile
+sys.argv = ['x']
+spec = importlib.util.spec_from_file_location('p', 'skill/bin/psyche.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+d = tempfile.mkdtemp(); m.WORK = d
+m.sync2_pending = lambda: {'I': 'x'}
+m.party_read = lambda: None
+m.kept_me = lambda: {'name': 'Mei Tan', 'report': {}}
+got = []
+m._quiz_finish = lambda items: got.append([x.get('q') for x in items]) or {'saved': len(items) > 4, 'syncPage': True, 'say': 'S'}
+q = lambda s: {'kind': 'niche', 'q': s, 'o': ['a', 'b', 'c'], 'a': 0}
+m.HALF_ITEMS['slots'] = [q('One?'), q('Two?')]
+first = m.sync2_half_done('slots', {'ok': True})
+m.HALF_ITEMS['findings'] = [q('two?'), q('Three?'), q('Four?')]
+second = m.sync2_half_done('findings', {'ok': True})
+again = m.sync2_half_done('findings', {'ok': True})
+failed = m.sync2_half_done('slots', {'ok': False, 'problems': ['p']})
+m.HALF_ITEMS['findings'] = [q('Three?')]
+import os; os.remove(m.quiz_half_path('sync-finish'))
+short = m.sync2_half_done('findings', {'ok': True})
+print(json.dumps({'first': first, 'second': second, 'again': again, 'failed': failed.get('ok'), 'got': got, 'short': short.get('saved'),
+  'cleared': not os.path.exists(m.quiz_half_path('sync-finish')) and not os.path.exists(m.quiz_half_path('findings-done'))}))`]).toString());
+  const src_ = require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8');
+  check('A Sync\'s halves go in as Party\'s do (17 Dec 2026): each passing half is kept, the second to pass finishes the Sync at once (one repeat left out, the character last), never twice, with no merge or save; too few for 10 sends that half back to write more; guide and procedure say so',
+    JSON.stringify(sh.first) === '{"ok":true,"part":"saved"}' && sh.second.saved === true && sh.second.syncPage === true && JSON.stringify(sh.again) === '{"ok":true,"part":"saved"}' &&
+      sh.failed === false && JSON.stringify(sh.got[0]) === JSON.stringify(['One?', 'Two?', 'Three?', 'Four?', 'Which character did PsycheAI say Mei is?']) && sh.got.length === 2 && sh.short === false && sh.cleared &&
+      /elif argv\[1\] in QUIZ_HALVES and sync2_pending\(\):\s+got_ = sync2_half_done\(argv\[1\], got_\)/.test(src_) &&
+      require('../lib/quizguide.js').spec.includes('In a party read or a Psyche Sync, quiz-part-check puts each half in.') && require('../lib/instructions.js').MUSE_PROCEDURE.includes('(from whichever half passes second)'),
+    JSON.stringify(sh));
   check('Sync and Party, one way to write questions (17 Dec 2026): a Psyche Sync, and a Psyche Party whose player already has a Psyche, write their questions as a party read does (posts alone, about four a helper, Party\'s fix rounds and save rules, no revelations step); a pop quiz keeps its own',
     JSON.stringify(g.pop) === '[null,true,10]' && JSON.stringify(g.sync) === '[{"name":"Mei","psyche":true},false,3,true]' &&
       JSON.stringify(g.host) === '[{"name":"Mei","psyche":true},false]' && JSON.stringify(g.guest) === '{"name":"Jeff"}',

@@ -8863,6 +8863,8 @@ def main(argv):
         got_ = quiz_half_check(argv[1])
         if argv[1] in QUIZ_HALVES and party_read():
             got_ = party_half_done(argv[1], got_)
+        elif argv[1] in QUIZ_HALVES and sync2_pending():
+            got_ = sync2_half_done(argv[1], got_)
         print(json.dumps(got_, ensure_ascii=False, indent=1))
         return
     if argv[0] == 'quiz-merge':
@@ -9714,7 +9716,7 @@ def quiz_task(ahead=False):
     taste_ = _digest_section('## Interests')
     facts_ = quiz_facts()
     for f_ in [quiz_half_path(n_) for n_ in QUIZ_HALVES] + [os.path.join(WORK, 'quiz-%s-tries.json' % n_) for n_ in QUIZ_HALVES] + [os.path.join(WORK, 'character-tries.json')] + [os.path.join(WORK, 'quiz-stop.json')] + \
-               [quiz_half_path(n_ + '-dropped') for n_ in QUIZ_HALVES] + [quiz_half_path(n_ + '-done') for n_ in QUIZ_HALVES] + [os.path.join(WORK, 'quiz-merge-tries.json')]:      # release 270: a new quiz starts clean
+               [quiz_half_path(n_ + '-dropped') for n_ in QUIZ_HALVES] + [quiz_half_path(n_ + '-done') for n_ in QUIZ_HALVES] + [os.path.join(WORK, 'quiz-merge-tries.json'), quiz_half_path('sync-finish')]:      # release 270: a new quiz starts clean
         try:
             os.remove(f_)
         except OSError:
@@ -9789,6 +9791,9 @@ def quiz_task(ahead=False):
         # writes is in guide.json's quiz ("In two halves"), where the helpers read the rest.
         out['halves'] = [{'half': 'slots', 'reads': 'work/quiz-task-slots.json', 'writes': 'work/quiz-slots.json', 'then': 'quiz-merge, then quiz-save', 'returns': "quiz-save's result, the invite"},
                          {'half': 'findings', 'reads': 'work/quiz-task-findings.json', 'writes': 'work/quiz-findings.json', 'returns': 'part saved, with nothing to send'}]
+        if sync2_pending():      # 17 Dec 2026 (README "Sync and Party, one way to write questions"): each half goes in as it passes
+            out['halves'] = [{'half': n_, 'reads': 'work/quiz-task-%s.json' % n_, 'writes': 'work/quiz-%s.json' % n_, 'then': 'quiz-part-check %s, until it passes' % n_,
+                              'returns': "quiz-part-check's result"} for n_ in ('slots', 'findings')]
     try:
         os.remove(QUIZ_REVS)        # a new quiz starts from new findings
     except OSError:
@@ -13033,6 +13038,40 @@ def sync2_write(x, say, page=True):
     return out
 
 
+def sync2_half_done(name, got_):
+    """quiz-part-check, for a Sync (17 Dec 2026, asked by Jared: Sync's halves as Party's, README "Sync and Party, one way to
+    write questions"): a half that passes is kept, and the second to pass finishes the Sync at once, with no merge or
+    whole-quiz save: the questions PsycheAI builds, the character last, locked onto the page (sync2_finish)."""
+    if not got_.get('ok'):
+        return got_
+    write_private([quiz_half_path(name + '-done')], {'at': int(time.time()), 'items': HALF_ITEMS.get(name) or []})
+    done_ = [(_load(quiz_half_path(n_ + '-done')) or {}) for n_ in QUIZ_HALVES]
+    if not all(done_):
+        return {'ok': True, 'part': 'saved'}      # the other half finishes the Sync
+    try:      # the two may pass at once: one finishes
+        os.close(os.open(quiz_half_path('sync-finish'), os.O_CREAT | os.O_EXCL))
+    except FileExistsError:
+        return {'ok': True, 'part': 'saved'}
+    items, seen_ = [], set()
+    for d_ in done_:
+        for x in d_.get('items') or []:
+            k_ = re.sub(r'\W+', ' ', str(x.get('q') or '').lower()).strip()
+            if isinstance(x, dict) and k_ and k_ not in seen_:
+                seen_.add(k_)
+                items.append(x)
+    if not any(x.get('kind') == 'finale' for x in items):
+        items.append({'kind': 'finale', 'built': True, 'q': 'Which character did PsycheAI say %s is?' % ((str((kept_me() or {}).get('name') or '').split(' ') or [''])[0][:30] or 'they'), 'o': ['-'], 'a': 0})
+    items = [dict(x, id='q%d' % (i_ + 1)) for i_, x in enumerate(items)]
+    got = _quiz_finish(items)
+    if not got.get('saved'):      # too few for 10: this half writes more, and its check finishes it again
+        for f_ in (quiz_half_path('sync-finish'), quiz_half_path(name + '-done')):
+            try:
+                os.remove(f_)
+            except OSError:
+                pass
+    return got
+
+
 def sync2_fill(items):
     """17 Dec 2026 (README "Sync and Party, one way to write questions"): as a party does (party_quick, party_box), the
     questions PsycheAI builds from their Instagram follow what the helpers wrote, and the character question ends it."""
@@ -13051,7 +13090,7 @@ def sync2_finish(items):
     if len(qs) < SYNC2_Q:
         fin = any((q.get('kind') or q.get('k')) == 'finale' for q in items if isinstance(q, dict))
         have = len([q for q in sync2_light(items + [{'kind': 'x', 'q': '', 'o': ['a', 'b'], 'a': 0}] * SYNC2_Q) if q.get('kind') != 'x'])      # what counts toward the 10
-        return {'saved': False, 'problems': ['A Sync takes %d questions, the character one last, and none about what drives them, their values, which post got the most likes or what they do most for fun: %d of these count. Add %d more of any other kind to work/quiz.json.' % (SYNC2_Q, have, SYNC2_Q - have)]}
+        return {'saved': False, 'problems': ['A Sync takes %d questions, the character one last, and none about what drives them, their values, which post got the most likes or what they do most for fun: %d of these count. Add %d more of any other kind to your half\'s file, then run its quiz-part-check again.' % (SYNC2_Q, have, SYNC2_Q - have)]}
     err = sync2_lock(x, qs)
     if err:
         return {'saved': False, 'problems': ['The Sync page didn\'t take the questions: %s Try again in a minute.' % err]}
