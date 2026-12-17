@@ -52,18 +52,11 @@ What it does, in full:
                                        and that no handle, link, email or number is left
   python3 bin/psyche.py sync-with [LINK]       joining a friend's Psyche Sync from their line (the one
                                        sync-preview kept, when none is given)
-  python3 bin/psyche.py quiz                   "Pop quiz my friends about me": work/quiz-task.json, from their
-                                       report and their posts and stories, to write the quiz from
+  python3 bin/psyche.py quiz                   the task files for questions about them, for a Psyche Party or a Psyche Sync
   python3 bin/psyche.py party-quiz             after a party read's collect: the task files for their party questions
   python3 bin/psyche.py party-friends "<handles>"  the host's friends to write questions about (then party-friends-plan, party-friends-save @<file>)
-  python3 bin/psyche.py quiz-revelations @work/revelations.json  the findings the quiz asks about, each
-                                       with the posts that prove it, checked before any question
-  python3 bin/psyche.py quiz-save @work/quiz.json  the quiz written, checked and kept here; its widget
-  python3 bin/psyche.py quiz-publish '<picks>' the quiz they picked, locked here under a new code and
-                                       saved; its link (app.psycheai.io/quiz#<code>)
-  python3 bin/psyche.py quiz-results           who took it and their scores, opened here
-  python3 bin/psyche.py quiz-preview <link>    a friend's quiz link, kept for after their card
-  python3 bin/psyche.py quiz-missed            the answers they missed on that friend's quiz, once theirs is made
+  python3 bin/psyche.py quiz-part-check slots|findings  one half of the questions checked (a party's or a Sync's goes in as it passes)
+  python3 bin/psyche.py quiz-save @work/quiz.json  the questions written, checked and kept for the party
   python3 bin/psyche.py forget [--everything]  delete the working files (work/, sources/, notes/);
                                        with --everything, the digest and the report too
 
@@ -105,7 +98,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 451
+RELEASE = 452
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -7290,8 +7283,6 @@ def local_publish(args):
         nxt['syncWith'] = friend.get('name')
     elif (party_pending() or {}).get('role') == 'guest':     # release 281: a friend's party came with the install
         party_first(nxt, party_pending())
-    elif quiz_pending():     # a friend's quiz came with the install (README "A friend's quiz"): their quiz first, only on a tap
-        quiz_first(nxt, quiz_pending())
     moved_ = party_char_moved(answer)
     if moved_:
         nxt['say'] = moved_ + '\n\n' + str(nxt.get('say') or '')
@@ -7783,13 +7774,6 @@ def news_for(force=False):
     if got.get('together') and not kept.get('together'):
         lines.append('Your Psyche Together read is ready.')
         buttons.append('Show our Psyche Together')
-    # Release 225 (README "The quiz"): friends who took their quiz since they last looked, as a count; names are in the results.
-    qz = got.get('quiz') if isinstance(got.get('quiz'), dict) else {}
-    fresh = int(qz.get('new') or 0)
-    if fresh and int(kept.get('quizSaid') or 0) != int(qz.get('answers') or 0):
-        lines.append('%s took your quiz.' % ('A friend' if fresh == 1 else '%d friends' % fresh))
-        buttons.append(QUIZ_RESULTS)
-    kept['quizSaid'] = int(qz.get('answers') or 0)
     kept.update(together=bool(got.get('together')))
     write_private([NEWS], kept)
     return dict({'news': lines, 'newsButtons': buttons}, **extra) if lines else None
@@ -8129,21 +8113,16 @@ def route_tap(label):
         if not pend or pend.get('role') != 'guest':
             return {'error': 'That party invite isn\'t here any more. Paste your friend\'s invite again.', 'via': 'party'}
         return dict(party_go(), via='party')
-    if cmd is None and re.match(r'^Make my quiz for [^\n@/:]{1,30}$', label):
+    if cmd is None and (re.match(r'^Make my quiz for [^\n@/:]{1,30}$', label) or re.match(r"^See what I missed on [^\n@/:]{1,30}'s quiz$", label)):
         cmd = 'quiz'
-    if cmd is None and re.match(r"^See what I missed on [^\n@/:]{1,30}'s quiz$", label):
-        return dict(quiz_missed(), via='quiz-missed')
     if cmd is None:
         return None
-    if cmd == 'quiz':
-        drop_party_pending()      # release 281: a quiz they asked for is never a party's, even with one started and left
-        return dict(quiz_task(), via='quiz')
+    if cmd in ('quiz', 'quiz-results'):      # 17 Dec 2026 (README "The pop quiz removed"): an old button says so
+        return dict(POP_QUIZ_ENDED, via='quiz')
     if cmd == 'party':
         return dict(party_start(), via='party')
     if cmd == 'party-friends':
         return dict(party_friends_ask(), via='party-friends')
-    if cmd == 'quiz-results':
-        return dict(quiz_results(), via='quiz-results')
     if cmd == 'together-intro':
         if os.path.exists(os.path.join(TOGETHER_DIR, 'SKILL.md')):
             return None            # installed: its own SKILL.md takes it from here, as the guide says (release 220: a folder alone isn't)
@@ -8829,8 +8808,8 @@ def main(argv):
     if argv[0] == 'sync-ready':
         print(json.dumps(sync_ready(' '.join(argv[1:])), ensure_ascii=False, indent=1))
         return
-    if argv[0] in ('quiz', 'quiz-ahead'):
-        print(json.dumps(quiz_task(ahead=argv[0] == 'quiz-ahead'), ensure_ascii=False, indent=1))
+    if argv[0] == 'quiz':
+        print(json.dumps(quiz_task(), ensure_ascii=False, indent=1))
         return
     if argv[0] == 'party-home':
         print(json.dumps(party_home(), ensure_ascii=False, indent=1))
@@ -8856,9 +8835,6 @@ def main(argv):
     if argv[0] == 'party-friends-save' and len(argv) >= 2:
         print(json.dumps(party_friends_save(argv[1]), ensure_ascii=False, indent=1))
         return
-    if argv[0] == 'quiz-revelations' and len(argv) >= 2:
-        print(json.dumps(quiz_revelations(argv[1]), ensure_ascii=False, indent=1))
-        return
     if argv[0] == 'quiz-part-check' and len(argv) >= 2:
         got_ = quiz_half_check(argv[1])
         if argv[1] in QUIZ_HALVES and party_read():
@@ -8872,18 +8848,6 @@ def main(argv):
         return
     if argv[0] == 'quiz-save' and len(argv) >= 2:
         print(json.dumps(quiz_save(argv[1]), ensure_ascii=False, indent=1))
-        return
-    if argv[0] == 'quiz-publish':
-        print(json.dumps(quiz_publish(argv[1] if len(argv) >= 2 else '{}'), ensure_ascii=False, indent=1))
-        return
-    if argv[0] == 'quiz-results':
-        print(json.dumps(quiz_results(), ensure_ascii=False, indent=1))
-        return
-    if argv[0] == 'quiz-preview' and len(argv) >= 2:
-        print(json.dumps(quiz_preview(argv[1]), ensure_ascii=False, indent=1))
-        return
-    if argv[0] == 'quiz-missed':
-        print(json.dumps(quiz_missed(), ensure_ascii=False, indent=1))
         return
     if argv[0] == 'sync-preview' and len(argv) >= 2:
         print(json.dumps(sync_preview(argv[1]), ensure_ascii=False, indent=1))
@@ -9117,15 +9081,6 @@ def main(argv):
 # the friend's browser; PsycheAI keeps only boxes it can't open. A friend's own answers come back locked for this
 # workspace (quiz-results). A friend who comes from a quiz pastes a line with its link (quiz-preview), and once their
 # own quiz is made, sees the answers they missed (quiz-missed).
-QUIZ_E2E = re.compile(r'/quiz(?:/[^/#\s]{1,120})?/?#([A-Za-z0-9_-]{22})(?:\.([0-3]{1,15}))?(?![A-Za-z0-9_-])')
-
-
-def quiz_link(code, name):
-    """A quiz's link (release 252, README "The quiz link's preview, by name"): their first name in the path, so a chat app's
-    preview says whose quiz it is; the code stays after the #, which never reaches the server."""
-    first = re.sub(r"[^\w' .-]", '', str(name or '').split(' ')[0], flags=re.U).strip(" .-'")[:30]
-    first = first if first and not re.search(r'[\d_]', first) else ''
-    return BASE + '/quiz' + ('/' + urllib.parse.quote(first) if first else '') + '#' + code
 QUIZ_TASK = os.path.join(WORK, 'quiz-task.json')
 # Release 274 (README "A quiz written before the tap"): a quiz written right after their Psyche, saved only when they ask.
 QUIZ_PRE = os.path.join(WORK, 'quiz-prewrite.json')      # this Psyche's quiz is being written ahead
@@ -9140,11 +9095,6 @@ QUIZ_KEPT = os.path.join(HERE, '.quiz.json')
 QUIZ_KEPT_SPARE = os.path.join(KEEP, 'quiz.json')
 QUIZ_PENDING = os.path.join(KEEP, 'quiz-pending.json')
 QUIZ_DIR = os.path.join(OUT, 'quiz')
-MAKE_QUIZ = 'Pop quiz my friends about me'
-NEW_QUIZ = 'Generate fresh pop quiz'                  # release 240: was "Make a new quiz"
-QUIZ_RESULTS = 'Show my friends\' scores for my pop quiz'   # release 240: was "Show my quiz results"
-QUIZ_MAKE_BTN = 'Make my quiz'
-QUIZ_SERVER_MIN = 5      # lib/quiz.js MIN_Q: the least a pop quiz the server keeps may have
 QUIZ_MIN, QUIZ_MAX = 10, 12      # release 234: up to twelve, at least ten, every one certain: a weak one is left out
 QUIZ_BUILT_ALWAYS = ('finale', 'drive')      # 12 Dec 2026: the other built questions only fill up to QUIZ_MIN
 # Release 227 (README "The quiz, sharper"): ten questions of six kinds, no spares and no beliefs group. A year something
@@ -9547,28 +9497,6 @@ def quiz_topics(top=40):
             continue
         out.append((t, n))
     return out[:top]
-
-
-def quiz_pending():
-    got = read_first([QUIZ_PENDING])
-    return got if isinstance(got, dict) and QUIZ_E2E.search(str(got.get('link') or '')) else None
-
-
-def drop_quiz_pending():
-    try:
-        os.remove(QUIZ_PENDING)
-    except OSError:
-        pass
-
-
-def quiz_label(name):
-    return 'Make my quiz for %s' % name if name and name != 'Your friend' else 'Make my quiz for my friend'
-
-
-def quiz_missed_label(name):
-    return 'See what I missed on %s\'s quiz' % (name if name and name != 'Your friend' else 'my friend')
-
-
 QUIZ_POSTS_ROOM = 20000      # release 269: the quiz task file's posts and stories, with SPEED['leanQuiz']
 
 
@@ -9616,87 +9544,23 @@ QUIZ_SIGNAL_MIN = 4      # a line of fewer words of their own ("BFG", "Shih tzu"
 def _report_mark():
     kept = read_first([REPORT, REPORT_KEPT]) or {}
     return hashlib.sha256(json.dumps(kept.get('report') or {}, sort_keys=True, ensure_ascii=False).encode('utf-8')).hexdigest()[:16]
-
-
-def quiz_written_ahead():
-    """Release 274 (README "A quiz written before the tap"): the quiz written right after this Psyche, saved now if it's ready
-    (waiting for its helpers up to PART_STEP), {'waiting': True} while they still write, or None (none, or not this Psyche's)."""
-    pre = _load(QUIZ_PRE)
-    if not pre or pre.get('report') != _report_mark() or time.time() - (pre.get('at') or 0) > PART_WAIT:
-        return None
-    path_ = os.path.join(WORK, 'quiz.json')
-    end = time.time() + PART_STEP
-    while True:
-        ready = _load(QUIZ_READY) or {}
-        try:
-            with open(path_, 'rb') as f:
-                sha = hashlib.sha256(f.read()).hexdigest()
-        except OSError:
-            sha = ''
-        if ready.get('report') == pre.get('report') and ready.get('sha') == sha and (ready.get('at') or 0) >= (pre.get('at') or 0):
-            break
-        if time.time() >= end:
-            return {'waiting': True}
-        time.sleep(3)
-    for f_ in (QUIZ_PRE, QUIZ_READY):      # used once: the next quiz is written fresh
-        try:
-            os.remove(f_)
-        except OSError:
-            pass
-    got = quiz_save('@' + path_)
-    return got if got.get('saved') else None
-
-
 QUIZ_THIN_SAY = ("Your quiz needs more of your own posts to build ten good questions from. "
                  "Adding WhatsApp chats or Facebook to your Psyche gives it more to ask about.")
+POP_QUIZ_ENDED = {'say': 'Pop quizzes have ended. To see how well your friends know you, play Psyche Party together, or Sync with a friend.',
+                  'buttons': ['Start a Psyche Party', 'Sync with a friend', 'Back to the menu'], 'asButtons': True}      # README "The pop quiz removed"
 
 
-def quiz_task_built(kept):
-    """Release 278 (README "A quiz built from the read"): the quiz built here, written to work/quiz.json for Muse to word
-    better in one pass, then saved by quiz-save, which keeps what passes."""
-    first = (str(kept.get('name') or '').split(' ') or [''])[0][:30]
-    qs = quiz_build(first)
-    for f_ in (QUIZ_SAVED, QUIZ_READY, QUIZ_PRE):
-        try:
-            os.remove(f_)
-        except OSError:
-            pass
-    if not qs:
-        return {'say': QUIZ_THIN_SAY, 'buttons': ['Add more data sources to raise my confidence score', 'Back to the menu'], 'asButtons': True}
-    for n, x in enumerate(qs, 1):
-        x['id'] = 'q%d' % n
-    write_private([QUIZ_BUILT], {'questions': qs, 'reportMark': _report_mark(), 'at': int(time.time())})
-    # Release 278 (README "One near miss each"): in a question whose wrong options are free words, one of them (or a
-    # spot the fake's fake) is marked near, for Muse to draw from their own posts and twist so it is untrue; the other two
-    # stay as built. quiz-save checks it as any wrong option, and the built one stays if it fails.
-    near_ = lambda x: (x['a'] if x['kind'] == 'fake' else len(x['o']) - 1) if (x['kind'] in ('caption', 'place', 'fake') or x.get('source') in ('report patterns', 'report values', 'report interests')) else None
-    shown = [dict({'id': x['id'], 'kind': x['kind'], 'q': x['q'], 'o': x['o'], 'a': x['a']}, **({'near': near_(x)} if near_(x) is not None else {})) for x in qs]
-    write_private([os.path.join(WORK, 'quiz.json')], {'questions': shown})
-    return {'write': 'polish', 'quiz': 'work/quiz.json', 'n': len(qs),
-            'say': 'Making your pop quiz from your Psyche: it takes about a minute. I\'ll share its link here when it\'s ready.'}
-
-
-def quiz_task(ahead=False):
-    """python3 bin/psyche.py quiz: the task file to write their quiz from (guide.json's quiz), from their kept Psyche.
-    quiz-ahead (release 274): the same, written right after their Psyche and kept unsaved until they ask; a quiz tap then
-    saves it at once."""
+def quiz_task():
+    """python3 bin/psyche.py quiz: the task files to write their questions from (guide.json's quiz) for a Psyche Party or
+    a Psyche Sync, Party's way (quiz_party). The pop quiz on its own ended on 17 Dec 2026 (README "The pop quiz removed")."""
+    if not quiz_party():
+        return dict(POP_QUIZ_ENDED)
     kept = kept_me() or {}
     report = kept.get('report') if isinstance(kept.get('report'), dict) else None
     psyche_character_ = ((report or {}).get('essence') or {}).get('character') or ''
-    if quiz_party():
-        # release 293: a party read, with no report: the findings come from their posts, counts and saves. 17 Dec 2026
-        # (asked by Jared: "move Sync onto Party's process"): a Sync, and a party with a Psyche, the same way.
-        report = {}
-    if report is None:
-        return {'error': 'There\'s no Psyche here yet to make a quiz from. Make their Psyche first.', 'buttons': ['Generate my Psyche', 'Back to the menu'], 'asButtons': True}
-    if SPEED.get('quizBuilt') and not ahead:
-        return quiz_task_built(kept)
-    if not ahead and SPEED.get('quizAhead'):
-        done_ = quiz_written_ahead()
-        if done_ and done_.get('waiting'):      # its helpers still writing after PART_STEP: a tap again picks it up
-            return {'say': 'Your pop quiz is nearly ready. Tap below in a minute to get its link.', 'buttons': ['Pop quiz my friends about me'], 'asButtons': True}
-        if done_:
-            return done_
+    # release 293: a party read, with no report: the findings come from their posts, counts and saves. 17 Dec 2026
+    # (asked by Jared: "move Sync onto Party's process"): a Sync, and a party with a Psyche, the same way.
+    report = {}
     # What it's written from (README "The quiz, what it asks"): the report's findings, interests and motivations, their
     # posts and stories with their dates, and their Instagram in numbers. Never their messages or comments' words, the
     # read's beliefs (stated-only) or its wellbeing (health).
@@ -9768,24 +9632,8 @@ def quiz_task(ahead=False):
     for n_, d_ in halves_.items():
         with open(os.path.join(WORK, 'quiz-task-%s.json' % n_), 'w', encoding='utf-8') as f:
             json.dump(d_, f, ensure_ascii=False, indent=1)
-    pend = quiz_pending()
-    if ahead:
-        write_private([QUIZ_PRE], {'report': _report_mark(), 'at': int(time.time())})
-        for f_ in (QUIZ_READY, os.path.join(WORK, 'quiz.json'), QUIZ_REVS):
-            try:
-                os.remove(f_)
-            except OSError:
-                pass
-        return {'ahead': 'quiz', 'halves': [
-            {'half': 'slots', 'reads': 'work/quiz-task-slots.json', 'writes': 'work/quiz-slots.json', 'then': 'quiz-merge, until it passes (it checks the whole quiz: fix what it lists, in either half)', 'returns': 'quiz-merge\'s result'},
-            {'half': 'findings', 'reads': 'work/quiz-task-findings.json', 'writes': 'work/quiz-findings.json', 'returns': 'part saved'}]}
-    else:
-        try:
-            os.remove(QUIZ_PRE)      # a quiz written now replaces one written ahead
-        except OSError:
-            pass
-    out = {'write': 'quiz', 'task': 'work/quiz-task.json', 'say': 'Making your pop quiz from your Psyche: it takes a few minutes. I\'ll share its link here when it\'s ready.',     # release 240: shown first
-           'steps': ['read plan in work/quiz-task.json', 'work/quiz.json (questions; findings from plan.revelations), then quiz-save once']}     # release 265
+    out = {'write': 'quiz', 'task': 'work/quiz-task.json', 'say': 'Writing your questions now: it takes a few minutes.',     # release 240: shown first (a party's and a Sync's own say replace it)
+           'steps': ['read plan in work/quiz-task.json', 'work/quiz.json (questions), then quiz-save once']}     # release 265
     if SPEED['quizHalves']:
         # Release 270 (README "A quiz by two helpers at once"): two halves, one helper each, at the same time; what each half
         # writes is in guide.json's quiz ("In two halves"), where the helpers read the rest.
@@ -9798,8 +9646,6 @@ def quiz_task(ahead=False):
         os.remove(QUIZ_REVS)        # a new quiz starts from new findings
     except OSError:
         pass
-    if pend:
-        out['for'] = pend.get('name')
     return out
 
 
@@ -13460,17 +13306,19 @@ def _quiz_finish(items):
     items = quiz_arc(quiz_spread(items))
     if sync2_pending():      # Psyche Sync (stage 2): the starter's 10 questions go to their Sync page, locked
         return sync2_finish(items)
-    pend = quiz_pending()
-    draft = {'items': items, 'name': (str(kept.get('name') or '').split(' ') or [''])[0][:30],
-             'character': (((kept.get('report') or {}).get('essence') or {}).get('character') or '')[:40], 'at': int(time.time()),
-             'for': (pend or {}).get('name')}
-    write_private([QUIZ_DRAFT], draft)
-    # Made at once (release 230, README "No confirming"): every answer stands on the data, so nothing is put to them.
-    got_ = dict(quiz_publish('{}'), saved=True)
-    if got_.get('invite') and party_pending():      # release 281: made for a Psyche Party: the party, not the quiz link
-        got_ = dict(party_finish(), saved=True)
+    pend_ = party_pending()
+    if not pend_ or not pend_.get('code'):
+        return dict(POP_QUIZ_ENDED, saved=False)
+    # 17 Dec 2026 (README "The pop quiz removed"): their questions are kept here for the party, and nothing goes to the
+    # server as a quiz of its own; party_finish locks them into their place.
+    items = [dict(x, o=['\u201c%s\u201d' % y.strip('"\u201c\u201d') for y in x['o']]) if x.get('kind') in ('caption', 'liked') else x for x in items]
+    prev = read_first([QUIZ_KEPT, QUIZ_KEPT_SPARE]) or {}
+    write_private([QUIZ_KEPT, QUIZ_KEPT_SPARE], {'code': None, 'party': pend_['code'], 'at': int(time.time()), 'name': (str(kept.get('name') or '').split(' ') or [''])[0][:30],
+                                                 'earlier': (prev.get('earlier') or [])[:2],
+                                                 'questions': [dict({'q': x['q'], 'o': x['o'], 'a': x['a'], 'kind': x.get('kind')}, **({'f': x['f']} if x.get('f') else {})) for x in items]})
+    got_ = dict(party_finish(), saved=True)
     try:      # release 278 (README "One plan per quiz"): this tap's quiz is saved; a second save gives it back
-        if got_.get('invite') or got_.get('party'):
+        if got_.get('party'):
             write_private([QUIZ_SAVED], {'task': os.path.getmtime(QUIZ_BUILT if SPEED.get('quizBuilt') and os.path.exists(QUIZ_BUILT) else QUIZ_TASK), 'result': got_})
     except OSError:
         pass
@@ -13481,14 +13329,14 @@ def quiz_save(raw, dry=False, _left=0):
     """python3 bin/psyche.py quiz-save @work/quiz.json: the ten questions Muse wrote, checked, and made into their quiz at
     once (release 230: every answer stands on the data, so nothing is put to them). dry (release 274, quiz-merge): every
     check, nothing saved."""
-    if not dry and QUIZ_SAVE_ONCE:      # release 278: one quiz per tap; "Generate fresh pop quiz" starts a new one
+    if not dry and QUIZ_SAVE_ONCE:      # release 278: one set per tap
         done_ = _load(QUIZ_SAVED) or {}
         try:
             same_ = done_.get('result') and done_.get('task') == os.path.getmtime(QUIZ_BUILT if SPEED.get('quizBuilt') and os.path.exists(QUIZ_BUILT) else QUIZ_TASK)
         except OSError:
             same_ = False
         if same_:
-            return dict(done_['result'], already='This quiz is saved: its link is above. A new one comes from "Generate fresh pop quiz".')
+            return dict(done_['result'], already='These questions are saved.')
     try:
         got = json.loads(open(raw[1:], encoding='utf-8').read() if str(raw).startswith('@') else raw)
     except (OSError, ValueError) as err:
@@ -13734,93 +13582,6 @@ def quiz_left_out(probs, n_written):
             return None
         bad.update(ns_)
     return bad
-
-
-def _quiz_card_data():
-    """A small JPEG of their Psyche Card, for the quiz page's top, as a data URL; None when there's none here."""
-    own = current_out('Psyche Card', '.png')
-    if not own:
-        return None
-    try:
-        from PIL import Image
-        im = Image.open(own).convert('RGB')
-        im.thumbnail((600, 1068), Image.LANCZOS)        # release 228: sharp enough to open full screen on the quiz page
-        buf = io.BytesIO()
-        im.save(buf, 'JPEG', quality=80, optimize=True, progressive=True)
-        return 'data:image/jpeg;base64,' + base64.b64encode(buf.getvalue()).decode()
-    except Exception:
-        return None
-
-
-def quiz_publish(raw):
-    """python3 bin/psyche.py quiz-publish '<the widget's picks>': the quiz made from the questions they kept, with the
-    answers they picked, locked here under a new code and saved. Its link is the invite."""
-    draft = read_first([QUIZ_DRAFT])
-    if not isinstance(draft, dict) or not draft.get('items'):
-        return {'error': 'There\'s no quiz to make yet. Tap Pop quiz my friends about me first.', 'buttons': [MAKE_QUIZ, 'Back to the menu'], 'asButtons': True}
-    try:
-        picks = json.loads(open(raw[1:], encoding='utf-8').read() if str(raw).startswith('@') else (raw or '{}'))
-    except (OSError, ValueError):
-        picks = None
-    if not isinstance(picks, dict):
-        return {'error': 'The picks are one JSON object: the widget\'s psyche-quiz-picks field, each question\'s id → the answer\'s number or "out".'}
-    # Every question is in (release 227: no leaving out or swapping), with the answer they picked, or the read's guess.
-    chosen = []
-    for it in draft['items']:
-        v = picks.get(it['id'])
-        try:
-            v = int(v)
-        except (TypeError, ValueError):
-            v = it['a']
-        chosen.append(dict(it, a=v if 0 <= v < len(it['o']) else it['a']))
-    finale = [x for x in chosen if x.get('kind') == 'finale']
-    chosen = [x for x in chosen if x.get('kind') != 'finale'] + finale
-    min_q = quiz_min()      # 9 Dec 2026 (Jeff's read): a party read saves with its own least, as quiz-save checked
-    if not min_q <= len(chosen) <= QUIZ_MAX:
-        return {'saved': False, 'problems': ['That leaves %d questions, and a quiz needs at least %d. Tap Write different questions.' % (len(chosen), min_q)],
-                'buttons': [QUIZ_MAKE_BTN, 'Back to the menu'], 'asButtons': True}
-    code = secrets.token_urlsafe(16)
-    while len(code) != 22:
-        code = secrets.token_urlsafe(16)
-    # Release 248 (README "The answer from the counts, the rest clearly not"): a caption question shows its options as quotes.
-    chosen = [dict(x, o=['\u201c%s\u201d' % y.strip('"\u201c\u201d') for y in x['o']]) if x.get('kind') in ('caption', 'liked') else x for x in chosen]
-    quiz = {'v': 1, 'name': draft.get('name') or '', 'character': draft.get('character') or '', 'card': _quiz_card_data(),
-            'questions': [dict({'q': x['q'], 'o': x['o'], 'a': x['a']}, **({'k': x['kind']} if x.get('kind') in QUIZ_KINDS + ('where',) else {}), **({'f': x['f']} if x.get('f') else {})) for x in chosen]}
-    # 11 Dec 2026 (Jeff's thin party read: 4 questions, and the server's pop quiz takes 5 or more, so its refusal stopped
-    # his questions, character and motivations ever reaching the party): a party read under that goes only to the party.
-    if party_pending() and len(chosen) < QUIZ_SERVER_MIN:
-        out = {}
-    else:
-        out = post_tool('quiz_put', {'e2e': {'id': e2e_key('quiz-id', code).hex(), 'box': e2e_seal(quiz, e2e_key('quiz', code)), 'n': len(chosen)}})
-    if not isinstance(out, dict) or out.get('error'):
-        return out if isinstance(out, dict) else {'error': 'PsycheAI could not save the quiz. Try again.'}
-    # Release 253 (README "Old quizzes stay open"): the last two quizzes' codes stay too, so their scores can still be
-    # opened here; the server keeps the same three.
-    prev = read_first([QUIZ_KEPT, QUIZ_KEPT_SPARE]) or {}
-    earlier = ([{'code': prev['code'], 'at': prev.get('at'), 'n': len(prev.get('questions') or [])}] if prev.get('code') and prev.get('code') != code else []) + \
-              [e for e in (prev.get('earlier') or []) if isinstance(e, dict) and e.get('code') and e.get('code') != code]
-    write_private([QUIZ_KEPT, QUIZ_KEPT_SPARE], {'code': code, 'at': int(time.time()), 'name': quiz['name'], 'earlier': earlier[:2],
-                                                 'questions': [{'q': x['q'], 'o': x['o'], 'a': x['a'], 'kind': x.get('kind')} for x in chosen]})
-    try:
-        os.remove(QUIZ_DRAFT)
-    except OSError:
-        pass
-    link = quiz_link(code, quiz['name'])
-    pend = quiz_pending()
-    # The line they copy (README "The quiz, shared by them"): no install words and nothing about them beside the link.
-    # Release 232 (README "A link to the quiz at the top"): their own quiz, one tap away, before the line they copy.
-    say = '[Open your quiz](%s): have a look before you send it.\n\nHere\'s your quiz. Copy the line below and send it to %s:' % (link, pend.get('name') if pend and pend.get('name') else 'friends')
-    res = {'invite': {'url': link, 'line': 'Take my quiz: how well do you know me? ' + link}, 'n': len(chosen)}
-    res['invite']['say'] = say          # release 227: no Story picture with it (it showed their card)
-    buttons = [QUIZ_RESULTS, NEW_QUIZ, 'Back to the menu']      # release 240
-    if pend:
-        res['for'] = pend.get('name')
-        # Release 239 (README "A shorter line to make their own"): no "See what I missed": a friend's right answers stay theirs.
-    res['nextStep'] = _step('Friends answer on the quiz page, no app needed. Their names and answers come back to you here, locked so PsycheAI can\'t read them.', buttons)
-    return res
-
-
-
 # ---------- Psyche Party (release 281, README "Psyche Party") ----------
 # A party game for two to ten friends, each with their Psyche. Each player's pop quiz questions, first name and
 # character are locked under the party's code (in the links after the #, which browsers never send) and kept on the
@@ -13942,16 +13703,9 @@ def party_box():
             quiz_at_ = 0
         if quiz_at_ < pend_at_ and not party_reusing():      # 11 Dec 2026: unless they chose to use them again
             quiz_ = {}
-    qs = None
-    if quiz_.get('code'):
-        try:
-            opened, _ = _quiz_open(quiz_['code'])
-            qs = opened.get('questions') if isinstance(opened, dict) else None
-        except Exception:
-            qs = None
-    if not qs:
-        qs = [dict({'q': x['q'], 'o': x['o'], 'a': x['a']}, **({'k': x['kind']} if x.get('kind') in QUIZ_KINDS + ('where',) else {}))
-              for x in quiz_.get('questions') or [] if isinstance(x, dict) and x.get('q') and isinstance(x.get('o'), list)]
+    # 17 Dec 2026 (README "The pop quiz removed"): kept here with each answer's fact; nothing is fetched from the server.
+    qs = [dict({'q': x['q'], 'o': x['o'], 'a': x['a']}, **({'k': x['kind']} if x.get('kind') in QUIZ_KINDS + ('where',) else {}), **({'f': x['f']} if x.get('f') else {}))
+          for x in quiz_.get('questions') or [] if isinstance(x, dict) and x.get('q') and isinstance(x.get('o'), list)]
     qs = [{k: x[k] for k in ('q', 'o', 'a', 'k', 'f') if k in x} for x in qs or []
           if isinstance(x, dict) and isinstance(x.get('o'), list) and 2 <= len(x['o']) <= 4 and isinstance(x.get('a'), int) and 0 <= x['a'] < len(x['o'])
           and x.get('k') not in ('finale', 'liked', 'habit', 'drive')]      # the finale's answer is their character, which the party shows as their picture;
@@ -15675,7 +15429,7 @@ def party_home():
     else:
         out['say'] = ('No Psyche Party on this phone right now. Start one at %s/party, or paste the line a party page gives you here.' % site)
     if has:
-        out['say'] += '\n\nYour Psyche, Syncs and pop quiz are in PsycheAI: say "PsycheAI menu".'
+        out['say'] += '\n\nYour Psyche and Syncs are in PsycheAI: say "PsycheAI menu".'
     else:
         out['say'] += ('\n\nWhen you\'re ready, your full Psyche: a personality study from your Instagram, with your messages if you '
                        'like, made by PsycheAI. It takes about 5 minutes.')
@@ -15920,173 +15674,6 @@ def party_first(nxt, pend):
     nxt['say'] = ('Next, %s\'s Psyche Party.' % nm_) if nm_ else 'Next, your friend\'s Psyche Party.'
     nxt['partyWith'] = pend.get('name')
     return nxt
-
-
-def _quiz_open(code):
-    """The quiz behind a code, opened here: (quiz, data from the page's route), or (None, error)."""
-    try:
-        got = json.loads(get('/quiz/data/' + e2e_key('quiz-id', code).hex()).decode())
-    except Exception:
-        return None, {'error': 'That quiz has ended, or the link isn\'t complete.'}
-    q = e2e_open(got.get('box'), e2e_key('quiz', code)) if isinstance(got, dict) else None
-    if not isinstance(q, dict) or not isinstance(q.get('questions'), list):
-        return None, {'error': 'That quiz couldn\'t be opened with this link. Ask for it again.'}
-    return q, got
-
-
-def quiz_preview(link):
-    """A friend's quiz link, pasted into Muse (README "A friend's quiz"): whose it is, kept for after their card, and the reply."""
-    m = QUIZ_E2E.search(str(link or ''))
-    if not m:
-        return {'error': 'That quiz link isn\'t complete. Ask your friend to send it again.'}
-    code, picks = m.group(1), m.group(2) or ''
-    own = read_first([QUIZ_KEPT, QUIZ_KEPT_SPARE]) or {}
-    has = bool(read_first([REPORT, REPORT_KEPT]))
-    if own.get('code') == code:
-        return {'own': True, 'hasPsyche': has, 'nextStep': _step('That\'s your own quiz: it\'s for sending to friends.', [QUIZ_RESULTS, NEW_QUIZ, 'Back to the menu'])}
-    q, got = _quiz_open(code)
-    if q is None:
-        return got
-    name = re.sub(r'\s+', ' ', _letters(str(q.get('name') or ''))).strip()[:30] or 'Your friend'
-    write_private([QUIZ_PENDING], {'link': BASE + '/quiz#' + code + ('.' + picks if picks else ''), 'name': name})
-    out = {'own': False, 'with': name, 'hasPsyche': has}
-    if has:
-        out['nextStep'] = _step('%s sent you their quiz. You already have your Psyche, so you can make yours straight away.' % name, [quiz_label(name), 'Not now'])
-    else:
-        try:
-            out['firstRun'] = first_run()
-        except Exception as err:
-            out['firstRun'] = {'problem': 'Setting up could not finish here (%s).' % type(err).__name__}
-    return out
-
-
-def quiz_missed():
-    """python3 bin/psyche.py quiz-missed: once their own quiz is made, the answers they missed on the friend's quiz that
-    brought them (their picks ride in that link after the #, so only this workspace has them)."""
-    pend = quiz_pending()
-    if not pend:
-        return {'error': 'There\'s no friend\'s quiz kept here.', 'buttons': ['Back to the menu'], 'asButtons': True}
-    if not (read_first([QUIZ_KEPT, QUIZ_KEPT_SPARE]) or {}).get('code'):
-        return {'say': 'Make your own quiz first, and the answers you missed unlock.', 'buttons': [quiz_label(pend.get('name')), 'Back to the menu'], 'asButtons': True}
-    m = QUIZ_E2E.search(pend['link'])
-    q, got = _quiz_open(m.group(1))
-    if q is None:
-        return got
-    name = pend.get('name') or 'Your friend'
-    picks = [int(c) for c in (m.group(2) or '')]
-    rows = []
-    for i, x in enumerate(q['questions']):
-        o = x.get('o') or []
-        right = o[x['a']] if isinstance(x.get('a'), int) and 0 <= x['a'] < len(o) else None
-        if right is None:
-            continue
-        if picks and i < len(picks) and picks[i] == x['a']:
-            continue
-        rows.append({'question': _quiz_clean(x.get('q'), 160), 'answer': _quiz_clean(right, 70),
-                     'yours': _quiz_clean(o[picks[i]], 70) if picks and i < len(picks) and picks[i] < len(o) else None})
-    drop_quiz_pending()
-    if not rows:
-        say = 'You got every one of %s\'s questions right.' % name
-    elif picks:
-        say = 'The %d you missed on %s\'s quiz, and what %s really said:' % (len(rows), name, name)
-    else:
-        say = '%s\'s answers (your own picks weren\'t in the link):' % name
-    # The list is in the say itself, so the result is shown as it comes, with nothing to look up.
-    say += ''.join('\n• "%s" %s said "%s"%s' % (r['question'], name, r['answer'], ('; you said "%s"' % r['yours']) if r['yours'] else '') for r in rows)
-    return {'say': say, 'missed': rows, 'buttons': [QUIZ_RESULTS, NEW_QUIZ, 'Back to the menu'], 'asButtons': True}
-
-
-def quiz_results():
-    """python3 bin/psyche.py quiz-results: who took their quiz and their scores, opened here, and once three have, what
-    friends get wrong about them (counts only)."""
-    kept = read_first([QUIZ_KEPT, QUIZ_KEPT_SPARE]) or {}
-    if not kept.get('code'):
-        return {'say': 'You haven\'t made a quiz yet.', 'buttons': [MAKE_QUIZ, 'Back to the menu'], 'asButtons': True}
-    out = post_tool('quiz_get', {})
-    if not isinstance(out, dict) or out.get('error'):
-        return out if isinstance(out, dict) else {'error': 'PsycheAI could not get your quiz.'}
-    if out.get('none') or out.get('id') != e2e_key('quiz-id', kept['code']).hex():
-        return {'say': 'Your quiz has ended.', 'buttons': [NEW_QUIZ, 'Back to the menu'], 'asButtons': True}
-    qs, key = kept.get('questions') or [], e2e_key('quiz-answer', kept['code'])
-    friends, wrong = [], [dict() for _ in qs]
-    for a in out.get('answers') or []:
-        got = e2e_open(a.get('box'), key)
-        if not isinstance(got, dict):
-            continue
-        nm = re.sub(r'\s+', ' ', _letters(str(got.get('name') or ''))).strip()[:30] or 'Anonymous'      # release 231: they played anonymously
-        friends.append({'name': nm, 'score': '%d/%d' % (int(a.get('s') or 0), len(qs)), 's': int(a.get('s') or 0)})
-        for i, p in enumerate(got.get('p') or []):
-            if i < len(qs) and isinstance(p, int) and p != qs[i].get('a') and 0 <= p < len(qs[i].get('o') or []):
-                wrong[i][p] = wrong[i].get(p, 0) + 1
-    friends.sort(key=lambda f: -f['s'])
-    res = {'link': quiz_link(kept['code'], kept.get('name')), 'friends': [{'name': f['name'], 'score': f['score']} for f in friends], 'new': max(0, len(friends) - int(out.get('seen') or 0))}
-    if not friends:
-        res['say'] = 'No one has taken your quiz yet. Send the link to a few friends.'
-    else:
-        res['say'] = '%d %s took your quiz.' % (len(friends), 'friend' if len(friends) == 1 else 'friends')
-        if len(friends) >= 3:
-            gaps = []
-            for i, w in enumerate(wrong):
-                miss = sum(w.values())
-                if miss and len(friends) and miss / len(friends) >= 0.5:
-                    top = max(w, key=w.get)
-                    gaps.append({'question': qs[i]['q'], 'missed': '%d of %d' % (miss, len(friends)), 'theyThink': qs[i]['o'][top], 'you': qs[i]['o'][qs[i]['a']], 'n': miss})
-            gaps.sort(key=lambda g: -g['n'])
-            res['getWrong'] = [{k: g[k] for k in ('question', 'missed', 'theyThink', 'you')} for g in gaps[:3]]
-        else:
-            res['getWrongAt'] = 'What friends get wrong about you shows once 3 have taken it.'
-    lines = [res['say']] + ['• %s %s' % (f['name'], f['score']) for f in res['friends']]
-    if res.get('getWrong'):
-        lines.append('\nWhat friends get wrong about you:')
-        lines += ['• "%s" %s thought "%s". You said "%s".' % (g['question'], g['missed'], g['theyThink'], g['you']) for g in res['getWrong']]
-    elif res.get('getWrongAt') and res['friends']:
-        lines.append('\n' + res['getWrongAt'])
-    # Earlier quizzes (release 253): their links still work, so their friends' scores show too, newest first.
-    codes = {e2e_key('quiz-id', e['code']).hex(): e for e in (kept.get('earlier') or []) if isinstance(e, dict) and e.get('code')}
-    past = []
-    for q_ in out.get('earlier') or []:
-        e = codes.get(q_.get('id')) if isinstance(q_, dict) else None
-        if not e:
-            continue
-        k_ = e2e_key('quiz-answer', e['code'])
-        fr = []
-        for a in q_.get('answers') or []:
-            got = e2e_open(a.get('box'), k_)
-            if isinstance(got, dict):
-                fr.append({'name': re.sub(r'\s+', ' ', _letters(str(got.get('name') or ''))).strip()[:30] or 'Anonymous',
-                           'score': '%d/%d' % (int(a.get('s') or 0), int(q_.get('n') or e.get('n') or 0)), 's': int(a.get('s') or 0)})
-        fr.sort(key=lambda f: -f['s'])
-        lt_ = time.localtime(int(e.get('at') or (q_.get('at') or 0) / 1000 or 0))
-        when = '%d %s' % (lt_.tm_mday, time.strftime('%b', lt_)) if (e.get('at') or q_.get('at')) else 'earlier'
-        past.append({'made': when, 'link': quiz_link(e['code'], kept.get('name')), 'friends': [{'name': f['name'], 'score': f['score']} for f in fr]})
-        res['new'] = res.get('new', 0) + max(0, len(fr) - int(q_.get('seen') or 0))
-    if past:
-        res['earlier'] = past
-        lines.append('\nEarlier quizzes (their links still work):')
-        for p_ in past:
-            lines.append('• Made %s: %s' % (p_['made'], ', '.join('%s %s' % (f['name'], f['score']) for f in p_['friends']) or 'no one yet'))
-    res['say'] = '\n'.join(lines)
-    res.update(buttons=[NEW_QUIZ, 'Back to the menu'], asButtons=True)
-    return res
-
-
-def quiz_first(nxt, friend):
-    """After their card, with a friend's quiz waiting (README "A friend's quiz"): only "Make my quiz for <name>" and "More",
-    the rest under More, as a friend's Sync link does (sync_first)."""
-    rest = [b for b in nxt['buttons'] if b not in (MAKE_QUIZ, 'More')]
-    nxt['buttons'] = [quiz_label(friend.get('name'))] + [b for b in rest if b == 'Continue Psyche Together'] + ['More']
-    more_ = [b for b in rest if b != 'Continue Psyche Together'] + [b for b in (nxt.get('more') or {}).get('buttons') or [] if b not in rest]
-    nxt['more'] = dict(nxt.get('more') or {}, buttons=more_)
-    try:
-        write_private([MENU], dict(read_first([MENU]) or {}, more=more_, at=int(time.time())))
-    except Exception:
-        pass
-    nm_ = friend.get('name') if friend.get('name') and friend.get('name') != 'Your friend' else ''
-    nxt['say'] = ('Next, your quiz for %s: make yours, and the answers you missed on theirs unlock.' % nm_) if nm_ else 'Next, your quiz: make yours, and the answers you missed on your friend\'s unlock.'
-    nxt['quizFor'] = friend.get('name')
-    return nxt
-
-
 # Release 216 (README "Every reply has its buttons"): an error comes with a way on, so the next step is never made up.
 # On devices, a bare error ("?", "I don't have it") was answered in Muse's own words, with its own buttons.
 ERROR_BUTTONS = ['Back to the menu']

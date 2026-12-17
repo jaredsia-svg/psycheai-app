@@ -175,6 +175,7 @@ Agreed 27 November 2026. Built in release 225 (README "The quiz"). A PsycheAI us
 **Build**
 - [x] `bin/psyche.py quiz`: writes the questions from the read under the rules above, the widget, locking, the link; `tap` handles its buttons.
 - [x] Menus: "Pop quiz my friends about me" after the Psyche; "Make my quiz for <name>" after a quiz link; quiz news on the menu.
+- [x] **Removed (17 Dec 2026, asked by Jared):** the pop quiz on its own; Psyche Party and Psyche Sync write questions Party's way (README "The pop quiz removed").
 - [x] Server (`lib/quiz.js`): create, get, answer and end, with locked boxes only; counts for "better than X%" and the news; the digest line.
 - [x] The quiz page `/quiz/<id>`: one question at a time, ✓/✗, score card, rank, "Show my name", the turnaround.
 - [x] Images: the Story image, drawn in the skill (`quiz_story_image`), with no beliefs-and-future content. The page shows their own Psyche Card; a score card image is left for later.

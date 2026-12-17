@@ -596,14 +596,10 @@ async function route(req, res) {
       const out = require('./lib/party').webJoin(partyJoin[1], body, Date.now(), clientIp(req));
       return send(res, out.error ? 400 : 200, out, 'application/json', { 'Cache-Control': 'no-store' });
     }
-    // How well do you know me? (lib/quiz.js, lib/quizpage.js): the page, the locked quiz by id, and a friend's answers.
-    if (/^\/quiz\/?$/.test(url.pathname) && (req.method === 'GET' || req.method === 'HEAD')) return send(res, 200, require('./lib/quizpage').page(), 'text/html', { 'X-Robots-Tag': 'noindex' });
-    const quizPrev = /^\/quiz\/preview(?:\/([^/]{1,120}))?\.png$/.exec(url.pathname);
-    if (quizPrev && (req.method === 'GET' || req.method === 'HEAD')) {
-      const img = preview.quizImage(require('./lib/quizpage').quizName(quizPrev[1]));
-      res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': img.length, 'Cache-Control': 'public, max-age=86400' });
-      return res.end(req.method === 'HEAD' ? undefined : img);
-    }
+    // Pop quizzes ended (17 Dec 2026, asked by Jared; README "The pop quiz removed"): an old quiz link says so and
+    // points to Psyche Party; what the page used to fetch or send is gone.
+    if (/^\/quiz(?:\/[^/]{1,120})?\/?$/.test(url.pathname) && !/^\/quiz\/(data|answer|character|preview)\b/.test(url.pathname) && (req.method === 'GET' || req.method === 'HEAD')) return send(res, 200, require('./lib/quizpage').page(), 'text/html', { 'X-Robots-Tag': 'noindex' });
+    if (/^\/quiz\/(data|answer)\//.test(url.pathname)) return send(res, 410, { error: 'Pop quizzes have ended.' });
     // The finale's character pictures (lib/cardimage.js renderAvatar): public art, one of the 28 by name.
     const quizChar = /^\/quiz\/character\/([A-Za-z -]{2,40})\.png$/.exec(decodeURIComponent(url.pathname));
     if (quizChar && (req.method === 'GET' || req.method === 'HEAD')) {
@@ -611,19 +607,6 @@ async function route(req, res) {
       if (!png) return send(res, 404, { error: 'No such character.' });
       res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': png.length, 'Cache-Control': 'public, max-age=86400' });
       return res.end(req.method === 'HEAD' ? undefined : png);
-    }
-    // A link with the maker's first name (release 252, README "The quiz link's preview, by name"): the same page, its
-    // preview naming them. The name is never logged or stored; a path that isn't a name gets the plain page.
-    const quizNamed = /^\/quiz\/([^/]{1,120})\/?$/.exec(url.pathname);
-    if (quizNamed && !/^(data|answer|character|preview)$/.test(quizNamed[1]) && (req.method === 'GET' || req.method === 'HEAD')) return send(res, 200, require('./lib/quizpage').page(quizNamed[1]), 'text/html', { 'X-Robots-Tag': 'noindex' });
-    const quizData = /^\/quiz\/data\/([0-9a-f]{64})$/.exec(url.pathname);
-    if (quizData && req.method === 'GET') { const out = require('./lib/quiz').data(quizData[1]); return send(res, out.error ? 404 : 200, out, 'application/json', { 'X-Robots-Tag': 'noindex' }); }
-    const quizAnswer = /^\/quiz\/answer\/([0-9a-f]{64})$/.exec(url.pathname);
-    if (quizAnswer && req.method === 'POST') {
-      let body;
-      try { body = JSON.parse(await readBody(req, 8 * 1024) || '{}'); } catch { return send(res, 400, { error: 'Those answers couldn\'t be read.' }); }
-      const out = require('./lib/quiz').answer(quizAnswer[1], body);
-      return send(res, out.error ? 400 : 200, out);
     }
     // Psyche Pair from the website, build step 0 (lib/pairweb.js): the skill's files and the locked
     // read handed from Muse to the browser that made the key. Off unless PSYCHE_PAIR_WEB=1.
