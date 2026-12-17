@@ -2234,3 +2234,24 @@ Asked by Jared: "an overall % sync score that is based on both psyches, and the 
 - **"Sync with a friend" reads "How well you know each other, and how you sync"** in What to do next, the agreed line (Jared, 17 Dec 2026: not "Quiz each other").
 - **Muse's safety check:** the news lines carry no link. The page links are only in the My Syncs file, beside that person's own Syncs, as its invite line already was.
 
+
+## The old Sync removed (17 Dec 2026)
+
+Asked by Jared: "can remove" the old Sync, now that Psyche Sync (stages 1 to 5 above) does its job, and "yes" to dropping
+"Sync with a friend" for Muse without the skill and letting old Sync links close.
+
+- **The server keeps nothing of it.** `lib/sync.js` is gone, with its tools (`sync_link`, `sync_with`, `get_syncs`, `get_sync`,
+  `save_sync`, `remove_sync`), its news and its next steps. On each start the server deletes every row the old Sync kept
+  (`synccard`, `sync`, `synccode`, `synccodeof`, `synchandle`, `syncreq`, `syncwrite`), so nothing of it stays.
+- **Old links close.** `/sync/<code>`, `/p/<code>` and `/s/<id>` answer 410 "This Sync has closed", for a browser and for Muse.
+  `/sync#<code>` (a locked link) opened in a browser says the same, from the page's own script, which sends nothing; a Psyche Sync
+  invite (`#s.`) still goes to its page and a party invite (`#party.`) to the party. In the skill, `sync-preview`, `sync-with` and
+  `call sync_with` answer an old link with the same line and "Sync with a friend".
+- **Sync is made with the skill only.** The connector's own menu (Muse without the skill, later ChatGPT) no longer offers
+  "Sync with a friend": that tap called `sync_link`, which made an old Sync link on the server. Psyche Sync needs the skill (its
+  questions and its read are written in Muse), so only the skill's menu offers it. Pair's next steps that offered Sync now offer Ask.
+- **My Syncs is made in Muse.** `call get_syncs` is answered by the skill: each Psyche Sync's latest from its page, then one book
+  with every Sync kept in the workspace (older Syncs already there stay, and no longer change). "Show our results" and `sync-ready`,
+  the old Sync's, open My Syncs. `sync-check` says what's new in their Psyche Syncs. "Show my Sync with <name>" and `let-know` are gone.
+- **What stays:** the Sync guide in `guide.json`, the Sync page and the book (`sync_html`, `sync_book_html`), `save_sync` for a
+  Psyche Sync's read (`s2.` ids), and the key plumbing the card key shares.

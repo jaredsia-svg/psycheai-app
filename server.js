@@ -32,7 +32,6 @@ const notify = require('./lib/notify');
 const reads = require('./lib/reads');
 const psyche = require('./lib/psyche');
 const keys = require('./lib/keys');
-const sync = require('./lib/sync');
 const plus = require('./lib/plus');
 const links = require('./lib/links');
 const pages = require('./lib/pages');
@@ -403,28 +402,27 @@ async function route(req, res) {
       : /^\/(?:sync|p)\/([A-Za-z0-9_-]{22}|[a-z2-9]{8})\/?$/.exec(url.pathname);
     if (shortPath && req.method === 'GET') {
       const code = shortPath[1];
-      const owner = code ? sync.linkOwner(url.pathname) : null;
-      if (code && !owner) return send(res, 410, page('This Psyche link has expired', 'Ask them for a new one.'), 'text/html');
+      // 17 Dec 2026 (README "The old Sync removed"): a friend's old Psyche link (/sync/<code>, /p/<code>) has closed.
+      if (code) return send(res, 410, page('This Sync has closed', 'Ask your friend for a new Psyche Sync invite.'), 'text/html');
       // A browser opening a page says so (Sec-Fetch-Dest: document); a fetch tool doesn't.
       const inBrowser = req.headers['sec-fetch-dest'] === 'document' && /text\/html/.test(String(req.headers.accept || ''));
-      const name = owner ? sync.nameByCode(code) : null;
       const BASE = require('./lib/config').BASE_URL;
       // /sync with no code in its path is a locked Sync link (/sync#<code>), the whole invite since release 213 (README
       // "The Sync link is the invite"): its preview and page are a friend's, though the code never reaches here.
       const syncLink = !code && /^\/sync\/?$/.test(url.pathname);
-      const shared = code || syncLink
-        ? { title: (name || 'A friend') + ' wants to see how you two sync', description: 'Paste this link into Muse: PsycheAI writes your Psyche Card from your own Instagram and shows how you two click.' }
+      const shared = syncLink
+        ? { title: 'A friend wants to see how you two sync', description: 'Psyche Sync: see how well you know each other, and how you two sync.' }
         : { title: 'PsycheAI for Muse', description: 'Your personal AI coach that already knows you: a Psyche Card and report from your own Instagram. Paste into Muse: psycheai.io/skill' };
       // A link previewer (WhatsApp, an Instagram DM, iMessage…) gets the preview, with the same text as its body (README "Link previews").
       if (!inBrowser && preview.isPreviewer(req.headers['user-agent'])) {
-        return send(res, 200, preview.page({ ...shared, url: BASE + url.pathname, base: BASE, text: skill.bootstrap(code ? { code, name } : { syncLink }) }), 'text/html');
+        return send(res, 200, preview.page({ ...shared, url: BASE + url.pathname, base: BASE, text: skill.bootstrap({ syncLink }) }), 'text/html');
       }
       if (!inBrowser) {
-        usage.bump(code ? 'syncFetch' : 'installFetch');
-        return send(res, 200, skill.bootstrap(code ? { code, name } : { syncLink }), 'text/markdown');
+        usage.bump('installFetch');
+        return send(res, 200, skill.bootstrap({ syncLink }), 'text/markdown');
       }
       // /install opened in a browser: what PsycheAI is and the message to paste into Muse.
-      if (!code) {
+      {
         const msg = skill.installPrompt();
         return send(res, 200, theme.page('PsycheAI for Muse',
           `<h1>Your personal AI coach that already knows you</h1><p>PsycheAI reads your own Instagram in Muse and writes your Psyche: a Psyche Card to share and a private report on your type, what drives you, how you connect and how you work.</p>` +
@@ -435,28 +433,14 @@ async function route(req, res) {
           // in the line to copy, so pasting it syncs them with their friend. Nothing is sent anywhere. A Psyche Party invite
           // (#party.<code>, release 281) goes to the party page, which shows its own line to paste.
           (syncLink ? `<script>(function(){var h=location.hash;var pm=/^#party\\.([A-Za-z0-9_-]{22})(\\.p\\d{1,2}\\.[A-Za-z0-9_-]{22})?$/.exec(h);if(pm){location.replace('/party#party.'+pm[1]);return;}if(/^#s\\.[A-Za-z0-9_-]{22}(\\.|$)/.test(h)){location.replace('/sync/room'+h);return;}if(!/^#[A-Za-z0-9_-]{22}$/.test(h))return;` +
-            `document.querySelector('h1').textContent=${JSON.stringify(shared.title)};` +
-            `document.getElementById('invite').textContent=${JSON.stringify(skill.syncPrompt(''))}+h.slice(1);})();</script>` : '') +
+            // An old Sync link (#<code>) has closed (README "The old Sync removed"): the page says so, above the install line.
+            `document.querySelector('h1').textContent='This Sync has closed';` +
+            `document.querySelector('h1').insertAdjacentHTML('afterend','<p>Ask your friend for a new Psyche Sync invite. To get PsycheAI yourself:</p>');})();</script>` : '') +
           `<p>Free. Your posts and messages are read in Muse, on your own account: PsycheAI never stores them.</p>`, { head: preview.tags({ ...shared, url: BASE + url.pathname, base: BASE }) }), 'text/html');
       }
     }
-    // A Psyche link, opened in a browser: who sent it, and how to use it in Muse.
-    const syncPath = /^\/s\/([\w.-]+)$/.exec(url.pathname) || (shortPath && shortPath[1] ? shortPath : null);
-    if (syncPath && req.method === 'GET') {
-      const owner = sync.linkOwner(url.pathname);
-      if (!owner) return send(res, 410, page('This Sync link has expired', 'Ask them for a new one.'), 'text/html');
-      // The name is in the owner's locked card: opened with the code in this link, and only for this page.
-      const first = sync.nameByCode(syncPath[1]);
-      const name = esc(first || 'Your friend');
-      const link = esc(require('./lib/config').BASE_URL + url.pathname);
-      return send(res, 200, theme.page(name + ' wants to sync with you',
-        `<h1>${name} wants to see how you two sync</h1><p>PsycheAI reads your Instagram, writes your Psyche Card and shows how you click with ${name}: what you share, how you get on, and how to relate to each other better.</p>` +
-        `<p><b>Paste this into Muse</b> and send it: it sets up PsycheAI, makes your Psyche and syncs you with ${name}. When Muse asks to share information with app.psycheai.io, tap <b>Always allow this site</b>, so it only asks once.</p>` +
-        `<pre id="invite" style="white-space:pre-wrap;word-break:break-word;background:var(--alt);border:1.5px dashed var(--line);border-radius:12px;padding:12px;font-size:.9rem">${esc(skill.installPrompt({ code: syncPath[1], name: first }))}</pre>` +
-        `<p><button type="button" id="copy">Copy</button></p><script>document.getElementById('copy').onclick=function(){navigator.clipboard.writeText(document.getElementById('invite').textContent).then(function(){document.getElementById('copy').textContent='Copied: paste it into Muse'})}</script>` +
-        `<p class="note">Already have PsycheAI in Muse? Just say: <b>Sync with ${link}</b></p>` +
-        `<p>Free. Your posts and messages are read in Muse, on your own account: PsycheAI never stores them.</p>`, { head: preview.tags({ title: (first || 'A friend') + ' wants to see how you two sync', description: 'Paste this link into Muse: PsycheAI writes your Psyche Card from your own Instagram and shows how you two click.', url: require('./lib/config').BASE_URL + url.pathname, base: require('./lib/config').BASE_URL }) }), 'text/html');
-    }
+    // An old Psyche link (/s/<id>): the old Sync has closed (README "The old Sync removed").
+    if (/^\/s\/[\w.-]+$/.test(url.pathname) && req.method === 'GET') return send(res, 410, page('This Sync has closed', 'Ask your friend for a new Psyche Sync invite.'), 'text/html');
     // One of their Instagram photos, offered in the form, fetched for the form's own page.
     const igPath = /^\/pair\/form\/([\w.-]+)\/ig\/(\d{1,2})\.jpg$/.exec(url.pathname);
     if (igPath && req.method === 'GET') {
@@ -731,7 +715,8 @@ async function main() {
   await store.load();
   // Nothing readable is kept: any Instagram handle, readable Sync or card
   // kept before goes (README "No email, no handles", "Nothing readable kept").
-  require('./lib/sync').forgetReadable();
+  // 17 Dec 2026 (README "The old Sync removed"): everything the old Sync kept, deleted on each start.
+  for (const t of ['synccard', 'sync', 'synccode', 'synccodeof', 'synchandle', 'syncreq', 'syncwrite']) for (const [key] of store.kvAll(t)) store.kvDel(t, key);
   require('./lib/psyche').forgetUnlocked();
   // A reviewer's demo world, only while PSYCHE_REVIEWER_* are set (lib/demo.js).
   const reviewer = require('./lib/demo').seed();
@@ -753,7 +738,6 @@ async function main() {
     reads.sweep();
     psyche.sweep();
     require('./lib/pdfhold').sweep();
-    sync.sweep();
     require('./lib/together').sweep().catch(() => {});
     require('./lib/quiz').sweep();
     require('./lib/party').sweep();
