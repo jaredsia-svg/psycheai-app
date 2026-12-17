@@ -98,7 +98,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 452
+RELEASE = 453
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -1039,9 +1039,9 @@ SYNC_CSS = '''
 .radar2{display:block;width:100%;max-width:420px;margin:0 auto}
 .radar2 text{font-size:11px;fill:#475569}
 .radar2 text.top{font-weight:700;fill:#0f1b33}
-.tops{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px;font-size:13.5px}
-.tops div{padding:10px 12px;border-radius:12px;background:#f8fafc;border:1px solid #e0ecff}
-.tops b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px}
+.tops1{text-align:center}
+.pers{display:grid;gap:14px}
+@media(min-width:640px){.pers{grid-template-columns:200px 1fr;align-items:start}}
 .active{display:grid;grid-template-columns:92px 1fr;gap:12px;align-items:end}
 .ov{align-self:center;text-align:center;padding:12px 6px;border-radius:16px;background:linear-gradient(135deg,#eff6ff,#ecfeff);border:1px solid #dbeafe}
 .ov b{display:block;font-size:28px;line-height:1;background:linear-gradient(135deg,#2563eb,#0891b2);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -1069,6 +1069,11 @@ SYNC_CSS = '''
 .qtotal.wait{background:#f8fafc;border:1px dashed #cbd5e1}.qtotal.wait b{color:#cbd5e1;background:none}
 .qnums{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 0}.qnums div{padding:14px 8px;border-radius:18px;background:#eff6ff;text-align:center}.qnums b{display:block;font-size:34px;line-height:1.1;font-weight:850;color:#2563eb}.qnums small{display:block;margin-top:2px;color:#475569;font-size:13px;font-weight:650}.qnums .wait b{color:#cbd5e1}.qverdict{margin:12px 0 0;text-align:center;font-weight:750}.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:0 0 4px}.chips span{padding:5px 12px;border-radius:99px;background:#eff6ff;color:#1d4ed8;font-weight:700;font-size:13.5px}.sub{margin:16px 0 8px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#64748b}.pt{margin:0 0 10px}.pt b{display:block}.pt span{color:#475569;font-size:14.5px}.try{margin:0;padding-left:20px}.try li{margin:0 0 6px}
 .who{min-width:0}.who b{display:block;font-size:15px;text-align:center;overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:10px 0 4px}
+.chips span{padding:5px 12px;border-radius:99px;background:#eff6ff;color:#1d4ed8;font-weight:700;font-size:13.5px}
+.box .sub{margin:16px 0 8px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.pt{margin:0 0 10px}.pt b{display:block}.pt span{color:var(--soft);font-size:14.5px}
+.try{margin:10px 0 0;padding-left:20px}.try li{margin:0 0 8px}
 '''
 SYNC_JS = '''(function(){[].slice.call(document.querySelectorAll('img[data-initial]')).forEach(function(i){function f(){var b=i.closest('button')||i,d=document.createElement('div');d.className='nopic';d.textContent=i.getAttribute('data-initial');b.parentNode.replaceChild(d,b);}if(i.complete&&i.getAttribute('src')&&!i.naturalWidth)f();else i.addEventListener('error',f);});})();
 (function(){var v=document.getElementById('viewer');if(!v)return;var big=v.querySelector('img');
@@ -1117,7 +1122,7 @@ def _sync_five(a, b, na, nb):
     if not rows:
         return ''
     note = '; '.join(x for x in ['Closest on ' + _and(close) if close else '', 'furthest apart on ' + _and(far) if far else ''] if x)
-    return (_sync_key(na, nb) + '<div class="db">' + ''.join(rows) + '</div><div class="ends"><span></span><div><span>Low</span><span>High</span></div><span></span></div>'
+    return ('<div class="db">' + ''.join(rows) + '</div><div class="ends"><span></span><div><span>Low</span><span>High</span></div><span></span></div>'
             + ('<p class="note">' + _cap(note) + '.</p>' if note else ''))
 
 
@@ -1142,7 +1147,7 @@ def _sync_active(a, b, na, nb):
     full = lambda d: FULL_DAYS[DAY_NAMES.index(d)]
     tile = lambda x, n, col: ('<div style="--c:%s"><small>%s</small><div><b>%d%%</b>activity on weekends</div><em>Most active: %s</em></div>'
                               % (col, _e(n), x['weekend'], full(x['day'])))
-    return (_sync_key(na, nb) + '<div class="active"><div class="ov"><b>%d%%</b><span>overlap</span></div><div class="acs">%s</div></div>' % (overlap, cols)
+    return ('<div class="active"><div class="ov"><b>%d%%</b><span>overlap</span></div><div class="acs">%s</div></div>' % (overlap, cols)
             + '<div class="wk">' + tile(xa, na, SYNC_A) + tile(xb, nb, SYNC_B) + '</div>'
             + '<p class="note">%s Online activity only.</p>' % lead)
 
@@ -1155,8 +1160,9 @@ def _sync_tops(card):
 
 def _sync_motives(a, b, na, nb):
     ta, tb = _sync_tops(a), _sync_tops(b)
-    tops = ('<div class="tops">' + ''.join('<div><b style="color:%s">%s’s top three</b>%s</div>' % (col, _e(n), _e(', '.join(MOTIVATOR_LABELS[k] for k in t)))
-                                           for t, n, col in ((ta, na, SYNC_A), (tb, nb, SYNC_B)) if t) + '</div>') if ta or tb else ''
+    # 17 Dec 2026 (README "The Sync in five sections"): the two top threes as one line under the radar.
+    tops = ('<p class="note tops1">Top three · ' + ' · '.join('<b style="color:%s">%s</b> %s' % (col, _e(n), _e(', '.join(MOTIVATOR_LABELS[k] for k in t)))
+                                                       for t, n, col in ((ta, na, SYNC_A), (tb, nb, SYNC_B)) if t) + '</p>') if ta or tb else ''
     both = [MOTIVATOR_LABELS[k] for k in ta if k in tb]
     note = '<p class="note">You share <b>%s</b> in your top three.</p>' % _e(', '.join(both)) if both else ''
     ma, mb = a.get('motives'), b.get('motives')
@@ -1186,7 +1192,7 @@ def _sync_motives(a, b, na, nb):
         dy0 = -13 * (len(lines) - 1) if math.sin(a_) < -0.3 else (10 if math.sin(a_) > 0.3 else 4 - 6.5 * (len(lines) - 1))
         svg.append('<text class="%s" x="%s" y="%s" text-anchor="%s">%s</text>' % ('top' if k in ta or k in tb else '', f(lx), f(ly), anchor,
                    ''.join('<tspan x="%s" dy="%s">%s</tspan>' % (f(lx), f(dy0) if j == 0 else '13', _e(w)) for j, w in enumerate(lines))))
-    return (_sync_key(na, nb) + '<svg class="radar2" viewBox="-190 -132 380 270" role="img" aria-label="Both of your ten motivations">' + ''.join(svg) + '</svg>'
+    return ('<svg class="radar2" viewBox="-190 -132 380 270" role="img" aria-label="Both of your ten motivations">' + ''.join(svg) + '</svg>'
             + tops + note)
 
 
@@ -1216,29 +1222,47 @@ def _sync_total(qz):
     return '<div class="qtotal wait"><small>Your Sync score</small><b>…</b><p>When you\'ve both finished</p></div>' if isinstance(qz, dict) else ''
 
 
-def _sync_together(report, me, them, na, nb):
-    """How you two sync, as the page shows it (lib/syncpage.js syncBox): what you share as chips, where you align and
-    differ as titles with one line each, and the tips for you and for both, under Try this. Before them, the two cards side
-    by side as before (Jared, 17 Dec 2026): MBTI, Big Five, the motivation radar and when you're each active."""
-    glance = ''.join(_block(t, h) for t, h in (('MBTI', _sync_mbti(me, them, na, nb)), ('Big Five', _sync_five(me, them, na, nb)),
-                     ('What motivates you', _sync_motives(me, them, na, nb)), ('When you’re each active', _sync_active(me, them, na, nb))) if h)
+SYNC_SHOW_POINTS = 2      # where you align, and where you differ: the first two of each (Muse writes two or three)
+SYNC_SHOW_TIPS = 3        # Try this: one for you, two for you both
+
+
+def _sync_how(report):
+    """How you two sync (lib/syncpage.js howBox): what you share as chips, then the first two points where you align and
+    where you differ, each a title and one line (README "The Sync in five sections", Jared, 17 Dec 2026)."""
     ic = report.get('inCommon') if isinstance(report.get('inCommon'), dict) else {}
     shared = [x['theme'] for x in _l(ic.get('interests')) + _l(ic.get('values')) if isinstance(x, dict) and isinstance(x.get('theme'), str) and x['theme']]
-    out = glance + ('<div class="sub">What you share</div><div class="chips">' + ''.join('<span>%s</span>' % _e(x) for x in shared) + '</div>' if shared else '')
+    out = '<div class="chips">' + ''.join('<span>%s</span>' % _e(x) for x in shared) + '</div>' if shared else ''
     for title, pts in (('Where you align', report.get('align')), ('Where you differ', report.get('differ'))):
-        pts = [x for x in _l(pts) if isinstance(x, dict) and x.get('title')]
+        pts = [x for x in _l(pts) if isinstance(x, dict) and x.get('title')][:SYNC_SHOW_POINTS]
         if pts:
             out += '<div class="sub">%s</div>' % title + ''.join('<div class="pt"><b>%s</b>%s</div>' % (_e(x['title']), '<span>%s</span>' % _e(x['detail']) if x.get('detail') else '') for x in pts)
-    play = report.get('howToPartner') if isinstance(report.get('howToPartner'), dict) else {}
-    tips = [t for t in _l(play.get('forA')) + _l(play.get('together')) if isinstance(t, str) and t]
-    if tips:
-        out += '<div class="sub">Try this</div><ul class="try">' + ''.join('<li>%s</li>' % _e(t) for t in tips) + '</ul>'
     return out
 
 
+def _sync_side(me, them, na, nb):
+    """Side by side (lib/syncpage.js sideBox): one key, then personality (MBTI and Big Five), what motivates you (the
+    radar) and when you're each active, each drawn only when both cards carry it."""
+    mb, five = _sync_mbti(me, them, na, nb), _sync_five(me, them, na, nb)
+    parts = [('Personality', ('<div class="pers">' + ''.join('<div>%s</div>' % x for x in (mb, five) if x) + '</div>') if mb or five else ''),
+             ('What motivates you', _sync_motives(me, them, na, nb)), ('When you’re each active', _sync_active(me, them, na, nb))]
+    body = ''.join(_block(title, html) for title, html in parts if html)
+    return _sync_key(na, nb) + body if body else ''
+
+
+def _sync_tips(report, side='forA'):
+    """Try this (lib/syncpage.js tryBox): three tips, one for you and two for you both, filled from either list when one
+    is short."""
+    play = report.get('howToPartner') if isinstance(report.get('howToPartner'), dict) else {}
+    mine_ = [x for x in _l(play.get(side)) if isinstance(x, str) and x]
+    both_ = [x for x in _l(play.get('together')) if isinstance(x, str) and x]
+    tips = mine_[:1] + both_[:2]
+    tips += [x for x in mine_[1:] + both_[2:]][:SYNC_SHOW_TIPS - len(tips)]
+    return '<ul class="try">' + ''.join('<li>%s</li>' % _e(x) for x in tips) + '</ul>' if tips else ''
+
+
 def sync_sections(report, me, them, pics=None, refresh=False, quiz=None):
-    """A Sync's sections, as (first names, [(title, colour, html)]), the page's three (README "Psyche Sync: Party's design, in
-    blue"): You two with the score, How well you know each other, How you two sync. A picture given as OWN_CARD is filled
+    """A Sync's sections, as (first names, [(title, colour, html)]), the page's five (README "The Sync in five sections"): You
+    two with the score, How well you know each other, How you two sync, Side by side and Try this. A picture given as OWN_CARD is filled
     in by the page's script from the one copy of their own card (My Syncs embeds it once)."""
     me, them, pics = me if isinstance(me, dict) else {}, them if isinstance(them, dict) else {}, pics or {}
     na, nb = _first(me), _first(them)
@@ -1255,7 +1279,7 @@ def sync_sections(report, me, them, pics=None, refresh=False, quiz=None):
     duo = ('<div class="duo">' + who(me, na, 'me') + '<div class="mid">' + SYNC_ART + '</div>' + who(them, nb, 'them') + '</div>'
            + _sync_total(quiz) + '<div class="oneline">' + _e(report['summary']) + '</div>')
     sections = [('You two', SYNC_A, duo)] + ([('How well you know each other', SYNC_B, sync_quiz_html(quiz, nb))] if isinstance(quiz, dict) else []) + [
-                ('How you two sync', SYNC_A, _sync_together(report, me, them, na, nb))]
+                ('How you two sync', SYNC_A, _sync_how(report)), ('Side by side', SYNC_B, _sync_side(me, them, na, nb)), ('Try this', SYNC_A, _sync_tips(report))]
     return na, nb, [x for x in sections if x[2]]
 
 
@@ -1265,7 +1289,7 @@ def sync_html(report, me, them, pics=None, when=''):
         return None
     na, nb, sections = sync_sections(report, me, them, pics, refresh=False)
     body = ''.join('<section class="box" style="--c:%s"><h2><i>%02d</i>%s</h2>%s</section>' % (c, i, _e(t), inner)
-                   for i, (t, c, inner) in enumerate(sections))
+                   for i, (t, c, inner) in enumerate(sections, 1))
     title = '%s & %s · Psyche Sync' % (na, nb)
     banner = ('<header class="banner" id="top">' + W_LOGO + '<div class="row"><div class="txt"><div class="facts">Psyche Sync</div>'
               '<h1>' + _e(na) + ' &amp; ' + _e(nb) + '</h1><p class="lede">How you two sync, from both your Psyche Cards.</p>'

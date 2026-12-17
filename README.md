@@ -2305,3 +2305,16 @@ Asked by Jared: "No more pop quiz on its own right? so can remove." It had left 
 - **On the server:** the `quiz_put`, `quiz_get` and `quiz_end` tools, the quiz news and the quiz preview image are gone. `lib/quiz.js` only sweeps: every stored quiz and every friend's answers are deleted at start. An old quiz link (`/quiz/…`) shows a page saying pop quizzes have ended, with a link to Psyche Party; its data and answer routes answer 410. The character pictures (`/quiz/character/…`), the shared page styles and the in-browser locking stay, since Party and Sync use them.
 - **Privacy text:** SKILL.md now says something leaves only "when they Sync or play a Psyche Party", and describes a party's questions, locked under the party's code.
 - Some branches for a pop quiz on its own remain in the engine's shared functions and can no longer run. They are left for a later clean-up, to keep this change small.
+
+## The Sync in five sections (17 Dec 2026)
+
+Asked by Jared: "The 2nd section feels too long", then "build the five sections on both of course". How you two sync held about 17 blocks: four comparisons, the shared themes, up to three points each on where you align and differ, and up to six tips. A Sync is now five short sections, the same on the web page and in Muse's copy (My Syncs):
+
+1. **You two:** both cards, the Sync score and the one-line summary.
+2. **How well you know each other:** the two scores and who knows who better.
+3. **How you two sync:** what you share as chips, then the first two points where you align and the first two where you differ (`SYNC_SHOW_POINTS`), each a title and one line.
+4. **Side by side:** one key, then Personality (MBTI and Big Five; side by side on a wide screen, stacked on a phone), What motivates you (the radar, with both top threes as one line) and When you're each active. Each is drawn only when both cards carry it.
+5. **Try this:** three tips (`SYNC_SHOW_TIPS`): one for you and two for you both, filled from either list when one is short.
+
+Muse still writes two or three points and three tips each; only what is shown is shorter. The web page never had the charts. It now draws Side by side (`sideBox` in `lib/syncpage.js`, as `_sync_side` in `psyche.py`) from the two Sync cards already in each person's locked box (`'sync'` in `sync2_lock`), opened only in their two browsers, so nothing new leaves Muse. Only numbers and fixed labels go into the drawing, and names are escaped. Side by side and Try this appear once the written Sync is in. My Syncs had no styles for the shared themes, points and tips; it now has them.
+

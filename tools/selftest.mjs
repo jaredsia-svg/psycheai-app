@@ -1884,10 +1884,10 @@ m.get = lambda *a, **k: (_ for _ in ()).throw(m.urllib.error.URLError('offline')
 with contextlib.redirect_stdout(buf):
     m.main(['status'])
 print(json.dumps({'keys': sorted(out.keys()), 'inSyncs': os.path.dirname(out.get('file') or '') == m.SYNC_DIR,
-  'page': {k: k in page for k in ['How you two sync', '<svg class="radar2"', 'What you share', '<span>Racquet sports</span>', 'Mei &amp; Ana', 'Where you differ', 'Try this', '<li>t1</li>', '<li>t3</li>']},
+  'page': {k: k in page for k in ['How you two sync', '<svg class="radar2"', 'Side by side', '<span>Racquet sports</span>', 'Mei &amp; Ana', 'Where you differ', 'Try this', '<li>t1</li>', '<li>t3</li>']},
   'lean': [k for k in ['Confidence score', 'At a glance', 'How this was read', 'How to relate', '<li>t2</li>', 'How you two click'] if k in page],
   'active': [k in page for k in ['When you’re each active', '<div class="active">', '<b>80%</b><span>overlap', 'You both peak in the evening.', '<b>36%</b>activity on weekends', 'Most active: Saturdays', 'Most active: Sundays', 'Online activity only.']],
-  'glanceOrder': page.index('<h3>MBTI</h3>') < page.index('<h3>Big Five</h3>') < page.index('What motivates you') < page.index('When you’re each active') < page.index('What you share') < page.index('Where you align'),
+  'glanceOrder': page.index('class="chips"') < page.index('Where you align') < page.index('Where you differ') < page.index('Side by side') < page.index('<h3>Personality</h3>') < page.index('<div class="mb">') < page.index('<div class="db">') < page.index('What motivates you') < page.index('When you’re each active') < page.index('Try this</h2>') < page.index('<li>t1</li>') < page.index('<li>t3</li>'),
   'book': [two.count('class="sbk"'), two.index('data-name="bo"') < two.index('data-name="ana"'), one.count('class="sbk"'), 'data-name="ana"' in one, gone],
   'receipt': [list(receipt[0]), list(receipt[1])],
   'escaped': '<img src=x' not in page, 'pics': 'src="data:image/jpeg;base64,/9j/AAAA"' in pic and 'src="data:image/png;base64,iVBORw0K"' in pic, 'summaryOnce': page.count('Mei plans, Ana sparks.') == 1,
@@ -3634,12 +3634,12 @@ print(json.dumps({'size': list(b.size), 'diff': sum(d) / 3}))`, new URL('../skil
 spec = importlib.util.spec_from_file_location('p', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 me, them = {'firstName': 'Mei', 'interests': ['Reading'], 'values': ['Craft']}, {'firstName': 'Ana', 'interests': ['Reading'], 'values': ['Care']}
 rep = {'summary': 'S.', 'align': [], 'differ': [], 'howToPartner': {}, 'caveats': ''}
-one, none = m._sync_together(dict(rep, inCommon={'interests': [{'theme': 'Reading'}], 'values': []}), {}, {}, 'Mei', 'Ana'), m._sync_together(rep, {}, {}, 'Mei', 'Ana')
+one, none = m._sync_how(dict(rep, inCommon={'interests': [{'theme': 'Reading'}], 'values': []})), m._sync_how(rep)
 inv = (m.LINK_LEAD, 'https://app.psycheai.io/sync#AbCdEfGhIjKlMnOpQrStUv')
 e = [('u_x', {'report': rep, 'cards': {'me': me, 'them': them}, 'at': 0})]
 bk, plain, first = m.sync_book_html(e, None, inv), m.sync_book_html(e), m.sync_book_html([], None, inv)
 src = open(sys.argv[1], encoding='utf-8').read()
-print(json.dumps({'one': one == '<div class="sub">What you share</div><div class="chips"><span>Reading</span></div>', 'none': none == '',
+print(json.dumps({'one': one == '<div class="chips"><span>Reading</span></div>', 'none': none == '',
                   'invite': 'Sync with another friend' in bk and ('data-copy="%s"' % (m.INVITE_LINE % inv[1])) in bk and bk.count('Install PsycheAI from this link and sync with my friend: https://') == 2 and m.SYNC_SHARES.replace("'", '&#x27;') in bk,
                   'plain': 'class="invite"' not in plain and 'Install' not in plain, 'first': 'Sync with a friend</h2>' in first,
                   'ring': "'CONFIDENCE', 16, 700" in src}))`,
@@ -7815,6 +7815,28 @@ print(json.dumps([m.quiz_place_name('Al Maqta, Abu Dhabi'), m.quiz_place_name('E
     py.includes("and shown[pl].lower() != shown[ans].lower() and same_(pl) == same_(ans)]") && py.includes("for t in pl.split(',')[1:] if t.strip()}") &&
       JSON.stringify(pn) === '["Al Maqta","Elisaburg"]' && py.includes("never an answer the place or event alone gives away (sulphur at a sulphur mine)") &&
       g.includes('saying what happened in full ("Swam in a cave", never "Has swum…" or "Rode a horse in French")'), JSON.stringify(pn));
+}
+{
+  // README "The Sync in five sections" (asked by Jared, 17 Dec 2026): You two, How well you know each other, How you two
+  // sync (chips, two align, two differ), Side by side (personality, motivations, when active) and Try this (three tips), on
+  // the web page and in Muse's copy alike.
+  const five = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location('p', 'skill/bin/psyche.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+T = dict(zip(m.MOTIVE_ORDER, [50] * 10)); A = {'late': 5, 'morning': 20, 'afternoon': 30, 'evening': 45, 'weekend': 30, 'day': 'Sat'}
+me = {'firstName': 'Mei', 'mbti': 'ENFJ', 'bigFive': {'openness': 60}, 'motivators': ['Achievement'], 'motives': T, 'activity': A}
+pts = [{'title': 'P%d' % i, 'detail': 'd'} for i in range(3)]
+r = {'summary': 'S.', 'inCommon': {'interests': [{'theme': 'Tennis'}]}, 'align': pts, 'differ': pts, 'howToPartner': {'forA': ['a1', 'a2'], 'forB': ['b1'], 'together': ['t1', 't2', 't3']}}
+na, nb, s = m.sync_sections(r, me, dict(me, firstName='Ana', mbti='INTP'), quiz={'mine': {'score': 7}, 'theirs': {'score': 6}, 'click': 70})
+short = m._sync_tips({'howToPartner': {'forA': ['a1', 'a2', 'a3'], 'together': []}})
+print(json.dumps({'titles': [x[0] for x in s], 'how': s[2][2].count('class="pt"'), 'side': [k in s[3][2] for k in ('<h3>Personality</h3>', '<div class="mb">', '<div class="db">', 'radar2', 'class="active"')],
+                  'keys': s[3][2].count('class="key"'), 'tips': s[4][2], 'short': short}))`]).toString());
+  const sp = require('../lib/syncpage.js').JS;
+  check('the Sync in five sections (README "The Sync in five sections"): You two, How well you know each other, How you two sync with two points where you align and two where you differ, Side by side with one key over personality, the motivation radar and when each is active, and Try this with three tips (one for you, two for you both, filled from either when one is short), in Muse\'s copy and on the web page, which draws Side by side from the two Sync cards in the locked boxes',
+    JSON.stringify(five.titles) === '["You two","How well you know each other","How you two sync","Side by side","Try this"]' && five.how === 4 && five.side.every(Boolean) && five.keys === 1 &&
+      five.tips === '<ul class="try"><li>a1</li><li>t1</li><li>t2</li></ul>' && five.short === '<ul class="try"><li>a1</li><li>a2</li><li>a3</li></ul>' &&
+      sp.includes('var SHOW_POINTS=2,SHOW_TIPS=3') && sp.includes("if(p.rd&&p.rd.report){sideBox(mine,theirs,") && sp.includes("function sideBox(mine,theirs,na,nb){var a=mine&&mine.sync,b=theirs&&theirs.sync;if(!a||!b)return;") &&
+      sp.includes("b.appendChild(el('h2',null,'Try this'))") && /function hx\(s\)\{return String\(s\)\.replace\(\/\[&<>"'\]\/g/.test(sp),
+    JSON.stringify(five));
 }
 check('Gifts (12 Dec 2026, sixth host run): Not here yet opens the next handle\'s pop-up at once',
   require('../lib/partypage.js').JS.includes("col.appendChild(btn('Not here yet',function(){close();setTimeout(function(){if(data)friendCard(null);},150);},'ghost'));"));
