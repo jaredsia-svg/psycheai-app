@@ -10966,6 +10966,13 @@ print(json.dumps([[x['post'], x['quote'][:20]] for x in m.quiz_standouts()]))`, 
       JSON.stringify(st) === '[["2022-05-01","Finally made it to t"],["2025-12-25","Playing with them wa"],["2025-12-30","Finally getting an u"]]',
     JSON.stringify({ ins, st, err: on.error || off.error, notes: on.out && on.out.notes }).slice(0, 700));
 }
+{
+  // 17 Dec 2026 (asked by Jared): the card and report read the story likes too; the read spec says what the marker means.
+  const spec = JSON.parse(require('node:fs').readFileSync('skill/guide.json', 'utf8')).read.spec;
+  check('the read spec explains [liked story N] beside [most liked N] (17 Dec 2026): what their friends reacted to most, the "story likes:" line, a story counted against stories and a post against posts',
+    spec.includes('[most liked N] marks their most liked posts, and [liked story N] their most liked stories of the last two years') && spec.includes('"story likes:" line') &&
+      spec.includes("A story's likes count against their other stories, a post's against their other posts.") && !spec.includes('[most liked 1] to [most liked 5]'));
+}
 
 {
   // 16 Dec 2026 (asked by Jared, README "Which page they follow"): a follows question in a player's own quiz.
