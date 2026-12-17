@@ -35,7 +35,7 @@ import urllib.parse
 import urllib.request
 from datetime import date
 
-RELEASE = 19
+RELEASE = 20
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
@@ -83,6 +83,7 @@ ANSWERS = ('does', 'qualification', 'languages', 'city', 'pets')
 FACT_FROM = ('posts', 'saves', 'likes', 'tagged')      # 16 Dec 2026 (Jared): a fact may come from these, beside the standouts; posts: any of their own
 PHOTOS_YEARS, PHOTOS_MOST = 3, 200      # 16 Dec 2026: every wordless photo of the last 3 years, newest first, up to 200
 LINE_MAX, LINE_WORDS = 50, (3, 8)      # In a few words (15 Dec 2026, asked by Jared: the one-liner, no character)
+BIO_MAX, BIO_SENTENCES = 600, (3, 5)   # About me (17 Dec 2026, asked by Jared): 3 to 5 sentences, first person
 STANDOUT_YEARS, STANDOUT_YEARS_BACK, COUNT_MONTHS = 5, 10, 36
 # 15 Dec 2026 (Jared's third read: 239 highlight items, 0 posts, and Party's quiz caps of 6 highlights and 4 posts left half
 # the standouts to his latest stories, his app launch among them). Pair keeps more of each, and drops a post that promotes
@@ -221,7 +222,7 @@ def problems(read, who=None, years=None):
         return ['The read must be one JSON object with "read" and "facts".']
     if not all(lists_now().values()):
         return ["The website's lists aren't here. Copy a new line from your Psyche Pair page and paste it here again."]
-    found = ['"%s" is not part of the read.' % k for k in sorted(set(read) - {'read', 'facts', 'line', 'answers'})]
+    found = ['"%s" is not part of the read.' % k for k in sorted(set(read) - {'read', 'facts', 'line', 'bio', 'answers'})]
     fields = read.get('read') if isinstance(read.get('read'), dict) else {}
     found += ['read.%s is not one of the seven fields.' % k for k in sorted(set(fields) - set(READ_FIELDS))]
     names = _names(who)
@@ -300,6 +301,8 @@ def problems(read, who=None, years=None):
                 found.append('%s.posts must be how many of their own posts, stories and highlight items show it (0 when none).' % at)
             if not (type(x.get('years')) is int and 0 <= x['years'] <= 3):
                 found.append('%s.years must be in how many of the last 3 years it shows, 0 to 3.' % at)
+            if 'others' in x and not (type(x['others']) is int and 0 <= x['others'] <= 999):
+                found.append('%s.others must be how many of what they save, like and the pages they follow are about it (0 when none).' % at)
             text_ok(at, x['word'])
     c = cell('care')
     if c is not None:
@@ -385,11 +388,23 @@ def problems(read, who=None, years=None):
             for rx, why in zip(FACT_NEVER, FACT_NEVER_WHY):
                 if rx.search(ln):
                     found.append('line touches %s, which it never does: "%s".' % (why, ln))
+    if 'bio' in read:
+        bio = ' '.join(read['bio'].split()) if isinstance(read['bio'], str) else ''
+        n = len(re.findall(r'[^.!?]+[.!?]+(?:\s|$)', bio))
+        if not bio or len(bio) > BIO_MAX or not BIO_SENTENCES[0] <= n <= BIO_SENTENCES[1]:
+            found.append('bio must be %d to %d sentences, %d characters at most.' % (BIO_SENTENCES + (BIO_MAX,)))
+        elif re.search(r'["\u201c\u201d]|\b(he|she|his|her|him)\b', bio, re.I):
+            found.append('bio is in their own voice (I, my), with no quote and no one else in it.')
+        else:
+            text_ok('bio', bio)
+            for rx, why in zip(FACT_NEVER, FACT_NEVER_WHY):
+                if rx.search(bio):
+                    found.append('bio touches %s, which it never does.' % why)
     return found
 
 
 def to_send(read, task):
-    """What is locked: the seven fields, the facts, the line and the suggested answers, nothing else, with the counting window set here, not by the model."""
+    """What is locked: the seven fields, the facts, the line, About me and the suggested answers, nothing else, with the counting window set here, not by the model."""
     fields = {k: dict(v) for k, v in (read.get('read') or {}).items() if k in READ_FIELDS and v is not None}
     if 'activity' in fields:
         fields['activity']['counts'] = {'kinds': fields['activity']['counts']['kinds'], 'months': (task or {}).get('months') or COUNT_MONTHS}
@@ -402,6 +417,7 @@ def to_send(read, task):
             'facts': [dict({k: f[k] for k in ('prompt', 'fact', 'kind', 'tags') if k in f}, **({'tags': []} if POLITICS.search(f.get('fact') or '') else {}))
                       for f in read.get('facts') or []],
             **({'line': read['line'].strip()} if isinstance(read.get('line'), str) and read['line'].strip() else {}),
+            **({'bio': ' '.join(read['bio'].split())} if isinstance(read.get('bio'), str) and read['bio'].strip() else {}),
             **({'answers': {k: (v.strip() if isinstance(v, str) else v) for k, v in read['answers'].items() if k in ANSWERS}}
                if isinstance(read.get('answers'), dict) and read['answers'] else {}),
             'summary': (task or {}).get('summary') or {}}
@@ -643,8 +659,8 @@ def send(arg=None):
 
 # ---------- photos, only after they tap Pick my photos (16 Dec 2026, asked by Jared) ----------
 PHOTOS_ASK = ("Want me to pick photos of you for your profile? Only if you tap Pick my photos, I look through your own posts and stories "
-              "from the last 6 years, find you in them by your face, here in Muse, and put 6 where you're the main person on your "
-              "page, locked so only your browser can open them. You choose which to add there, and the rest stay for later.")
+              "from the last 6 years, find you in them by your face, here in Muse, and add 6 where you're the main person to your "
+              "Psyche Pair profile, locked so only your browser can open them. You remove any you don't want.")
 PHOTOS_BUTTONS = ['Pick my photos', 'Not now']
 
 

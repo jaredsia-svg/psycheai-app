@@ -9884,7 +9884,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 19 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 20 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets"]' && /Fill in, even as a guess: religion/.test(readMd);
@@ -10203,7 +10203,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const logic = need([{ face: true }, { full: true }, {}]).length === 0 && need([{ face: true, full: true }]).join() === '2 more photos' &&
     need([]).join('|') === 'a clear photo of your face|one of you head to feet|1 more photo' && whole(body) === true && whole(cut) === false;
   delete globalThis.L;
-  const words = (js.match(/var VIS=/g) || []).length === 1 && /never judges how anyone looks/.test(js) && !/nothing reads or judges them/.test(js) && /head to feet/.test(js) && /photo-add',\{photo:r\.url,mark:\{one:true,face:r\.face,full:r\.full\}/.test(js) && /categoryAllowlist:\['person'\]/.test(js) &&
+  const words = (js.match(/var VIS=/g) || []).length === 1 && /never judges how anyone looks/.test(js) && !/nothing reads or judges them/.test(js) && /head to feet/.test(js) && /photo-add',\{photo:url,mark:\{one:true,face:!!mark\.face,full:!!mark\.full\}/.test(js) && /categoryAllowlist:\['person'\]/.test(js) &&
     /The photo check/.test(fs.readFileSync('CLAUDE.md', 'utf8'));
   check('Location and the photo check (16 Dec 2026): a rounded position names a city from our own list and measures How far, never shown or sent to Gemini; the photo check runs on the phone, finds one clear face and one whole body, judges nothing, and Share needs it',
     places && far && page && located && vision && unchecked && ok && logic && words && oneByOne, JSON.stringify({ places, far, page, located, loc, vision, unchecked, ok, logic, words, oneByOne, crowd, capped, rm, kl }));
@@ -10346,7 +10346,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const voided = !pa.userOf(cookie, now) && /Max-Age=0/.test(out.cookie);
   const html = pa.page();
   const clean = !/<script[^>]+src|https?:\/\/(?!www\.w3)/i.test(html) && !/\bPlus\b|price|\$\d|\bupgrade/i.test(html) &&
-    /Visible/.test(html) && /Private/.test(html) && /Must match me on/.test(html) && /<h2>Dealbreakers<\/h2>/.test(html) && /<h2>Nice to have<\/h2>/.test(html) && /never rule anyone out/.test(html) && !/wantMore/.test(html) && /This is what your matches see/.test(html) && /Don't use/.test(html) && !/Match only/.test(html) && /Step '\+\(i\+1\)\+' of '/.test(html);
+    /Visible/.test(html) && /Private/.test(html) && /Must match me on/.test(html) && /<h2>Dealbreakers<\/h2>/.test(html) && /<h2>Nice to have<\/h2>/.test(html) && /never rule anyone out/.test(html) && !/wantMore/.test(html) && /This is what your matches see/.test(html) && /Don't use/.test(html) && !/Match only/.test(html) && /class="stepper"/.test(html);      // 17 Dec 2026: one row of steps in place of "Step n of 5"
   // About you and who you want as filters
   const P0 = { seeking: ['woman'], intent: 'serious' }, Q0 = { seeking: ['man'], intent: 'serious' };
   const mk = (ab, pr) => ({ read: {}, share: { pets: 'match' }, facts: [], about: P.validateBasics(ab, now).basics, prefs: P.validatePrefs(pr, P.ageOf(ab.born, now)).prefs });
@@ -10378,8 +10378,11 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     v('man', 30, [65, 70]) === '60,99' && P.AGE_TOP === 60;
   const bar = /var AGE_TOP=60;/.test(js) && /man:\[-10,2\],woman:\[-2,10\]/.test(js) && /'pp-ages'/.test(js) && /class="dual'\+\(any\?' off':''\)/.test(js) && /dis=any\?' disabled':''/.test(js) &&
     /AGE_TOP\+'\+'/.test(js) && !/max="99"/.test(js);
-  const nav = /function reach\(j\)/.test(js) && /class="stepnav"/.test(js) && /var EDIT=\['you','want','photos'\]/.test(js) && /‹ My matches/.test(js) &&
-    /function flush\(\)/.test(js) && /See all my details/.test(js) && /function myProfile\(\)/.test(js) && /api\('\/pair\/web\/mine'\)/.test(js) && /if\(c\.self\)return h\+'<\/div>'/.test(js);
+  // 17 Dec 2026 (asked by Jared: "navigation through the app now is very bad"): a row of steps while signing up, then three
+  // tabs (Matches, Profile, Preferences) in place of the links, "See all my details" and "Who you want to meet" twice.
+  const nav = /function reach\(j\)/.test(js) && /class="stepper"/.test(js) && /function tabs\(on\)/.test(js) && /\['matches','Matches'/.test(js) && /\['profile','Profile'/.test(js) && /\['prefs','Preferences'/.test(js) &&
+    !/id="wantd"|function prefsEditor/.test(js) && /Edit photos/.test(js) && /Edit details/.test(js) && /‹ Profile/.test(js) &&
+    /function flush\(\)/.test(js) && /function myProfile\(\)/.test(js) && /api\('\/pair\/web\/mine'\)/.test(js) && /if\(c\.self\)return h\+'<\/div>'/.test(js);
   check('Pair\'s ages bar starts from their age and stated gender (a man 10 younger to 2 older, a woman 2 younger to 10 older), runs 18 to 60+, greys out on Any age and keeps the range; every step can be reached again, and My profile shows all their details (16 Dec 2026)',
     ages && bar && nav, JSON.stringify({ ages, bar, nav, m: v('man'), w: v('woman'), o: v('woman', 55) }));
 }
@@ -10390,19 +10393,22 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   // is kept; strong ones lead and are accented; a shared interest scores by both people's strength.
   const P = require('../lib/pairschema.js'), PS = require('../lib/pairscore.js'), { PAGE_JS: js } = require('../lib/pairapp.js');
   const st = x => P.strengthOf(x);
+  // 17 Dec 2026 (asked by Jared: "just strong interests and general interests"): two kinds; many saves, likes and follows
+  // about it make one strong too.
   const cuts = st({ posts: 6, years: 2 }) === 'strong' && st({ posts: 10, years: 1 }) === 'strong' && st({ posts: 5, years: 3 }) === null && st({ posts: 9, years: 1 }) === null &&
-    st({ posts: 0, years: 0 }) === 'light' && st({ strength: 'strong' }) === null && st({}) === null && st({ posts: -1 }) === null;
-  const v = P.validatePairProfile({ read: { interests: { value: [{ word: 'golf', posts: 2, years: 1 }, { word: 'tennis', item: 'tennis', posts: 12, years: 3 }, { word: 'F1', posts: 0, years: 0 }, { word: 'jazz', strength: 'strong' }], confidence: 0.8 } } }).profile.read.interests.value;
-  const kept = v.map(t => t.word + ':' + (t.strength || '')).join() === 'tennis:strong,golf:,jazz:,F1:light' && !/posts|years/.test(JSON.stringify(v));
+    st({ posts: 0, years: 0, others: 12 }) === 'strong' && st({ posts: 0, years: 0, others: 11 }) === null &&
+    st({ posts: 0, years: 0 }) === null && st({ strength: 'strong' }) === null && st({}) === null && st({ posts: -1 }) === null;
+  const v = P.validatePairProfile({ read: { interests: { value: [{ word: 'golf', posts: 2, years: 1 }, { word: 'tennis', item: 'tennis', posts: 12, years: 3 }, { word: 'F1', posts: 0, years: 0, others: 20 }, { word: 'jazz', strength: 'strong' }], confidence: 0.8 } } }).profile.read.interests.value;
+  const kept = v.map(t => t.word + ':' + (t.strength || '')).join() === 'tennis:strong,F1:strong,golf:,jazz:' && !/posts|years|others/.test(JSON.stringify(v));
   const prof = (ints) => ({ read: { interests: { value: ints } }, facts: [], share: {} });
   const w = (word, strength) => (strength ? { word, item: null, strength } : { word, item: null });
   const sp = (x, y) => PS.spark(prof([w('tennis', x)]), prof([w('tennis', y)])).points;
-  const scores = sp('strong', 'strong') === 3 && sp('strong', undefined) === 3 && sp(undefined, undefined) === 2 && sp(undefined, 'light') === 2 && sp('light', 'light') === 1 &&
+  const scores = sp('strong', 'strong') === 3 && sp('strong', undefined) === 3 && sp(undefined, undefined) === 2 && sp(undefined, 'light') === 2 && sp('light', 'light') === 2 && !('light' in PS.STRENGTH_WEIGHT) &&
     PS.spark(prof([w('jazz'), w('tennis', 'strong')]), prof([w('jazz'), w('tennis', 'strong')])).words[0] === 'tennis' &&
     PS.spark(prof([w('tennis', 'strong')]), prof([w('tennis', 'strong')])).strong.join() === 'tennis' && PS.SPARK_MAX.words === 8;
-  const page = /function intStrength\(i\)/.test(js) && /strong: P\.STRONG|"strong":\{"posts":6/.test(js) && /You both love /.test(js) && /\.ints span\.ist\{/.test(require('../lib/pairapp.js').page()) && /sortInts\(s\.interests\)/.test(js);
+  const page = /function intStrength\(i\)/.test(js) && /strong: P\.STRONG|"strong":\{"posts":6/.test(js) && /You both love /.test(js) && /\.ints span\.ist\{/.test(require('../lib/pairapp.js').page()) && /sortInts\(s\.interests\)/.test(js) && !/\bilt\b|'light'/.test(js);
   const read = /"posts", "years"/.test(require('node:fs').readFileSync('pair/READ.md', 'utf8')) && /\.posts must be how many/.test(require('node:fs').readFileSync('pair/bin/pair.py', 'utf8'));
-  check('Pair interests have a strength (16 Dec 2026): strong from 6 posts over 2 years or 10 posts, light from saves, likes and follows only, counted by code from the read\'s counts; only the mark is kept; strong lead the card with a star, light are outlined; a shared interest scores by both people\'s strength, strongest first ("You both love")',
+  check('Pair interests have a strength (16 Dec 2026): strong from 6 posts over 2 years, 10 posts, or 12 saves, likes and follows (17 Dec 2026: two kinds, strong and general), counted by code from the read\'s counts; only the mark is kept; strong lead the card with a star; a shared interest scores by both people\'s strength, strongest first ("You both love")',
     cuts && kept && scores && page && read, JSON.stringify({ cuts, kept, scores, page, read, v, s: [sp('strong', 'strong'), sp('strong', undefined), sp(undefined, undefined), sp(undefined, 'light'), sp('light', 'light')] }));
 }
 
@@ -10414,10 +10420,12 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const langs = P.topLanguages('SG').join() === 'English,Mandarin,Malay,Tamil,Hokkien' && P.topLanguages('MY', ['Korean'])[0] === 'Korean' && P.topLanguages('MY', ['Korean']).length === 5 &&
     P.topLanguages(null).length === 5 && P.topLanguages('XX').every(l => P.LANGUAGES.includes(l)) && places.countryOf('kuala lumpur') === 'MY' && places.countryOf('Nowhere') === null &&
     /function langQ\(\)/.test(js) && /More languages/.test(js) && /S\.langTop=m\.langTop/.test(js);
-  const steps = /\{id:'you',t:'You',/.test(js) && /\{id:'want',t:'Preferences',/.test(js) && !/\{id:'life'/.test(js) && !/function stepLife/.test(js) && /familyQ\(\)\+wantPanels\(false\)/.test(js) &&
+  const steps = /\{id:'you',t:'You',/.test(js) && /\{id:'want',t:'Preferences',/.test(js) && !/\{id:'life'/.test(js) && !/function stepLife/.test(js) && /familyQ\(\)\+wantPanels\(!!S\.edit\)/.test(js) &&
     /S\.about\.family!==undefined/.test(js);
   const pc = js.slice(js.indexOf('function profileCard('), js.indexOf('function pillsHtml('));
-  const order = /\(o\.line\|\|''\)\+\(o\.pills\|\|''\)\+\(o\.both\|\|''\)\+\(o\.interests\|\|''\)\+img\(1\)\+\(o\.values\|\|''\)\+img\(2\)\+\(o\.facts\|\|''\)/.test(pc) &&
+  // 17 Dec 2026 (asked by Jared): the photos one carousel at the top; About me after what they share.
+  const order = /\(o\.line\|\|''\)\+\(o\.pills\|\|''\)\+\(o\.both\|\|''\)\+\(o\.bio\|\|''\)\+\(o\.interests\|\|''\)\+\(o\.values\|\|''\)\+\(o\.facts\|\|''\)/.test(pc) &&
+    /<div class="car">/.test(pc) && /class="dots"/.test(pc) && /scroll-snap-type:x mandatory/.test(require('../lib/pairapp.js').page()) &&
     /cls:'mc',photos:photos/.test(js) && /return profileCard\(\{photos:photos,name:a\.name/.test(js);
   check('Pair\'s languages (theirs and the top 5 where they live, the rest under More), You as one step with Preferences holding Marriage and kids, and a profile as one card in the agreed order (16 Dec 2026)',
     langs && steps && order, JSON.stringify({ langs, steps, order }));
@@ -10746,7 +10754,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three): an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 19;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 20;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a politician, a call to action or an address',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|Minister|merch|Spam/.test(digest), pubLine.slice(0, 300));
@@ -10801,23 +10809,52 @@ print(json.dumps({'ok': m.picks_problems({'picks': [{'n': 1}, {'n': 2, 'crop': [
   process.env.PSYCHE_PAIR_WEB = prev;
   const server = a && half && badIv && badOf && b && !inStore && got.ready === true && got.photos.length === 2 && twice && late && pw.bodyLimit('/pair/web/sealed-photo') === 600 * 1024;
   const pg = require('../lib/pairapp').PAGE_JS;
-  const page = /function pollPhotos\(\)/.test(pg) && /name:'AES-GCM',iv:unb64\(p\.iv\)/.test(pg) && /Muse picked these from your Instagram/.test(pg) && /checkAdd\(x\.blob/.test(pg) && /In Muse, tap Pick my photos/.test(pg);
-  check('Photos Muse picks (16 Dec 2026, asked by Jared): only after they tap Pick my photos (each SKILL.md line that runs it says so); their face numbers never written or sent, the downloads deleted, models pinned; chosen by clarity, edits remove only words; 3 to 6 picks checked; the server holds each locked photo in memory only, hands them over once, all together, for the line\'s hour; the page opens them and adds one only after the phone check, on Add',
+  const page = /function pollPhotos\(\)/.test(pg) && /name:'AES-GCM',iv:unb64\(p\.iv\)/.test(pg) && /function autoAdd\(pics\)/.test(pg) && /return autoAdd\(pics\)/.test(pg) && /More from Muse/.test(pg) && /In Muse, tap Pick my photos/.test(pg);
+  check('Photos Muse picks (16 Dec 2026, asked by Jared): only after they tap Pick my photos (each SKILL.md line that runs it says so); their face numbers never written or sent, the downloads deleted, models pinned; chosen by clarity, edits remove only words; 3 to 6 picks checked; the server holds each locked photo in memory only, hands them over once, all together, for the line\'s hour; the page opens them and adds them as they arrive, with Muse\'s marks, for them to remove any (17 Dec 2026)',
     guarded && neverKept && pinned && ask && unit && server && page, JSON.stringify({ guarded, neverKept, pinned, ask, v, server: { a, half, badIv, badOf, b, inStore, twice, late }, page }).slice(0, 700));
 }
 
-// Same person in every photo, a wait for Muse's photos, and Muse's picks kept (17 Dec 2026, asked by Jared).
+// About me and A life well lived (17 Dec 2026, asked by Jared): a 3 to 5 sentence paragraph in their own voice under the
+// rules of Things about me, shown only after a pick; their top motivations named as what a good life looks like to them,
+// and a card says when both share one, only as far as the other shows theirs.
 {
-  const pg = require('../lib/pairapp').PAGE_JS, V = require('../lib/vision');
-  const same = /var REF=\[\[38\.2946,51\.6963\]/.test(pg) && /SAME=0\.363/.test(pg) && /function sameAs\(sig\)/.test(pg) && /That doesn\\'t look like the same person as your other photos/.test(pg) &&
-    /too small or hidden in that photo to tell it\\'s you/.test(pg) && /api\('\/pair\/web\/photo-add',\{photo:r\.url,mark:\{one:true,face:r\.face,full:r\.full\}\}\)/.test(pg) &&
-    !/\bsigs?\b[^;]{0,40}api\(|api\([^)]*\bsigs?\b/.test(pg) && /never sent, never kept/.test(pg);
-  const files = V.FILES['sface.onnx'].sha256 === '2b0e941e6f16cc048c20aee0c8e31f569118f65d702914540f7bfdc14048d78a' && V.FILES['ort.mjs'].tarball === 'ort' &&
-    V.TARBALLS.ort.sha256 === 'bdccdb9fbb9ab537247c0c734e9b1d2b1b338b4f2a09faa58f0dc1cfa27c312c' && /Wait for Muse to pick my photos/.test(pg) && /museWaiting\(\)\}\}/.test(pg) &&
-    /ok:!!S\.read&&!!S\.photosChecked/.test(pg) && /iput\('museKeep'/.test(pg) && /t\.objectStore\('kv'\)\.put\(k,'museKeep'\)/.test(pg) && /Add all that fit/.test(pg) &&
-    require('../lib/pairapp').handles('/pair/web/vision/' + V.VERSION + '/ort-wasm-simd-threaded.wasm');
-  check('Same person in every photo (17 Dec 2026, asked by Jared): SFace on the phone (ONNX Runtime Web, pinned), compared at 0.363 with their photos already added, the numbers never sent; a face too small to tell is refused; Wait for Muse lets them go on, and Share waits for photos; Muse\'s picks stay on this browser until added or removed, checked first, added on a tap or Add all that fit',
-    same && files, JSON.stringify({ same, files }));
+  const P = require('../lib/pairschema.js'), pg = require('../lib/pairapp').PAGE_JS, fs = require('node:fs');
+  const ok = 'I light up on a long trail run before sunrise. Good coffee and better conversation keep me going. I care about doing work that lasts.';
+  const v = s => P.validatePairProfile({ read: {}, bio: s, share: { bio: 'show' } });
+  const good = v(ok).profile.bio === ok && v(ok).profile.share.bio === 'show';
+  const refused = !v('Too short. Just two.').profile.bio && !v(ok + ' My friend @sam.lee taught me.').profile.bio && !v(ok.replace('I care', 'She cares')).profile.bio && !v(ok + ' One. Two. Three.').profile.bio;
+  const prof = v(ok).profile;
+  const stage = !P.visible(prof, 'drop').bio && P.visible(prof, 'picked').bio === ok;
+  const py = fs.readFileSync('pair/bin/pair.py', 'utf8'), rd = fs.readFileSync('pair/READ.md', 'utf8');
+  const skill = /BIO_MAX, BIO_SENTENCES = 600, \(3, 5\)/.test(py) && /'bio': ' '\.join\(read\['bio'\]\.split\(\)\)/.test(py) && /## About me/.test(rd) && /what a good life looks like to them/.test(rd) && /Sound like them, not like an ad/.test(rd);
+  const page = /function bioHtml\(t,title,note\)/.test(pg) && /out\.bio=r\.bio/.test(pg) && /<h4>A life well lived<\/h4>/.test(pg) && /You both see a good life in/.test(pg) &&
+    /lifeBoth/.test(fs.readFileSync('lib/pairmatches.js', 'utf8')) && /shown\.motivations \|\| \[\]\)\.filter/.test(fs.readFileSync('lib/pairmatches.js', 'utf8'));
+  let parses = true; try { new Function(require('../lib/pairapp').page().match(/<script>([\s\S]*?)<\/script>/)[1]); } catch (e) { parses = String(e); }
+  check('Pair\'s page script parses (17 Dec 2026: a stray quote once stopped the whole page)', parses === true, String(parses));
+  check('About me (17 Dec 2026, asked by Jared): 3 to 5 sentences in their own voice, filtered like Things about me (no handle, no "she"), shown only after a pick; A life well lived names their top motivations, and a card says when both share one, only as far as the other shows theirs; Things about me said plainly, not like an ad',
+    good && refused && stage && skill && page, JSON.stringify({ good, refused, stage, skill, page }));
+}
+
+// Same person in every photo, a wait for Muse's photos, and Muse's picks kept (17 Dec 2026, asked by Jared). The face
+// comparison moved to the server the same day ("do we really need to download this?"): the phone sends small aligned crops,
+// the server answers same or not and keeps nothing.
+{
+  const pg = require('../lib/pairapp').PAGE_JS, V = require('../lib/vision'), FM = require('../lib/facematch'), app = require('../lib/pairapp');
+  const same = /var REF=\[\[38\.2946,51\.6963\]/.test(pg) && /function cropOf\(im,pts\)/.test(pg) && /api\('\/pair\/web\/same',\{face:crop,refs:S\.refCrops\.slice\(-6\)\}\)/.test(pg) &&
+    /That doesn\\'t look like the same person as your other photos/.test(pg) && /too small or hidden in that photo to tell it\\'s you/.test(pg) &&
+    /api\('\/pair\/web\/photo-add',\{photo:url,mark:\{one:true,face:!!mark\.face,full:!!mark\.full\}\}\)/.test(pg);
+  const bad = await FM.same({ face: 'x', refs: [] }), lone = await FM.same({ face: Buffer.alloc(FM.BYTES).toString('base64'), refs: [] }),
+    many = await FM.same({ face: Buffer.alloc(FM.BYTES).toString('base64'), refs: Array(7).fill(Buffer.alloc(FM.BYTES).toString('base64')) });
+  const fmSrc = require('node:fs').readFileSync('lib/facematch.js', 'utf8') + require('node:fs').readFileSync('lib/facematch-worker.mjs', 'utf8');
+  const server = FM.SAME === 0.363 && FM.SIDE === 112 && FM.BYTES === 112 * 112 * 3 && FM.REFS_MOST === 6 && bad.status === 400 && lone.body.same === true && many.status === 400 &&
+    Object.keys(lone.body).join() === 'same' && !/writeFile|store\.|console\.log/.test(fmSrc) && app.bodyLimit('/pair/web/same') === 400 * 1024 && app.handles('/pair/web/same');
+  const offPhone = (await V.serve('sface.onnx')).status === 404 && (await V.serve('ort.wasm.min.mjs')).status === 404 && !V.FILES['ort.mjs'] &&
+    V.FILES['sface.onnx'].serverOnly === true && V.FILES['sface.onnx'].sha256 === '2b0e941e6f16cc048c20aee0c8e31f569118f65d702914540f7bfdc14048d78a' &&
+    V.TARBALLS.ort.sha256 === 'bdccdb9fbb9ab537247c0c734e9b1d2b1b338b4f2a09faa58f0dc1cfa27c312c' && !/ort\.mjs|sface\.onnx/.test(pg);
+  const flow = /Wait for Muse to pick my photos/.test(pg) && /museWaiting\(\)\}\}/.test(pg) && /ok:!!S\.read&&!!S\.photosChecked/.test(pg) && /iput\('museKeep'/.test(pg) &&
+    /t\.objectStore\('kv'\)\.put\(k,'museKeep'\)/.test(pg) && /function museState\(\)/.test(pg) && /r\.started&&!S\.museStarted/.test(pg);
+  check('Same person in every photo (17 Dec 2026, asked by Jared): small aligned face crops compared on the server (SFace, ONNX Runtime, pinned, never served to the phone) at 0.363 with their photos already added, answering only same or not, nothing kept; a face too small to tell is refused; Muse\'s picks are added as they arrive and the rest kept on this browser; where Muse is up to always shown; Share waits for photos',
+    same && server && offPhone && flow, JSON.stringify({ same, server, offPhone, flow, bad: bad.status, lone: lone.body, many: many.status }));
 }
 
 {

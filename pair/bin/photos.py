@@ -435,8 +435,10 @@ def picks_problems(picks, numbers):
         if c is not None and not (isinstance(c, list) and len(c) == 4 and all(isinstance(v, (int, float)) for v in c)
                                   and 0 <= c[0] < c[2] <= 1 and 0 <= c[1] < c[3] <= 1 and (c[2] - c[0]) * (c[3] - c[1]) >= 0.25):
             found.append('crop for %r must be [left, top, right, bottom] as shares of the photo, keeping at least a quarter of it.' % (n,))
-        if isinstance(p, dict) and set(p) - {'n', 'crop'}:
-            found.append('A pick has only "n" and, if needed, "crop".')
+        if isinstance(p, dict) and set(p) - {'n', 'crop', 'full'}:
+            found.append('A pick has only "n", "full" and, if needed, "crop".')
+        if isinstance(p, dict) and 'full' in p and not isinstance(p['full'], bool):
+            found.append('"full" for %r must be true or false.' % (n,))
     return found
 
 
@@ -485,6 +487,8 @@ def send(code, oaep, post):
         s = seal_photo(cv2, np, AESGCM, oaep, os.path.join(HERE, cands[p['n']]['file']), p.get('crop'))
         if not s:
             return {'error': 'Photo %d couldn\'t be opened, so nothing was sent.' % p['n']}
+        # Muse's marks, shown and used on the website: a face photo (the face check here) and head to feet (Muse looked)
+        s['mark'] = {'face': cands[p['n']].get('kind') == 'face', 'full': p.get('full') is True}
         sealed.append(s)
     for i, s in enumerate(sealed):
         r = post('/pair/web/sealed-photo', dict(s, code=code, i=i, of=len(sealed)))
@@ -496,4 +500,4 @@ def send(code, oaep, post):
     except OSError:
         pass
     return {'ok': True, 'sent': len(sealed),
-            'say': 'Done. %d photos of you are on your Psyche Pair page, locked so only your browser can open them. Choose which to use there.' % len(sealed)}
+            'say': 'Done. %d photos of you are on your Psyche Pair page, locked so only your browser can open them. Remove any you don\'t want there.' % len(sealed)}
