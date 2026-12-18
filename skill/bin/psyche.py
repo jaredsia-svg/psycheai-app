@@ -98,7 +98,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 459
+RELEASE = 460
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -8363,7 +8363,7 @@ def sync2_pages():
         elif x.get('O') and (x.get('rows') or int(x.get('until') or 0) > time.time()):
             seen.add(x['I'])
             n_ = sum(1 for r in (x.get('rows') or {}).values() if isinstance(r, dict) and r.get('st'))
-            out.append(('Your Psyche Sync' + (' · %d friend%s' % (n_, '' if n_ == 1 else 's') if n_ else ''), sync2_link(x), x.get('id') in turn))
+            out.append(('Psyche Sync' + (' · %d friend%s' % (n_, '' if n_ == 1 else 's') if n_ else ''), sync2_link(x), x.get('id') in turn))
     return out
 
 
@@ -8377,7 +8377,7 @@ def my_syncs():
     home_ = next((y for y in reversed(sync2_list()) if y.get('O') and y.get('role') != 'friend' and y.get('quiz')), None)
     if home_:      # 18 Dec 2026 (asked by Jared: Muse sends them to the web page): their main page, with every Sync in its list
         turn_ = any(tn_ for _, _, tn_ in pages)
-        say = 'Your Psyche Sync, with your invite and your Sync list: [Open your Psyche Sync](%s)%s' % (sync2_link(home_), '\n\nSomeone\'s quiz is ready for you there.' if turn_ else '')
+        say = 'Psyche Sync, with your invite and your Sync list: [Open Psyche Sync](%s)%s' % (sync2_link(home_), '\n\nSomeone\'s quiz is ready for you there.' if turn_ else '')
         return {'count': len(pages), 'page': sync2_link(home_), 'say': say, 'buttons': ['Back to the menu'], 'asButtons': True}
     say = 'Your Syncs, each on its own page:\n' + '\n'.join('• [%s](%s)%s' % (t_, l_, ' · your turn' if turn_ else '') for t_, l_, turn_ in pages[:12])
     return {'count': len(pages), 'say': say, 'buttons': ['Start Psyche Sync with a friend', 'Back to the menu'], 'asButtons': True}
@@ -12834,9 +12834,9 @@ SYNC2_WRITE_HOURS = 2    # how long a Sync waits for its questions in this works
 SYNC2_SKIP_KINDS = ('liked', 'habit', 'drive')     # what party_box leaves out (Jared, 11 and 12 Dec 2026); a party's finale
 # is its own "Who's who?" round, so a Sync, with no rounds, asks the character as its last question (Jared, 17 Dec 2026)
 SYNC2_DEEP_ABOUT = ('motivation', 'value')          # and never what drives them (asked by Jared, 17 Dec 2026)
-SYNC2_OPEN_SAY = ('Your Psyche Sync is open. Copy the invite on your page and send it to any friends you like, up to 20 '
+SYNC2_OPEN_SAY = ('Psyche Sync is open. Copy the invite on your page and send it to any friends you like, up to 20 '
                   'this week. I\'m writing your 10 questions now: friends can join while they land.')
-SYNC2_CHOICE_SAY = ('Your Psyche Sync is open. Copy the invite on your page and send it to any friends you like, up to 20 this '
+SYNC2_CHOICE_SAY = ('Psyche Sync is open. Copy the invite on your page and send it to any friends you like, up to 20 this '
                     'week. You have questions about you from before. Use them again in this Sync, or get a fresh set? A fresh set '
                     'takes a few minutes.')      # Party's PARTY_CHOICE_SAY, for a Sync
 SYNC2_FRESH_SAY = 'Writing 10 fresh questions now. They go on your Sync page in a few minutes.'
@@ -12844,7 +12844,7 @@ SYNC2_INVITE = 'How in sync are we? 👀 See where we align, where we differ, an
 SYNC2_DONE_SAY = 'Your 10 questions are on your Sync page. Friends who open your invite can take them now.'
 # 18 Dec 2026 (asked by Jared: every Sync message ends with the menu, or a way back to it): the buttons under a Sync's last message.
 SYNC2_BACK = ['My Syncs', 'Back to the menu']
-SYNC2_STILL_SAY = 'Your Psyche Sync is open, with your 10 questions on it. Copy the invite on your page and send it to any friends you like, up to 20 this week.'
+SYNC2_STILL_SAY = 'Psyche Sync is open, with your 10 questions on it. Copy the invite on your page and send it to any friends you like, up to 20 this week.'
 
 
 def _sync2_proof(purpose, key):
@@ -13115,7 +13115,7 @@ SYNC2_GO_SAY = ('You\'re in %s\'s Psyche Sync. I\'m writing 10 questions about y
 SYNC2_READ_SAY = ('Your Sync with %s is on your Sync page, and %s sees it there too: [Open your Sync page](%s)%s')
 SYNC2_OWN_LINE = '\n\nYour own Psyche Sync is open too, with the same questions: invite friends from that page.'
 SYNC2_FAST_SAY = ('Your Psyche Card and Report are ready, and so is your Sync with %s, on your Sync page: [Open your Sync page](%s)%s')
-SYNC2_OWN_SAY = ('Your Psyche Sync is open, with the 10 questions you just wrote. Copy the invite on your page and send it to any friends you like, '
+SYNC2_OWN_SAY = ('Psyche Sync is open, with the 10 questions you just wrote. Copy the invite on your page and send it to any friends you like, '
                  'up to 20 this week. %s stays in My Syncs.')
 
 
@@ -13442,7 +13442,7 @@ def _sync2_state(ready, mine_done, theirs_done, coming):
     return 'coming' if coming else 'joined'
 
 
-SYNC2_NEWS = {'turn': '%s\'s quiz is ready for you in your Psyche Sync.', 'done': 'Your Psyche Sync with %s is ready.'}
+SYNC2_NEWS = {'turn': '%s\'s quiz is ready for you in Psyche Sync.', 'done': 'Your Sync with %s is ready.'}
 SYNC2_STATUS = {'coming': '%s joined. Muse is writing their 10 questions.', 'joined': '%s joined your Sync.',
                 'turn': 'Your turn: take %s\'s quiz.', 'waiting': 'Waiting for %s to take your quiz.', 'done': 'Done.'}
 

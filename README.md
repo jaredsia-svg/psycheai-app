@@ -2385,3 +2385,6 @@ The page no longer counts the questions: "Your Psyche Card and pop quiz are in",
 
 ## My Syncs sends them to their Psyche Sync page (18 Dec 2026)
 Asked by Jared: Muse always sends them to the web page. My Syncs (`my_syncs`) is now one link, their Psyche Sync page (their invite and Sync list), with Back to the menu, and says when someone's quiz is ready there. Only someone with no page of their own yet (a friend from an older link) still gets a link per Sync. The main page's footer says that Syncs joined from a friend's invite are listed on this device only, while friends on their own invite show on any device.
+
+## "Psyche Sync", not "Your Psyche Sync" (18 Dec 2026)
+Asked by Jared: the main page is called Psyche Sync. Its title, the back link ("‹ Psyche Sync"), the box on a friend's page and its button ("Open Psyche Sync"), My Syncs in Muse, and Muse's lines ("Psyche Sync is open…") all say Psyche Sync.
