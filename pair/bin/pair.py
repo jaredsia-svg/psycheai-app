@@ -35,7 +35,7 @@ import urllib.parse
 import urllib.request
 from datetime import date
 
-RELEASE = 23
+RELEASE = 24
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
@@ -97,7 +97,7 @@ WORD_MAX, INTERESTS_MOST, SOURCE_MAX = 30, 30, 80
 # person… give each user a character and a one liner"): the website's limits (lib/pairschema.js), the same here.
 CHARACTER_PICKS, CHAR_WHY_MAX = (2, 3), 110
 DETAIL_MAX, INTEREST_DETAILS = 160, 4
-VALUES_KINDS, VALUES_MAX, VALUE_NAME_MAX, VALUE_DETAIL_MAX = ('value', 'belief'), 3, 40, 200
+VALUES_KINDS, VALUES_MAX, BELIEFS_MAX, VALUE_NAME_MAX, VALUE_DETAIL_MAX = ('value', 'belief'), 3, 1, 40, 200
 LINE_MAX, READING_MAX, NOTE_MAX = 160, 220, 120
 # Answers the website may fill in for them to confirm (16 Dec 2026, asked by Jared): only these, each from its list.
 ANSWERS = ('does', 'qualification', 'languages', 'city', 'pets')
@@ -405,10 +405,20 @@ def problems(read, who=None, years=None):
         found.append('character: at least one open to women and one open to men (one open to everyone counts for both), since their gender is asked on the website, never guessed.')
     vals = read.get('values', [])
     if not isinstance(vals, list) or not all(isinstance(x, dict) for x in vals):
-        found.append('values must be a list of {"kind", "name", "detail"}: up to %d, values or beliefs in any mix.' % VALUES_MAX)
+        found.append('values must be a list of {"kind", "name", "detail"} (a value also "motivation"): up to %d, values or beliefs in any mix.' % VALUES_MAX)
         vals = []
     if len(vals) > VALUES_MAX:
         found.append('values: %d at most in all, values or beliefs in any mix.' % VALUES_MAX)
+    if sum(1 for x in vals if x.get('kind') == 'belief') > BELIEFS_MAX:
+        found.append('values: %d belief at most.' % BELIEFS_MAX)
+    mv = ((read.get('read') or {}).get('motivations') or {}).get('value') or []
+    top = mv[:3] if isinstance(mv, list) else []
+    tied = [x.get('motivation') for x in vals if x.get('kind') == 'value']
+    for j, x in enumerate(vals):
+        if x.get('kind') == 'value' and x.get('motivation') not in top:
+            found.append('values[%d].motivation must be one of their top 3 motivations (%s): the value sits under it in A life well lived.' % (j, ', '.join(top) or 'none read'))
+    if len(set(tied)) < len(tied):
+        found.append('values: one value for each motivation.')
     for j, x in enumerate(vals):
         at = 'values[%d]' % j
         if x.get('kind') not in VALUES_KINDS:
@@ -458,7 +468,7 @@ def to_send(read, task):
     keep = lambda c: {k: c[k] for k in ('value', 'counts', 'confidence', 'source', 'lines', 'giving', 'receiving') if k in c}
     return {'kind': 'psyche-pair-read', 'release': RELEASE, 'read': {k: keep(v) for k, v in fields.items()},
             'character': [{'name': x['name'], 'why': ' '.join(x['why'].split())} for x in read.get('character') or []],
-            'values': [{'kind': x['kind'], 'name': x['name'].strip(), 'detail': ' '.join(x['detail'].split())} for x in read.get('values') or []],
+            'values': [dict({'kind': x['kind'], 'name': x['name'].strip(), 'detail': ' '.join(x['detail'].split())}, **({'motivation': x.get('motivation')} if x['kind'] == 'value' else {})) for x in read.get('values') or []],
             **({'answers': {k: (v.strip() if isinstance(v, str) else v) for k, v in read['answers'].items() if k in ANSWERS}}
                if isinstance(read.get('answers'), dict) and read['answers'] else {}),
             'summary': (task or {}).get('summary') or {}}
