@@ -98,7 +98,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 457
+RELEASE = 458
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -13865,8 +13865,9 @@ def party_box():
     if len(qs) < (1 if party_thin() else PARTY_MIN_Q):      # 10 Dec 2026: a thin party read goes in with what it has
         return None
     # Release 296: a party read's first questions (party_quick) stay first and in order, so one already asked keeps its number.
+    # 18 Dec 2026: and the questions already in their place, for More questions with a Psyche (party_more).
     qf_ = read_first([PARTY_QUICK]) or {}
-    quick_ = qf_.get('qs') if party_read() and qf_.get('code') and qf_.get('code') == (party_pending() or {}).get('code') else None
+    quick_ = qf_.get('qs') if (party_read() or (party_pending() or {}).get('more')) and qf_.get('code') and qf_.get('code') == (party_pending() or {}).get('code') else None
     # 9 Dec 2026 (asked by Jared: "mix up the type of questions asked every round"): the kinds take turns, in
     # QUIZ_KINDS' order, so the party (which starts each player at their own point in this list) asks different kinds
     # in a row and covers many in a game. Always the same order for the same questions, so a number never moves.
@@ -13878,7 +13879,8 @@ def party_box():
     qs = [lane[i] for i in range(max((len(l) for l in lanes_), default=0)) for lane in lanes_ if i < len(lane)]
     if quick_:
         qk_ = [x.get('q') for x in quick_]
-        qs = quick_ + [x for x in qs if x.get('q') not in qk_]
+        qa_ = {_ans_key(x['o'][x['a']]) for x in quick_ if isinstance(x.get('o'), list) and isinstance(x.get('a'), int) and 0 <= x['a'] < len(x['o'])} - {''}
+        qs = quick_ + [x for x in qs if x.get('q') not in qk_ and _ans_key(x['o'][x['a']]) not in qa_]      # 18 Dec 2026: never an answer twice
     # 11 Dec 2026: the character step's two extra questions go last, so none already asked moves.
     ch_ = read_first([PARTY_CHAR]) or {}
     if party_read() and isinstance(ch_.get('qs'), list) and (party_reusing() or ch_.get('code') in ((party_pending() or {}).get('code'), (read_first([PARTY_KEPT]) or {}).get('code'))):
@@ -15725,17 +15727,25 @@ PARTY_MORE_SAY = ('Writing more questions about you now. They join your place on
 def party_more(code, pid, claim, seat_box, seat_name, host_name, own_):
     """12 Dec 2026 (asked by Jared): ➕ More questions, from 👀 Preview mid-game, with no reuse-or-fresh question and no new
     read: their party read on this phone writes new questions, none like the ones already in their place, added after them
-    (a number never moves). None, for the usual join, without a party read here or their place's questions."""
+    (a number never moves). None, for the usual join, without a party read here or their place's questions.
+    18 Dec 2026 (asked by Jared: More questions mid-game did nothing for a player with a Psyche): with their Psyche here,
+    the same, written from it as WITH A PSYCHE writes theirs (write: quiz), nothing asked first."""
     pr_ = read_first([PARTY_READ]) or {}
     acc_ = pr_.get('account') if isinstance(pr_.get('account'), dict) else {}
     qs_ = [x for x in (seat_box.get('qs') if isinstance(seat_box, dict) else None) or [] if isinstance(x, dict) and x.get('q')]
-    if read_first([REPORT, REPORT_KEPT]) or not os.path.exists(DIGEST) or not acc_.get('account_id') or not qs_ or not (pid and claim):
+    psyche_ = bool(read_first([REPORT, REPORT_KEPT]))
+    if not qs_ or not (pid and claim) or (not psyche_ and (not os.path.exists(DIGEST) or not acc_.get('account_id'))):
         return None
     write_private([PARTY_PENDING], dict({'role': 'guest', 'code': code, 'name': host_name, 'at': int(time.time()), 'qsChoice': 'fresh',
                                          'freshAt': time.time(), 'more': True, 'claim': {'pid': pid, 'key': claim}},
                                         **({'own': True} if own_ else {}), **({'seatName': seat_name} if seat_name else {})))
     write_private([PARTY_QUICK], {'qs': qs_, 'code': code, 'at': int(time.time())})      # theirs first, in order
     party_asked_snapshot()      # the new ones are never one of these
+    if psyche_:
+        out_ = party_go()
+        if not isinstance(out_, dict) or out_.get('write') != 'quiz':
+            return None
+        return dict(out_, partyMore=True, say=PARTY_MORE_SAY)
     return {'partyMore': True, 'account': {'account_id': acc_['account_id'], 'name': acc_.get('name') or pr_.get('name')}, 'say': PARTY_MORE_SAY}
 
 
