@@ -98,7 +98,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 461
+RELEASE = 462
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -15522,7 +15522,7 @@ PARTY_CHAR = os.path.join(KEEP, 'party-character.json')
 # they are a woman, 'm' a man, 'n' open to everyone. With no gender they state themselves, any of the 28, as the standard
 # card does (guide.json's read, Character): nothing about them is guessed, the closest temperament wins.
 CHAR_SIDES = {'Mulan': 'w', 'Elsa': 'w', 'Moana': 'w', 'Simba': 'm', 'Rapunzel': 'w', 'Judy Hopps': 'w', 'Nick Wilde': 'm',
-              'Baymax': 'n', 'Dr Watson': 'm', 'Buzz Lightyear': 'm', 'The Tin Man': 'n', 'Remy': 'n', 'Joy': 'w', 'Odysseus': 'm',
+              'Baymax': 'n', 'Dr Watson': 'm', 'Buzz Lightyear': 'm', 'The Tin Man': 'm', 'Remy': 'm', 'Joy': 'w', 'Odysseus': 'm',
               'Captain America': 'm', 'Spider-Man': 'm', 'Hulk': 'm', 'Wonder Woman': 'w', 'Sherlock Holmes': 'm', 'Pikachu': 'n',
               'Princess Peach': 'w', 'Shrek': 'm', 'Po': 'm', 'Hiccup': 'm', 'Hermione Granger': 'w', 'Sailor Moon': 'w',
               'Hello Kitty': 'w', 'Kuromi': 'w'}

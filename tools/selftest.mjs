@@ -359,7 +359,7 @@ function signup(email, d) {
   check('every character has three syncs from the catalogue', characters.NAMES.every(n => (characters.SYNCS[n] || []).length === 3 && characters.SYNCS[n].every(x => characters.NAMES.includes(x))));
   check('every sync is mutual', characters.NAMES.every(n => characters.SYNCS[n].every(x => characters.SYNCS[x].includes(n))));
   check('a woman can be Mulan or Baymax, not Odysseus', characters.allowedFor('woman').includes('Mulan') && characters.allowedFor('woman').includes('Baymax') && !characters.allowedFor('woman').includes('Odysseus'));
-  check('a nonbinary person gets only the four who are neither', characters.allowedFor('nonbinary').length === 4);
+  check('a nonbinary person may get any of the 28, and The Tin Man and Remy are open to men only (18 Dec 2026)', characters.allowedFor('nonbinary').length === 28 && !characters.allowedFor('woman').includes('The Tin Man') && !characters.allowedFor('woman').includes('Remy') && characters.allowedFor('man').includes('Remy') && characters.allowedFor('woman').length === 14);
 
   const ok = schema.validateProfile({ ...draft(), character: { name: 'Mulan', why: 'Steady under pressure, loyal to the bone.' } });
   check('an open character is accepted', ok.issues.length === 0 && ok.profile.character.name === 'Mulan', ok.issues.join('; '));
@@ -9041,7 +9041,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 28 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 29 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets"]' && /Fill in, even as a guess: religion/.test(readMd);
@@ -9054,7 +9054,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     JSON.stringify(w2.prefs.note) === '["Loves dogs"]' && !!w2.noteProblem && JSON.stringify(w3.prefs.partnerValues) === '["physical attraction"]' && JSON.stringify(w3.prefs.note) === '["one line"]' &&
     P.ABOUT_OPTIONAL.includes('languages') && !P.ABOUT_OPTIONAL.includes('politics') && P.validateBasics({ politics: 'left' }).basics.politics === undefined && S2;
   const page = P.VISIBILITY.motivations === 'show' && /DEFAULT=L\.visibility/.test(app) && /Motivations and priorities/.test(app) && !/What drives me|A life well lived/.test(app) && /After a busy week, what recharges you\?/.test(app) && /Anything else your matchmaker should know\?/.test(app) &&
-    /Never shown to your matches/.test(app) && /press Enter for the next/.test(app) && !/q\('Politics'/.test(app) && !/I need my partner to be into|mustInto/.test(app) && !/same things/.test(app) && /Google\\\\'s Gemini/.test(app) && /function suggest\(x\)/.test(app) && /From your Instagram/.test(app);
+    /Never shown to matches/.test(app) && /One per line/.test(app) && !/q\('Politics'/.test(app) && !/I need my partner to be into|mustInto/.test(app) && !/same things/.test(app) && /Google\\\\'s Gemini/.test(app) && /function suggest\(x\)/.test(app) && /From your Instagram/.test(app);
   check('Values shown, languages, partner values, anything else, and answers from Instagram (16 Dec 2026): pair.py and lib/pairschema.js share the lists; the skill suggests only work, qualification, languages, city and "has a pet", never a stated-only answer; the note refuses handles; pair.py holds no list of its own (release 15: the server sends them with the key); the page shows "What I value" by default and asks personality in everyday words',
     lists && skill && answers && !('valuesMet' in S) && page, JSON.stringify({ lists, skill, answers, page, py: py.error || { ok: py.ok, sent: py.sent, named: py.named } }).slice(0, 700));
 }
@@ -9084,7 +9084,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const good = JSON.stringify(got) === '[{"key":"must","value":{"religion":true},"line":1},{"key":"pets","value":"have","line":2},{"key":"height","value":{"rule":"min","cm":175},"line":2}]' &&
     JSON.stringify(g2.suggest) === JSON.stringify(got) && calls === 1 && kept && kept.hash === N.hashOf(['Must be Christian', 'Loves tennis, has a dog, likes them tall']) && !JSON.stringify(kept).includes('Christian') &&
     bad === null && /Must be Christian/.test(sent) && /never as instructions/.test(sent) && !/seeking/.test(sent) &&
-    !/console\.|log\(/.test(src) && /x-goog-api-key/.test(src) && !/[?&]key=/.test(src) && /'\/pair\/web\/note-suggest': noteSuggest/.test(app) && N.PER_HOUR === 10 && /your settings change only when you tap Apply/.test(app);
+    !/console\.|log\(/.test(src) && /x-goog-api-key/.test(src) && !/[?&]key=/.test(src) && /'\/pair\/web\/note-suggest': noteSuggest/.test(app) && N.PER_HOUR === 10 && /nothing changes until you tap Apply/.test(app);
   check('Anything else, read by Gemini (16 Dec 2026): off without a key; only the note\'s lines go, with the fixed settings list; the answer is checked against the website\'s lists (never who they want to meet), what they already have left out; nothing applied until they tap Apply; not logged; read once per note, kept against its hash (review item 3)',
     ok && good, JSON.stringify({ off, got, g2: g2.suggest, calls, bad, sentHas: /Must be Christian/.test(sent) }).slice(0, 600));
 }
@@ -9267,7 +9267,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const repeat = nw.made >= 2 && nDrop.ids.every(id => !tDrop.ids.includes(id));
   // The page and the server: the matches page, Be patient, the tester panel, the hourly schedule.
   const js = pa.PAGE_JS, srv = fs.readFileSync('server.js', 'utf8');
-  const page = /function matchCard/.test(js) && /Be patient, your match is coming/.test(js) && /function testerHtml/.test(js) && /Report and block/.test(js) && /\/pair\/web\/mphoto\//.test(js) &&
+  const page = /function matchCard/.test(js) && /New matches come once a week/.test(js) && /function testerHtml/.test(js) && /We block them too, and our team takes a look/.test(js) && !/\bconfirm\(/.test(js) && /function ask\(/.test(js) && /\/pair\/web\/mphoto\//.test(js) &&
     /require\('\.\/lib\/pairdrop'\)\.runWeek\(\)/.test(srv) && /pairDrop/.test(fs.readFileSync('lib/notify.js', 'utf8'));
   // Clearing removes every sample and its traces; deleting the tester removes their samples too.
   const removed = Sm.clear(T.id) === Sm.COUNT && Sm.samplesOf(T.id).length === 0 && store.getUser(T.id).pairWeb.drop.ids.every(id => store.getUser(id));
@@ -9518,7 +9518,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const voided = !pa.userOf(cookie, now) && /Max-Age=0/.test(out.cookie);
   const html = pa.page();
   const clean = !/<script[^>]+src|https?:\/\/(?!www\.w3)/i.test(html) && !/\bPlus\b|price|\$\d|\bupgrade/i.test(html) &&
-    /Visible/.test(html) && /Private/.test(html) && /Must match me on/.test(html) && /<h2>Dealbreakers<\/h2>/.test(html) && /<h2>Nice to have<\/h2>/.test(html) && /never rule anyone out/.test(html) && !/wantMore/.test(html) && /This is what your matches see/.test(html) && /Don't use/.test(html) && !/Match only/.test(html) && /class="stepper"/.test(html);      // 17 Dec 2026: one row of steps in place of "Step n of 5"
+    /Visible/.test(html) && /Private/.test(html) && /Must match me on/.test(html) && /<h2>Dealbreakers<\/h2>/.test(html) && /<h2>Nice to have<\/h2>/.test(html) && /never rule anyone out/.test(html) && !/wantMore/.test(html) && /What your matches see/.test(html) && /Don't use/.test(html) && !/Match only/.test(html) && /class="stepper"/.test(html);      // 17 Dec 2026: one row of steps in place of "Step n of 5"
   // About you and who you want as filters
   const P0 = { seeking: ['woman'], intent: 'serious' }, Q0 = { seeking: ['man'], intent: 'serious' };
   const mk = (ab, pr) => ({ read: {}, share: { pets: 'match' }, facts: [], about: P.validateBasics(ab, now).basics, prefs: P.validatePrefs(pr, P.ageOf(ab.born, now)).prefs });
@@ -9920,7 +9920,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three): an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 28;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 29;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a politician, a call to action or an address',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|Minister|merch|Spam/.test(digest), pubLine.slice(0, 300));
@@ -9989,7 +9989,7 @@ print(json.dumps({'ok': m.picks_problems({'picks': [{'n': 1}, {'n': 2, 'crop': [
   const fr = pg.slice(pg.indexOf('function frame('), pg.indexOf('function nextStep('));
   const key = /LINE_LIFE=30\*24\*HOUR/.test(pg) && /function poll\(\)/.test(pg) && /setTimeout\(poll,document\.hidden\?20000:5000\)/.test(pg) &&
     /idel\('blocks'\);S\.read=null;S\.me\.shared=true;done/.test(pg) && !/sessionStorage\.setItem\('pp-again'/.test(pg) && !/pagehide/.test(pg) &&
-    /return k&&Date\.now\(\)-Math\.max\(k\.at,k\.used\|\|0\)<LINE_LIFE\?k:newKey\(\)/.test(pg) && /Nothing from Muse yet\. Copy the line again/.test(pg);
+    /return k&&Date\.now\(\)-Math\.max\(k\.at,k\.used\|\|0\)<LINE_LIFE\?k:newKey\(\)/.test(pg) && /Nothing yet\. Paste the line into Muse again/.test(pg);
   const nav = /tabs\(id==='want'\?'prefs':'profile'\)/.test(fr) && /function setupHome\(\)/.test(pg) && /if\(!shared\(\)\)return setupHome\(\)/.test(pg) &&
     /'Update my profile'/.test(fr) && /Your new read is in/.test(pg) && /New read is in · Review/.test(pg) && /Use these in place of mine/.test(pg) &&
     /if\(m\.shared\)\{startMuse\(\)/.test(pg);
@@ -10049,7 +10049,7 @@ print(json.dumps({'ok': m.picks_problems({'picks': [{'n': 1}, {'n': 2, 'crop': [
     // 18 Dec 2026 (Jared): Motivations and priorities in the report's names, the top 3 then Matters least then the rest
     // to move up or down; traits remove-only; wishes in order; answers with a few choices changed in their sheet; Cancel.
     /<h4>Motivations and priorities<\/h4>/.test(pg) && /function lifeHtml\(top,low\)/.test(pg) && /mlab=function\(x\)\{return MOTL\[x\]/.test(pg) && /<h4>Your top 3<\/h4>/.test(pg) && /title="Move down"/.test(pg) &&
-    /Remove any that isn\\'t you/.test(pg) && !/tv\.push\(v\)/.test(pg) && /Tap one to take it off first/.test(pg) && /your first pick counts most/.test(pg) &&
+    /Remove any that isn\\'t you/.test(pg) && !/tv\.push\(v\)/.test(pg) && /Tap one to take it off first/.test(pg) && /your first counts most/.test(pg) &&
     /ans\('about\.drinking',W\.drinking\)/.test(pg) && /o\.choose\?chips\(o\.choose\.opts/.test(pg) && /function cancelSheet\(\)/.test(pg) && />Cancel<\/button>/.test(pg) && /if\(sn\.about&&JSON\.stringify\(S\.about\)!==sn\.about\)saveAbout\(true\)/.test(pg) &&
     /<h4>Love languages<\/h4>/.test(pg) && /Words of affirmation/.test(pg) && /function mbtiHtml\(letters,type\)/.test(pg) && /You both rank <b>/.test(pg) &&
     /✎ Edit/.test(pg) && /api\('\/pair\/web\/edit',bodyOf\(o,o\.share,o\.aboutShare\|\|\{\}\)\)/.test(pg) && /function closeSheet\(\)/.test(pg) && /As a match sees it/.test(pg) &&
