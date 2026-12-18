@@ -9041,7 +9041,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 29 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 30 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets"]' && /Fill in, even as a guess: religion/.test(readMd);
@@ -9554,7 +9554,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   // tabs (Matches, Profile, Preferences) in place of the links, "See all my details" and "Who you want to meet" twice.
   const nav = /function reach\(j\)/.test(js) && /class="stepper"/.test(js) && /function tabs\(on\)/.test(js) && /\['matches','Matches'/.test(js) && /\['profile','Profile'/.test(js) && /\['prefs','Preferences'/.test(js) &&
     !/id="wantd"|function prefsEditor/.test(js) && !/>Edit photos<|'Edit photos'|'Edit your answers'|>Edit who you want</.test(js) && /✎ Photos/.test(js) && /class="hed nmed"/.test(js) && /‹ Profile/.test(js) &&
-    /function flush\(\)/.test(js) && /function myProfile\(keep\)/.test(js) && /api\('\/pair\/web\/mine'\)/.test(js) && /if\(c\.self\)return h\+'<\/div>'/.test(js);
+    /function flush\(\)/.test(js) && /function myProfile\(keep\)/.test(js) && /api\('\/pair\/web\/mine'\)/.test(js) && /if\(c\.self\|\|inChat\)return h\+'<\/div>'/.test(js);
   check('Pair\'s ages bar starts from their age and stated gender (a man 10 younger to 2 older, a woman 2 younger to 10 older), runs 18 to 60+, greys out on Any age and keeps the range; every step can be reached again, and My profile shows all their details (16 Dec 2026)',
     ages && bar && nav, JSON.stringify({ ages, bar, nav, m: v('man'), w: v('woman'), o: v('woman', 55) }));
 }
@@ -9578,7 +9578,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const scores = sp('strong', 'strong') === 3 && sp('strong', undefined) === 3 && sp(undefined, undefined) === 2 && sp(undefined, 'light') === 2 && sp('light', 'light') === 2 && !('light' in PS.STRENGTH_WEIGHT) &&
     PS.spark(prof([w('jazz'), w('tennis', 'strong')]), prof([w('jazz'), w('tennis', 'strong')])).words[0] === 'tennis' &&
     PS.spark(prof([w('tennis', 'strong')]), prof([w('tennis', 'strong')])).strong.join() === 'tennis' && PS.SPARK_MAX.words === 8;
-  const page = /function intStrength\(i\)/.test(js) && /strong: P\.STRONG|"strong":\{"posts":6/.test(js) && /You both love /.test(js) && /\.ints span\.ist\{/.test(require('../lib/pairapp.js').page()) && /sortInts\(rest\)\.map\(intHtml\)/.test(js) && !/\bilt\b|'light'/.test(js);
+  const page = /function intStrength\(i\)/.test(js) && /strong: P\.STRONG|"strong":\{"posts":6/.test(js) && /You both love /.test(js) && /\.ints span\.ist\{/.test(require('../lib/pairapp.js').page()) && /sortInts\(rest\)\.forEach/.test(js) && /by\[g\]\.map\(intHtml\)/.test(js) && !/\bilt\b|'light'/.test(js);
   const read = /"posts", "years"/.test(require('node:fs').readFileSync('pair/READ.md', 'utf8')) && /\.posts must be how many/.test(require('node:fs').readFileSync('pair/bin/pair.py', 'utf8'));
   check('Pair interests have a strength (16 Dec 2026): strong from 6 posts over 2 years, 10 posts, or 12 saves, likes and follows (17 Dec 2026: two kinds, strong and general), counted by code from the read\'s counts; only the mark is kept; strong lead the card with a star; a shared interest scores by both people\'s strength, strongest first ("You both love")',
     cuts && kept && scores && page && read, JSON.stringify({ cuts, kept, scores, page, read, v, s: [sp('strong', 'strong'), sp('strong', undefined), sp(undefined, undefined), sp(undefined, 'light'), sp('light', 'light')] }));
@@ -9920,7 +9920,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three): an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 29;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 30;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a politician, a call to action or an address',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|Minister|merch|Spam/.test(digest), pubLine.slice(0, 300));
@@ -9988,7 +9988,7 @@ print(json.dumps({'ok': m.picks_problems({'picks': [{'n': 1}, {'n': 2, 'crop': [
   const pg = require('../lib/pairapp').PAGE_JS;
   const fr = pg.slice(pg.indexOf('function frame('), pg.indexOf('function nextStep('));
   const key = /LINE_LIFE=30\*24\*HOUR/.test(pg) && /function poll\(\)/.test(pg) && /setTimeout\(poll,document\.hidden\?20000:5000\)/.test(pg) &&
-    /idel\('blocks'\);S\.read=null;S\.me\.shared=true;done/.test(pg) && !/sessionStorage\.setItem\('pp-again'/.test(pg) && !/pagehide/.test(pg) &&
+    /idel\('blocks'\);S\.read=null;var again=S\.me\.shared;S\.me\.shared=true;/.test(pg) && !/sessionStorage\.setItem\('pp-again'/.test(pg) && !/pagehide/.test(pg) &&
     /return k&&Date\.now\(\)-Math\.max\(k\.at,k\.used\|\|0\)<LINE_LIFE\?k:newKey\(\)/.test(pg) && /Nothing yet\. Paste the line into Muse again/.test(pg);
   const nav = /tabs\(id==='want'\?'prefs':'profile'\)/.test(fr) && /function setupHome\(\)/.test(pg) && /if\(!shared\(\)\)return setupHome\(\)/.test(pg) &&
     /'Update my profile'/.test(fr) && /Your new read is in/.test(pg) && /New read is in · Review/.test(pg) && /Use these in place of mine/.test(pg) &&
@@ -10048,7 +10048,7 @@ print(json.dumps({'ok': m.picks_problems({'picks': [{'n': 1}, {'n': 2, 'crop': [
   const page = /function charHtml\(ch\)/.test(pg) && /\/quiz\/character\//.test(pg) && /<div class="itop">/.test(pg) && !/Values and beliefs|function valsHtml|A life well lived|\+ a value|\+ a belief/.test(pg) &&
     // 18 Dec 2026 (Jared): Motivations and priorities in the report's names, the top 3 then Matters least then the rest
     // to move up or down; traits remove-only; wishes in order; answers with a few choices changed in their sheet; Cancel.
-    /<h4>Motivations and priorities<\/h4>/.test(pg) && /function lifeHtml\(top,low\)/.test(pg) && /mlab=function\(x\)\{return MOTL\[x\]/.test(pg) && /<h4>Your top 3<\/h4>/.test(pg) && /title="Move down"/.test(pg) &&
+    /<h4>Motivations and priorities<\/h4>/.test(pg) && /function lifeHtml\(top,lows\)/.test(pg) && /mlab=function\(x\)\{return MOTL\[x\]/.test(pg) && /<h4>Your top 3<\/h4>/.test(pg) && /title="Move down"/.test(pg) &&
     /Remove any that isn\\'t you/.test(pg) && !/tv\.push\(v\)/.test(pg) && /Tap one to take it off first/.test(pg) && /your first counts most/.test(pg) &&
     /ans\('about\.drinking',W\.drinking\)/.test(pg) && /o\.choose\?chips\(o\.choose\.opts/.test(pg) && /function cancelSheet\(\)/.test(pg) && />Cancel<\/button>/.test(pg) && /if\(sn\.about&&JSON\.stringify\(S\.about\)!==sn\.about\)saveAbout\(true\)/.test(pg) &&
     /<h4>Love languages<\/h4>/.test(pg) && /Words of affirmation/.test(pg) && /function mbtiHtml\(letters,type\)/.test(pg) && /You both rank <b>/.test(pg) &&
@@ -10655,19 +10655,51 @@ print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score
     JSON.stringify(D.summary({ about: { marriage: 'yes', kids: 'no', hasKids: true }, read: {} })).includes('"kids":"does not want kids, has kids"');
   const care = P.validatePairProfile({ read: { care: { value: ['words', 'gifts', 'time together'], giving: [{ language: 'words', line: 'Writes every friend a long birthday note.' }], receiving: [{ language: 'gifts' }], confidence: 0.5 } } }).profile.read.care;
   const love = care && !('receiving' in care) && P.CARE_MAX === 2 && !/Feels cared for through|What makes you feel cared for/.test(js) && /Shows care through/.test(js);
-  const mot = /Schwartz\\'s theory of human values/.test(js) && /<small>of 10<\/small>/.test(js) && /rk\(10,'lo'\)/.test(js) && /Matters least/.test(js) && /4 to 9 kept private/.test(js);
+  const mot = /Schwartz\\'s theory of human values/.test(js) && /<small>of 10<\/small>/.test(js) && /class=\"mlow\"/.test(js) && /Matters least/.test(js);
   const pills = js.indexOf("mine('about.marital'") < js.indexOf("mine('qualification'") && js.indexOf("mine('qualification'") < js.indexOf("mine('work'") && js.indexOf("mine('work'") < js.indexOf("mine('about.languages'") &&
     js.indexOf("mine('about.languages'") < js.indexOf("mine('about.religion'") && js.indexOf("mine('about.religion'") < js.indexOf("mine('about.height'") && js.indexOf("mine('about.height'") < js.indexOf("mine('about.marriage'") &&
     js.indexOf("mine('about.marriage'") < js.indexOf("mine('about.kids'") && js.indexOf("mine('about.kids'") < js.indexOf("mine('about.drinking'");
-  const ints = /function iword\(i\)/.test(js) && /var IEMO=/.test(js) && /\.ints span\.g3,\.itop>div\.g3\{/.test(pg);
+  const ints = /function iword\(i\)/.test(js) && /var IEMO=/.test(js) && /var GKEYS=Object\.keys\(L\.groups\)/.test(js) && /class=\"igr\"/.test(js) && !/\.ints span\.g3/.test(pg);
   // Release 28 (19 Dec 2026, Jared): pine stays the brand, with berry and coral for what is warm; a top interest shows its
   // theme as the heading (the word in its line), as the report names an interest.
-  const pine = /--pine:#1e4d3a/.test(pg) && /\.btn\{background:linear-gradient\(135deg,var\(--pine\),var\(--pine2\)\)/.test(pg) && /\.fitp\{background:linear-gradient\(135deg,#c2416a,#ff7a59\)/.test(pg) &&
+  const pine = /--pine:#1e4d3a/.test(pg) && /\.btn\{background:var\(--pine\)/.test(pg) && /\.fitp,\.pc \.hero \.fitp\{background:var\(--coral\)/.test(pg) &&
     /esc\(i\.heading\|\|iword\(i\)\)/.test(js) && /Its theme, e\.g\. Racket sports/.test(js) && P.HEADING_MAX === 40;
   const profile = !/<h2>Who you want<\/h2>|Edit who you want/.test(js) && /frame\('<h1>'\+'Preferences'\+'<\/h1>'/.test(js) && /As a match sees it/.test(js);
   const photoLine = /var PHOTO_LINE='Pick my photos for Psyche Pair'/.test(js) && /No Pick my photos button in Muse\? Paste this into Muse instead/.test(js) && sk.includes('"Pick my photos for Psyche Pair"');
   check('Pair release 27 (19 Dec 2026): a front page that says why; marriage and kids are two questions (old answers read as both); love languages are the top two ways of showing care; motivations show as the top 3 of Schwartz\'s 10 and the 10th; the basics lead the pills; interests capitalised with an emoji and a group colour; Profile has no Edit buttons and no Preferences; a line to write into Muse for photos',
     front && split && love && mot && pills && ints && pine && profile && photoLine, JSON.stringify({ front, split, love, mot, pills, ints, pine, profile, photoLine, care }));
+}
+// Pair release 30 (20 Dec 2026, Jared: the chat "as seamless and fast as telegram or whatsapp", Enter sends, the profile from
+// the thumbnail, no attachments; a calmer profile with interests under their category; the two lowest motivations side by
+// side without a line; reading again with a bar and an arrival card; the logo opens the front page; one design system).
+{
+  const pa = require('../lib/pairapp.js'), js = pa.PAGE_JS, pg = pa.page(), P = require('../lib/pairschema.js'), pc = require('../lib/pairchat.js'), store = require('../lib/store.js');
+  const enter = /e\.key==='Enter'&&!e\.shiftKey&&!e\.isComposing\)\{e\.preventDefault\(\);send\(\)/.test(js) && /enterkeyhint="send"/.test(js) && /pending:true/.test(js) &&
+    /api\('\/pair\/web\/chat',\{id:c\.id,wait:1,after:after\}\)/.test(js) && /function profileSheet\(c\)/.test(js) && /matchCard\(c,S\.mt\|\|\{\},true\)/.test(js) && /function chatMenu\(c,after\)/.test(js);
+  const chatStart = js.indexOf('function chatView('), chatEnd = js.indexOf('function profileSheet(');
+  const noFiles = chatStart > 0 && !/type="file"|attach/i.test(js.slice(chatStart, chatEnd));
+  // The live wait: answered at once when something newer is there, else the moment a message lands.
+  let live = false, quick = false;
+  try {
+    const a = store.createUser({ platform: 'pair' }).user, b = store.createUser({ platform: 'pair' }).user;
+    store.updateUser(a.id, { pairWeb: { profile: { read: {} }, basics: { name: 'Ana' }, yes: { [b.id]: 1 } } });
+    store.updateUser(b.id, { pairWeb: { profile: { read: {} }, basics: { name: 'Ben' }, yes: { [a.id]: 1 } } });
+    {
+      const t0 = Date.now(), w = pc.waitFor(a, b.id, 0, 3000);
+      setTimeout(() => pc.send(b, a.id, 'hello'), 50);
+      const r = await w; live = Date.now() - t0 < 2000 && r.body.messages.length === 1 && r.body.messages[0].text === 'hello' && !r.body.messages[0].mine;
+      const t1 = Date.now(), r2 = await pc.waitFor(a, b.id, 1, 3000); quick = Date.now() - t1 < 200 && r2.body.messages.length === 1;
+      pc.forget(a.id); store.deleteUser(a.id); store.deleteUser(b.id);
+    }
+  } catch (e) { live = String(e); }
+  const vis = P.visible({ read: { motivations: { value: ['achievement', 'freedom', 'excitement', 'enjoyment', 'influence', 'security', 'belonging and respect', 'caring for people close to me', 'fairness and the wider world', 'tradition'] } }, share: { motivations: 'show' } });
+  const lows = JSON.stringify(vis.motivationsLow) === '["fairness and the wider world","tradition"]' && /\(s\.motivationsLow\|\|/.test(js) && /low:m\.slice\(-2\)\.map\(mlab\)/.test(js);
+  const calm = /GNAME=\{sport:'Sport'/.test(js) && !/\.g[0-9]\{|span\.g[0-9]/.test(pg) && !/#c2416a|--berry\)/.test(pg.slice(pg.indexOf("Psyche Pair's design system"))) && /Psyche Pair's design system/.test(pg);
+  const again = /function readingHtml\(\)/.test(js) && /function arrived\(\)/.test(js) && /x\.fresh=was\[x\.k\]!==x\.text/.test(js) && /S\.flash='Your profile is updated ✓'/.test(js);
+  const logo = /function about\(\)/.test(js) && /function frontHtml\(top,end\)/.test(js) && /'Go to my matches':'Carry on setting up'/.test(js) && /S\.step===-3/.test(js);
+  const seg = /segc" style="--n:'\+opts\.length/.test(js);
+  check('Pair release 30 (20 Dec 2026): the chat sends on Enter (Shift+Enter for a new line), shows a message at once, gets new ones the moment they land (the server holds the ask, lib/pairchat.js waitFor), opens their profile from their photo and has no attachments; the two lowest motivations by name; interests under their category in one calm style; reading again shows a bar and an arrival card, and marks what changed; the logo opens the front page; 2 or 3 short answers are a segmented control',
+    enter && noFiles && live === true && quick === true && lows && calm && again && logo && seg, JSON.stringify({ enter, noFiles, live, quick, lows, calm, again, logo, seg }));
 }
 
 {
