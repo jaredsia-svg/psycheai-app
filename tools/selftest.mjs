@@ -9062,7 +9062,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 34 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 35 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets"]' && /Fill in, even as a guess: religion/.test(readMd);
@@ -9146,9 +9146,23 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   }
   const ok = got.off === false && got.read && got.read2 && got.tokenCalls === 1 && got.model === 2 && got.signed && got.claims.iss === sa.client_email &&
     got.claims.scope === 'https://www.googleapis.com/auth/cloud-platform' && got.claims.aud === sa.token_uri && got.claims.exp - got.claims.iat === 3600 &&
-    got.url === 'https://us-central1-aiplatform.googleapis.com/v1/projects/test-proj/locations/us-central1/publishers/google/models/gemini-2.5-flash:generateContent' &&
-    got.auth === 'Bearer tok-1' && !got.apiKeyThere && got.t2 === 'https://aiplatform.googleapis.com/v1/projects/test-proj/locations/global/publishers/google/models/gemini-2.5-flash:generateContent' &&
+    got.url === 'https://us-central1-aiplatform.googleapis.com/v1/projects/test-proj/locations/us-central1/publishers/google/models/gemini-3.8-flash:generateContent' &&
+    got.auth === 'Bearer tok-1' && !got.apiKeyThere && got.t2 === 'https://aiplatform.googleapis.com/v1/projects/test-proj/locations/global/publishers/google/models/gemini-3.8-flash:generateContent' &&
     /generativelanguage\.googleapis\.com/.test(got.t3 || '') && got.t3key === 'api-key-x' && !/console\.|log\(/.test(fs.readFileSync('lib/notemap.js', 'utf8'));
+  {
+    // Release 35 (Jared, 18 Dec 2026): the same model as psycheai.io, thinking LOW for Pair's short answers.
+    const keep2 = ['PSYCHE_GEMINI_MODEL', 'PSYCHE_GEMINI_THINKING'].map(k => [k, process.env[k]]);
+    for (const [k] of keep2) delete process.env[k];
+    const def = N.MODEL(), c3 = N.genConfig();
+    process.env.PSYCHE_GEMINI_THINKING = 'medium'; const cm = N.genConfig();
+    process.env.PSYCHE_GEMINI_MODEL = 'gemini-2.5-flash'; const c25 = N.genConfig();
+    for (const [k, v] of keep2) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    let sent = null; try { sent = JSON.parse(calls.find(c => /aiplatform/.test(c.url)).o.body).generationConfig; } catch (e) {}
+    check('Pair release 35: Gemini defaults to gemini-3.8-flash like psycheai.io, thinking LOW (PSYCHE_GEMINI_THINKING changes it) at the default temperature; a 2.5 model gets no level and temperature 0; the call sends it',
+      def === 'gemini-3.8-flash' && c3.thinkingConfig.thinkingLevel === 'LOW' && !('temperature' in c3) && cm.thinkingConfig.thinkingLevel === 'MEDIUM' &&
+      !c25.thinkingConfig && c25.temperature === 0 && !!sent && sent.thinkingConfig && sent.thinkingConfig.thinkingLevel === 'LOW',
+      JSON.stringify({ def, c3, cm, c25, sent }));
+  }
   check('Gemini through Vertex AI (16 Dec 2026): off with nothing set; the same four variables as psycheai.io; a JWT signed by the service account for one token, reused; the regional or global Vertex endpoint with a bearer token and no API key; the account as JSON or a file; the API key when Vertex is off; nothing logged',
     ok, JSON.stringify({ ...got, claims: undefined }).slice(0, 700));
 }
@@ -9953,7 +9967,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three): an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 34;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 35;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a politician, a call to action or an address',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|Minister|merch|Spam/.test(digest), pubLine.slice(0, 300));
