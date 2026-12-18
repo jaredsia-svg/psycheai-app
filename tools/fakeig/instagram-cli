@@ -64,6 +64,22 @@ elif cmd in ('own-stories-archive', 'own-stories', 'own-archive'):
             'unified_media': {'caption': '' if j == 2 else 'archived story %d-%d at the night market' % (page, j), 'media_type': 'VIDEO' if j == 1 else 'IMAGE', 'media_id': 'A%d%d' % (page, j),
                               'understanding': {'core_insight': 'A close-up of a cocktail on a bar counter, a woman smiling behind it.' if j == 2 and page == 0 else '', 'narrative': ''}}} for j in range(3)]
     print(json.dumps({'stories': sts, 'next_max_id': str(page + 1) if page < 1 else None}))
+elif cmd == 'insights-media-list' and os.environ.get('FAKE_STORY_LIKES'):      # 17 Dec 2026: the shape Muse's answered with
+    import datetime as dt_
+    assert opt.get('--content-type') == 'stories' and opt.get('--sort-by') == 'likes' and opt.get('--limit') == '10', opt
+    since, until = dt_.date.fromisoformat(opt['--since']), dt_.date.fromisoformat(opt['--until'])
+    assert since >= dt_.date.today() - dt_.timedelta(days=730), opt      # "since must be on or after … (730 days back)"
+    def row(mid, likes, link='', said=None):
+        return {'format': 'story', 'media_id': mid, 'metrics': {'likes': likes, 'replies': 'Not available.', 'views': 'Not available.'},
+                'permalink': 'https://www.instagram.com/stories/mei.t/%s' % (link or '3795855929645340000'), 'published_at': '2025-12-25T19:55:06-08:00',
+                'unified_media': {'media_id': mid, 'caption': 'x', 'permalink': 'https://www.instagram.com/stories/archive/18088800500316759/?initial_media_id=%s' % (link or '3795855929645340000'),
+                                  'understanding': {'core_insight': said, 'narrative': None}}}
+    newest = since >= dt_.date.today() - dt_.timedelta(days=100)
+    rows = [row('A01', 9), row('A00', 2), row('A12', 5, said='A street food stall at night with lanterns.'), row('A10', 1), row('A11', 0), row('A02', 3),
+            row('18000000000000001', 12, link='90000001'), row('A99', 'Not available.')] if newest and (until - since).days < 80 else []
+    print(json.dumps({'rows': rows, 'period': {'since': opt['--since'], 'until': opt['--until']}, 'next_cursor': 'private:10:x',
+                      'notices': [{'title': 'Private account', 'body': 'only likes'}] + ([{'title': 'Newest posts only', 'body': "This list and its sorts cover this account's 50 newest posts, Reels and stories in the period."}]
+                                                                                       if newest and (until - since).days >= 80 else [])}))
 elif cmd == 'tagged-posts':
     def tp(i, who, cap, ins=''):
         return {'media_id': 'T%d' % i, 'post_creation_time': '2024-%02d-1%d 06:54:06' % (i + 1, i), 'like_count': 50 + i, 'post_caption_text': cap, 'engagement_types': ['TAGGED_IN'],

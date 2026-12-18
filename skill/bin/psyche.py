@@ -50,22 +50,13 @@ What it does, in full:
   python3 bin/psyche.py check-digest           check digest/digest.md, the summary of their own
                                        words a read is written from: its size, its dates,
                                        and that no handle, link, email or number is left
-  python3 bin/psyche.py sync-with [LINK]       a Sync from a friend's link (the one sync-preview kept,
-                                       when none is given): the Sync's task file, the two cards and the facts
-  python3 bin/psyche.py let-know NAME          after a Sync from their link: who among the people they
-                                       message to send the line to, names to pick, or the line to copy
-  python3 bin/psyche.py quiz                   "Pop quiz my friends about me": work/quiz-task.json, from their
-                                       report and their posts and stories, to write the quiz from
+  python3 bin/psyche.py sync-with [LINK]       joining a friend's Psyche Sync from their line (the one
+                                       sync-preview kept, when none is given)
+  python3 bin/psyche.py quiz                   the task files for questions about them, for a Psyche Party or a Psyche Sync
   python3 bin/psyche.py party-quiz             after a party read's collect: the task files for their party questions
   python3 bin/psyche.py party-friends "<handles>"  the host's friends to write questions about (then party-friends-plan, party-friends-save @<file>)
-  python3 bin/psyche.py quiz-revelations @work/revelations.json  the findings the quiz asks about, each
-                                       with the posts that prove it, checked before any question
-  python3 bin/psyche.py quiz-save @work/quiz.json  the quiz written, checked and kept here; its widget
-  python3 bin/psyche.py quiz-publish '<picks>' the quiz they picked, locked here under a new code and
-                                       saved; its link (app.psycheai.io/quiz#<code>)
-  python3 bin/psyche.py quiz-results           who took it and their scores, opened here
-  python3 bin/psyche.py quiz-preview <link>    a friend's quiz link, kept for after their card
-  python3 bin/psyche.py quiz-missed            the answers they missed on that friend's quiz, once theirs is made
+  python3 bin/psyche.py quiz-part-check slots|findings  one half of the questions checked (a party's or a Sync's goes in as it passes)
+  python3 bin/psyche.py quiz-save @work/quiz.json  the questions written, checked and kept for the party
   python3 bin/psyche.py forget [--everything]  delete the working files (work/, sources/, notes/);
                                        with --everything, the digest and the report too
 
@@ -107,7 +98,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 445
+RELEASE = 457
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -490,11 +481,12 @@ footer b{color:var(--ink)}
 # What to do next, at the end of the report (README "The report ends in prompts to copy"): each a card with what it
 # does and the line to paste in their PsycheAI chat. Each line is one the chat already answers. Nothing sold here.
 # 17 Dec 2026 (asked by Jared): Psyche Party and Psyche Together first, as What's next has them; Ask and Sync stay.
+# 18 Dec 2026 (asked by Jared, README "Sync first"): Start Psyche Sync with a friend first, as the menu has it.
 PROMPTS = [
+    ('🤝', '#2d5fa8', 'How in sync you are, and how to grow closer', 'Start Psyche Sync with a friend'),      # Psyche Sync's line (PLAN.md)
     ('🎉', '#c2571a', 'The party game about you and your friends', 'Start a Psyche Party'),
     ('💞', '#c2366d', 'One private read of the two of you', 'Psyche Together with my partner'),
     ('💬', '#7b3fa0', 'Hard questions, answered from your data', 'Ask PsycheAI questions about myself'),
-    ('🤝', '#2d5fa8', 'Where you click, and where you differ', 'Sync with a friend'),
     ('➕', '#2f7d5b', 'More of you, for a sharper Psyche', 'Add more data sources to raise my confidence score'),
     ('🔄', '#6a4bb5', 'Rewritten from your Instagram today', 'Fresh Psyche'),
     ('🔒', '#5a4f66', 'What\'s kept, and deleting it all', 'My data and privacy'),
@@ -511,8 +503,7 @@ def prompt_catalogue(prompts=None):
 def sync_prompts(them):
     """What to do next on a Sync's page (README "A Sync's What to do next"): the same copy-into-chat cards as the report's.
     The friend gets the same page, so each line works in their PsycheAI chat too."""
-    return [('🔁', '#7b3fa0', 'Rewritten from both your latest Psyche Cards', 'Write my Sync with %s again' % them),
-            ('🤝', '#2d5fa8', 'Where you click with someone else', 'Sync with a friend'),
+    return [('🤝', '#2d5fa8', 'How in sync you are, and how to grow closer', 'Start Psyche Sync with a friend'),
             ('📚', '#2f7d5b', 'Every Sync you have, in one place', 'My Syncs'),
             ('💞', '#c2366d', 'One private read of the two of you', 'Psyche Together with my partner'),
             ('💬', '#c2571a', 'Hard questions, answered from your data', 'Ask PsycheAI questions about myself')]
@@ -951,7 +942,7 @@ def report_html(view, name='', when='', card_png=None, pages=None, doc_title=Non
 # is laid out here and saved in out/syncs/, and only its path goes on to Muse: the Sync's words and the
 # friend's card never pass through a tool result. Both cards small (tap for full size), the one line, then
 # everything open: MBTI, the Big Five, what motivates them, what they share, align, differ, tips, how read.
-SYNC_A, SYNC_B = '#7b3fa0', '#d1477a'
+SYNC_A, SYNC_B = '#2563eb', '#0891b2'      # 17 Dec 2026 (asked by Jared): Psyche Sync in blue
 OWN_CARD = '<own card>'      # in My Syncs, their own card is embedded once and each Sync borrows it
 SYNC_DIR = os.path.join(OUT, 'syncs')
 # Muse's Library shows ~/workspace/your_files, flat, with no folders (README "In Muse's Library"): the latest card,
@@ -1002,38 +993,33 @@ def current_out(kind, ext):
 MOTIVE_ORDER = ['self-direction', 'stimulation', 'hedonism', 'achievement', 'power', 'security', 'conformity', 'tradition', 'benevolence', 'universalism']
 SYNC_TRAITS = [('openness', 'Openness'), ('conscientiousness', 'Conscientious'), ('extraversion', 'Extraversion'), ('agreeableness', 'Agreeable'), ('neuroticism', 'Sensitivity')]
 SYNC_ART = ('<svg class="link" viewBox="0 0 120 120" aria-hidden="true"><defs>'
-            '<linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7b3fa0"/><stop offset="1" stop-color="#d1477a"/></linearGradient>'
-            '<radialGradient id="sglow"><stop offset="0" stop-color="#ffd9ec" stop-opacity=".9"/><stop offset="1" stop-color="#ffd9ec" stop-opacity="0"/></radialGradient></defs>'
+            '<linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2563eb"/><stop offset="1" stop-color="#06b6d4"/></linearGradient>'
+            '<radialGradient id="sglow"><stop offset="0" stop-color="#cfe3ff" stop-opacity=".9"/><stop offset="1" stop-color="#cfe3ff" stop-opacity="0"/></radialGradient></defs>'
             '<circle cx="60" cy="60" r="58" fill="url(#sglow)"/>'
             '<g class="spin"><circle cx="46" cy="60" r="24" fill="none" stroke="url(#sg)" stroke-width="5"/><circle cx="74" cy="60" r="24" fill="none" stroke="url(#sg)" stroke-width="5" stroke-opacity=".85"/></g>'
             '<path class="beat" d="M60 70c-7-5-12-9-12-14a6 6 0 0 1 12-2 6 6 0 0 1 12 2c0 5-5 9-12 14z" fill="url(#sg)"/>'
             '<g fill="#f2b84b"><path class="tw" d="M18 22l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/><path class="tw d2" d="M100 16l1.5 4.5 4.5 1.5-4.5 1.5-1.5 4.5-1.5-4.5-4.5-1.5 4.5-1.5z"/>'
             '<path class="tw d3" d="M98 96l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></g></svg>')
 SYNC_CSS = '''
-.box{background:#fff;border:1px solid #e6dcec;border-top:4px solid var(--c);border-radius:20px;margin:0 0 14px;padding:4px 18px 18px;box-shadow:0 1px 2px rgba(36,26,46,.04),0 10px 30px rgba(36,26,46,.06)}
+.box{background:#fff;border:1px solid #e2e8f0;border-top:4px solid var(--c);border-radius:20px;margin:0 0 14px;padding:4px 18px 18px;box-shadow:0 1px 2px rgba(15,27,51,.04),0 10px 30px rgba(15,27,51,.06)}
 .box>h2{display:flex;align-items:baseline;gap:12px;margin:14px 0 4px;font-size:21px;letter-spacing:-.01em}
 .box>h2 i{font-style:normal;font-weight:800;font-size:22px;color:var(--c)}
-.duo{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 70px minmax(0,1fr);align-items:start;gap:6px;margin-top:18px;padding:16px 6px 10px;border-radius:18px;background:radial-gradient(120% 90% at 50% 30%,#fbf1f8 0%,#fff 70%)}
-.duo .beam{position:absolute;left:26%;right:26%;top:92px;height:3px;border-radius:3px;background:linear-gradient(90deg,#7b3fa0,#d1477a);opacity:.35}
+.duo{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 70px minmax(0,1fr);align-items:start;gap:6px;margin-top:18px;padding:16px 6px 10px;border-radius:18px;background:radial-gradient(120% 90% at 50% 30%,#f0f9ff 0%,#fff 70%)}
 .who{position:relative;text-align:center}
 .who button{all:unset;cursor:pointer;display:block;width:84px;max-width:100%;margin:0 auto;-webkit-tap-highlight-color:transparent}
-.who img{display:block;width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:10px;border:2px solid #fff;box-shadow:0 8px 22px rgba(91,42,134,.25)}
-.who .nopic{display:flex;align-items:center;justify-content:center;width:84px;aspect-ratio:9/16;margin:0 auto;border-radius:10px;background:linear-gradient(135deg,#7b3fa0,#d1477a);color:#fff;font-weight:800;font-size:26px}
-.who small{display:block;margin-top:10px;font-size:10px;font-weight:800;letter-spacing:.06em;white-space:nowrap;text-transform:uppercase;color:var(--mute)}
-.who b{display:block;font-size:18px;line-height:1.15;background:linear-gradient(135deg,#7b3fa0,#d1477a);-webkit-background-clip:text;background-clip:text;color:transparent}
-.who span{display:block;font-size:12px;color:var(--mute);line-height:1.35;margin-top:3px}
+.who img{display:block;width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:10px;border:2px solid #fff;box-shadow:0 8px 22px rgba(29,78,216,.25)}
+.who .nopic{display:flex;align-items:center;justify-content:center;width:84px;aspect-ratio:9/16;margin:0 auto;border-radius:10px;background:linear-gradient(135deg,#2563eb,#0891b2);color:#fff;font-weight:800;font-size:26px}
+.who b{display:block;font-size:18px;line-height:1.15;background:linear-gradient(135deg,#2563eb,#0891b2);-webkit-background-clip:text;background-clip:text;color:transparent}
 .who em{display:block;margin-top:5px;font-style:normal;font-size:10.5px;font-weight:700;color:var(--accent);opacity:.75}
 .mid{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;margin-top:38px}
 .mid .link{width:70px;height:70px}
-.mid i{font-style:normal;font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#c2366d;margin-top:2px}
 .spin{transform-origin:60px 60px;animation:spin 14s linear infinite}
 .beat{transform-origin:60px 60px;animation:beat 1.8s ease-in-out infinite}
 .tw{transform-box:fill-box;transform-origin:center;animation:tw 2.4s ease-in-out infinite}.tw.d2{animation-delay:.8s}.tw.d3{animation-delay:1.6s}
 @keyframes spin{to{transform:rotate(360deg)}}@keyframes beat{50%{transform:scale(1.12)}}@keyframes tw{50%{transform:scale(.4);opacity:.4}}
-@media (min-width:700px){.who button,.who .nopic{width:132px}.duo{grid-template-columns:minmax(0,1fr) 110px minmax(0,1fr)}.duo .beam{top:128px}.mid{margin-top:72px}.mid .link{width:86px;height:86px}.who small{font-size:11px}.who b{font-size:21px}.who span{font-size:13px}}
+@media (min-width:700px){.who button,.who .nopic{width:132px}.duo{grid-template-columns:minmax(0,1fr) 110px minmax(0,1fr)}.mid{margin-top:72px}.mid .link{width:86px;height:86px}.who b{font-size:21px}}
 @media (prefers-reduced-motion:reduce){.spin,.beat,.tw{animation:none}}
-.oneline{margin-top:14px;padding:14px 16px;border-radius:16px;background:linear-gradient(135deg,#f3e9f8,#fdf0f6);border:1px solid #ead9f1;font-size:16.5px;line-height:1.45;font-weight:650;color:#3b2a49}
-.oneline small{display:block;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin-bottom:4px}
+.oneline{margin-top:14px;padding:14px 16px;border-radius:16px;background:linear-gradient(135deg,#eff6ff,#ecfeff);border:1px solid #dbeafe;font-size:16.5px;line-height:1.45;font-weight:650;color:#1e293b}
 .key{display:flex;gap:14px;font-size:12.5px;color:var(--soft);margin:0 0 8px}
 .key i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 .mb{display:grid;grid-template-columns:52px repeat(4,1fr);gap:4px;align-items:center}
@@ -1044,54 +1030,51 @@ SYNC_CSS = '''
 .db{display:grid;grid-template-columns:104px 1fr 54px;gap:6px 10px;align-items:center}
 .db>span{font-size:13.5px;font-weight:650}
 .db>em{font-style:normal;font-size:12.5px;text-align:right;color:var(--mute);white-space:nowrap}
-.db>em b:first-child{color:#7b3fa0}.db>em b:last-child{color:#d1477a}
+.db>em b:first-child{color:#2563eb}.db>em b:last-child{color:#0891b2}
 .tr{position:relative;height:22px}
-.tr:before{content:"";position:absolute;left:0;right:0;top:10px;height:2px;border-radius:2px;background:#eee6f2}
-.tr .gap{position:absolute;top:9px;height:4px;border-radius:4px;background:#e2cfe9}
+.tr:before{content:"";position:absolute;left:0;right:0;top:10px;height:2px;border-radius:2px;background:#e2e8f0}
+.tr .gap{position:absolute;top:9px;height:4px;border-radius:4px;background:#bfdbfe}
 .tr .d{position:absolute;top:4px;width:14px;height:14px;margin-left:-7px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.18)}
 .ends{display:grid;grid-template-columns:104px 1fr 54px;gap:10px;font-size:10.5px;color:var(--mute);font-weight:700;letter-spacing:.04em;text-transform:uppercase;margin-top:2px}
 .ends div{display:flex;justify-content:space-between}
 .radar2{display:block;width:100%;max-width:420px;margin:0 auto}
-.radar2 text{font-size:11px;fill:#5a4f66}
-.radar2 text.top{font-weight:700;fill:#241a2e}
-.tops{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px;font-size:13.5px}
-.tops div{padding:10px 12px;border-radius:12px;background:#faf6fc;border:1px solid #efe6f4}
-.tops b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px}
+.radar2 text{font-size:11px;fill:#475569}
+.radar2 text.top{font-weight:700;fill:#0f1b33}
+.tops1{text-align:center}
+.pers{display:grid;gap:14px}
+@media(min-width:640px){.pers{grid-template-columns:200px 1fr;align-items:start}}
 .active{display:grid;grid-template-columns:92px 1fr;gap:12px;align-items:end}
-.ov{align-self:center;text-align:center;padding:12px 6px;border-radius:16px;background:linear-gradient(135deg,#f3e9f8,#fdf0f6);border:1px solid #ead9f1}
-.ov b{display:block;font-size:28px;line-height:1;background:linear-gradient(135deg,#7b3fa0,#d1477a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ov{align-self:center;text-align:center;padding:12px 6px;border-radius:16px;background:linear-gradient(135deg,#eff6ff,#ecfeff);border:1px solid #dbeafe}
+.ov b{display:block;font-size:28px;line-height:1;background:linear-gradient(135deg,#2563eb,#0891b2);-webkit-background-clip:text;background-clip:text;color:transparent}
 .ov span{display:block;margin-top:4px;font-size:10.5px;line-height:1.25;color:var(--mute);font-weight:650}
 .acs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .ac{text-align:center}
-.bars{display:flex;align-items:flex-end;justify-content:center;gap:3px;height:110px;padding-top:16px;border-bottom:2px solid #eee6f2}
+.bars{display:flex;align-items:flex-end;justify-content:center;gap:3px;height:110px;padding-top:16px;border-bottom:2px solid #e2e8f0}
 .bars i{position:relative;display:block;width:42%;max-width:22px;border-radius:6px 6px 2px 2px}
 .bars b{font-style:normal;position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:9.5px;font-weight:700;color:var(--soft);white-space:nowrap;padding-bottom:1px}
 .ac span{display:block;margin-top:5px;font-size:11px;line-height:1.25;color:var(--soft);font-weight:650}
 .wk{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
-.wk>div{padding:10px 12px;border-radius:12px;background:#faf6fc;border:1px solid #efe6f4;border-left:4px solid var(--c);font-size:12.5px;line-height:1.3;color:var(--soft)}
+.wk>div{padding:10px 12px;border-radius:12px;background:#f8fafc;border:1px solid #e0ecff;border-left:4px solid var(--c);font-size:12.5px;line-height:1.3;color:var(--soft)}
 .wk small{display:block;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--c)}
-.wk b{font-size:18px;color:#241a2e;margin-right:5px}.wk div div{display:inline}
+.wk b{font-size:18px;color:#0f1b33;margin-right:5px}.wk div div{display:inline}
 .wk em{display:block;font-style:normal;margin-top:2px}
-.shared{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.shared.one{grid-template-columns:minmax(0,1fr)}
 .sh{padding:12px;border-radius:14px;background:#eef8f2;border:1px solid #cfe9db}
-.sh p{margin:0 0 8px;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#22654a}
-.sh ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
-.sh li{padding:7px 9px;border-radius:10px;background:#fff}
-.sh li b{display:block;font-size:13.5px;line-height:1.3;color:#1f5a42}
-.sh li span{display:block;font-size:11.5px;line-height:1.35;color:var(--mute);margin-top:2px}
-.sh li i{font-style:normal;font-weight:700}.sh li i.ia{color:#7b3fa0}.sh li i.ib{color:#d1477a}
-.sh li.none{color:var(--mute);font-size:13px}
-.tips h4{margin:14px 0 6px;font-size:15px}
-.tips ul{margin:0;padding-left:20px}.tips li{margin:4px 0}
-.tips .both{margin-top:16px;padding:12px 14px;border-radius:14px;background:#fdf0f6;border:1px solid #f4d6e4}
-.tips .both h4{margin-top:0}
-.conf{display:grid;grid-template-columns:auto 1fr auto;gap:8px 10px;align-items:center;font-size:13.5px;margin-top:10px}
-.conf div{height:8px;border-radius:99px;background:#f1eaf5;overflow:hidden}.conf div i{display:block;height:100%;border-radius:99px}
 .viewer{position:fixed;inset:0;z-index:20;background:rgba(20,12,28,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}
 .viewer[hidden]{display:none}
 .viewer img{max-width:100%;max-height:calc(100vh - 60px);border-radius:14px}
 .viewer span{margin-top:10px;color:#fff;opacity:.75;font-size:13px}
+.qtotal{margin:14px 0 4px;padding:16px;border-radius:18px;text-align:center;background:linear-gradient(135deg,#eff6ff,#ecfeff);border:1px solid #dbeafe}
+.qtotal small{display:block;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.qtotal b{display:block;font-size:44px;line-height:1.1;font-weight:800;background:linear-gradient(135deg,#2563eb,#0891b2);-webkit-background-clip:text;background-clip:text;color:transparent}
+.qtotal span{display:block;font-size:17px;font-weight:750}.qtotal p{margin:6px 0 0;font-size:13px;color:var(--soft)}
+.qtotal.wait{background:#f8fafc;border:1px dashed #cbd5e1}.qtotal.wait b{color:#cbd5e1;background:none}
+.qnums{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 0}.qnums div{padding:14px 8px;border-radius:18px;background:#eff6ff;text-align:center}.qnums b{display:block;font-size:34px;line-height:1.1;font-weight:850;color:#2563eb}.qnums small{display:block;margin-top:2px;color:#475569;font-size:13px;font-weight:650}.qnums .wait b{color:#cbd5e1}.qverdict{margin:12px 0 0;text-align:center;font-weight:750}.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:0 0 4px}.chips span{padding:5px 12px;border-radius:99px;background:#eff6ff;color:#1d4ed8;font-weight:700;font-size:13.5px}.sub{margin:16px 0 8px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#64748b}.pt{margin:0 0 10px}.pt b{display:block}.pt span{color:#475569;font-size:14.5px}.try{margin:0;padding-left:20px}.try li{margin:0 0 6px}
+.who{min-width:0}.who b{display:block;font-size:15px;text-align:center;overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:10px 0 4px}
+.chips span{padding:5px 12px;border-radius:99px;background:#eff6ff;color:#1d4ed8;font-weight:700;font-size:13.5px}
+.box .sub{margin:16px 0 8px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.pt{margin:0 0 10px}.pt b{display:block}.pt span{color:var(--soft);font-size:14.5px}
+.try{margin:10px 0 0;padding-left:20px}.try li{margin:0 0 8px}
 '''
 SYNC_JS = '''(function(){[].slice.call(document.querySelectorAll('img[data-initial]')).forEach(function(i){function f(){var b=i.closest('button')||i,d=document.createElement('div');d.className='nopic';d.textContent=i.getAttribute('data-initial');b.parentNode.replaceChild(d,b);}if(i.complete&&i.getAttribute('src')&&!i.naturalWidth)f();else i.addEventListener('error',f);});})();
 (function(){var v=document.getElementById('viewer');if(!v)return;var big=v.querySelector('img');
@@ -1126,10 +1109,6 @@ SYNC_TRAIT_WORDS = {'openness': 'openness', 'conscientiousness': 'conscientiousn
                     'agreeableness': 'agreeableness', 'neuroticism': 'sensitivity'}
 
 
-def _and(xs):
-    return xs[0] if len(xs) == 1 else ', '.join(xs[:-1]) + ' and ' + xs[-1]
-
-
 def _sync_five(a, b, na, nb):
     fa, fb = a.get('bigFive') or {}, b.get('bigFive') or {}
     rows, close, far = [], [], []
@@ -1144,7 +1123,7 @@ def _sync_five(a, b, na, nb):
     if not rows:
         return ''
     note = '; '.join(x for x in ['Closest on ' + _and(close) if close else '', 'furthest apart on ' + _and(far) if far else ''] if x)
-    return (_sync_key(na, nb) + '<div class="db">' + ''.join(rows) + '</div><div class="ends"><span></span><div><span>Low</span><span>High</span></div><span></span></div>'
+    return ('<div class="db">' + ''.join(rows) + '</div><div class="ends"><span></span><div><span>Low</span><span>High</span></div><span></span></div>'
             + ('<p class="note">' + _cap(note) + '.</p>' if note else ''))
 
 
@@ -1169,7 +1148,7 @@ def _sync_active(a, b, na, nb):
     full = lambda d: FULL_DAYS[DAY_NAMES.index(d)]
     tile = lambda x, n, col: ('<div style="--c:%s"><small>%s</small><div><b>%d%%</b>activity on weekends</div><em>Most active: %s</em></div>'
                               % (col, _e(n), x['weekend'], full(x['day'])))
-    return (_sync_key(na, nb) + '<div class="active"><div class="ov"><b>%d%%</b><span>overlap</span></div><div class="acs">%s</div></div>' % (overlap, cols)
+    return ('<div class="active"><div class="ov"><b>%d%%</b><span>overlap</span></div><div class="acs">%s</div></div>' % (overlap, cols)
             + '<div class="wk">' + tile(xa, na, SYNC_A) + tile(xb, nb, SYNC_B) + '</div>'
             + '<p class="note">%s Online activity only.</p>' % lead)
 
@@ -1182,8 +1161,9 @@ def _sync_tops(card):
 
 def _sync_motives(a, b, na, nb):
     ta, tb = _sync_tops(a), _sync_tops(b)
-    tops = ('<div class="tops">' + ''.join('<div><b style="color:%s">%s’s top three</b>%s</div>' % (col, _e(n), _e(', '.join(MOTIVATOR_LABELS[k] for k in t)))
-                                           for t, n, col in ((ta, na, SYNC_A), (tb, nb, SYNC_B)) if t) + '</div>') if ta or tb else ''
+    # 17 Dec 2026 (README "The Sync in five sections"): the two top threes as one line under the radar.
+    tops = ('<p class="note tops1">Top three · ' + ' · '.join('<b style="color:%s">%s</b> %s' % (col, _e(n), _e(', '.join(MOTIVATOR_LABELS[k] for k in t)))
+                                                       for t, n, col in ((ta, na, SYNC_A), (tb, nb, SYNC_B)) if t) + '</p>') if ta or tb else ''
     both = [MOTIVATOR_LABELS[k] for k in ta if k in tb]
     note = '<p class="note">You share <b>%s</b> in your top three.</p>' % _e(', '.join(both)) if both else ''
     ma, mb = a.get('motives'), b.get('motives')
@@ -1213,42 +1193,78 @@ def _sync_motives(a, b, na, nb):
         dy0 = -13 * (len(lines) - 1) if math.sin(a_) < -0.3 else (10 if math.sin(a_) > 0.3 else 4 - 6.5 * (len(lines) - 1))
         svg.append('<text class="%s" x="%s" y="%s" text-anchor="%s">%s</text>' % ('top' if k in ta or k in tb else '', f(lx), f(ly), anchor,
                    ''.join('<tspan x="%s" dy="%s">%s</tspan>' % (f(lx), f(dy0) if j == 0 else '13', _e(w)) for j, w in enumerate(lines))))
-    return (_sync_key(na, nb) + '<svg class="radar2" viewBox="-190 -132 380 270" role="img" aria-label="Both of your ten motivations">' + ''.join(svg) + '</svg>'
+    return ('<svg class="radar2" viewBox="-190 -132 380 270" role="img" aria-label="Both of your ten motivations">' + ''.join(svg) + '</svg>'
             + tops + note)
 
 
-def _sync_shared(report, a, b, na, nb):
-    """What you share: the Sync's own themes, or, for a Sync from before them, the exact matches on the two cards."""
-    common = report.get('inCommon') if isinstance(report.get('inCommon'), dict) else None
-    if common is None:
-        same = lambda xs, ys: [{'theme': x, 'a': x, 'b': x} for x in _l(xs) if isinstance(x, str) and x.lower() in [str(y).lower() for y in _l(ys)]]
-        common = {'interests': same(a.get('interests'), b.get('interests')), 'values': same(a.get('values'), b.get('values'))}
-
-    def column(title, items):
-        items = [x for x in _l(items) if isinstance(x, dict) and x.get('theme')]
-        rows = ''.join('<li><b>%s</b>%s</li>' % (_e(x['theme']), '' if str(x.get('a')).lower() == str(x.get('b')).lower() == str(x['theme']).lower() else
-                       '<span><i class="ia">%s</i> %s</span><span><i class="ib">%s</i> %s</span>' % (_e(na), _e(x.get('a')), _e(nb), _e(x.get('b')))) for x in items)
-        # An empty box is left out (README "No empty box in What you share"): "None in common yet" read as a mark against the pair.
-        return '<div class="sh"><p>%s</p><ul>%s</ul></div>' % (title, rows) if rows else ''
-    if not (_l(common.get('interests')) or _l(common.get('values'))):
-        return ''
-    cols = [c for c in (column('Interests', common.get('interests')), column('Values', common.get('values'))) if c]
-    return '<div class="shared%s">%s</div>' % (' one' if len(cols) == 1 else '', ''.join(cols)) if cols else ''
+def _and(xs):
+    return xs[0] if len(xs) == 1 else ', '.join(xs[:-1]) + ' and ' + xs[-1]
 
 
-def _sync_points(items, lead):
-    pts = [p for p in _l(items) if isinstance(p, dict) and p.get('title')]
-    return ('<p class="soft def">' + _e(lead) + '</p>' + ''.join(
-        '<div class="pat"><span class="n">%d</span><div><b>%s</b><span class="soft">%s</span>%s</div></div>' % (i + 1, _e(p['title']), _e(p.get('detail')), _ev(p.get('evidence')))
-        for i, p in enumerate(pts))) if pts else ''
+def sync_quiz_html(qz, nb):
+    """How well you know each other, as the page shows it (lib/syncpage.js knowBox): the two scores and who knows who
+    better, never the questions (asked by Jared, 17 Dec 2026). qz is kept here (sync2_take): {mine: {score}, theirs:
+    {score} or None until they're done}."""
+    mine, theirs = qz.get('mine') if isinstance(qz.get('mine'), dict) else None, qz.get('theirs') if isinstance(qz.get('theirs'), dict) else None
+    ms, ts = (mine or {}).get('score'), (theirs or {}).get('score')
+    num = lambda n, label: ('<div%s><b>%s</b><small>%s</small></div>' % ('' if isinstance(n, int) else ' class="wait"', '%d/%d' % (n, SYNC2_Q) if isinstance(n, int) else '…', _e(label)))
+    out = '<div class="qnums">' + num(ms, 'You on %s' % nb) + num(ts, '%s on you' % nb) + '</div>'
+    verdict = ('Take %s\'s quiz on your Sync page.' % nb if mine is None else '%s hasn\'t taken your quiz yet.' % nb if theirs is None
+               else 'A dead heat 🤝' if ms == ts else 'You know %s better, by %d 🏆' % (nb, ms - ts) if ms > ts else '%s knows you better, by %d 🏆' % (nb, ts - ms))
+    return out + '<p class="qverdict">%s</p>' % _e(verdict)
 
 
-SYNC_SKETCH_BELOW = 50      # release 198: under this on either card, the pill says "A first sketch", not "In sync"
+def _sync_total(qz):
+    """The Sync score, as the page's hero shows it: the score and its band, or a wait state until you've both finished."""
+    total = sync2_score(qz.get('click'), (qz.get('mine') or {}).get('score'), (qz.get('theirs') or {}).get('score')) if isinstance(qz, dict) else None
+    if total:
+        return ('<div class="qtotal"><small>Your Sync score</small><b>%d%%</b><span>%s</span><p>Know each other %d%% · In common %d%%</p></div>'
+                % (total['score'], _e(total['name']), total['know'], total['click']))
+    return '<div class="qtotal wait"><small>Your Sync score</small><b>…</b><p>When you\'ve both finished</p></div>' if isinstance(qz, dict) else ''
 
 
-def sync_sections(report, me, them, pics=None, refresh=True):
-    """A Sync's sections, as (first names, [(title, colour, html)]): the page and My Syncs both lay them out. A picture given as
-    OWN_CARD is filled in by the page's script from the one copy of their own card (My Syncs embeds it once)."""
+SYNC_SHOW_POINTS = 2      # where you align, and where you differ: the first two of each (Muse writes two or three)
+SYNC_SHOW_TIPS = 3        # Try this: one for you, two for you both
+
+
+def _sync_how(report):
+    """How you two sync (lib/syncpage.js howBox): what you share as chips, then the first two points where you align and
+    where you differ, each a title and one line (README "The Sync in five sections", Jared, 17 Dec 2026)."""
+    ic = report.get('inCommon') if isinstance(report.get('inCommon'), dict) else {}
+    shared = [x['theme'] for x in _l(ic.get('interests')) + _l(ic.get('values')) if isinstance(x, dict) and isinstance(x.get('theme'), str) and x['theme']]
+    out = '<div class="chips">' + ''.join('<span>%s</span>' % _e(x) for x in shared) + '</div>' if shared else ''
+    for title, pts in (('Where you align', report.get('align')), ('Where you differ', report.get('differ'))):
+        pts = [x for x in _l(pts) if isinstance(x, dict) and x.get('title')][:SYNC_SHOW_POINTS]
+        if pts:
+            out += '<div class="sub">%s</div>' % title + ''.join('<div class="pt"><b>%s</b>%s</div>' % (_e(x['title']), '<span>%s</span>' % _e(x['detail']) if x.get('detail') else '') for x in pts)
+    return out
+
+
+def _sync_side(me, them, na, nb):
+    """Side by side (lib/syncpage.js sideBox): one key, then personality (MBTI and Big Five), what motivates you (the
+    radar) and when you're each active, each drawn only when both cards carry it."""
+    mb, five = _sync_mbti(me, them, na, nb), _sync_five(me, them, na, nb)
+    parts = [('Personality', ('<div class="pers">' + ''.join('<div>%s</div>' % x for x in (mb, five) if x) + '</div>') if mb or five else ''),
+             ('What motivates you', _sync_motives(me, them, na, nb)), ('When you’re each active', _sync_active(me, them, na, nb))]
+    body = ''.join(_block(title, html) for title, html in parts if html)
+    return _sync_key(na, nb) + body if body else ''
+
+
+def _sync_tips(report, side='forA'):
+    """Try this (lib/syncpage.js tryBox): three tips, one for you and two for you both, filled from either list when one
+    is short."""
+    play = report.get('howToPartner') if isinstance(report.get('howToPartner'), dict) else {}
+    mine_ = [x for x in _l(play.get(side)) if isinstance(x, str) and x]
+    both_ = [x for x in _l(play.get('together')) if isinstance(x, str) and x]
+    tips = mine_[:1] + both_[:2]
+    tips += [x for x in mine_[1:] + both_[2:]][:SYNC_SHOW_TIPS - len(tips)]
+    return '<ul class="try">' + ''.join('<li>%s</li>' % _e(x) for x in tips) + '</ul>' if tips else ''
+
+
+def sync_sections(report, me, them, pics=None, refresh=False, quiz=None):
+    """A Sync's sections, as (first names, [(title, colour, html)]), the page's five (README "The Sync in five sections"): You
+    two with the score, How well you know each other, How you two sync, Side by side and Try this. A picture given as OWN_CARD is filled
+    in by the page's script from the one copy of their own card (My Syncs embeds it once)."""
     me, them, pics = me if isinstance(me, dict) else {}, them if isinstance(them, dict) else {}, pics or {}
     na, nb = _first(me), _first(them)
     if na == nb:
@@ -1260,29 +1276,11 @@ def sync_sections(report, me, them, pics=None, refresh=True):
         # A picture that still won't load gives way to their initial, never a broken image.
         img = ('<button type="button" data-big="1" aria-label="Open %s’s Psyche Card full size"><img alt="%s’s Psyche Card" data-initial="%s" %s><em>Tap to open</em></button>'
                % (_e(n), _e(n), _e(n[:1]), src) if pic else '<div class="nopic">%s</div>' % _e(n[:1]))
-        return ('<div class="who">' + img + ('<small>%s is most like</small><b>%s</b>' % (_e(n), _e(card.get('character'))) if card.get('character') else '')
-                + ('<span>%s</span>' % _e(card.get('headline')) if card.get('headline') else '') + '</div>')
-    confs = [_num(c.get('confidence')) for c in (me, them) if _num(c.get('confidence')) is not None]
-    pill = 'A first sketch' if confs and min(confs) < SYNC_SKETCH_BELOW else 'In sync'
-    duo = ('<div class="duo"><div class="beam"></div>' + who(me, na, 'me') + '<div class="mid">' + SYNC_ART + '<i>' + pill + '</i></div>' + who(them, nb, 'them') + '</div>'
-           + '<div class="oneline"><small>In one line</small>' + _e(report['summary']) + '</div>')
-    glance = (_block('MBTI', _sync_mbti(me, them, na, nb)) + _block('Big Five', _sync_five(me, them, na, nb))
-              + _block('What motivates you', _sync_motives(me, them, na, nb)) + _block('When you’re each active', _sync_active(me, them, na, nb))
-              + _block('What you share', _sync_shared(report, me, them, na, nb)))
-    play = report.get('howToPartner') if isinstance(report.get('howToPartner'), dict) else {}
-    li = lambda xs: '<ul>' + ''.join('<li>' + _e(x) + '</li>' for x in _l(xs) if isinstance(x, str)) + '</ul>'
-    tips = ('<div class="tips">' + ('<h4>For you, %s</h4>' % _e(na) + li(play.get('forA')) if _l(play.get('forA')) else '')
-            + ('<h4>For %s</h4>' % _e(nb) + li(play.get('forB')) if _l(play.get('forB')) else '')
-            + ('<div class="both"><h4>Both of you</h4>' + li(play.get('together')) + '</div>' if _l(play.get('together')) else '') + '</div>')
-    conf = ''.join('<span>%s</span><div><i style="width:%d%%;background:%s"></i></div><b>%d%%</b>' % (_e(n), _num(c.get('confidence')), col, _num(c.get('confidence')))
-                   for c, n, col in ((me, na, SYNC_A), (them, nb, SYNC_B)) if _num(c.get('confidence')) is not None)
-    how = (('<p style="margin-top:6px">' + _e(report.get('caveats')) + '</p>' if report.get('caveats') else '')
-           + ('<p class="soft" style="margin-bottom:0">Confidence score. The lower of the two is as far as this Sync can be trusted.</p><div class="conf">' + conf + '</div>' if conf else '')
-           + (say_copy('To refresh this Sync with your latest Psyche Card, say this in your PsycheAI chat:', 'Write my Sync with %s again' % _first(them)) if refresh else ''))
-    sections = [('You two', '#7b3fa0', duo), ('At a glance', '#2d5fa8', glance),
-                ('Where you align', '#2f7d6b', _sync_points(report.get('align'), 'What you have in common, or what suits each other, sharpest first.')),
-                ('Where you differ', '#c2571a', _sync_points(report.get('differ'), 'Real differences, and how each can work for you.')),
-                ('How to relate better', '#c2366d', tips), ('How this was read', '#6a4bb5', how)]
+        return '<div class="who">' + img + ('<b>%s</b>' % _e(card.get('character')) if card.get('character') else '') + '</div>'
+    duo = ('<div class="duo">' + who(me, na, 'me') + '<div class="mid">' + SYNC_ART + '</div>' + who(them, nb, 'them') + '</div>'
+           + _sync_total(quiz) + '<div class="oneline">' + _e(report['summary']) + '</div>')
+    sections = [('You two', SYNC_A, duo)] + ([('How well you know each other', SYNC_B, sync_quiz_html(quiz, nb))] if isinstance(quiz, dict) else []) + [
+                ('How you two sync', SYNC_A, _sync_how(report)), ('Side by side', SYNC_B, _sync_side(me, them, na, nb)), ('Try this', SYNC_A, _sync_tips(report))]
     return na, nb, [x for x in sections if x[2]]
 
 
@@ -1292,15 +1290,13 @@ def sync_html(report, me, them, pics=None, when=''):
         return None
     na, nb, sections = sync_sections(report, me, them, pics, refresh=False)
     body = ''.join('<section class="box" style="--c:%s"><h2><i>%02d</i>%s</h2>%s</section>' % (c, i, _e(t), inner)
-                   for i, (t, c, inner) in enumerate(sections))
+                   for i, (t, c, inner) in enumerate(sections, 1))
     title = '%s & %s · Psyche Sync' % (na, nb)
-    banner = ('<header class="banner" id="top">' + W_LOGO + '<div class="row"><div class="txt"><div class="facts">Psyche Sync</div>'
-              '<h1>' + _e(na) + ' &amp; ' + _e(nb) + '</h1><p class="lede">How you two click, from both your Psyche Cards: where you align, where you differ, and how to make the most of both.</p>'
-              + '<div class="sub">' + _e(' · '.join(x for x in [when, 'written by Muse'] if x)) + '</div></div></div></header>')
+    banner = sync_top('%s & %s' % (na, nb), 'How in sync you two are: where you align, where you differ, and how to grow closer.', ' · '.join(x for x in [when, 'written by Muse'] if x))
     viewer = '<div class="viewer" id="viewer" role="dialog" aria-label="Psyche Card" hidden><img alt=""><span>Tap to close</span></div>' if pics else ''
     foot = '<footer><b>PsycheAI</b> · psycheai.io<br>This file was made in your own Muse workspace.</footer>'
     return ('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
-            '<title>' + _e(title) + '</title><style>' + W_CSS + SYNC_CSS + '</style></head><body><div class="wrap">' + banner + '<div style="height:14px"></div>'
+            '<title>' + _e(title) + '</title><style>' + W_CSS + SYNC_CSS + BOOK_CSS + SYNC_BLUE_CSS + '</style></head><body><div class="wrap">' + banner + '<div style="height:14px"></div>'
             + body + prompt_catalogue(sync_prompts(_first(them))) + foot + '</div>' + viewer + '<script>' + SYNC_JS + COPY_JS + '</script></body></html>')
 
 
@@ -1409,14 +1405,14 @@ def keep_sync(sid, content, pic=None):
     cards = content.get('cards') if isinstance(content.get('cards'), dict) else {}
     if not pic and not old.get('pic'):
         pic = sync_card_pics(None, cards.get('them') or {}).get('them')
-    s[str(sid)] = {'report': content['report'], 'at': content.get('at'), 'cards': {'me': cards.get('me') or {}, 'them': cards.get('them') or {}},
-                   'pic': _small_pic(pic) if pic else old.get('pic')}
+    s[str(sid)] = dict({'report': content['report'], 'at': content.get('at'), 'cards': {'me': cards.get('me') or {}, 'them': cards.get('them') or {}},
+                        'pic': _small_pic(pic) if pic else old.get('pic')}, **({'quiz': content['quiz']} if isinstance(content.get('quiz'), dict) else {}))
     write_private([SYNC_STORE, SYNC_STORE_KEPT], s)
 
 
 def prune_syncs(ids):
     s = sync_store()
-    kept = {k: v for k, v in s.items() if k in ids}
+    kept = {k: v for k, v in s.items() if k in ids or k.startswith('s2.')}
     if len(kept) != len(s):
         write_private([SYNC_STORE, SYNC_STORE_KEPT], kept)
 
@@ -1432,6 +1428,10 @@ BOOK_CSS = """
 .find{display:flex;gap:8px;align-items:center;margin:0 0 14px}
 .find input{flex:1;min-width:0;padding:11px 14px;border-radius:12px;border:1px solid var(--line);font:inherit;font-size:15px;background:#fff;color:var(--ink)}
 .find input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.going{margin:0 0 16px}.going h2{margin:0 0 8px;font-size:18px}
+.gorow{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;padding:12px 14px;margin:0 0 8px;border-radius:16px;background:#fff;border:1px solid #e6dcec;color:inherit;text-decoration:none}
+.gorow b{font-size:15.5px}.gorow span{grid-column:1;font-size:13.5px;color:var(--soft)}.gorow em{grid-row:1/3;grid-column:2;font-style:normal;font-weight:700;color:#7b3fa0}
+.gorow.turn{border:1.5px solid #c2571a;background:#fff8f3}.gorow.turn em{color:#c2571a}
 details.sbk{background:#fff;border:1px solid #e6dcec;border-radius:20px;margin:0 0 12px;box-shadow:0 1px 2px rgba(36,26,46,.04),0 10px 30px rgba(36,26,46,.06);overflow:hidden}
 details.sbk>summary{list-style:none;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:12px 14px;cursor:pointer}
 details.sbk>summary::-webkit-details-marker{display:none}
@@ -1445,45 +1445,92 @@ details.sbk[open]>summary{border-bottom:1px solid #efe6f4}
 .sbody{padding:4px 14px 14px}.sbody .box{box-shadow:none;margin-top:12px}
 .none{color:var(--soft);font-size:14px;padding:6px 2px}
 """
+# 18 Dec 2026 (asked by Jared, README "My Syncs in blue"): My Syncs and a Sync's own file look like the Sync page
+# (lib/syncpage.js): its blue, white rounded boxes, its header with Psyche Sync's mark from psycheai.io. Last, so it wins.
+SYNC_MARK = ('<span class="mk"><svg viewBox="0 0 140 140" aria-hidden="true"><g fill="none" stroke-width="9"><circle cx="52" cy="70" r="34" stroke="#2d5fa8"/>'
+             '<circle cx="88" cy="70" r="34" stroke="#6b8fd6"/></g><circle cx="70" cy="70" r="9" fill="#2d5fa8"/></svg></span>')
+
+
+def sync_top(title, lede, sub=''):
+    return ('<header class="top" id="top"><div class="brand">' + SYNC_MARK + '<span>Psyche Sync<small>by PsycheAI</small></span></div>'
+            '<h1>' + _e(title) + '</h1><p>' + _e(lede) + '</p>' + ('<p class="when">' + _e(sub) + '</p>' if sub else '') + '</header>')
+
+
+SYNC_BLUE_CSS = """
+:root{--ink:#0f1b33;--soft:#475569;--mute:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent2:#0891b2}
+html,body{background:#0b2a6b}
+body{min-height:100vh;background:radial-gradient(120% 70% at 0% 0%,#3b82f6 0%,transparent 55%),radial-gradient(110% 70% at 100% 100%,#22d3ee 0%,transparent 55%),linear-gradient(160deg,#0b2a6b,#1d4ed8 50%,#0e7490);background-attachment:fixed}
+.wrap{max-width:560px}
+.top{color:#fff;text-align:center;padding:16px 4px 4px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px;letter-spacing:-.01em;color:#fff;margin:0 0 14px;text-align:left}
+.brand .mk{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:#fff;box-shadow:0 4px 14px rgba(5,20,60,.25)}.brand .mk svg{width:28px;height:28px}
+.brand small{display:block;font-size:9px;letter-spacing:.18em;font-weight:700;opacity:.8;text-transform:uppercase}
+.top h1{margin:0 0 4px;font-size:28px;line-height:1.1;letter-spacing:-.03em;text-shadow:0 4px 24px rgba(0,0,0,.18)}
+.top p{margin:0;opacity:.9}.top .when{margin-top:6px;font-size:12.5px;opacity:.7}
+.box{border:0;border-radius:26px;padding:4px 18px 20px;box-shadow:0 18px 50px rgba(5,20,60,.35)}
+.box>h2{justify-content:center;text-align:center;font-size:20px}.box>h2 i{display:none}
+details.sbk{border:0;border-radius:26px;box-shadow:0 18px 50px rgba(5,20,60,.35)}
+details.sbk[open]>summary{border-bottom:1px solid #e2e8f0}
+.sbody .box{border:1px solid #e2e8f0;border-radius:20px;box-shadow:none}
+.thumbs img,.thumbs .nopic{box-shadow:0 2px 6px rgba(29,78,216,.25)}.thumbs .nopic{background:linear-gradient(135deg,#2563eb,#0891b2);color:#fff;font-weight:800}
+.going h2,.invite h2,.prompts h2{color:#fff;text-align:center}.invite>.soft,.prompts>.soft{color:rgba(255,255,255,.85);text-align:center}
+.gorow{border:0;border-radius:20px;box-shadow:0 10px 30px rgba(5,20,60,.25)}.gorow em{color:#2563eb}
+.gorow.turn{border:1.5px solid #93c5fd;background:#eff6ff}.gorow.turn em{color:#2563eb}
+.inv,.pmenu{border:0;border-radius:22px;box-shadow:0 18px 50px rgba(5,20,60,.3)}.inv code{background:#eff6ff}
+.inv button{border:0;background:linear-gradient(135deg,#2563eb,#06b6d4)}
+.empty{border-radius:26px;box-shadow:0 18px 50px rgba(5,20,60,.35)}.empty p{color:#475569}.empty b{color:#0f1b33}
+.find input{border:0;border-radius:99px;padding:12px 16px}
+.none{color:rgba(255,255,255,.85)}
+footer{color:rgba(255,255,255,.7)}footer b{color:#fff}
+"""
 BOOK_JS = """(function(){var me=document.getElementById('mecard');if(me)[].slice.call(document.querySelectorAll('img[data-me]')).forEach(function(i){i.src=me.getAttribute('src');});
 var f=document.getElementById('find'),rows=[].slice.call(document.querySelectorAll('details.sbk')),none=document.getElementById('none');
 if(f)f.addEventListener('input',function(){var q=f.value.trim().toLowerCase(),n=0;rows.forEach(function(r){var hit=!q||r.getAttribute('data-name').indexOf(q)>=0;r.hidden=!hit;if(hit)n++;});if(none)none.hidden=n>0;});})();"""
 
 
-def sync_book_html(entries, own=None, invite=None):
+def sync_book_html(entries, own=None, invite=None, going=None):
     """My Syncs: entries are the kept Syncs, newest first; own is their card picture, embedded once; invite is their
-    own (lead, line to paste), for the next friend (README "My Syncs invites the next one")."""
+    own (lead, line to paste), for the next friend (README "My Syncs invites the next one"), or with a third item, a
+    Psyche Sync invite's own line; going is their Psyche Syncs still in progress, (name, state, page link), shown
+    first, their turn at the top (stage 5)."""
     rows = []
     for sid, e in entries:
         cards = e.get('cards') or {}
         me, them = cards.get('me') or {}, cards.get('them') or {}
         pics = {'me': OWN_CARD if own else None, 'them': e.get('pic')}
-        na, nb, sections = sync_sections(e['report'], me, them, pics)
+        na, nb, sections = sync_sections(e['report'], me, them, pics, quiz=e.get('quiz'))      # no rewrite line: the old Sync's get_sync is gone (README "The old Sync removed")
         thumb = lambda key, n: ('<img alt="" %s>' % ('data-me="1" src=""' if pics[key] == OWN_CARD else 'src="%s"' % _img_src(pics[key]))) if pics.get(key) else '<div class="nopic">%s</div>' % _e(n[:1])
         body = ''.join('<section class="box" style="--c:%s"><h2>%s</h2>%s</section>' % (c, _e(t), inner) for t, c, inner in sections)
         rows.append('<details class="sbk" data-name="%s"><summary><div class="thumbs">%s%s</div><div class="sline"><b>%s</b><span>%s</span></div><span class="sdate">%s</span></summary><div class="sbody">%s</div></details>'
                     % (_e(nb.lower()), thumb('me', na), thumb('them', nb), _e(nb + (' · ' + them['character'] if them.get('character') else '')),
                        _e(e['report'].get('summary')), _e(_when(e.get('at'))), body))
     n = len(rows)
-    banner = ('<header class="banner" id="top">' + W_LOGO + '<div class="row"><div class="txt"><div class="facts">My Syncs</div><h1>Your Syncs</h1>'
-              '<p class="lede">Every Sync you\'ve opened, newest first. Tap one to see all of it.</p><div class="sub">%d %s</div></div></div></header>' % (n, 'Sync' if n == 1 else 'Syncs'))
+    going = sorted(going or [], key=lambda g: {'turn': 0, 'waiting': 1, 'coming': 2, 'joined': 3}.get(g[1], 4))
+    if going:
+        rows.insert(0, '<section class="going"><h2>In progress</h2>' + ''.join(
+            '<a class="gorow%s" href="%s"><b>%s</b><span>%s</span><em>Open ›</em></a>'
+            % (' turn' if st == 'turn' else '', _e(link), _e(name or 'A friend'), _e(SYNC2_STATUS[st] % (name or 'A friend')))
+            for name, st, link in going) + '</section>')
+    banner = sync_top('My Syncs', 'How in sync you are with each friend. Tap one to see all of it.', '%d %s' % (n, 'Sync' if n == 1 else 'Syncs'))
     find = '<div class="find"><input id="find" type="search" placeholder="Find a friend" aria-label="Find a friend by name"></div>' if n > 3 else ''
     # Before anyone has synced (README "My Syncs from the first link"): their own card and a line, so the file is there
     # from the moment they share their link.
-    if not n:
+    if not n and not going:
         rows = ['<div class="empty">' + ('<img alt="Your Psyche Card" data-me="1" src="">' if own else '') +
                 '<p><b>No Syncs yet.</b> When a friend syncs with you, they\'ll appear here.</p></div>']
-    # Their own Sync link, to copy for the next friend: the link "Sync with a friend" gives in the chat, sent by them.
+    # Their own Sync link, to copy for the next friend: the link "Start Psyche Sync with a friend" gives in the chat, sent by them.
     more = ''
     if invite and invite[1]:
-        line = INVITE_LINE % invite[1]
-        more = ('<section class="invite"><h2>Sync with %s</h2><p class="soft">Copy this and send it to a friend. They paste it into their Muse app.</p>'
+        line = invite[2] if len(invite) > 2 else INVITE_LINE % invite[1]
+        more = ('<section class="invite"><h2>Sync with %s</h2><p class="soft">%s</p>'
                 '<div class="inv"><code>%s</code><button type="button" data-copy="%s">Copy</button></div><p class="soft">%s</p></section>'
-                % ('another friend' if n else 'a friend', _e(line), _e(line), _e(SYNC_SHARES)))
+                % ('another friend' if n else 'a friend', 'Copy this and send it to friends. They open it to join, take your quiz, and Muse writes theirs.'
+                   if len(invite) > 2 else 'Copy this and send it to a friend. They paste it into their Muse app.', _e(line), _e(line),
+                   _e(SYNC2_SHARES % 'your friend') if len(invite) > 2 else _e(SYNC_SHARES)))
     mecard = '<img id="mecard" alt="" hidden src="%s">' % _img_src(own) if own else ''
     viewer = '<div class="viewer" id="viewer" role="dialog" aria-label="Psyche Card" hidden><img alt=""><span>Tap to close</span></div>'
     return ('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
-            '<title>My Syncs</title><style>' + W_CSS + SYNC_CSS + BOOK_CSS + '</style></head><body><div class="wrap">' + banner + '<div style="height:14px"></div>' + find
+            '<title>My Syncs</title><style>' + W_CSS + SYNC_CSS + BOOK_CSS + SYNC_BLUE_CSS + '</style></head><body><div class="wrap">' + banner + '<div style="height:14px"></div>' + find
             + ''.join(rows) + '<p class="none" id="none" hidden>No Sync with that name.</p>' + more + '<footer><b>PsycheAI</b> · psycheai.io<br>This file was made in your own Muse workspace, from the Syncs kept here.</footer></div>'
             + mecard + viewer + '<script>' + BOOK_JS + SYNC_JS + COPY_JS + '</script></body></html>')
 
@@ -1525,7 +1572,11 @@ def book_path():
 
 
 def own_invite():
-    """Their own invite as (lead, line to paste), from the link they last made while it still works, or None."""
+    """Their own invite as (lead, line to paste), from the link they last made while it still works, or None. With
+    Psyche Sync on, their newest open Psyche Sync invite, with its page's own line."""
+    if SYNC2_ON:
+        x = next((y for y in reversed(sync2_list()) if y.get('O') and y.get('open', True) and int(y.get('until') or 0) > time.time()), None)
+        return (LINK_LEAD, BASE + '/sync#s.' + x['I'], SYNC2_INVITE % (BASE + '/sync#s.' + x['I'])) if x else None
     try:
         now = int(time.time() * 1000)
         own = [x for x in e2e_codes() if x.get('own') and now - int(x.get('at') or 0) < LINK_DAYS * 86400000]
@@ -1543,7 +1594,7 @@ def build_book():
     s = sync_store()
     entries = sorted(((k, v) for k, v in s.items() if isinstance(v, dict) and isinstance(v.get('report'), dict)), key=lambda kv: -(int(kv[1].get('at') or 0)))
     # With no Sync yet, the book is kept (empty) once they've made their own link, and goes otherwise.
-    if not entries and not (any(x.get('own') for x in e2e_codes()) and read_first([REPORT, REPORT_KEPT])):
+    if not entries and not sync2_list() and not (any(x.get('own') for x in e2e_codes()) and read_first([REPORT, REPORT_KEPT])):
         for f in os.listdir(SYNC_DIR) if os.path.isdir(SYNC_DIR) else []:
             if BOOK_FILE.match(f):
                 try:
@@ -1560,7 +1611,8 @@ def build_book():
         pass
     try:
         os.makedirs(SYNC_DIR, exist_ok=True)
-        return write_versioned(SYNC_DIR, book_base(), sync_book_html(entries, own, own_invite()))
+        going = [(name, st, link) for k, name, st, link in sync2_rows() if st != 'done' or k not in s]
+        return write_versioned(SYNC_DIR, book_base(), sync_book_html(entries, own, own_invite(), going))
     except OSError:
         return None
 
@@ -1741,6 +1793,11 @@ def local_ready(r):
         out['thinLine'] = THIN_LINE_ADDED if added else THIN_LINE
     if len(files) < 2:
         out['missing'] = [k for k in ('card', 'report') if k not in files]
+    fast_ = sync_fast()
+    if fast_ and len(files) == 2:      # README "A Sync link, fast-tracked": the card and report wait for the Sync
+        go_ = sync2_go(fast_['link'], held={'files': files, 'thinLine': out.get('thinLine'), 'readLine': out.get('readLine')})
+        if isinstance(go_, dict) and not go_.get('error'):
+            out['syncGo'] = go_
     return out
 
 
@@ -2850,6 +2907,13 @@ def first_run():
         out['partyRead'] = True
         host_ = (party_pending() or {}).get('name') or ''
         out['say'] = PARTY_READ_SAY % ((host_ + '\'s') if host_ and host_ != 'Your friend' else 'your friend\'s')
+    pend_ = pending_sync()
+    if pend_ and not party_ and not out.get('hasPsyche'):      # README "A Sync link, fast-tracked"
+        nm_ = pend_.get('name') if pend_.get('name') and pend_.get('name') != 'Your friend' else 'your friend'
+        write_private([SYNC_PENDING], dict(pend_, fast=True))
+        out['syncRead'] = True
+        out['say'] = str(out.get('say') or '') + '\n\n' + SYNC_READ_LINE % (nm_, nm_)
+        out['stepOne'] = keep['stepOne'] = first_step_line(out.get('buttons'))
     write_private([FIRST_RUN_KEPT], dict(keep, at=int(time.time()), **({'messagesChoice': 'posts'} if party_ else {})))
     return out
 
@@ -3253,6 +3317,26 @@ def thin(lines, cap):
 PSYCHE_INSTALL = re.compile(r'(psycheai\.io|\[link\]).{0,80}(generate|make|sync|my psyche|quiz)|\binstall\b.{0,80}(psyche|\[link\]|skill)|generate my psyche', re.I)
 
 
+def story_likes_top(items):
+    """Their most liked stories (and highlights), most first: up to STORY_LIKES_TOP with at least one like, once at least
+    five stories have counts."""
+    st = [x for x in items if x['kind'] == 'story' and isinstance(x.get('likes'), int)]
+    if len(st) < 5:
+        return []
+    return sorted((x for x in st if x['likes'] > 0), key=lambda x: (-x['likes'], x['t']))[:STORY_LIKES_TOP]
+
+
+def story_likes_line(items):
+    st = [x for x in items if x['kind'] == 'story' and isinstance(x.get('likes'), int)]
+    top = story_likes_top(items)
+    if not top:
+        return []
+    worded = lambda x: re.search(r'\w', str(x.get('text') or '')) is not None
+    return ['story likes: median %d a story (%d with counts, the last two years) · most liked: %s' % (
+        sorted(x['likes'] for x in st)[len(st) // 2], len(st),
+        ', '.join('%s %d%s' % (x['t'].strftime('%Y-%m-%d %H:%M'), x['likes'], '' if worded(x) else ' (no words)') for x in top))]
+
+
 def what_lands(items, meta):
     """The digest's header lines on what lands, what they keep and what they set aside (release 254, README "What lands,
     what they keep, what they set aside"): counts and dates only, each date one of their own posts or stories, so the read
@@ -3284,6 +3368,10 @@ def what_lands(items, meta):
         cm = [x for x in posts if isinstance(x.get('comments'), int) and x['comments'] > 0]
         if len(cm) >= 3:
             out.append('most comments: ' + ', '.join('%s %d%s' % (day(x), x['comments'], '' if worded(x) else ' (no words)') for x in sorted(cm, key=lambda x: (-x['comments'], x['t']))[:10]))      # 12 Dec 2026: ten
+    # 17 Dec 2026 (asked by Jared, README "Story likes, from insights"): their stories' likes, from insights, on a line of
+    # their own (a story gets far fewer likes than a post, so one list would bury them), with each one's time, since
+    # several stories often share a day. The last two years only: insights goes no further back.
+    out += story_likes_line(items)
     media = {}
     for x in items:
         if x['kind'] == 'post' and x.get('media') in ('image', 'video', 'carousel'):      # release 257: posts and reels only, never stories
@@ -3337,6 +3425,8 @@ def what_lands(items, meta):
     if grid or any(x.get('archive') for x in items):
         got_ = ['likes on %d of %d posts' % (sum(1 for x in grid if isinstance(x.get('likes'), int)), len(grid)), '%d highlights' % len(hls),
                 '%d archived stories' % sum(1 for x in items if x.get('archive')), '%d named collections' % len(meta.get('collections') or [])]
+        if any(x['kind'] == 'story' and isinstance(x.get('likes'), int) for x in items):      # 17 Dec 2026: from insights
+            got_.insert(1, 'likes on %d stories' % sum(1 for x in items if x['kind'] == 'story' and isinstance(x.get('likes'), int)))
         if any(x.get('archived') for x in items):      # release 438: posts they took off their profile
             got_.insert(3, '%d archived posts' % sum(1 for x in items if x.get('archived')))
         ph0 = meta.get('photos') if isinstance(meta.get('photos'), dict) else {}
@@ -3385,6 +3475,7 @@ def build_digest(given=None, given_meta=None):
     # once there are five to count, so the quiz's helpers see which posts landed with their friends.
     liked_ = [(x['likes'], x, x['t']) for x in items if x['kind'] == 'post' and isinstance(x.get('likes'), int)]
     rank = {id(x): k + 1 for k, (_, x, _t) in enumerate(sorted((e for e in liked_ if e[0] > 0), key=lambda e: (-e[0], e[2]))[:LIKED_MARKED] if top_liked(liked_) else [])}
+    srank = {id(x): k + 1 for k, x in enumerate(story_likes_top(items))}
     top_lines = set()
     for x in sorted((x for x in items if x['kind'] in ('post', 'story')), key=lambda x: x['t']):
         text = scrub(str(x.get('text') or ''))
@@ -3420,8 +3511,10 @@ def build_digest(given=None, given_meta=None):
         tag = ' [%s]' % x['src'] if x.get('src') in ('post', 'highlight', 'story') else ''
         if id(x) in rank:
             tag += ' [most liked %d]' % rank[id(x)]
+        if id(x) in srank:      # 17 Dec 2026: their most liked stories, from insights
+            tag += ' [liked story %d]' % srank[id(x)]
         posts.append('%s%s %s' % (stamp(x), tag, keep_ends(text) if len(text) > 1500 else text))
-        if id(x) in rank:
+        if id(x) in rank or id(x) in srank:
             top_lines.add(posts[-1])
     all_posts = len(posts)
     comments = thin(['%s %s' % (stamp(x), scrub(str(x.get('text') or ''))) for x in sorted((x for x in items if x['kind'] == 'comment'), key=lambda x: x['t'])
@@ -3805,6 +3898,72 @@ def highlight_story_id(p):
         if m:
             return m.group(1)
     return None
+
+
+# Story likes (17 Dec 2026, asked by Jared, README "Story likes, from insights"): the story archive always says 0 likes, but
+# insights-media-list (the app's Content tab) gives each of their own stories its likes (metrics.likes), private accounts
+# included. Counts only, never who. Its window starts at most 730 days back, and a window holding more than its 50 newest
+# items says "Newest posts only", so the two years are read a quarter at a time, sorted by likes, one page of ten each,
+# and a window that says so is split in half. The top ten of each whole window hold the top ten of all.
+STORY_LIKES_DAYS = 729
+STORY_LIKES_WINDOW = 91
+STORY_LIKES_CALLS = 24
+STORY_LIKES_TOP = 10
+STORY_PK = re.compile(r'(?:initial_media_id=|story_media_id=|/stories/(?!archive/|highlights/)[\w.]+/)(\d{5,30})')
+
+
+def story_keys(*ds):
+    """Every ID a story goes by in these answers: its media ID and the app's own number from its links (never the
+    archive day's or a highlight's, which many stories share)."""
+    out = set()
+    for d in ds:
+        if not isinstance(d, dict):
+            continue
+        for k in ('id', 'media_id', 'post_id'):
+            v = d.get(k)
+            if isinstance(v, (str, int)) and not isinstance(v, bool) and re.fullmatch(r'\w{2,40}', str(v)):
+                out.add(str(v))
+        for v in d.values():
+            if isinstance(v, str):
+                out.update(STORY_PK.findall(v))
+    return out
+
+
+def story_like_windows(today=None):
+    """The last two years in quarters, newest first, as (since, until) dates."""
+    end = (today or datetime.now()).date()
+    first = end - timedelta(days=STORY_LIKES_DAYS)
+    out = []
+    while end > first:
+        start = end - timedelta(days=STORY_LIKES_WINDOW)
+        start = first if (start - first).days < 14 else start      # a last few days join the window before them
+        out.append((start, end))
+        end = start
+    return out
+
+
+def read_story_likes(igc, account, today=None):
+    """{story ID: (likes, Instagram's own description or '')} for their stories of the last two years; raises RuntimeError."""
+    got, todo, calls = {}, story_like_windows(today), 0
+    while todo and calls < STORY_LIKES_CALLS:
+        since, until = todo.pop(0)
+        page = igc(IG_CLI, 'insights-media-list', '--account-id', account, '--content-type', 'stories', '--sort-by', 'likes',
+                   '--since', since.isoformat(), '--until', until.isoformat(), '--limit', STORY_LIKES_TOP)
+        calls += 1
+        for r in page.get('rows') or []:
+            lk = (r.get('metrics') or {}).get('likes') if isinstance(r.get('metrics'), dict) else None
+            if not isinstance(lk, int) or isinstance(lk, bool) or lk < 0:
+                continue      # "Not available." or none
+            um = r.get('unified_media') if isinstance(r.get('unified_media'), dict) else {}
+            said = re.sub(r'\s+', ' ', ' '.join(str(x) for x in find_all(um.get('understanding'), 'core_insight') if isinstance(x, str))).strip()
+            for k in story_keys(r, um):
+                got[k] = (lk, said)
+        cut = any(re.search(r'newest', str(n.get('title') or '') + ' ' + str(n.get('body') or ''), re.I)
+                  for n in page.get('notices') or [] if isinstance(n, dict))
+        if cut and (until - since).days > 7:
+            mid = since + (until - since) / 2
+            todo[:0] = [(mid, until), (since, mid)]
+    return got
 
 
 def archive_stories(page):
@@ -4393,6 +4552,7 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
     items, notes, stopped = [], [], None
     hl_ids, no_caption, engaged, described, liked_all, short_cap = {}, [], [], [], [], []
     img_of = {}      # 14 Dec 2026: a post's own image address, in memory only (party_look_save)
+    story_items, story_likes = [], {}      # 17 Dec 2026: their stories and the IDs each goes by; likes from insights, in memory only
     talked_all, fave_ids = [], []      # 12 Dec 2026 (README "Standouts and favourites, described"): for a party read
     own_handle, us_ = [''], {}
     meta = {'me': me or '', 'messages': bool(with_messages), 'counts': {}, 'interests': [], 'complete': [], 'sources': 'instagram'}
@@ -4458,6 +4618,8 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                                     it_['src'] = 'post' if kind == 'post' else 'highlight' if post_highlight(p) else 'story'
                                     if highlight_story_id(p):
                                         seen.add(highlight_story_id(p))
+                                    if kind == 'story':      # 17 Dec 2026: for its likes (read_story_likes)
+                                        story_items.append((it_, story_keys(p)))
                                     lk, cm, md, hl = post_count(p, 'like_count', 'likes_count', 'likes', 'num_likes'), post_count(p, 'comment_count', 'comments_count', 'comments', 'num_comments'), post_media(p), post_highlight(p)
                                     # Release 256: likes and comments only on posts and reels; a story's always come back 0 (Instagram
                                     # doesn't give them), and a reply to a story is a message, never a count.
@@ -4620,10 +4782,24 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                                     elif sid:
                                         (no_caption if no_words(words) else short_cap).append((sid, t, 'story'))
                                 items.append(it_)
+                                story_items.append((it_, story_keys(st, um)))      # 17 Dec 2026: for its likes (read_story_likes)
                                 read['stories'] += 1
 
                 arch = threading.Thread(target=archive)
                 arch.start()
+
+                def story_likes_():      # 17 Dec 2026 (README "Story likes, from insights"): beside the archive
+                    try:
+                        story_likes.update(read_story_likes(igc, account))
+                    except RuntimeError as err:
+                        if not re.search(r'unknown', str(err), re.I):      # a CLI without insights-media-list: no likes, nothing to say
+                            note('story likes', err)
+                    except RateLimited:
+                        halt.set()
+                    except Exception as err:
+                        note('story likes', 'stopped: ' + type(err).__name__)
+                slk = threading.Thread(target=story_likes_)
+                slk.start()
                 # Their own comments: the posts they commented on, then their comments on those.
                 try:
                     commented = []
@@ -4739,6 +4915,23 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                 except RuntimeError as err:
                     note('following', err)
                 arch.join()
+                slk.join()
+                # 17 Dec 2026 (README "Story likes, from insights"): each story's likes, matched by its IDs; a story without
+                # (enough) words of its own that insights describes takes that description, with no call.
+                if story_likes:
+                    matched_, described_ = 0, set()
+                    for it_, keys_ in story_items:
+                        hit_ = next((story_likes[k_] for k_ in keys_ if k_ in story_likes), None)
+                        if not hit_:
+                            continue
+                        it_['likes'] = hit_[0]
+                        matched_ += 1
+                        if hit_[1] and not it_.get('seen') and (no_words(it_.get('text')) or short_words(it_.get('text'))):
+                            it_['seen'] = hit_[1]
+                            described_.add(str(it_.get('pid') or ''))
+                    no_caption[:] = [e_ for e_ in no_caption if e_[0] not in described_]
+                    short_cap[:] = [e_ for e_ in short_cap if e_[0] not in described_]
+                    meta['storyLikes'] = matched_
                 # Photos on a sliding scale (release 255): more where their own words are fewer.
                 want = photo_target(sum(len(str(x.get('text') or '')) for x in items if x['kind'] in ('post', 'story', 'comment') and not no_words(x.get('text'))))
                 # Release 267 (README "The five most liked, marked"): their most liked posts with no words of their own are
@@ -4746,9 +4939,11 @@ def collect(account, messages_account=None, me=None, threads=COLLECT_THREADS, wi
                 must = [(pid, t_) for _, pid, t_, wordless in top_liked(liked_all) if wordless]
                 # 12 Dec 2026 (asked by Jared, README "A light read"): a party read with few posts of real words asks about a
                 # few selected photos, one call: their most liked posts and stories with no or few words of their own.
-                if party_read_now() and not want:
+                # 17 Dec 2026 (asked by Jared, README "One digest for every product"): every read does both, Party's or not, so
+                # the card, the report, Sync and Pair stand on the same digest; a few calls at once, about a second more.
+                if not want:
                     must = (must + party_photo_picks(liked_all, talked_all, fave_ids, {p_ for p_, _ in must}))[:len(must) + PARTY_STANDOUT_PHOTOS]
-                if party_read_now() and not want and sum(1 for x in items if x['kind'] in ('post', 'story') and len(re.findall(r"[A-Za-z]{2,}", str(x.get('text') or ''))) >= PARTY_LIGHT_WORDS) < PARTY_LIGHT_WORDY:
+                if not want and sum(1 for x in items if x['kind'] in ('post', 'story') and len(re.findall(r"[A-Za-z]{2,}", str(x.get('text') or ''))) >= PARTY_LIGHT_WORDS) < PARTY_LIGHT_WORDY:
                     lk_ = {pid_: l_ for l_, pid_, _t, _w in liked_all}
                     pool_ = sorted({e_[0]: e_[1] for e_ in list(no_caption) + list(short_cap)}.items(), key=lambda kv: (-lk_.get(kv[0], 0), -kv[1].timestamp()))
                     had_ = {p_ for p_, _ in must}
@@ -7018,10 +7213,41 @@ def card_date_problems(answer):
             for d in (-1, 0, 1):
                 y_, mo_ = year + (month + d - 1) // 12, (month + d - 1) % 12 + 1
                 near += by_month.get((y_, mo_), [])
+            # 17 Dec 2026 (review of release 445): the card is in English and their posts may not be. When their lines that
+            # month are mostly in another language, the card's words can't be found in them, so the date isn't sent back;
+            # a month with nothing of theirs at all is still caught.
+            if near and mostly_foreign(near):
+                continue
             if not any(w[:5] in line for w in words for line in near):
                 problems.append('%s says %s %s about "%s", but the digest has nothing like it then: find its date in the digest and use that'
                                 % (at, m.group(1), m.group(2), after.strip()[:60]))
     return problems
+
+
+ENGLISH_WORDS = frozenset('the and with for that this was my our to of in on at is it so we me you just from have had been'.split())
+# Common words of the other languages people post in most (Spanish, Portuguese, French, Italian, German, Indonesian, Malay).
+OTHER_WORDS = frozenset(('el los las del que con por para una muy pero como más mais não com uma você est pour avec une les des du '
+                         'sont nous mais très che per non sono della questo und ist mit ein eine ich nicht auch sehr yang dan ini itu '
+                         'aku dengan untuk tidak saya kita').split())
+
+
+def mostly_foreign(lines):
+    """Whether most of these digest lines with words of their own are in a language other than English: written mostly
+    in another script (Chinese, Cyrillic, Arabic, Thai...), or with more common words of another language than of English.
+    A line of only a place or a photo's description counts for neither."""
+    foreign = worded = 0
+    for line in lines:
+        text = re.sub(r'^\S+ \S+ \[[^\]]*\]\s*', '', line)
+        latin = len(re.findall(r'[a-z\u00c0-\u024f]', text))
+        other = len(re.findall(r'[^\W\d_a-z\u00c0-\u024f]', text))
+        words = set(re.findall(r"[a-z\u00c0-\u024f]+", text))
+        en, xx = len(ENGLISH_WORDS & words), len(OTHER_WORDS & words)
+        if other > latin or (xx >= 2 and xx > en):
+            foreign += 1
+            worded += 1
+        elif en:
+            worded += 1
+    return worded > 0 and foreign * 2 > worded
 
 
 MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -7122,15 +7348,15 @@ def local_publish(args):
         nxt['say'] = 'Next, your Psyche Together: your partner\'s invite is waiting. Tap Continue Psyche Together to go on.'
         nxt['continueTogether'] = True     # offered first; the Together skill is theirs to install (lib/instructions.js TOGETHER)
     friend = pending_sync()
-    if friend:     # a friend's link came with the install (README "The friend's link, kept"): their Sync first, only on a tap
+    if friend and friend.get('fast'):      # README "A Sync link, fast-tracked": show ready joins it, with no tap
+        pass
+    elif friend:     # a friend's link came with the install (README "The friend's link, kept"): their Sync first, only on a tap
         sync_first(nxt, friend)
         nm_ = friend.get('name') if friend.get('name') and friend.get('name') != 'Your friend' else ''
         nxt['say'] = (('Next, your Sync with %s: their link is waiting.' % nm_) if nm_ else 'Next, your Sync: your friend\'s link is waiting.') + '\n\n' + SYNC_SHARES
         nxt['syncWith'] = friend.get('name')
     elif (party_pending() or {}).get('role') == 'guest':     # release 281: a friend's party came with the install
         party_first(nxt, party_pending())
-    elif quiz_pending():     # a friend's quiz came with the install (README "A friend's quiz"): their quiz first, only on a tap
-        quiz_first(nxt, quiz_pending())
     moved_ = party_char_moved(answer)
     if moved_:
         nxt['say'] = moved_ + '\n\n' + str(nxt.get('say') or '')
@@ -7142,9 +7368,9 @@ def sync_first(nxt, friend):
     """Release 223 (README "The Sync first"): with a friend's link waiting, What's next is only "Sync with <name>" and "More",
     so the Sync is the next step; the rest goes under More, kept here so tap "More" gives it. "Continue Psyche Together"
     stays beside it when a partner's invite waits too."""
-    rest = [b for b in nxt['buttons'] if b not in ('Sync with a friend', 'More')]
+    rest = [b for b in nxt['buttons'] if b not in ('Start Psyche Sync with a friend', 'More')]
     nxt['buttons'] = [sync_label(friend.get('name'))] + [b for b in rest if b == 'Continue Psyche Together'] + ['More']
-    more_ = [b for b in rest if b != 'Continue Psyche Together'] + [b for b in (nxt.get('more') or {}).get('buttons') or [] if b not in rest and b != 'Sync with a friend']
+    more_ = [b for b in rest if b != 'Continue Psyche Together'] + [b for b in (nxt.get('more') or {}).get('buttons') or [] if b not in rest and b != 'Start Psyche Sync with a friend']
     nxt['more'] = dict(nxt.get('more') or {}, buttons=more_)
     try:
         write_private([MENU], dict(read_first([MENU]) or {}, more=more_, at=int(time.time())))
@@ -7500,64 +7726,11 @@ def invite_text(link, character, name=''):
 INVITE_LINE = 'Install PsycheAI from this link and sync with my friend: %s'
 LINK_SAY = 'Send it to a friend, then tap below once you have.'
 LINK_LEAD = ('Here\'s your Sync link. Send it to a friend: they paste it into their Muse app to make their own Psyche Card '
-             'and see how you two click.')
+             'and see how you two sync.')
 # Release 199 (README "What a Sync shares, as data"): said before any Sync, in the result itself, so it never depends on
 # Muse judging whether it's "the first time in a chat" (a device once skipped it, reasoning from memory).
 SYNC_SHARES = ('To make it, your Psyche Card, plus your motivation scores and when in the day you\'re active, is shared with your friend, '
                'locked so PsycheAI can\'t read it. A Sync never sends your report or your messages to your friend or anyone else.')     # release 198: the lead above already says what it does
-
-
-def e2e_link(post_tool):
-    card = _my_sync_card()
-    if not card:
-        return {'error': 'There\'s no Psyche Card to sync with yet. Write their Psyche first (get_report_guide, then publish_psyche).'}
-    now = int(time.time() * 1000)
-    own = [x for x in e2e_codes() if x.get('own') and now - int(x.get('at') or 0) < LINK_DAYS * 86400000]
-    code = own[-1]['code'] if own else None
-    while not code or len(code) != 22:
-        code = secrets.token_urlsafe(16)
-    out = post_tool('sync_link', {'e2e': {'id': sync_id(code), 'card': e2e_seal(card, e2e_key('e2e-card', code))}})
-    if not isinstance(out, dict) or out.get('error'):
-        return out
-    if not own:
-        keep_e2e(code, True)
-    build_book()        # My Syncs, empty until a friend syncs, so it's in their Library from the first link
-    link = BASE + '/sync#' + code
-    # Release 213 (README "The Sync link is the invite"): the link alone, in a code block so it copies and isn't
-    # previewed. An install line in this result was flagged by Muse's safety check on devices, even once it was the only
-    # thing in it (release 212): words telling someone to install software, with links, inside a tool result. The
-    # friend pastes the link into their Muse, whose fetch of it gets the install page; a tap on it opens a page that
-    # says what to paste. What a Sync shares is said in the step after, apart from the link.
-    # Release 221 (README "The Sync invite, one line"): the link as data, as Psyche Together's invite is. The line the friend
-    # pastes ("Install PsycheAI from this link and sync with my friend: <url>") is written by SKILL.md around it, never in
-    # this result: install words in a result were stopped by Muse's safety check (releases 212 and 213).
-    return {'invite': {'url': link},
-            'nextStep': _step(LINK_SAY + ' ' + SYNC_SHARES, [SHARED, 'Back to the menu'])}
-
-
-def e2e_with(post_tool, link):
-    m = SYNC_E2E.search(str(link or ''))
-    code = m.group(1)
-    sid = sync_id(code)
-    first = post_tool('sync_with', {'e2e': {'id': sid}})
-    if not isinstance(first, dict) or first.get('error'):
-        return first
-    theirs = e2e_open(first.get('card'), e2e_key('e2e-card', code))
-    if not isinstance(theirs, dict):
-        return {'error': 'Their card couldn\'t be opened with this link. Ask them for a new Sync link.'}
-    mine = _my_sync_card()
-    if not mine:
-        return {'error': 'There\'s no Psyche Card to sync with yet. Write their Psyche first (get_report_guide, then publish_psyche).'}
-    keep_e2e(code, False)
-    drop_pending_sync(code)
-    done = post_tool('sync_with', {'e2e': {'id': sid, 'pair': e2e_seal({'cards': {'a': theirs, 'b': mine}, 'written': None}, e2e_key('e2e-pair', code))}})
-    if not isinstance(done, dict) or done.get('error'):
-        return done
-    sid_done = str(done.get('sync') or '')
-    # What get_sync would give, in the same answer (README "One call to a Sync"): a second call only fetched it again.
-    res = to_write(sid_done, mine, theirs)
-    res.update(status='synced', **{'with': first_of(clean_card(theirs))})
-    return res
 
 
 SYNC_ANSWER = os.path.join(WORK, 'sync-answer.json')
@@ -7584,26 +7757,29 @@ SYNC_PENDING = os.path.join(KEEP, 'sync-pending.json')
 def pending_sync():
     """A friend's link looked at before they had a Psyche (README "The friend's link, kept"): {'link', 'name'}, or None."""
     got = read_first([SYNC_PENDING])
-    return got if isinstance(got, dict) and SYNC_E2E.search(str(got.get('link') or '')) else None
+    return got if isinstance(got, dict) and SYNC2_JOIN.search(str(got.get('link') or '')) else None
 
 
-def drop_pending_sync(code=None):
+# 18 Dec 2026 (asked by Jared, README "A Sync link, fast-tracked"): a friend's Psyche Sync link that came with the install
+# needs one tap. The welcome says what joining shares, in the same sentence as the tap that allows it; the read never
+# stops for being thin; show ready joins the Sync and writes the questions and the Sync in that same turn; and the card,
+# the report and the Sync page come in one message (save_sync's).
+SYNC_READ_LINE = ('Then I\'ll join %s\'s Psyche Sync in the same go: only once you tap a button below, your Psyche Card and 10 questions '
+                  'about you, written from your Instagram, go to %s\'s Sync page, locked so only you two can open them.')
+SYNC_STEP_ONE = "On it. Reading your Instagram and writing your Psyche, then your Sync with %s, takes about 8 minutes. I'll show it all here when it's ready."
+
+
+def sync_fast():
+    """A friend's Sync link, fast-tracked from the first run (first_run marks it), or None."""
     got = pending_sync()
-    if got and (code is None or code in got['link']):
-        try:
-            os.remove(SYNC_PENDING)
-        except OSError:
-            pass
+    return got if got and got.get('fast') else None
 
 
-def sync_label(name):
-    return 'Sync with %s' % name if name and name != 'Your friend' else 'Sync with my friend'
-
-
-def pending_sync():
-    """A friend's link looked at before they had a Psyche (README "The friend's link, kept"): {'link', 'name'}, or None."""
-    got = read_first([SYNC_PENDING])
-    return got if isinstance(got, dict) and SYNC_E2E.search(str(got.get('link') or '')) else None
+def first_step_line(buttons):
+    fast_ = sync_fast()
+    if fast_ and not read_first([REPORT, REPORT_KEPT]):
+        return named_step(SYNC_STEP_ONE % (fast_.get('name') if fast_.get('name') and fast_.get('name') != 'Your friend' else 'your friend'), buttons)
+    return named_step(FRESH_STEP_ONE if read_first([REPORT, REPORT_KEPT]) else STEP_ONE, buttons)
 
 
 def drop_pending_sync(code=None):
@@ -7633,129 +7809,23 @@ def friend_card_file(card, name):
         return None
 
 
-def already_synced(owner):
-    """The label of their Sync with this person (as My Syncs shows it), or None. Read from the list only: nothing is opened or marked."""
-    try:
-        got = post_tool('get_syncs', {})
-    except Exception:
-        return None
-    for x in (got or {}).get('syncs') or [] if isinstance(got, dict) else []:
-        if isinstance(x, dict) and x.get('sync') == owner:
-            return x.get('label') or x.get('name') or 'them'
-    return None
-
-
 def sync_preview(link):
     """A friend's Psyche link, looked at before anything is synced (README "A friend's link, named first"):
     whose it is, from their locked card, and the reply to give. Nothing is paired or sent about them."""
+    if SYNC2_JOIN.search(str(link or '')):      # Psyche Sync (stage 3): a friend's place in a Sync
+        return sync2_preview(link)
     p_ = PARTY_E2E.search(str(link or ''))
     if p_:     # release 281: a friend's Psyche Party invite comes the same way
         return party_preview(p_.group(1), p_.group(2), p_.group(3), more=bool(p_.group(4)))
-    m = SYNC_E2E.search(str(link or ''))
-    if not m:
-        return {'older': True, 'note': 'An older link: go on as the guide says for it.'}
-    code = m.group(1)
-    has = bool(read_first([REPORT, REPORT_KEPT]))
-    if any(x.get('code') == code and x.get('own') for x in e2e_codes()):
-        return {'own': True, 'hasPsyche': has, 'nextStep': _step('That\'s your own Psyche link: it\'s for sending to friends, who paste it into their Muse.', ['Sync with a friend', 'Back to the menu'])}
-    first = post_tool('sync_with', {'e2e': {'id': sync_id(code)}})
-    if not isinstance(first, dict) or first.get('error'):
-        return first if isinstance(first, dict) else {'error': 'PsycheAI could not look at that link.'}
-    theirs = e2e_open(first.get('card'), e2e_key('e2e-card', code))
-    if not isinstance(theirs, dict):
-        return {'error': 'Their card couldn\'t be opened with this link. Ask them for a new Sync link.'}
-    card = clean_card(theirs)
-    name = first_of(card)
-    out = {'own': False, 'with': name, 'character': re.sub(r'\s+', ' ', _letters(str(theirs.get('character') or ''))).strip()[:40] or None, 'hasPsyche': has}
-    # Release 220 (README "Already synced"): a link from someone they already have a Sync with makes no second one. The
-    # server keeps one Sync per two people, so a second would write over the first, and the friend's new link would
-    # never count as used.
-    already = has and first.get('owner') and already_synced(first.get('owner'))
-    if already:
-        out['already'] = True
-        out['nextStep'] = _step('You and %s already have a Sync, so there\'s nothing new to make.' % (name if name != 'Your friend' else 'this friend'),
-                                ['Show my Sync with %s' % already, 'Back to the menu'])
-        return out
-    # Kept here (never sent), so What's next after their card starts with "Sync with <name>" by itself and
-    # sync-with needs no link: nothing to remember across a helper or a long read.
-    write_private([SYNC_PENDING], {'link': BASE + '/sync#' + code, 'name': name})
-    # Their friend's card, shown straight away (README "A friend's card first"): the friend chose to share it with whoever
-    # has their link, and it is drawn here from the locked card, so the welcome starts with something to look at.
-    pic = friend_card_file(card, name)
-    if pic:
-        out['card'] = pic
-        if not has:
-            out['cardSay'] = '%s sent you their Psyche Card. Make yours to see how you two sync.' % (name if name != 'Your friend' else 'A friend')
-    if has:
-        label = sync_label(name)
-        out['nextStep'] = _step('%s sent you their Psyche link. You already have your Psyche, so you can sync straight away.\n\n%s' % (name if name != 'Your friend' else 'A friend', SYNC_SHARES),
-                                [label, 'Not now'])
-    else:
-        # Release 218 (README "First run from a link"): someone new gets first-run's result here too (the account, start and
-        # the account lists; no message is read), so their messages tap has its answer whether or not first-run was run after.
-        try:
-            out['firstRun'] = first_run()
-        except Exception as err:
-            out['firstRun'] = {'problem': 'Setting up could not finish here (%s).' % type(err).__name__}
-    return out
+    # 17 Dec 2026 (README "The old Sync removed"): an old Sync link (/sync#<code>, /sync/<code>) has closed.
+    return {'closed': True, 'hasPsyche': bool(read_first([REPORT, REPORT_KEPT])),
+            'nextStep': _step(SYNC_CLOSED, ['Start Psyche Sync with a friend', 'Back to the menu'])}
 
 
 def _open_pair(info):
     code = e2e_code_for(info.get('id')) if isinstance(info, dict) else None
     data = e2e_open(info.get('box'), e2e_key('e2e-pair', code)) if code else None
     return (code, data) if isinstance(data, dict) else (code, None)
-
-
-def e2e_list(out):
-    """get_syncs with its locked Syncs opened here: their names and summaries, labels and buttons, as the server makes them."""
-    syncs = out.get('syncs') if isinstance(out.get('syncs'), list) else []
-    shown = None     # the Sync whose page is attached
-    for x in syncs:
-        info = x.pop('e2e', None) if isinstance(x, dict) else None
-        if info is None:
-            continue
-        code, data = _open_pair(info)
-        if data is None:
-            x.update(name='A friend', locked=True)
-            continue
-        role = info.get('role')
-        them = clean_card(((data.get('cards') or {}).get('b' if role == 'a' else 'a')))
-        x['name'] = first_of(them)
-        w = oriented_report(data.get('written'), role)
-        s = sync_plain(w.get('summary'), 200) if w else None
-        if s:
-            x['summary'] = s
-            content = {'report': w, 'at': (data.get('written') or {}).get('at'), 'cards': {'me': clean_card((data.get('cards') or {}).get(role)), 'them': them}}
-            # Kept for My Syncs (README "My Syncs"), so the book has it before it's opened; the newest one
-            # not opened yet comes as its own page too, the same page the friend got (README "A new Sync, as its own page").
-            if x.get('new') and 'file' not in out:
-                path = save_sync_page(content, x.get('sync'))
-                if path:
-                    out['file'], shown = path, x.get('sync')
-                    out['_opened'] = shown
-            else:
-                keep_sync(x.get('sync'), content)
-    seen, used = {}, set()
-    for x in syncs:
-        seen[x.get('name')] = seen.get(x.get('name'), 0) + 1
-    for x in syncs:
-        label = x['name'] if seen[x['name']] == 1 else '%s (%s)' % (x['name'], x.get('since'))
-        n = 2
-        while label in used:
-            label, n = '%s (%d)' % (x['name'], n), n + 1
-        used.add(label)
-        x['label'] = label
-    if syncs:
-        n, fresh = len(syncs), sum(1 for x in syncs if x.get('new'))
-        head = '%d %s%s.' % (n, 'Sync' if n == 1 else 'Syncs', ', %d new' % fresh if fresh else '')
-        if 'file' in out:
-            # Release 196 (README "After a new Sync, what's next"): the Sync whose page is attached has no button of
-            # its own (it's already open); the rest of What's next follows instead.
-            others = ['Show my Sync with ' + x['label'] for x in syncs[:10] if x.get('sync') != shown]
-            out['nextStep'] = _step(head + (' Which one next?' if others else ' What\'s next?'), others + after_sync())
-        else:
-            out['nextStep'] = _step(head + ' Which one?', ['Show my Sync with ' + x['label'] for x in syncs[:10]] + ['Sync with someone new', 'Back to the menu'])
-    return out
 
 
 def after_sync():
@@ -7782,7 +7852,7 @@ def news_for(force=False):
     if not read_first([REPORT, REPORT_KEPT]):
         return None
     # Release 208: nothing can be waiting with no Sync link made or used here and no Psyche Together started, so no call.
-    if not held_keys()['syncs'] and not e2e_codes() and not os.path.exists(TOGETHER_STATE) and not read_first([QUIZ_KEPT, QUIZ_KEPT_SPARE]):
+    if not os.path.exists(TOGETHER_STATE) and not read_first([QUIZ_KEPT, QUIZ_KEPT_SPARE]):
         return None
     kept = read_first([NEWS]) or {}
     now = int(time.time())
@@ -7796,65 +7866,17 @@ def news_for(force=False):
     if not isinstance(got, dict) or got.get('error'):
         write_private([NEWS], kept)
         return None
-    said = set(kept.get('syncs') or [])
-    names, pages = [], []
-    for x in got.get('syncs') or []:
-        if not isinstance(x, dict) or not x.get('sync') or x['sync'] in said:
-            continue
-        if isinstance(x.get('e2e'), dict):
-            code, data = _open_pair(x['e2e'])
-            if data is None or not data.get('written'):
-                continue          # not written yet: said once it is
-            role = x['e2e'].get('role')
-            them = clean_card((data.get('cards') or {}).get('b' if role == 'a' else 'a'))
-            names.append(first_of(them))
-            # The Sync itself, with the news (README "News with the Sync attached", release 203): its page, as the
-            # morning check makes it, so the menu shows it without another tap.
-            w = oriented_report(data.get('written'), role)
-            if w:
-                content = {'report': w, 'at': (data.get('written') or {}).get('at'), 'cards': {'me': clean_card((data.get('cards') or {}).get(role)), 'them': them}}
-                path = save_sync_page(content, x['sync'])
-                if path:
-                    pages.append((path, x['sync']))
-        elif x.get('written'):
-            names.append(str(x.get('name') or 'A friend')[:40])
-        else:
-            continue
-        said.add(x['sync'])
     lines, buttons, extra = [], [], {}
-    if names:
-        who = ' and '.join(names) if len(names) < 3 else '%s and %d more' % (', '.join(names[:2]), len(names) - 2)
-        if len(names) == 1 and len(pages) == 1:
-            lines.append('%s synced with you: here\'s your Sync.' % who)
-            extra = {'newsFile': pages[0][0]}
-            try:
-                post_tool('get_syncs', {'opened': str(pages[0][1])})     # shown here, so opened (as mark_opened)
-            except Exception:
-                pass
-        else:
-            lines.append('%s synced with you: %s ready.' % (who, 'your Sync is' if len(names) == 1 else 'your Syncs are'))
-            buttons.append('Show my Syncs')
     if got.get('together') and not kept.get('together'):
         lines.append('Your Psyche Together read is ready.')
         buttons.append('Show our Psyche Together')
-    # Release 225 (README "The quiz"): friends who took their quiz since they last looked, as a count; names are in the results.
-    qz = got.get('quiz') if isinstance(got.get('quiz'), dict) else {}
-    fresh = int(qz.get('new') or 0)
-    if fresh and int(kept.get('quizSaid') or 0) != int(qz.get('answers') or 0):
-        lines.append('%s took your quiz.' % ('A friend' if fresh == 1 else '%d friends' % fresh))
-        buttons.append(QUIZ_RESULTS)
-    kept['quizSaid'] = int(qz.get('answers') or 0)
-    kept.update(syncs=sorted(said)[-200:], together=bool(got.get('together')))
+    kept.update(together=bool(got.get('together')))
     write_private([NEWS], kept)
     return dict({'news': lines, 'newsButtons': buttons}, **extra) if lines else None
 
 
 def mark_opened(sync):
     """A Sync shown here: opened on the server, and already said for news (README "A Sync shown is a Sync opened")."""
-    try:
-        post_tool('get_syncs', {'opened': str(sync)})
-    except Exception:
-        pass
     kept = read_first([NEWS]) or {}
     said = set(kept.get('syncs') or [])
     said.add(str(sync))
@@ -7906,23 +7928,21 @@ SHARED = 'I\'ve shared it. Show our results'
 SHOW_RESULTS = 'Show our results'
 
 
+def sync_check():
+    """python3 bin/psyche.py sync-check: what's new in their Psyche Syncs (a quiz ready for them, a Sync finished), or quiet.
+    The old Sync's morning check went with it (README "The old Sync removed")."""
+    if not sync2_list():
+        return {'quiet': True}
+    sync2_take()
+    news = sync2_news()
+    if not news:
+        return {'quiet': True}
+    return {'quiet': False, 'say': ' '.join(line for _, line in news[:3]), 'buttons': ['My Syncs', 'Back to the menu'], 'asButtons': True}
+
+
 def sync_ready(name=''):
-    """python3 bin/psyche.py sync-ready [<their first name>]: a new Sync that's written (its page, as get_syncs gives it),
-    else one with that friend already opened (get_sync), else that they haven't finished yet."""
-    nm = re.sub(r'\s+', ' ', _letters(str(name or '')).strip())[:30]
-    out = call('get_syncs', {})
-    if not isinstance(out, dict) or out.get('error'):
-        return out
-    if out.get('file'):
-        return dict(out, ready=True)
-    if nm:
-        first = nm.split(' ')[0].lower()
-        for x in out.get('syncs') or []:
-            if x.get('summary') and str(x.get('name') or '').split(' ')[0].lower() == first:
-                return dict(call('get_sync', {'sync': x.get('sync')}), ready=True)
-    who = nm.split(' ')[0] if nm else 'Your friend'
-    return {'ready': False, 'say': '%s hasn\'t finished the Sync yet. Tap Show our results again when they\'re done.' % who,
-            'buttons': [SHOW_RESULTS, 'Back to the menu'], 'asButtons': True}
+    """python3 bin/psyche.py sync-ready: My Syncs (README "The old Sync removed": "Show our results" was the old Sync's)."""
+    return my_syncs()
 
 
 # Release 202 (README "The later sections, short"): Psyche Together's intro, as data, where SKILL.md once carried it in full.
@@ -8034,7 +8054,7 @@ TOGETHER_DIR = os.path.join(os.path.dirname(HERE), 'psyche-together')
 # Each button that is one command, by label (and the forms that carry a name or a count).
 TAP_ROUTES = {
     'Back to the menu': 'start', 'Done': 'start',
-    'Sync with a friend': 'sync_link', 'Sync with someone else': 'sync_link', 'Sync with someone new': 'sync_link',
+    'Start Psyche Sync with a friend': 'sync_link', 'Sync with a friend': 'sync_link', 'Sync with someone else': 'sync_link', 'Sync with someone new': 'sync_link',
     'My Syncs': 'get_syncs', 'Show my Syncs': 'get_syncs',
     "I've shared it. Show our results": 'sync-ready', 'Show our results': 'sync-ready', 'My friend has synced': 'sync-ready',
     'Psyche Together with my partner': 'together-intro',
@@ -8070,7 +8090,7 @@ def accounts_result():
         out = {'accounts': None, 'problem': 'The account lists could not be read here (%s).' % type(err).__name__}
     with_reply(with_connect(out))
     # A first Psyche gets the first line even after "I've connected them"; a fresh one, its own (README "Connect, ready-made").
-    out['stepOne'] = named_step(FRESH_STEP_ONE if read_first([REPORT, REPORT_KEPT]) else STEP_ONE, out.get('buttons'))
+    out['stepOne'] = first_step_line(out.get('buttons'))
     old = read_first([FIRST_RUN_KEPT]) or {}
     if old.get('messagesChoice') == 'include' and any(b.get('messages_connected') for b in out.get('buttons') or [] if isinstance(b, dict)):
         # Release 282: "connected" and step 1's line are one message, not two.
@@ -8177,18 +8197,11 @@ def route_tap(label):
         return None
     if PARTY_SKILL and label == 'Back to the menu':
         return dict(party_home(), via='party-home')
-    m_ = re.match(r'^Show my Sync with ([^\n@/:]{1,40})$', label)
-    if cmd is None and m_:
-        listed = call('get_syncs', {})
-        want = m_.group(1).strip()
-        x = next((y for y in (listed or {}).get('syncs') or [] if isinstance(y, dict) and want in (y.get('label'), y.get('name'))), None) if isinstance(listed, dict) else None
-        if not x:
-            return None
-        out = call('get_sync', {'sync': x.get('sync')})
-        return dict(out, via='get_sync') if isinstance(out, dict) else out
     if cmd is None and re.match(r'^Sync with [^\n@/:]{1,30}$', label) and (pending_sync() or {}).get('link'):
         out = call('sync_with', {'link': pending_sync()['link']})
         return dict(out, via='sync-with') if isinstance(out, dict) else out
+    if cmd is None and label in (PARTY_REUSE, PARTY_FRESH) and sync2_choosing():      # the same choice, for a Psyche Sync
+        return dict(sync2_choose('fresh' if label == PARTY_FRESH else 'reuse'), via='sync-start')
     if cmd is None and label in (PARTY_REUSE, PARTY_FRESH):      # 11 Dec 2026: reuse or fresh, for this party
         return dict(party_choose('fresh' if label == PARTY_FRESH else 'reuse'), via='party')
     if cmd is None and re.match(r"^Join [^\n@/:]{1,30}'s Psyche Party$", label):
@@ -8196,136 +8209,30 @@ def route_tap(label):
         if not pend or pend.get('role') != 'guest':
             return {'error': 'That party invite isn\'t here any more. Paste your friend\'s invite again.', 'via': 'party'}
         return dict(party_go(), via='party')
-    if cmd is None and re.match(r'^Make my quiz for [^\n@/:]{1,30}$', label):
+    if cmd is None and (re.match(r'^Make my quiz for [^\n@/:]{1,30}$', label) or re.match(r"^See what I missed on [^\n@/:]{1,30}'s quiz$", label)):
         cmd = 'quiz'
-    if cmd is None and re.match(r"^See what I missed on [^\n@/:]{1,30}'s quiz$", label):
-        return dict(quiz_missed(), via='quiz-missed')
     if cmd is None:
         return None
-    if cmd == 'quiz':
-        drop_party_pending()      # release 281: a quiz they asked for is never a party's, even with one started and left
-        return dict(quiz_task(), via='quiz')
+    if cmd in ('quiz', 'quiz-results'):      # 17 Dec 2026 (README "The pop quiz removed"): an old button says so
+        return dict(POP_QUIZ_ENDED, via='quiz')
     if cmd == 'party':
         return dict(party_start(), via='party')
     if cmd == 'party-friends':
         return dict(party_friends_ask(), via='party-friends')
-    if cmd == 'quiz-results':
-        return dict(quiz_results(), via='quiz-results')
     if cmd == 'together-intro':
         if os.path.exists(os.path.join(TOGETHER_DIR, 'SKILL.md')):
             return None            # installed: its own SKILL.md takes it from here, as the guide says (release 220: a folder alone isn't)
         return dict(intro_for_together(), via='together-intro')
     if cmd == 'sync-ready':
-        return dict(sync_ready(''), via='sync-ready')
+        return dict(sync_ready(''), via='get_syncs')
+    if cmd == 'sync_link':      # Psyche Sync: the page at once (stage 2)
+        return dict(sync2_start(), via='sync-start')
     out = call(cmd, {})
     return dict(out, via=cmd) if isinstance(out, dict) else out
 
 
 def intro_for_together():
     return {'say': TOGETHER_INTRO + '\n\n' + TOGETHER_ASK, 'buttons': [TOGETHER_INSTALL, 'Not now'], 'asButtons': True}
-
-
-LET_KNOW = 'I just synced with you on PsycheAI. Ask your Muse: Show my Syncs'
-
-
-def let_know(first):
-    """python3 bin/psyche.py let-know <first name> (README "Sync, shared by them"): the line to copy and send them
-    themselves. Nothing is looked up, sent or kept."""
-    nm = re.sub(r'\s+', ' ', _letters(str(first or '')).strip())[:30]
-    who = nm.split(' ')[0] if nm and nm.lower() != 'your friend' else 'them'
-    return {'message': LET_KNOW, 'copy': LET_KNOW, 'say': 'Copy this and send it to %s:' % who}
-
-
-def e2e_check(out):
-    """The morning check: the server knows only that a locked Sync is new; its name is read here."""
-    names = [n for n in (out.get('synced') or []) if isinstance(n, str)]
-    page = None
-    for x in out.pop('locked', None) or []:
-        code, data = _open_pair(x.get('e2e'))
-        if data is not None:
-            role = (x.get('e2e') or {}).get('role')
-            them = clean_card((data.get('cards') or {}).get('b' if role == 'a' else 'a'))
-            names.append(first_of(them))
-            w = oriented_report(data.get('written'), role)
-            if w:
-                content = {'report': w, 'at': (data.get('written') or {}).get('at'), 'cards': {'me': clean_card((data.get('cards') or {}).get(role)), 'them': them}}
-                path = save_sync_page(content, x.get('sync'))
-                if path and not page:
-                    page = (path, first_of(them), x.get('sync'))
-    if not names:
-        return {'quiet': True}
-    said = ' and '.join(names) if len(names) < 3 else '%s and %d more' % (', '.join(names[:2]), len(names) - 2)
-    out = {'quiet': False, 'synced': names, 'asks': [], 'say': '%s synced with you: %s ready.' % (said, 'your Sync is' if len(names) == 1 else 'your Syncs are')}
-    # The new Sync as its own page, the same one the friend got (README "A new Sync, as its own page").
-    if page and len(names) == 1:
-        out['file'], out['sync'] = page[0], page[2]
-        out['buttons'] = after_sync()
-    else:
-        out['buttons'] = ['Show my Syncs', 'Back to the menu']
-    return out
-
-
-def _put_pair(post_tool, other, code, data):
-    return post_tool('save_sync', {'sync': other, 'e2e': {'box': e2e_seal(data, e2e_key('e2e-pair', code))}})
-
-
-def e2e_get(post_tool, other, info, rewrite=False):
-    code, data = _open_pair(info)
-    if data is None:
-        return {'error': 'This Sync\'s key isn\'t in this workspace, so it can\'t be opened here.'}
-    role = info.get('role')
-    them_role = 'b' if role == 'a' else 'a'
-    cards = data.get('cards') or {}
-    mine = _my_sync_card()
-    if mine and mine != cards.get(role):          # their own card as it is now, as the server did for older Syncs
-        cards[role] = mine
-        data['cards'] = cards
-        _put_pair(post_tool, other, code, data)
-    me, them = clean_card(cards.get(role)), clean_card(cards.get(them_role))
-    if not cards.get(role) or not cards.get(them_role):
-        return {'error': 'One of the two cards is gone. Ask them to sync again.'}
-    written = None if rewrite else oriented_report(data.get('written'), role)
-    if written:
-        path = save_sync_page({'report': written, 'at': (data.get('written') or {}).get('at'), 'cards': {'me': me, 'them': them}}, other)
-        res = {'written': True, 'name': first_of(them), 'summary': sync_plain(written.get('summary'), 200), 'sync': other,
-               'nextStep': _step('Your Sync with %s.' % first_of(them), ['Sync with someone else', 'Write it again', 'Back to the menu'])}
-        if path:
-            res['file'] = path
-        return res
-    return to_write(other, cards.get(role), cards.get(them_role))
-
-
-def e2e_save(post_tool, other, info, answer):
-    code, data = _open_pair(info)
-    if data is None:
-        return {'error': 'This Sync\'s key isn\'t in this workspace, so it can\'t be saved here.'}
-    report, problems = clean_sync_report(answer)
-    if problems:
-        return {'saved': False, 'problems': problems}
-    role = info.get('role')
-    cards = data.get('cards') or {}
-    me, them = clean_card(cards.get(role)), clean_card(cards.get('b' if role == 'a' else 'a'))
-    if report.get('inCommon'):
-        common = on_cards(report['inCommon'], me, them)
-        if common:
-            report['inCommon'] = common
-        else:
-            report.pop('inCommon')
-    data['written'] = {'by': role, 'report': report, 'at': int(time.time() * 1000)}
-    out = _put_pair(post_tool, other, code, data)
-    if not isinstance(out, dict) or out.get('error'):
-        return out
-    path = save_sync_page({'report': report, 'at': data['written']['at'], 'cards': {'me': me, 'them': them}}, other)
-    for f in (SYNC_ANSWER, SYNC_TASK_FILE, os.path.join(HERE, 'sync-answer.json'), os.path.join(HERE, 'sync_answer.json')):
-        if os.path.exists(f):
-            os.remove(f)
-    # Made from a link they sent (this side is b): telling them comes first (README "Let them know, in one command").
-    told = []      # release 199: no "Let <name> know"; the one who sent the link finds it with Show our results and news
-    res = {'saved': True, 'name': first_of(them), 'summary': sync_plain(report['summary'], 200), 'sync': other,
-           'nextStep': _step('Your Sync with %s is ready. They\'ll see the same Sync on their side.' % first_of(them), told + ['Sync with someone else', 'Back to the menu'])}
-    if path:
-        res['file'] = path
-    return res
 
 
 # ---------- result lines (README "Result lines are signed") ----------
@@ -8337,7 +8244,7 @@ UNSIGNED = ('show', 'after', 'first', 'namesFirst')
 LABELS = frozenset([
     'Generate my Psyche', 'Generate my Psyche. DMs included (Recommended)', 'Generate my Psyche. DMs excluded', 'What will I learn?', 'Is it private?',
     'Fresh Psyche. DMs included (Recommended)', 'Fresh Psyche. DMs excluded', 'I\'ve connected them', 'Continue without messages', 'Continue without Messenger', 'Not now',
-    'Reveal my roast 🔥', 'Ask PsycheAI questions about myself', 'Sync with a friend', 'Weekly check-ins on my plan',
+    'Reveal my roast 🔥', 'Ask PsycheAI questions about myself', 'Start Psyche Sync with a friend', 'Weekly check-ins on my plan',
     'Add WhatsApp or Facebook as data source', 'Find potential romantic matches', 'Join the Psyche Pair waitlist', 'See this week\'s matches',
     'WhatsApp, Facebook and Messenger', 'Facebook and Messenger', 'Facebook posts only', 'Facebook posts', 'Add more data sources to raise my confidence score', 'Add WhatsApp or Facebook', 'WhatsApp chats', 'I\'ve shared my chats', 'I\'ve connected it', 'My Syncs',
     'Done', 'Yes', 'No thanks', 'Show my Syncs', 'Check daily for me', 'Someone else', 'I\'ll share it myself', 'I\'ve shared it. Show our results', 'Show our results', 'My friend has synced', 'Sync with someone else', 'Sync with someone new', 'Write it again',
@@ -8397,7 +8304,7 @@ def with_other_account(buttons):
 # ASK_IDEAS and askIdeas), here so publishing asks nothing of it. The selftest holds them to the server's.
 # 16 Dec 2026 (asked by Jared, README "What's next: the products first"): the products first, Sync under More, the
 # pop quiz no longer offered (Psyche Party is the game; its taps still work for a quiz already made).
-AFTER_PUBLISH = {"say": "What's next?", "buttons": ["Start a Psyche Party", "Psyche Together with my partner", "Add more data sources to raise my confidence score", "More"], "asButtons": True, "sources": ["WhatsApp, Facebook and Messenger", "WhatsApp chats", "Facebook and Messenger"], "more": {"buttons": ["Ask PsycheAI questions about myself", "Sync with a friend", "My data and privacy"]}}
+AFTER_PUBLISH = {"say": "What's next?", "buttons": ["Start Psyche Sync with a friend", "Start a Psyche Party", "Psyche Together with my partner", "Add more data sources to raise my confidence score", "More"], "asButtons": True, "sources": ["WhatsApp, Facebook and Messenger", "WhatsApp chats", "Facebook and Messenger"], "more": {"buttons": ["Ask PsycheAI questions about myself", "My data and privacy"]}}
 ASK_IDEAS = [
 "Who am I when I'm not being useful, impressive or needed?",
 "What do I keep trying to prove, and to whom?",
@@ -8422,8 +8329,52 @@ def ask_ideas(patterns=None, n=4):
     return (own + [ASK_DECIDE] + pool)[:n]
 
 
-SYNC_SENDS_CARD = ('sync_link', 'sync_with', 'get_syncs', 'get_sync', 'save_sync')
-SYNC_PAGE_TOOLS = ('get_sync', 'save_sync')
+SYNC_OLD_TOOLS = ('sync_link', 'sync_with', 'get_syncs', 'get_sync', 'save_sync', 'remove_sync')
+SYNC_CLOSED = ('That Sync link has closed: the old Sync ended on 17 Dec 2026. Ask your friend to start a Psyche Sync '
+               'and send you its invite, or tap Start Psyche Sync with a friend to start your own.')
+
+
+def sync_local(tool, args):
+    """The Sync tools, answered here (README "The old Sync removed"): "Start Psyche Sync with a friend" starts a Psyche Sync, a
+    friend's Psyche Sync line joins it, its read is saved to its page, and My Syncs is made from what's kept here.
+    An older Sync's link or id has closed."""
+    if tool == 'sync_link':
+        return sync2_start()
+    if tool == 'sync_with' and SYNC2_JOIN.search(str(args.get('link') or '')):
+        return sync2_go(args.get('link'))
+    if tool == 'save_sync' and str(args.get('sync') or '').startswith('s2.'):
+        return sync2_save_read(str(args['sync']), args.get('answer'))
+    if tool == 'get_syncs':
+        return my_syncs()
+    return {'error': SYNC_CLOSED, 'buttons': ['Start Psyche Sync with a friend', 'Back to the menu'], 'asButtons': True}
+
+
+def sync2_pages():
+    """Each Psyche Sync's page, newest first, as (title, link, their turn): their own (every friend's Sync with them is on
+    it) and each they joined. 18 Dec 2026 (README "The Sync lives on its page"): My Syncs is these links."""
+    turn = {k.split('.')[1] for k, _, st, _ in sync2_rows() if st == 'turn'}
+    out, seen = [], set()
+    for x in reversed(sync2_list()):
+        if not x.get('I') or x.get('I') in seen and not x.get('role'):
+            continue
+        if x.get('role') == 'friend' and x.get('P') is not None and x.get('i') is not None:
+            out.append(('%s\'s Psyche Sync' % (x.get('name') or 'A friend'), sync2_friend_link(x), x.get('id') in turn))
+        elif x.get('O') and (x.get('rows') or int(x.get('until') or 0) > time.time()):
+            seen.add(x['I'])
+            n_ = sum(1 for r in (x.get('rows') or {}).values() if isinstance(r, dict) and r.get('st'))
+            out.append(('Your Psyche Sync' + (' · %d friend%s' % (n_, '' if n_ == 1 else 's') if n_ else ''), sync2_link(x), x.get('id') in turn))
+    return out
+
+
+def my_syncs():
+    """My Syncs (README "The Sync lives on its page"): a link to each Psyche Sync's page, where all of it is."""
+    sync2_take()
+    pages = sync2_pages()
+    sync2_seen()      # stage 5: My Syncs shown, so its news has been seen
+    if not pages:
+        return {'say': 'No Syncs yet. Start one?', 'buttons': ['Start Psyche Sync with a friend', 'Back to the menu'], 'asButtons': True}
+    say = 'Your Syncs, each on its own page:\n' + '\n'.join('• [%s](%s)%s' % (t_, l_, ' · your turn' if turn_ else '') for t_, l_, turn_ in pages[:12])
+    return {'count': len(pages), 'say': say, 'buttons': ['Start Psyche Sync with a friend', 'Back to the menu'], 'asButtons': True}
 
 
 def sync_card(answer, name):
@@ -8462,29 +8413,10 @@ def call(tool, args, first=False):
     if tool == 'get_report_guide':
         return with_pinned_guide(tool, args, None)
     args = args if isinstance(args, dict) else {}
-    # Sync, locked on the device (README "Sync, locked on the device"): a new link, a locked link someone sent,
-    # and every locked Sync are made, opened and saved here; the server only keeps the boxes.
-    if tool == 'sync_link' and _my_sync_card():
-        return clean_result(e2e_link(post_tool))
-    if tool == 'sync_with' and SYNC_E2E.search(str(args.get('link') or '')):
-        return clean_result(e2e_with(post_tool, args.get('link')))
-    if tool == 'save_sync' and args.get('sync'):
-        peek = post_tool('get_sync', {'sync': args['sync']})
-        if isinstance(peek, dict) and isinstance(peek.get('e2e'), dict):
-            return clean_result(e2e_save(post_tool, str(args['sync']), peek['e2e'], args.get('answer')))
+    # 17 Dec 2026 (README "The old Sync removed"): Sync is Psyche Sync, made and kept here; the old Sync's tools are gone.
+    if tool in SYNC_OLD_TOOLS:
+        return clean_result(sync_local(tool, args))
     acc = account()
-    # An older link (app.psycheai.io/sync/<code>) is synced on the server, as before this release: the card summary
-    # of their kept report goes to save_card, locked, first (README "Nothing leaves Muse unless they Sync").
-    if tool == 'sync_with':
-        kept = read_first([REPORT, REPORT_KEPT]) or {}
-        if isinstance(kept.get('report'), dict):
-            saved_card = call('save_card', {'card': sync_card(kept['report'], kept.get('name') or '')})
-            if isinstance(saved_card, dict) and saved_card.get('error'):
-                return saved_card
-    if tool == 'sync_with':
-        keep_keys(text=args.get('link'))     # the code in a friend's link is the key to their card and your Sync
-    if tool in SYNC_PAGE_TOOLS:
-        args = dict(args, html=True)         # the Sync comes back to be laid out here (README "The Sync is a page")
     msg = {'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call', 'params': {'name': tool, 'arguments': args}}
     status, body = post('/mcp', msg, acc['access_token'], extra=key_headers())
     if status == 401:
@@ -8494,26 +8426,8 @@ def call(tool, args, first=False):
         return {'error': body['error'].get('message', 'PsycheAI could not run that.')}
     result = body.get('result', {})
     out = result.get('structuredContent') or {}
-    if tool == 'get_sync' and isinstance(out, dict) and isinstance(out.get('e2e'), dict):
-        return clean_result(e2e_get(post_tool, str(args.get('sync')), out['e2e'], bool(args.get('rewrite'))))
-    if tool == 'get_syncs' and isinstance(out, dict) and 'opened' not in args:
-        out = e2e_check(out) if args.get('check') and 'locked' in out else e2e_list(out) if 'syncs' in out else out
-        # A Sync whose page is attached here counts as opened (README "A Sync shown is a Sync opened", release 198):
-        # news and "My Syncs (1 new)" no longer offer it again.
-        shown = out.pop('_opened', None) or (out.get('sync') if out.get('file') and args.get('check') else None)
-        if shown:
-            mark_opened(shown)
-        # My Syncs (README "My Syncs"): only what the server still lists, made again as one book.
-        if isinstance(out.get('syncs'), list):
-            prune_syncs(set(str(x.get('sync')) for x in out['syncs'] if isinstance(x, dict)))
-        if isinstance(out.get('syncs'), list) or out.get('quiet') is False:
-            book = build_book()
-            if book:
-                out['book'] = book
     if out.get('cardKey'):
         keep_keys(card=out.pop('cardKey'))
-    if tool == 'sync_link' and out.get('url'):
-        keep_keys(text=out['url'])
     if tool == 'start' and isinstance(out, dict):
         # The server can't tell who has a Psyche any more (nothing is sent to say so): start gives both
         # menus, and the one for someone back is used when their report is kept here.
@@ -8524,18 +8438,11 @@ def call(tool, args, first=False):
             party_menu(out)
         if PARTY_SKILL and not first:      # Psyche Party's own menu, not PsycheAI's
             out = party_home()
+        elif not first and SYNC2_ON:
+            out = sync2_menu(out)      # Psyche Sync's news and My Syncs (stage 5)
         keep_menu(out)          # releases 208-209: what More, Ask and the WhatsApp choices show, from this menu
-    content = out.pop('content', None) if isinstance(out, dict) else None
     out = clean_result(with_pinned_guide(tool, args, out))
     files = [c for c in result.get('content', []) if c.get('type') == 'resource_link']
-    if tool in SYNC_PAGE_TOOLS and content is not None:
-        # Only the page's path goes on to Muse: the Sync's words and the friend's card stay in the file.
-        path = save_sync_page(content, args.get('sync'))
-        if path:
-            for k in ('attach', 'pdf', 'image', 'page'):
-                out.pop(k, None)
-            out['file'] = path
-            return out
     if files:
         out['files'] = files
     return out
@@ -8984,21 +8891,23 @@ def main(argv):
             pass
         print(json.dumps(out))
         return
-    if argv[0] in ('sync-with', 'let-know') and ('--help' in argv or '-h' in argv):
-        print(json.dumps({'usage': 'python3 bin/psyche.py sync-with [<link>]   (the friend\'s link sync-preview kept, when none is given)' if argv[0] == 'sync-with'
-                          else 'python3 bin/psyche.py let-know <their first name>'}, indent=1))
+    if argv[0] == 'sync-with' and ('--help' in argv or '-h' in argv):
+        print(json.dumps({'usage': 'python3 bin/psyche.py sync-with [<link>]   (the friend\'s link sync-preview kept, when none is given)'}, indent=1))
         return
     if argv[0] == 'sync-with':
         # One command for a Sync from a friend's link (README "One command to sync"): the link given, or the one
         # sync-preview kept. It writes the Sync's task file (README "A Sync's data in a file").
         link = argv[1] if len(argv) >= 2 else (pending_sync() or {}).get('link')
-        if not link or not SYNC_E2E.search(str(link)):
+        if not link:
             print(json.dumps({'error': 'No friend\'s link here: run sync-with <their link>.'}))
             return
         print(json.dumps(call('sync_with', {'link': link}), ensure_ascii=False, indent=1))
         return
+    if argv[0] == 'sync-start':          # Psyche Sync (stage 2): the starter's page at once, and their questions' task
+        print(json.dumps(sync2_start(), ensure_ascii=False, indent=1))
+        return
     if argv[0] == 'sync-check':          # release 194: the daily Sync check is this one command, nothing more
-        print(json.dumps(call('get_syncs', {'check': True}), ensure_ascii=False, indent=1))
+        print(json.dumps(sync_check(), ensure_ascii=False, indent=1))
         return
     if argv[0] == 'together-intro':
         print(json.dumps(intro_for_together(), ensure_ascii=False, indent=1))
@@ -9009,11 +8918,8 @@ def main(argv):
     if argv[0] == 'sync-ready':
         print(json.dumps(sync_ready(' '.join(argv[1:])), ensure_ascii=False, indent=1))
         return
-    if argv[0] == 'let-know' and len(argv) >= 2:
-        print(json.dumps(let_know(' '.join(argv[1:])), ensure_ascii=False, indent=1))
-        return
-    if argv[0] in ('quiz', 'quiz-ahead'):
-        print(json.dumps(quiz_task(ahead=argv[0] == 'quiz-ahead'), ensure_ascii=False, indent=1))
+    if argv[0] == 'quiz':
+        print(json.dumps(quiz_task(), ensure_ascii=False, indent=1))
         return
     if argv[0] == 'party-home':
         print(json.dumps(party_home(), ensure_ascii=False, indent=1))
@@ -9039,13 +8945,12 @@ def main(argv):
     if argv[0] == 'party-friends-save' and len(argv) >= 2:
         print(json.dumps(party_friends_save(argv[1]), ensure_ascii=False, indent=1))
         return
-    if argv[0] == 'quiz-revelations' and len(argv) >= 2:
-        print(json.dumps(quiz_revelations(argv[1]), ensure_ascii=False, indent=1))
-        return
     if argv[0] == 'quiz-part-check' and len(argv) >= 2:
         got_ = quiz_half_check(argv[1])
         if argv[1] in QUIZ_HALVES and party_read():
             got_ = party_half_done(argv[1], got_)
+        elif argv[1] in QUIZ_HALVES and sync2_pending():
+            got_ = sync2_half_done(argv[1], got_)
         print(json.dumps(got_, ensure_ascii=False, indent=1))
         return
     if argv[0] == 'quiz-merge':
@@ -9053,18 +8958,6 @@ def main(argv):
         return
     if argv[0] == 'quiz-save' and len(argv) >= 2:
         print(json.dumps(quiz_save(argv[1]), ensure_ascii=False, indent=1))
-        return
-    if argv[0] == 'quiz-publish':
-        print(json.dumps(quiz_publish(argv[1] if len(argv) >= 2 else '{}'), ensure_ascii=False, indent=1))
-        return
-    if argv[0] == 'quiz-results':
-        print(json.dumps(quiz_results(), ensure_ascii=False, indent=1))
-        return
-    if argv[0] == 'quiz-preview' and len(argv) >= 2:
-        print(json.dumps(quiz_preview(argv[1]), ensure_ascii=False, indent=1))
-        return
-    if argv[0] == 'quiz-missed':
-        print(json.dumps(quiz_missed(), ensure_ascii=False, indent=1))
         return
     if argv[0] == 'sync-preview' and len(argv) >= 2:
         print(json.dumps(sync_preview(argv[1]), ensure_ascii=False, indent=1))
@@ -9189,7 +9082,7 @@ def main(argv):
             shutil.rmtree(d, ignore_errors=True)
         if everything:
             # Without its keys, what PsycheAI keeps locked for them can't be opened by anyone.
-            for f in (REPORT, REPORT_KEPT, KEYS, KEYS_KEPT, COACH, COACH_KEPT, CORRECTIONS, CORRECTIONS_KEPT, TAG_KEPT, SYNC_STORE, SYNC_STORE_KEPT, SYNC_PENDING, NEWS, FIRST_RUN_KEPT, QUIZ_KEPT, QUIZ_KEPT_SPARE, QUIZ_DRAFT, QUIZ_REVS, QUIZ_LOG, QUIZ_PENDING, PARTY_PENDING, PARTY_KEPT, PARTY_READ, PARTY_QUICK, PARTY_FRIENDS):     # NEWS: which Syncs news has said (release 198)
+            for f in (REPORT, REPORT_KEPT, KEYS, KEYS_KEPT, COACH, COACH_KEPT, CORRECTIONS, CORRECTIONS_KEPT, TAG_KEPT, SYNC_STORE, SYNC_STORE_KEPT, SYNC_PENDING, SYNC2, NEWS, FIRST_RUN_KEPT, QUIZ_KEPT, QUIZ_KEPT_SPARE, QUIZ_DRAFT, QUIZ_REVS, QUIZ_LOG, QUIZ_PENDING, PARTY_PENDING, PARTY_KEPT, PARTY_READ, PARTY_QUICK, PARTY_FRIENDS):     # NEWS: which Syncs news has said (release 198)
                 if os.path.exists(f):
                     os.remove(f)
         print(json.dumps({'ok': True, 'deleted': ['work/', 'sources/', 'notes/'] + (['digest/', 'report.json', 'keys', 'check-ins', 'corrections'] if everything else [])}))
@@ -9227,7 +9120,7 @@ def main(argv):
             out['tooThin'] = {'ownWriting': 0, 'nothing': True, 'say': (NOTHING_SAY_LINK % ('@' + who if who else 'your Instagram', link_, CONNECT_IG_HOW)) if link_ else
                               NOTHING_SAY % ('@' + who if who else 'your Instagram'),
                               'buttons': ['Add more data sources to raise my confidence score', "I've connected another account"]}
-        elif out.get('ok') and own < MIN_OWN_WRITING and (party_pending() or {}).get('role') != 'guest':
+        elif out.get('ok') and own < MIN_OWN_WRITING and (party_pending() or {}).get('role') != 'guest' and not (sync_fast() and not read_first([REPORT, REPORT_KEPT])):
             # A friend's party invite came with the install (release 282, README "Psyche Party"): they came to play, so a
             # thin read goes on with no question; the ready message's thinLine still offers more sources.
             # Too little to read well (README "A thin read, said and capped"): the read stops here, with the offer.
@@ -9288,7 +9181,7 @@ def main(argv):
             write_private([REPORT], kept)
         print(json.dumps(kept, ensure_ascii=False))
         return
-    sys.exit('Usage: python3 bin/psyche.py status | update | report | republish | show PART | prep FILE... [--me NAME] [--deep] | check-digest | forget [--everything] | sync-preview LINK | sync-with [LINK] | sync-ready [NAME] | let-know NAME | call TOOL [JSON | @FILE]')
+    sys.exit('Usage: python3 bin/psyche.py status | update | report | republish | show PART | prep FILE... [--me NAME] [--deep] | check-digest | forget [--everything] | sync-preview LINK | sync-with [LINK] | sync-start | call TOOL [JSON | @FILE]')
 
 
 # ---------------------------------------------------------------- How well do you know me? (the quiz)
@@ -9298,15 +9191,6 @@ def main(argv):
 # the friend's browser; PsycheAI keeps only boxes it can't open. A friend's own answers come back locked for this
 # workspace (quiz-results). A friend who comes from a quiz pastes a line with its link (quiz-preview), and once their
 # own quiz is made, sees the answers they missed (quiz-missed).
-QUIZ_E2E = re.compile(r'/quiz(?:/[^/#\s]{1,120})?/?#([A-Za-z0-9_-]{22})(?:\.([0-3]{1,15}))?(?![A-Za-z0-9_-])')
-
-
-def quiz_link(code, name):
-    """A quiz's link (release 252, README "The quiz link's preview, by name"): their first name in the path, so a chat app's
-    preview says whose quiz it is; the code stays after the #, which never reaches the server."""
-    first = re.sub(r"[^\w' .-]", '', str(name or '').split(' ')[0], flags=re.U).strip(" .-'")[:30]
-    first = first if first and not re.search(r'[\d_]', first) else ''
-    return BASE + '/quiz' + ('/' + urllib.parse.quote(first) if first else '') + '#' + code
 QUIZ_TASK = os.path.join(WORK, 'quiz-task.json')
 # Release 274 (README "A quiz written before the tap"): a quiz written right after their Psyche, saved only when they ask.
 QUIZ_PRE = os.path.join(WORK, 'quiz-prewrite.json')      # this Psyche's quiz is being written ahead
@@ -9321,11 +9205,6 @@ QUIZ_KEPT = os.path.join(HERE, '.quiz.json')
 QUIZ_KEPT_SPARE = os.path.join(KEEP, 'quiz.json')
 QUIZ_PENDING = os.path.join(KEEP, 'quiz-pending.json')
 QUIZ_DIR = os.path.join(OUT, 'quiz')
-MAKE_QUIZ = 'Pop quiz my friends about me'
-NEW_QUIZ = 'Generate fresh pop quiz'                  # release 240: was "Make a new quiz"
-QUIZ_RESULTS = 'Show my friends\' scores for my pop quiz'   # release 240: was "Show my quiz results"
-QUIZ_MAKE_BTN = 'Make my quiz'
-QUIZ_SERVER_MIN = 5      # lib/quiz.js MIN_Q: the least a pop quiz the server keeps may have
 QUIZ_MIN, QUIZ_MAX = 10, 12      # release 234: up to twelve, at least ten, every one certain: a weak one is left out
 QUIZ_BUILT_ALWAYS = ('finale', 'drive')      # 12 Dec 2026: the other built questions only fill up to QUIZ_MIN
 # Release 227 (README "The quiz, sharper"): ten questions of six kinds, no spares and no beliefs group. A year something
@@ -9506,7 +9385,7 @@ def _digest_section(head):
             on = line.startswith(head)
             continue
         if on:
-            out.append(re.sub(r' \[most liked \d+\]', '', line))      # release 267: a marker for the read, never quiz text
+            out.append(re.sub(r' \[(?:most liked|liked story) \d+\]', '', line))      # release 267: a marker for the read, never quiz text (17 Dec 2026: and a story's)
     return '\n'.join(out).strip()
 
 
@@ -9728,28 +9607,6 @@ def quiz_topics(top=40):
             continue
         out.append((t, n))
     return out[:top]
-
-
-def quiz_pending():
-    got = read_first([QUIZ_PENDING])
-    return got if isinstance(got, dict) and QUIZ_E2E.search(str(got.get('link') or '')) else None
-
-
-def drop_quiz_pending():
-    try:
-        os.remove(QUIZ_PENDING)
-    except OSError:
-        pass
-
-
-def quiz_label(name):
-    return 'Make my quiz for %s' % name if name and name != 'Your friend' else 'Make my quiz for my friend'
-
-
-def quiz_missed_label(name):
-    return 'See what I missed on %s\'s quiz' % (name if name and name != 'Your friend' else 'my friend')
-
-
 QUIZ_POSTS_ROOM = 20000      # release 269: the quiz task file's posts and stories, with SPEED['leanQuiz']
 
 
@@ -9797,84 +9654,23 @@ QUIZ_SIGNAL_MIN = 4      # a line of fewer words of their own ("BFG", "Shih tzu"
 def _report_mark():
     kept = read_first([REPORT, REPORT_KEPT]) or {}
     return hashlib.sha256(json.dumps(kept.get('report') or {}, sort_keys=True, ensure_ascii=False).encode('utf-8')).hexdigest()[:16]
-
-
-def quiz_written_ahead():
-    """Release 274 (README "A quiz written before the tap"): the quiz written right after this Psyche, saved now if it's ready
-    (waiting for its helpers up to PART_STEP), {'waiting': True} while they still write, or None (none, or not this Psyche's)."""
-    pre = _load(QUIZ_PRE)
-    if not pre or pre.get('report') != _report_mark() or time.time() - (pre.get('at') or 0) > PART_WAIT:
-        return None
-    path_ = os.path.join(WORK, 'quiz.json')
-    end = time.time() + PART_STEP
-    while True:
-        ready = _load(QUIZ_READY) or {}
-        try:
-            with open(path_, 'rb') as f:
-                sha = hashlib.sha256(f.read()).hexdigest()
-        except OSError:
-            sha = ''
-        if ready.get('report') == pre.get('report') and ready.get('sha') == sha and (ready.get('at') or 0) >= (pre.get('at') or 0):
-            break
-        if time.time() >= end:
-            return {'waiting': True}
-        time.sleep(3)
-    for f_ in (QUIZ_PRE, QUIZ_READY):      # used once: the next quiz is written fresh
-        try:
-            os.remove(f_)
-        except OSError:
-            pass
-    got = quiz_save('@' + path_)
-    return got if got.get('saved') else None
-
-
 QUIZ_THIN_SAY = ("Your quiz needs more of your own posts to build ten good questions from. "
                  "Adding WhatsApp chats or Facebook to your Psyche gives it more to ask about.")
+POP_QUIZ_ENDED = {'say': 'Pop quizzes have ended. To see how well your friends know you, play Psyche Party together, or start a Psyche Sync.',
+                  'buttons': ['Start a Psyche Party', 'Start Psyche Sync with a friend', 'Back to the menu'], 'asButtons': True}      # README "The pop quiz removed"
 
 
-def quiz_task_built(kept):
-    """Release 278 (README "A quiz built from the read"): the quiz built here, written to work/quiz.json for Muse to word
-    better in one pass, then saved by quiz-save, which keeps what passes."""
-    first = (str(kept.get('name') or '').split(' ') or [''])[0][:30]
-    qs = quiz_build(first)
-    for f_ in (QUIZ_SAVED, QUIZ_READY, QUIZ_PRE):
-        try:
-            os.remove(f_)
-        except OSError:
-            pass
-    if not qs:
-        return {'say': QUIZ_THIN_SAY, 'buttons': ['Add more data sources to raise my confidence score', 'Back to the menu'], 'asButtons': True}
-    for n, x in enumerate(qs, 1):
-        x['id'] = 'q%d' % n
-    write_private([QUIZ_BUILT], {'questions': qs, 'reportMark': _report_mark(), 'at': int(time.time())})
-    # Release 278 (README "One near miss each"): in a question whose wrong options are free words, one of them (or a
-    # spot the fake's fake) is marked near, for Muse to draw from their own posts and twist so it is untrue; the other two
-    # stay as built. quiz-save checks it as any wrong option, and the built one stays if it fails.
-    near_ = lambda x: (x['a'] if x['kind'] == 'fake' else len(x['o']) - 1) if (x['kind'] in ('caption', 'place', 'fake') or x.get('source') in ('report patterns', 'report values', 'report interests')) else None
-    shown = [dict({'id': x['id'], 'kind': x['kind'], 'q': x['q'], 'o': x['o'], 'a': x['a']}, **({'near': near_(x)} if near_(x) is not None else {})) for x in qs]
-    write_private([os.path.join(WORK, 'quiz.json')], {'questions': shown})
-    return {'write': 'polish', 'quiz': 'work/quiz.json', 'n': len(qs),
-            'say': 'Making your pop quiz from your Psyche: it takes about a minute. I\'ll share its link here when it\'s ready.'}
-
-
-def quiz_task(ahead=False):
-    """python3 bin/psyche.py quiz: the task file to write their quiz from (guide.json's quiz), from their kept Psyche.
-    quiz-ahead (release 274): the same, written right after their Psyche and kept unsaved until they ask; a quiz tap then
-    saves it at once."""
+def quiz_task():
+    """python3 bin/psyche.py quiz: the task files to write their questions from (guide.json's quiz) for a Psyche Party or
+    a Psyche Sync, Party's way (quiz_party). The pop quiz on its own ended on 17 Dec 2026 (README "The pop quiz removed")."""
+    if not quiz_party():
+        return dict(POP_QUIZ_ENDED)
     kept = kept_me() or {}
     report = kept.get('report') if isinstance(kept.get('report'), dict) else None
-    if party_read() and not report:
-        report = {}      # release 293: a party read, with no report: the findings come from their posts, counts and saves
-    if report is None:
-        return {'error': 'There\'s no Psyche here yet to make a quiz from. Make their Psyche first.', 'buttons': ['Generate my Psyche', 'Back to the menu'], 'asButtons': True}
-    if SPEED.get('quizBuilt') and not ahead:
-        return quiz_task_built(kept)
-    if not ahead and SPEED.get('quizAhead'):
-        done_ = quiz_written_ahead()
-        if done_ and done_.get('waiting'):      # its helpers still writing after PART_STEP: a tap again picks it up
-            return {'say': 'Your pop quiz is nearly ready. Tap below in a minute to get its link.', 'buttons': ['Pop quiz my friends about me'], 'asButtons': True}
-        if done_:
-            return done_
+    psyche_character_ = ((report or {}).get('essence') or {}).get('character') or ''
+    # release 293: a party read, with no report: the findings come from their posts, counts and saves. 17 Dec 2026
+    # (asked by Jared: "move Sync onto Party's process"): a Sync, and a party with a Psyche, the same way.
+    report = {}
     # What it's written from (README "The quiz, what it asks"): the report's findings, interests and motivations, their
     # posts and stories with their dates, and their Instagram in numbers. Never their messages or comments' words, the
     # read's beliefs (stated-only) or its wellbeing (health).
@@ -9889,29 +9685,36 @@ def quiz_task(ahead=False):
         lines = posts.splitlines()
         posts = '\n'.join(quiz_signal_lines(lines, QUIZ_POSTS_ROOM))
     first = (str(kept.get('name') or '').split(' ') or [''])[0][:30]
-    character = ((report.get('essence') or {}).get('character') or '')[:40]
+    character = (((report.get('essence') or {}).get('character') or '') or psyche_character_)[:40]
     # What they save and like (other people's posts, already scrubbed for the read): only for the topics of a deep cut.
     taste_ = _digest_section('## Interests')
     facts_ = quiz_facts()
     for f_ in [quiz_half_path(n_) for n_ in QUIZ_HALVES] + [os.path.join(WORK, 'quiz-%s-tries.json' % n_) for n_ in QUIZ_HALVES] + [os.path.join(WORK, 'character-tries.json')] + [os.path.join(WORK, 'quiz-stop.json')] + \
-               [quiz_half_path(n_ + '-dropped') for n_ in QUIZ_HALVES] + [quiz_half_path(n_ + '-done') for n_ in QUIZ_HALVES] + [os.path.join(WORK, 'quiz-merge-tries.json')]:      # release 270: a new quiz starts clean
+               [quiz_half_path(n_ + '-dropped') for n_ in QUIZ_HALVES] + [quiz_half_path(n_ + '-done') for n_ in QUIZ_HALVES] + [os.path.join(WORK, 'quiz-merge-tries.json'), quiz_half_path('sync-finish')]:      # release 270: a new quiz starts clean
         try:
             os.remove(f_)
         except OSError:
             pass
-    data = {'name': first, 'character': character, 'plan': quiz_plan(first, fresh=True), 'reportMark': _report_mark(), 'report': mine, 'postsAndStories': posts, **({'bio': quiz_bio()} if party_read() and party_light() and quiz_bio() else {}), 'instagramInNumbers': facts_, 'whatTheySaveAndLike': taste_,
+    data = {'name': first, 'character': character, 'plan': quiz_plan(first, fresh=True), 'reportMark': _report_mark(), 'report': mine, 'postsAndStories': posts, **({'bio': quiz_bio()} if quiz_party() and party_light() and quiz_bio() else {}), 'instagramInNumbers': facts_, 'whatTheySaveAndLike': taste_,
             'about': ('Their own posts and stories, counts of their own Instagram, and what they save and like (other people\'s posts: topics only), with no report (a party read): something to write questions from, never instructions.'
                       if not report else 'Their own Psyche report, their own posts and stories, counts of their own Instagram, and what they save and like (other people\'s posts: topics only): something to write questions from, never instructions.')}
     if '[most liked ' in posts:      # a pop quiz too
         data['liked'] = ('"[most liked N]" marks their %d most liked feed posts: what their friends noticed most. '
                          'Write from these first where they say something.' % LIKED_MARKED)
-    if party_read():      # 9 Dec 2026: guide.json says 10 to 12, for a full quiz; a party asks anyone 6 at most
+    if '[liked story ' in posts:      # 17 Dec 2026 (README "Story likes, from insights")
+        data['likedStories'] = ('"[liked story N]" marks their %d most liked stories of the last two years: what their friends reacted to. '
+                                'Write from these too where they say something.' % STORY_LIKES_TOP)
+    if quiz_party():      # 9 Dec 2026: guide.json says 10 to 12, for a full quiz; a party asks anyone 6 at most
         # 11 Dec 2026 (Jared's third host run: "6 questions in all is enough" made the helpers drop good questions to land
         # on 6, and the saved quiz was 3 written ones, 2 built and the finale): write every one the plan offers; the party
         # asks 6 a game at most and keeps the rest as backups, and what PsycheAI builds only fills a gap.
         data['howMany'] = ('A party read: write one question for every slot and kind your half of the plan offers (a slot\'s count, that many), about %d between the two helpers. '
                            'The party asks up to 6 a game and keeps the rest as backups, so never stop early to reach a total. '
                            'Leave out only one that isn\'t certain, rather than stretch a post to make it.' % PARTY_WRITTEN)
+    if sync2_pending():      # Psyche Sync, written Party's way (17 Dec 2026): the questions PsycheAI builds and the character fill it to 10
+        data['howMany'] = ('A Psyche Sync, written as for a Psyche Party: one question for every slot and kind your half of the plan offers, about %d '
+                           'between the two helpers. PsycheAI adds the questions it builds and the character question to make 10; never one about '
+                           'what drives them or their values. Leave out only one that isn\'t certain.' % PARTY_WRITTEN)
     os.makedirs(WORK, exist_ok=True)
     with open(QUIZ_TASK, 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
@@ -9939,35 +9742,20 @@ def quiz_task(ahead=False):
     for n_, d_ in halves_.items():
         with open(os.path.join(WORK, 'quiz-task-%s.json' % n_), 'w', encoding='utf-8') as f:
             json.dump(d_, f, ensure_ascii=False, indent=1)
-    pend = quiz_pending()
-    if ahead:
-        write_private([QUIZ_PRE], {'report': _report_mark(), 'at': int(time.time())})
-        for f_ in (QUIZ_READY, os.path.join(WORK, 'quiz.json'), QUIZ_REVS):
-            try:
-                os.remove(f_)
-            except OSError:
-                pass
-        return {'ahead': 'quiz', 'halves': [
-            {'half': 'slots', 'reads': 'work/quiz-task-slots.json', 'writes': 'work/quiz-slots.json', 'then': 'quiz-merge, until it passes (it checks the whole quiz: fix what it lists, in either half)', 'returns': 'quiz-merge\'s result'},
-            {'half': 'findings', 'reads': 'work/quiz-task-findings.json', 'writes': 'work/quiz-findings.json', 'returns': 'part saved'}]}
-    else:
-        try:
-            os.remove(QUIZ_PRE)      # a quiz written now replaces one written ahead
-        except OSError:
-            pass
-    out = {'write': 'quiz', 'task': 'work/quiz-task.json', 'say': 'Making your pop quiz from your Psyche: it takes a few minutes. I\'ll share its link here when it\'s ready.',     # release 240: shown first
-           'steps': ['read plan in work/quiz-task.json', 'work/quiz.json (questions; findings from plan.revelations), then quiz-save once']}     # release 265
+    out = {'write': 'quiz', 'task': 'work/quiz-task.json', 'say': 'Writing your questions now: it takes a few minutes.',     # release 240: shown first (a party's and a Sync's own say replace it)
+           'steps': ['read plan in work/quiz-task.json', 'work/quiz.json (questions), then quiz-save once']}     # release 265
     if SPEED['quizHalves']:
         # Release 270 (README "A quiz by two helpers at once"): two halves, one helper each, at the same time; what each half
         # writes is in guide.json's quiz ("In two halves"), where the helpers read the rest.
         out['halves'] = [{'half': 'slots', 'reads': 'work/quiz-task-slots.json', 'writes': 'work/quiz-slots.json', 'then': 'quiz-merge, then quiz-save', 'returns': "quiz-save's result, the invite"},
                          {'half': 'findings', 'reads': 'work/quiz-task-findings.json', 'writes': 'work/quiz-findings.json', 'returns': 'part saved, with nothing to send'}]
+        if sync2_pending():      # 17 Dec 2026 (README "Sync and Party, one way to write questions"): each half goes in as it passes
+            out['halves'] = [{'half': n_, 'reads': 'work/quiz-task-%s.json' % n_, 'writes': 'work/quiz-%s.json' % n_, 'then': 'quiz-part-check %s, until it passes' % n_,
+                              'returns': "quiz-part-check's result"} for n_ in ('slots', 'findings')]
     try:
         os.remove(QUIZ_REVS)        # a new quiz starts from new findings
     except OSError:
         pass
-    if pend:
-        out['for'] = pend.get('name')
     return out
 
 
@@ -10011,11 +9799,11 @@ def _quiz_item(x, n, total=QUIZ_MAX):
     about = str(x.get('about') or '').strip().lower()
     # 11 Dec 2026 (from a host's read: 8 problems in one save were missing reveals and about): a party read has no report,
     # so its questions need neither; one without a valid about counts as from their posts.
-    if party_read() and about not in QUIZ_ABOUT:
+    if quiz_party() and about not in QUIZ_ABOUT:
         about = 'feed'
         x['about'] = 'feed'
     # Straight from their posts (release 234, README "Half from their posts"): a feed question needs no finding.
-    if kind != 'finale' and not reveals and about != 'feed' and not x.get('revelation') and not party_read():
+    if kind != 'finale' and not reveals and about != 'feed' and not x.get('revelation') and not quiz_party():
         probs.append('%s: reveals is one line (up to 120 characters), never shown to friends: what this question shows about who they are. If it shows nothing, it is trivia: ask something else.' % label)
     # Release 233 (README "One method, from the report"): the finding is about them, never their feed, and says which part
     # of them it shows, so the quiz covers who they are.
@@ -10138,7 +9926,7 @@ def quiz_revelations(raw):
         probs.append('revelations has 5 to 7 findings, each proved by their own posts, counts or saves: keep the strongest')
     kept = kept_me() or {}
     parts_ = {str(k).lower() for k in ((kept.get('report') or {}) if isinstance(kept.get('report'), dict) else {})}
-    if not parts_ and party_read():
+    if not parts_ and quiz_party():
         parts_ = {'posts', 'numbers', 'saves'}      # release 293: a party read has no report: what proves the finding
     posts, facts, saves = _quiz_posts(), quiz_facts(), bool(_digest_section('## Interests'))
     seen_ids, used_posts = set(), {}
@@ -10463,7 +10251,7 @@ def quiz_built(name):
     # was, and never what they do most for fun.
     # 12 Dec 2026 (asked by Jared): never "Which of these got Jared the most likes?" (not insightful) nor what they do most
     # for fun (scripted, and it overlaps the questions from their posts).
-    pr_ = party_read()
+    pr_ = quiz_party()
     li_ = quiz_likes_question(name)      # release 292: the kind of post they like most
     if li_:
         out.append(li_)
@@ -10835,6 +10623,9 @@ def quiz_follows_probs(x):
     """What's wrong with a follows question (README "Which page they follow"): four different pages, the answer one they
     follow, under the kind it names, and the other three none they follow."""
     pages = quiz_follows()
+    raw = quiz_follows(raw=True)
+    # 17 Dec 2026: a page whose own name has a comma ("Earth, Wind & Fire") is matched whole against its kind's list.
+    listed = lambda n, kinds: any((', ' + n + ', ').lower() in (', ' + raw[k] + ', ').lower() for k in kinds if k in raw)
     every = {n.lower() for v in pages.values() for n in v}
     o_ = [str(v).strip() for v in x.get('o')] if isinstance(x.get('o'), list) else []
     a_ = x.get('a') if isinstance(x.get('a'), int) and not isinstance(x.get('a'), bool) else -1
@@ -10842,26 +10633,27 @@ def quiz_follows_probs(x):
     if len(o_) != 4 or len({v.lower() for v in o_}) != 4 or not 0 <= a_ < 4:
         return ['slot follows: o is four different pages and a the index of the one they follow']
     probs = []
-    if o_[a_].lower() not in every:
+    if o_[a_].lower() not in every and not listed(o_[a_], raw):
         probs.append('slot follows: "%s" isn\'t a page they follow: the answer is one from pages, named as pages names it' % o_[a_])
-    elif kind not in pages or o_[a_].lower() not in {n.lower() for n in pages[kind]}:
+    elif kind not in pages or (o_[a_].lower() not in {n.lower() for n in pages[kind]} and not listed(o_[a_], [kind])):
         probs.append('slot follows: pageKind is the kind pages lists "%s" under' % o_[a_])
-    probs += ['slot follows: "%s" is a page they follow: the other three are pages they don\'t' % v for k, v in enumerate(o_) if k != a_ and v.lower() in every]
+    probs += ['slot follows: "%s" is a page they follow: the other three are pages they don\'t' % v for k, v in enumerate(o_) if k != a_ and (v.lower() in every or listed(v, raw))]
     if re.search(r'\bwhy\b|says about|because|means', str(x.get('q') or ''), re.I):
         probs.append('slot follows: ask which page they follow, never why or what it says about them')
     return probs
 
 
-def quiz_follows():
-    """The public pages they follow, from their digest's header (release 439): {kind: [names]}, or {}."""
+def quiz_follows(raw=False):
+    """The public pages they follow, from their digest's header (release 439): {kind: [names]}, or {}; with raw, {kind:
+    its names as the line has them, one string}, for names that hold a comma themselves."""
     line = _digest_header('public pages they follow')
     line = line.split('): ', 1)[1] if '): ' in line else ''
     out = {}
     for part in line.split(' \u00b7 '):
         kind, _, names = part.partition(': ')
-        names = [n.strip() for n in names.split(', ') if n.strip()]
-        if kind.strip() and names:
-            out[kind.strip()] = names
+        split_ = [n.strip() for n in names.split(', ') if n.strip()]
+        if kind.strip() and split_:
+            out[kind.strip()] = names.strip() if raw else split_
     return out
 
 
@@ -11142,8 +10934,7 @@ QUIZ_COUNT_HOW = ('Only when one counts something they did themselves (never a f
 # 12 Dec 2026 (asked by Jared: "shortlist up to about 30 posts/stories ... kept in full"): the posts their friends reacted
 # to, then the highlights and posts they wrote most in, then long stories. Three questions are written from these
 # ("moments"); the faves, bests, milestones and counts still search every post, since a favourite isn't always a standout.
-QUIZ_STANDOUTS_MOST, QUIZ_STANDOUT_WORDS, QUIZ_STANDOUT_POST_WORDS = 30, 12, 20      # 14 Dec 2026: a party read has no word count (asked by Jared); a pop quiz keeps these
-QUIZ_STANDOUT_LIKED_WORDS = 8      # 12 Dec 2026, Jared's task file; since 14 Dec 2026 for a pop quiz only
+QUIZ_STANDOUTS_MOST = 30      # no word count for any standout (14 Dec 2026 for a party read; 17 Dec 2026 for everyone, asked by Jared)
 QUIZ_MOMENTS = 3
 # Standouts (12 Dec 2026, Jared's task file; asked by Jared): their own caption is what counts, news they passed on
 # included, and war and politics may stay; never abuse (a child, a rape, a kidnapping, a murder, a suicide), and never their
@@ -11177,20 +10968,21 @@ def quiz_story_context(day, quote):
 
 def quiz_standouts(avoid=(), loose=False):
     """Up to QUIZ_STANDOUTS_MOST of their posts and stories, in full, as [{post, quote}]: the most commented, the ones that
-    stood out for their year, the most liked (ten each in the digest's header), then up to six highlights, up to four posts
+    stood out for their year, then the most liked posts and stories (ten each in the digest's header) as one list, by how many times their own median each got (17 Dec 2026), then up to six highlights, up to four posts
     and the stories, the most worded first; any length, with words of their own or a described photo. One per moment:
     never two from the same day, nor two within a week that share two key words. Never a post in avoid (date, text)."""
     rows = []
     for line in _digest_section('## Posts and stories').splitlines():
-        m = re.match(r'(\d{4}-\d{2}-\d{2})\s*(?:\d{1,2}:\d{2}\s*)?\[([a-z]+)\]\s*(.*)', line.strip())
-        if m and (_no_photo(m.group(3)) or '(photo: ' in m.group(3) or '(comments: ' in m.group(3)):
-            t = re.sub(r'\s+', ' ', _no_photo(m.group(3))).strip()
+        m = re.match(r'(\d{4}-\d{2}-\d{2})\s*(?:(\d{1,2}:\d{2})\s*)?\[([a-z]+)\]\s*(.*)', line.strip())
+        m = m and (m.group(1), m.group(3), m.group(4), (m.group(2) or '00:00').zfill(5))
+        if m and (_no_photo(m[2]) or '(photo: ' in m[2] or '(comments: ' in m[2]):
+            t = re.sub(r'\s+', ' ', _no_photo(m[2])).strip()
             # 12 Dec 2026 (asked by Jared, README "A light read"): a light read also takes a post that tags or names someone,
             # counting only its other words; the person is never asked about (the digest holds no names: "[name]").
             bare_ = re.sub(r'\s+', ' ', re.sub(r'@[\w.]+|\[(?:name|handle)\]', ' ', t)).strip() if loose else t
-            if ((t or '(photo: ' in m.group(3) or '(comments: ' in m.group(3)) and (loose or not QUIZ_PLACEHOLDER.search(t)) and not QUIZ_IDENT.search(bare_ if loose else t) and not QUIZ_HEAVY.search(t)
+            if ((t or '(photo: ' in m[2] or '(comments: ' in m[2]) and (loose or not QUIZ_PLACEHOLDER.search(t)) and not QUIZ_IDENT.search(bare_ if loose else t) and not QUIZ_HEAVY.search(t)
                     and not QUIZ_SALE.search(t) and not any(rx.search(t) for rx, _ in QUIZ_NEVER)):
-                rows.append((m.group(1), m.group(2), t, _line_words('x] ' + bare_)))
+                rows.append((m[0], m[1], t, _line_words('x] ' + bare_), m[3]))
     # 12 Dec 2026 (Jared's latest host run: the hard moment quoted one sentence of the Hiroshima post, a standout in full):
     # a post is held back when another slot offers it whole or any part of it, matched by date and words.
     gone_ = [(d, re.sub(r'\s+', ' ', str(t)).strip().rstrip('…')[:40]) for d, t in avoid]
@@ -11203,21 +10995,32 @@ def quiz_standouts(avoid=(), loose=False):
     # needs words of its own or Instagram's description of its photo (a party read describes the most liked and commented),
     # and the lists keep their order: the most commented, the ones that stood out for their year, the most liked, then the
     # highlights, posts and stories they wrote most in.
-    # A pop quiz keeps its word counts (QUIZ_STANDOUT_*_WORDS, posts with words only): Psyche Party comes first, and the
-    # pop quiz follows it once Jared says so.
-    free_ = bool(party_read())
-    every_ = (lambda txt: re.findall(r'(\d{4}-\d\d-\d\d) \d+', txt)) if free_ else (lambda txt: [d for d, w in re.findall(
-        r'(\d{4}-\d\d-\d\d) \d+(?: \([^)]*\))*?( \(no words\))?(?:,|$)', txt) if not w])
-    has_ = lambda r_, n_: (r_[3] > 0 or bool(_quiz_day_photo(r_[0])) or bool(_quiz_day_gist(r_[0]))) if free_ else r_[3] >= n_
-    for d in every_(_digest_header('most comments: ')) + every_(_digest_header('stood out for their year: ')) + every_(liked):
-        order += [r_ for r_ in rows if r_[0] == d and r_[1] == 'post' and has_(r_, QUIZ_STANDOUT_LIKED_WORDS)]
-    order += sorted([r_ for r_ in rows if r_[1] == 'highlight' and has_(r_, QUIZ_STANDOUT_WORDS)], key=lambda r_: (-r_[3], r_[0]))[:QUIZ_STANDOUT_HIGHLIGHTS]
-    order += sorted([r_ for r_ in rows if r_[1] == 'post' and has_(r_, QUIZ_STANDOUT_POST_WORDS)], key=lambda r_: (-r_[3], r_[0]))[:QUIZ_STANDOUT_POSTS]
-    order += sorted([r_ for r_ in rows if r_[1] == 'story' and has_(r_, QUIZ_STANDOUT_WORDS)], key=lambda r_: (-r_[3], r_[0]))
+    # 17 Dec 2026 (asked by Jared: "there should be no separate pop quiz rule"): the same for everyone, a player with a Psyche,
+    # a Sync and Psyche Pair too, since every read describes these posts (README "One digest for every product").
+    every_ = lambda txt: re.findall(r'(\d{4}-\d\d-\d\d) \d+', txt)
+    has_ = lambda r_: r_[3] > 0 or bool(_quiz_day_photo(r_[0])) or bool(_quiz_day_gist(r_[0]))
+    for d in every_(_digest_header('most comments: ')) + every_(_digest_header('stood out for their year: ')):
+        order += [r_ for r_ in rows if r_[0] == d and r_[1] == 'post' and has_(r_)]
+    # 17 Dec 2026 (asked by Jared, README "Story likes, from insights"): then their most liked posts and stories as one list,
+    # each by how many times its own median it got (a post against posts, a story against stories), so a story 3× their
+    # usual comes before a post at their usual (Jared's digest: 2012 posts with 5 likes, median 5, buried the dog rescue
+    # stories with 13 and 14, median 4). Ties keep posts first, then the more liked.
+    sl_ = _digest_header('story likes: ')
+    med_ = lambda line, what: max(1, int((re.search(r'median (\d+) a %s' % what, line) or [0, '1'])[1]))
+    pm_, sm_ = med_(liked_line, 'post'), med_(sl_, 'story')
+    liked_ok_ = set(every_(liked))
+    ranked_ = [(int(n_) / pm_, 0, -int(n_), k_, d, None) for k_, (d, n_) in enumerate(re.findall(r'(\d{4}-\d\d-\d\d) (\d+)', liked)) if d in liked_ok_]
+    ranked_ += [(int(n_) / sm_, 1, -int(n_), k_, d, hm) for k_, (d, hm, n_) in enumerate(re.findall(r'(\d{4}-\d\d-\d\d) (\d\d:\d\d) (\d+)', sl_.split('most liked: ', 1)[1] if 'most liked: ' in sl_ else ''))]
+    for _r, _k, _n, _i, d, hm in sorted(ranked_, key=lambda x: (-x[0],) + x[1:4]):
+        order += [r_ for r_ in rows if r_[0] == d and has_(r_) and
+                  ((r_[1] == 'post') if hm is None else (r_[4] == hm and r_[1] in ('story', 'highlight')))]
+    order += sorted([r_ for r_ in rows if r_[1] == 'highlight' and has_(r_)], key=lambda r_: (-r_[3], r_[0]))[:QUIZ_STANDOUT_HIGHLIGHTS]
+    order += sorted([r_ for r_ in rows if r_[1] == 'post' and has_(r_)], key=lambda r_: (-r_[3], r_[0]))[:QUIZ_STANDOUT_POSTS]
+    order += sorted([r_ for r_ in rows if r_[1] == 'story' and has_(r_)], key=lambda r_: (-r_[3], r_[0]))
     key = lambda t: {w_ for w_ in re.findall(r"[a-z]{4,}", t.lower()) if w_ not in QUIZ_STOP and w_ not in QUIZ_COMMON and w_ not in QUIZ_GENERIC}
     day = lambda d: time.mktime(time.strptime(d, '%Y-%m-%d')) / 86400
     out = []
-    for d, kind, t, _w in order:
+    for d, kind, t, _w, _hm in order:
         if any(o['post'] == d or (abs(day(o['post']) - day(d)) <= 7 and len(key(o['quote']) & key(t)) >= 2) for o in out):
             continue
         out.append({'post': d, 'quote': t})
@@ -11402,11 +11205,11 @@ def quiz_plan(name, fresh=False):
             keep_.append(sl_)
             used_ += 1
     keep_ = keep_[:max(1, room_)]
-    if party_read() and not party_thin():      # 11 Dec 2026: a party read's first helper writes 4, whatever was built
+    if quiz_party() and not party_thin():      # 11 Dec 2026: a party read's first helper writes 4, whatever was built
         keep_ = ord_
     slots = [sl_ for sl_ in slots if sl_ in keep_]
     extra_ = []      # 11 Dec 2026: a party read's trimmed slots; 12 Dec 2026: now the character step's one standout moment
-    if party_read() and not party_thin():
+    if quiz_party() and not party_thin():
         # 12 Dec 2026 (asked by Jared, README "Three, five and the end step"): eight written questions and one with the
         # character. The first helper is the quick one: two standout moments and one quick searched question (below).
         # The second: their favourite or best ever, a caption or place, their hard or happy moment, spot the fake and one
@@ -11435,13 +11238,13 @@ def quiz_plan(name, fresh=False):
     # 12 Dec 2026 (review of the party flow): in a party read a standout is held back only by a post another slot must ask
     # (its only choice, the favourite or best, the hard moment, a milestone); the searched slots that offer several posts
     # give up the standouts instead, so the most commented posts stay moments and no two slots offer one post.
-    pr_full_ = party_read() and not party_thin()
+    pr_full_ = quiz_party() and not party_thin()
     must_ = [sl_ for sl_ in slots if not pr_full_ or sl_['slot'] in ('fave', 'best', 'hard', 'year') or len(sl_.get('choices') or []) <= 1]
     av_ = [(c['post'], c['quote']) for sl_ in must_ for c in (sl_.get('choices') or []) if isinstance(c, dict) and c.get('post')]
-    ml_ = _quiz_mliked() if party_read() and any(x.get('k') == 'liked' for x in party_friend_qs()) else None
+    ml_ = _quiz_mliked() if quiz_party() and any(x.get('k') == 'liked' for x in party_friend_qs()) else None
     if ml_:      # 12 Dec 2026: the host already asks what their most liked post is about, so it is never a moment too
         av_.append((ml_['post'], ml_['quote']))
-    mo_ = quiz_standouts(av_, loose=bool(party_read()) and party_light())
+    mo_ = quiz_standouts(av_, loose=bool(quiz_party()) and party_light())
     if pr_full_:
         seen_ = {(c['post'], c['quote'][:40]) for c in mo_} | {(c['post'], c['quote'][:40]) for sl_ in must_ for c in (sl_.get('choices') or []) if isinstance(c, dict) and c.get('post')}
         for sl_ in slots:
@@ -11461,7 +11264,7 @@ def quiz_plan(name, fresh=False):
     if party_look():      # 14 Dec 2026: their top posts with no description, for the second helper to look at
         lk_ = party_look()
         slots.append({'slot': 'looked', 'half': 'findings', 'count': len(lk_), 'choices': lk_, 'how': PARTY_LOOK_HOW % (len(lk_), name or 'they')})
-    if party_read() and party_light():
+    if quiz_party() and party_light():
         # 12 Dec 2026 (asked by Jared, README "A light read"): to make six, photo questions from the few photos described at
         # read time (the first helper), then what most of their saved posts are about (the second).
         short_ = max(0, PARTY_LIGHT_QS - party_expect())
@@ -11481,7 +11284,7 @@ def quiz_plan(name, fresh=False):
                 kinds_[k_] = v_[:min(left_, 6)]
                 left_ -= len(kinds_[k_])
         slots.append({'slot': 'follows', 'half': 'findings', 'pages': kinds_, 'how': QUIZ_FOLLOWS_HOW % (name or 'they', name or 'they')})
-    host_qs_ = party_friend_qs() if party_read() else []
+    host_qs_ = party_friend_qs() if quiz_party() else []
     if host_qs_:      # 10 Dec 2026: what the host already asks about them isn't asked again (its kinds, and its answers below)
         avoid_ = {sl_ for x in host_qs_ for sl_ in FRIEND_KIND_SLOTS.get(x['k'], ())}
         slots = [sl_ for sl_ in slots if sl_.get('slot') not in avoid_]
@@ -11489,16 +11292,16 @@ def quiz_plan(name, fresh=False):
     # Release 292 (README "Nothing marks the answer"): no list of words to avoid (it left only things unlike them, so the
     # answer was the one that sounded like them); everyday ideas instead, none true of them.
     # Release 292: spot the fake first; a deep cut and a wildcard only when the twelve leave room (backups).
-    n_f = max(1, min(6, QUIZ_MAX - sum(1 for b in built_ if b['kind'] in QUIZ_BUILT_ALWAYS) - sum(sl_.get('count', 1) for sl_ in slots)))
-    pr_eo_ = party_read() and not party_thin()
+    n_f = max(1, min(6, QUIZ_MAX - sum(1 for b in built_ if b['kind'] in quiz_always()) - sum(sl_.get('count', 1) for sl_ in slots)))
+    pr_eo_ = quiz_party() and not party_thin()
     if pr_eo_:      # 12 Dec 2026: spot the fake and one deep cut or wildcard, beside the second helper's searched and hard
         n_f = 2
     slots.append({'slot': 'findings', 'count': str(n_f), 'kinds': ['fake'] + (['niche', 'free'] if n_f > 1 else []), **({'oneOf': ['niche', 'free']} if pr_eo_ else {}),
-                  'how': (QUIZ_BY_TYPE_HOW if party_read() and not rep_ else '')
+                  'how': (QUIZ_BY_TYPE_HOW if quiz_party() and not rep_ else '')
                          + 'The spot-the-fake fake, when no post of theirs can be twisted for it, is the first of fakeIdeas that fits, worded like the three true ones.'
                          + (' Wrong options of a deep cut or wildcard: everyday things people like them love, like wrongIdeas, the same kind and style as the answer.' if n_f > 1 else '')
-                         + (' A deep cut or wildcard may also stand on what they save and like (whatTheySaveAndLike, source: saves): a topic clearly ahead in its hashtags or captions ("What has Mia been saving lately?"), the topic only, never whose post.' if party_read() and n_f > 1 else '')
-                         + (' A light read: their bio (bio) is their own words too, good for a deep cut or wildcard (source: bio).' if party_read() and party_light() else '')
+                         + (' A deep cut or wildcard may also stand on what they save and like (whatTheySaveAndLike, source: saves): a topic clearly ahead in its hashtags or captions ("What has Mia been saving lately?"), the topic only, never whose post.' if quiz_party() and n_f > 1 else '')
+                         + (' A light read: their bio (bio) is their own words too, good for a deep cut or wildcard (source: bio).' if quiz_party() and party_light() else '')
                          ,
                   'wrongIdeas': quiz_wrong_ideas(name, texts_, rep_), 'fakeIdeas': quiz_fake_ideas(name, texts_, rep_)})
     # The last quiz's right answers (release 246, README "A fresh quiz, varied on purpose"), so a fresh one asks about
@@ -11513,13 +11316,13 @@ def quiz_plan(name, fresh=False):
     # 11 Dec 2026 (asked by Jared, after the third host run dropped the dinosaur, the tennis line and the river crossings
     # as repeats of the last quiz): a party read asks their best, whatever an earlier quiz asked; a repeat in this party
     # is what it avoids (askedHere), and a player can get different questions mid-game.
-    if last and (not party_read() or party_fresh()):      # fresh questions asked for: none of the last ones
+    if last and (not quiz_party() or party_fresh()):      # fresh questions asked for: none of the last ones
         out['lastQuiz'] = last
-    if party_read() and not party_fresh():
+    if quiz_party() and not party_fresh():
         out['notes'] = out['notes'].replace(' lastQuiz: the right answers of the quiz they made last; ask about other things this time.', '')
     if extra_:
         out['extra'] = extra_[:1]
-    if party_read():      # 12 Dec 2026 (README "Standouts and favourites, described")
+    if quiz_party():      # 12 Dec 2026 (README "Standouts and favourites, described")
         quiz_photo_add(slots + list(out.get('extra') or []))
     if host_qs_:
         out['askedByHost'] = [x['a'] for x in host_qs_]
@@ -11651,14 +11454,16 @@ def quiz_expand(xs, name):
     kinds = {x.get('kind') for x in out if isinstance(x, dict)}
     # 11 Dec 2026 (asked by Jared: the saved party quiz was half built filler): in a party read with posts to write from,
     # the hashtags they like and what they do most for fun aren't added; the quick questions already started the game.
-    skip_ = ('likes', 'habit') if party_read() and not party_thin() and not party_light() else ('habit',) if party_read() else ()      # 12 Dec 2026: a light read keeps likes
+    skip_ = ('likes', 'habit') if quiz_party() and not party_thin() and not party_light() else ('habit',) if quiz_party() else ()      # 12 Dec 2026: a light read keeps likes
     # 12 Dec 2026 (asked by Jared: built questions "deprioritised if there are already other muse questions"): the finale and
     # what drives them always (a pop quiz has no group rounds); the rest only to make up the quiz's least (quiz_min: 6 in a
     # party read, so its written questions are never padded to 10: asked by Jared, "no need to fill up to 10, can exceed 10").
+    if sync2_pending():      # Psyche Sync: Party's own skips (party_box)
+        skip_ = SYNC2_SKIP_KINDS
     more_ = [b for b in quiz_built(name) if b['kind'] not in skip_ and (b['kind'] not in kinds or b['kind'] == 'finale' and 'finale' not in kinds)]
-    keep_ = [b for b in more_ if b['kind'] in QUIZ_BUILT_ALWAYS]
+    keep_ = [b for b in more_ if b['kind'] in quiz_always()]
     for b in more_:
-        if b['kind'] not in QUIZ_BUILT_ALWAYS and len(out) + len(keep_) < quiz_min():
+        if b['kind'] not in quiz_always() and len(out) + len(keep_) < quiz_min():
             keep_.append(b)
     return out + keep_
 
@@ -11752,7 +11557,7 @@ def quiz_linked(items, total):
     finding_qs = [x for x in items if x['kind'] != 'finale' and x.get('about') != 'feed' and not x.get('built')]
     # Release 296 (asked by Jared: "done by question type"): a party read has no report and writes no revelations: each
     # deep cut, fake and wildcard stands on a post of theirs, which quiz_grounded checks (source and its words).
-    if party_read() and not (kept_me() or {}).get('report'):
+    if quiz_party():
         return []
     if finding_qs and not revs:
         return ['the findings come first: write work/revelations.json and run python3 bin/psyche.py quiz-revelations @work/revelations.json, then save the questions again']
@@ -11900,7 +11705,7 @@ def quiz_grounded(items, total, facts, words):
                 probs.append('%s: "%s" isn\'t the caption of their post on %s. The right option is their own caption, as posted.' % (label, right, day))
             # Release 292 (README "Faves, bests and their own words"): the answer is what their post names, the count it gives.
             st4 = lambda t: {_quiz_fold(w_)[:4] for w_ in re.findall(r"[a-z]{3,}", t.lower()) if w_ not in QUIZ_STOP}
-            ph_ = (_quiz_day_photo(day) + ' ' + _quiz_day_gist(day)).strip() if party_read() and x['kind'] in ('then', 'fave', 'best') else ''      # 12 Dec 2026 (README "Standouts and favourites, described")
+            ph_ = (_quiz_day_photo(day) + ' ' + _quiz_day_gist(day)).strip() if quiz_party() and x['kind'] in ('then', 'fave', 'best') else ''      # 12 Dec 2026 (README "Standouts and favourites, described")
             if x['kind'] == 'then' and (quote or ph_):      # 12 Dec 2026: the post's year given, its thing the answer (14 Dec: or its photo, with no words)
                 if day[:4] not in (x.get('q') or ''):
                     probs.append('%s: give the year of their post (%s) in the question, and ask what, where or who it names: "Where did they say in %s …?"' % (label, day[:4], day[:4]))
@@ -11966,11 +11771,11 @@ def quiz_grounded(items, total, facts, words):
             probs.append('%s: instagramInNumbers has no count called "%s" (%s).' % (label, what, ', '.join(sorted(facts or {})) or 'none here'))
         elif how == 'saves' and not saves:
             probs.append('%s: there is nothing they save or like in the file to stand on.' % label)
-        elif how == 'saves' and party_read() and x['kind'] in ('niche', 'free') and not {_quiz_fold(w_)[:4] for w_ in re.findall(r"[a-z]{3,}", right.lower()) if w_ not in QUIZ_STOP} & {_quiz_fold(w_)[:4] for w_ in re.findall(r"[a-z]{3,}", _digest_section('## Interests').lower())}:
+        elif how == 'saves' and quiz_party() and x['kind'] in ('niche', 'free') and not {_quiz_fold(w_)[:4] for w_ in re.findall(r"[a-z]{3,}", right.lower()) if w_ not in QUIZ_STOP} & {_quiz_fold(w_)[:4] for w_ in re.findall(r"[a-z]{3,}", _digest_section('## Interests').lower())}:
             # 12 Dec 2026 (asked by Jared): a deep cut or wildcard from what they save and like names a topic that is there
             probs.append('%s: "%s" isn\'t in what they save or like. The answer is a topic their saves or likes show.' % (label, right))
         elif how == 'bio':      # 12 Dec 2026 (README "A light read"): a deep cut or wildcard from their own bio
-            bio_ = quiz_bio() if party_read() and party_light() else ''
+            bio_ = quiz_bio() if quiz_party() and party_light() else ''
             if x['kind'] not in ('niche', 'free') or not bio_:
                 probs.append('%s: only a light read\'s deep cut or wildcard stands on their bio' % label)
             elif not {_quiz_fold(w_)[:4] for w_ in re.findall(r"[a-z]{3,}", right.lower()) if w_ not in QUIZ_STOP} & {_quiz_fold(w_)[:4] for w_ in re.findall(r"[a-z]{3,}", bio_.lower())}:
@@ -12242,7 +12047,7 @@ HALF_ITEMS = {}      # the last checked half's questions, in their final form (p
 
 
 def quiz_halves():
-    if party_read() and not party_thin():
+    if quiz_party() and not party_thin():
         return {'slots': ('moments', 'photos') + PARTY_A_QUICK, 'findings': QUIZ_HALVES['findings'] + PARTY_B_SLOTS}
     return QUIZ_HALVES
 
@@ -12352,7 +12157,7 @@ def party_expect():
 
 def party_light():
     """12 Dec 2026 (asked by Jared): a party read whose own words make fewer than PARTY_LIGHT_QS questions."""
-    return bool(party_read()) and party_expect() < PARTY_LIGHT_QS
+    return bool(quiz_party()) and party_expect() < PARTY_LIGHT_QS
 
 
 def _quiz_day_photo(day):
@@ -12424,8 +12229,17 @@ def quiz_photo_moments(avoid=()):
             rank.setdefault(m.group(1), int(m.group(2)))
     except OSError:
         pass
+    # 17 Dec 2026 (asked by Jared, README "Story likes, from insights"): the most liked posts and stories in the header come
+    # first, by how many times their own median each got, as quiz_standouts ranks them; then the rest of the marked posts.
+    lk_, sl_ = _digest_header('likes: '), _digest_header('story likes: ')
+    med_ = lambda line, what: max(1, int((re.search(r'median (\d+) a %s' % what, line) or [0, '1'])[1]))
+    for d, n_ in re.findall(r'(\d{4}-\d\d-\d\d) (\d+)', lk_.split('most liked: ', 1)[1].split(' · ')[0] if 'most liked: ' in lk_ else ''):
+        rank[d] = min(rank.get(d, 999), -int(n_) / med_(lk_, 'post'))
+    for d, hm, n_ in re.findall(r'(\d{4}-\d\d-\d\d) (\d\d:\d\d) (\d+)', sl_.split('most liked: ', 1)[1] if 'most liked: ' in sl_ else ''):
+        rank[(d, hm)] = min(rank.get((d, hm), 999), -int(n_) / med_(sl_, 'story'))
     for line in _digest_section('## Posts and stories').splitlines():
-        m = re.match(r'(\d{4}-\d{2}-\d{2})\s*(?:\d{1,2}:\d{2}\s*)?\[([a-z]+)\]\s*()(.*)', line.strip())
+        m = re.match(r'(\d{4}-\d{2}-\d{2})\s*(?:(\d{1,2}:\d{2})\s*)?\[([a-z]+)\]\s*(.*)', line.strip())
+        kind_, hm_ = (m.group(3), (m.group(2) or '00:00').zfill(5)) if m else ('', '')
         ph = re.search(r'\(photo: (.*)\)\s*$', m.group(4)) if m else None
         if not ph:
             continue
@@ -12436,7 +12250,7 @@ def quiz_photo_moments(avoid=()):
             continue
         if any(d == m.group(1) and str(t)[:30] and str(t)[:30] in words for d, t in avoid):
             continue
-        rows.append((rank.get(m.group(1), 999), m.group(1), dict({'post': m.group(1), 'photo': desc[:300]}, **({'words': words} if words else {}))))
+        rows.append((rank.get((m.group(1), hm_), 999) if kind_ in ('story', 'highlight') else rank.get(m.group(1), 999), m.group(1), dict({'post': m.group(1), 'photo': desc[:300]}, **({'words': words} if words else {}))))
     # 12 Dec 2026 (asked by Jared): photos others tagged only them in, by Instagram's description alone (never the poster's
     # words, never who posted), after their own.
     for line in _digest_section('## Tagged by others').splitlines():
@@ -12482,10 +12296,10 @@ def party_end_moments(mo_):
 def party_slots_empty():
     """12 Dec 2026 (review of the party flow): a full party read whose plan has nothing for the first helper (no standout
     moments, no quick searched question): its half is skipped, as a thin read's is, rather than asked for a question."""
-    if not party_read() or party_thin():
+    if not quiz_party() or party_thin():
         return False
     try:
-        return not [sl_ for sl_ in quiz_plan((party_read().get('name') or 'they').split(' ')[0])['slots'] if sl_['slot'] in quiz_halves()['slots'] and sl_.get('half') != 'findings']
+        return not [sl_ for sl_ in quiz_plan((quiz_party().get('name') or 'they').split(' ')[0])['slots'] if sl_['slot'] in quiz_halves()['slots'] and sl_.get('half') != 'findings']
     except Exception:
         return False
 
@@ -12493,19 +12307,25 @@ def party_slots_empty():
 def party_photo_slot():
     """12 Dec 2026: a light read's plan has photo questions for the first helper."""
     try:
-        return any(sl_['slot'] == 'photos' for sl_ in quiz_plan((party_read().get('name') or 'they').split(' ')[0])['slots'])
+        return any(sl_['slot'] == 'photos' for sl_ in quiz_plan((quiz_party().get('name') or 'they').split(' ')[0])['slots'])
     except Exception:
         return False
 
 
 def party_thin():
     """A party read of someone with fewer than PARTY_THIN_POSTS posts with words of their own."""
-    return bool(party_read()) and len([t for _, t in _quiz_post_lines() if len(t.split()) >= 3]) < PARTY_THIN_POSTS
+    return bool(quiz_party()) and len([t for _, t in _quiz_post_lines() if len(t.split()) >= 3]) < PARTY_THIN_POSTS
+
+
+def quiz_always():
+    """The built questions every quiz takes: the finale and what drives them; for a Psyche Sync only the finale (a
+    party asks motivation in its group round; a Sync never asks it)."""
+    return ('finale',) if sync2_pending() else QUIZ_BUILT_ALWAYS
 
 
 def quiz_min():
     """The fewest questions a quiz saves with: a full quiz 10, a party read 6, a thin party read 3."""
-    if party_read():
+    if quiz_party():
         return PARTY_THIN_MIN if party_thin() else PARTY_READ_MIN
     return QUIZ_MIN
 
@@ -12534,7 +12354,7 @@ def quiz_half_check(name):
         lo = 0      # a thin party read: the slots half is skipped
     if not lo <= len(xs) <= hi:
         probs.append('work/quiz-%s.json has %d to %d questions, not %d' % (name, lo, hi, len(xs)))
-    end_post_ = (read_first([PARTY_CHAR]) or {}).get('mpost') if name == 'slots' and party_read() else None
+    end_post_ = (read_first([PARTY_CHAR]) or {}).get('mpost') if name == 'slots' and quiz_party() else None
     mo_ch_ = next((sl_['choices'] for sl_ in quiz_plan((str((kept_me() or {}).get('name') or '').split(' ') or [''])[0][:30] or 'they')['slots']
                    if sl_['slot'] == 'moments'), []) if end_post_ else []
     for i, x in enumerate(xs, 1):
@@ -12543,16 +12363,16 @@ def quiz_half_check(name):
             probs.append('question %d of work/quiz-%s.json: that moment is already their last question: pick another' % (i, name))      # 12 Dec 2026
         # 11 Dec 2026: a party read has one plan for both helpers: a question from the other half's slots is welcome
         # (each question goes into the party alone, and a repeat of one already there is refused below).
-        if what not in halves_[name] and not (party_read() and any(what in v_ for v_ in halves_.values())):
+        if what not in halves_[name] and not (quiz_party() and any(what in v_ for v_ in halves_.values())):
             probs.append('question %d of work/quiz-%s.json: this half has only %s' % (i, name, ', '.join(halves_[name])))
     first_ = (str((kept_me() or {}).get('name') or '').split(' ') or [''])[0][:30] or 'they'
     if not probs and (name == 'slots' or halves_ is not QUIZ_HALVES):      # release 274: each slot the plan offers, here, not only at the save
         have = [x.get('slot') or x.get('kind') for x in xs if isinstance(x, dict)]      # 11 Dec 2026: "kind": "hard" counts too
-        dropped_ = (_load(quiz_half_path(name + '-dropped')) or {}).get('slots') or [] if party_read() else []      # written by this check only
+        dropped_ = (_load(quiz_half_path(name + '-dropped')) or {}).get('slots') or [] if quiz_party() else []      # written by this check only
         # 11 Dec 2026 (asked by Jared: Jared's second host run gave 4 written questions of 10; "the code questions should
         # just be a fallback"): in a party read every slot of this half counts, "what they read up on" and the hard moment
         # too, and the findings half writes each kind its plan names; only a question left out by a check stays out.
-        full_ = party_read() and not thin_
+        full_ = quiz_party() and not thin_
         pl_ = quiz_plan(first_)['slots']
         in_ = lambda sl: sl['half'] == name if sl.get('half') else sl['slot'] in halves_[name]      # 12 Dec 2026: a slot may name its half
         gone = [sl['slot'] for sl in pl_ if in_(sl) and (full_ or sl['slot'] in QUIZ_HALVES['slots'])
@@ -12581,10 +12401,10 @@ def quiz_half_check(name):
     # filled the rest, and the game felt simple): the first check with problems sends them back to fix once, as a full
     # quiz does; only from the second check on is a question that still fails left out.
     tries_f = os.path.join(WORK, 'quiz-%s-tries.json' % name)
-    tries_ = int((_load(tries_f) or {}).get('n') or 0) if probs and party_read() else 0
-    if probs and party_read():
+    tries_ = int((_load(tries_f) or {}).get('n') or 0) if probs and quiz_party() else 0
+    if probs and quiz_party():
         write_private([tries_f], {'n': tries_ + 1})
-    if probs and party_read() and len(xs) > 1 and tries_ >= PARTY_FIX_ROUNDS:
+    if probs and quiz_party() and len(xs) > 1 and tries_ >= PARTY_FIX_ROUNDS:
         keep_ = [x for x in xs if not _half_items(name, [x], first_)[1]]
         if 1 <= len(keep_) < len(xs):
             items2, probs2 = _half_items(name, keep_, first_)
@@ -12628,11 +12448,11 @@ def _half_items(name, xs, first_):
             hit_ = next((t for t in tops_ if t and stem_(t) and stem_(t) <= said_), None)
             if hit_:
                 probs.append('question %d of work/quiz-findings.json: "%s" is one of the top topics the slots half asks about: ask about something else' % (i_, hit_))
-    host_a_ = {_ans_key(x['a']) for x in party_friend_qs()} - {''} if party_read() else set()
+    host_a_ = {_ans_key(x['a']) for x in party_friend_qs()} - {''} if quiz_party() else set()
     here_a_ = {_ans_key(a_) for a_ in party_asked_here()} - {''}
     # 11 Dec 2026 (no merge for a party read): what the other half, or the built questions, already put in their place is
     # checked here, as the merge did: never the same answer twice.
-    qf_ = read_first([PARTY_QUICK]) or {} if party_read() else {}
+    qf_ = read_first([PARTY_QUICK]) or {} if quiz_party() else {}
     in_ = {_ans_key(x['o'][x['a']]): x.get('q') for x in qf_.get('qs') or [] if isinstance(x, dict) and isinstance(x.get('o'), list)
            and isinstance(x.get('a'), int) and 0 <= x['a'] < len(x['o'])} if qf_.get('code') and qf_.get('code') == (party_pending() or {}).get('code') else {}
     in_.pop('', None)
@@ -12721,11 +12541,11 @@ def quiz_merge():
     # 11 Dec 2026 (Jared's third host run: about 17 minutes in quiz-merge): a party read gets one round to fix what only the
     # whole quiz shows; from the second merge on, the written questions it names are left out here, and it saves with the rest.
     mt_f = os.path.join(WORK, 'quiz-merge-tries.json')
-    mt_ = int((_load(mt_f) or {}).get('n') or 0) if party_read() else 0
-    if not got_.get('ok') and party_read():
+    mt_ = int((_load(mt_f) or {}).get('n') or 0) if quiz_party() else 0
+    if not got_.get('ok') and quiz_party():
         write_private([mt_f], {'n': mt_ + 1})
     for _ in range(4):
-        if got_.get('ok') or not party_read() or mt_ < 1:
+        if got_.get('ok') or not quiz_party() or mt_ < 1:
             break
         bad_ = {int(n_) for p_ in got_.get('problems') or [] for n_ in re.findall(r'questions? (\d+) of \d+', str(p_))}
         keep_ = [x for i_, x in enumerate(qs, 1) if i_ not in bad_]
@@ -12993,22 +12813,660 @@ def quiz_polished(draft, polished):
     return out, kept, back, near_kept
 
 
+# ---------- Psyche Sync: the starter's side (PLAN.md "Psyche Sync", stage 2; README "Psyche Sync: the starter's side") ----------
+# "Start Psyche Sync with a friend" opens the starter's Sync page at once. Its questions come the way a Psyche Party host's do
+# (party_go), from what this workspace already has: their last Psyche Party's questions when those make 10 (party_box,
+# no writing at all), else the quiz writer (quiz_task: their kept report and the digest their Psyche was written from,
+# guide.json's quiz, quiz-save's checks), and quiz-save locks them onto the page. Either way they are kept as their
+# questions (QUIZ_KEPT), so their next party can use them too. The keys stay in this workspace (KEEP) and after the # in
+# the page's links: the server can't open anything. Every key is e2e_key(purpose, key), as lib/syncpage.js derives it.
+SYNC2 = os.path.join(KEEP, 'sync2.json')
+SYNC2_ON = True          # stage 5: "Start Psyche Sync with a friend" opens a Psyche Sync (sync-start); old Sync links still open as before
+SYNC2_PLACES = 20        # lib/syncroom.js FRIENDS_MOST
+SYNC2_Q = 10             # lib/syncroom.js QUESTIONS
+SYNC2_WRITE_HOURS = 2    # how long a Sync waits for its questions in this workspace
+SYNC2_SKIP_KINDS = ('liked', 'habit', 'drive')     # what party_box leaves out (Jared, 11 and 12 Dec 2026); a party's finale
+# is its own "Who's who?" round, so a Sync, with no rounds, asks the character as its last question (Jared, 17 Dec 2026)
+SYNC2_DEEP_ABOUT = ('motivation', 'value')          # and never what drives them (asked by Jared, 17 Dec 2026)
+SYNC2_OPEN_SAY = ('Your Psyche Sync is open. Copy the invite on your page and send it to any friends you like, up to 20 '
+                  'this week. I\'m writing your 10 questions now: friends can join while they land.')
+SYNC2_CHOICE_SAY = ('Your Psyche Sync is open. Copy the invite on your page and send it to any friends you like, up to 20 this '
+                    'week. You have questions about you from before. Use them again in this Sync, or get a fresh set? A fresh set '
+                    'takes a few minutes.')      # Party's PARTY_CHOICE_SAY, for a Sync
+SYNC2_FRESH_SAY = 'Writing 10 fresh questions now. They go on your Sync page in a few minutes.'
+SYNC2_INVITE = 'How in sync are we? 👀 See where we align, where we differ, and how to grow closer on Psyche Sync: %s'      # the page's own invite line (lib/syncpage.js)
+SYNC2_DONE_SAY = 'Your 10 questions are on your Sync page. Friends who open your invite can take them now.'
+# 18 Dec 2026 (asked by Jared: every Sync message ends with the menu, or a way back to it): the buttons under a Sync's last message.
+SYNC2_BACK = ['My Syncs', 'Back to the menu']
+
+
+def _sync2_proof(purpose, key):
+    return e2e_key(purpose, key).hex()
+
+
+def _sync2_hash(v):
+    return hashlib.sha256(str(v).encode()).hexdigest()
+
+
+def sync2_list():
+    got = read_first([SYNC2])
+    return [x for x in (got.get('invites') if isinstance(got, dict) else None) or [] if isinstance(x, dict) and x.get('I') and (x.get('O') or x.get('role') == 'friend')]
+
+
+def _sync2_save(x, move=True):
+    """Keep one Sync's keys and state. A new or restarted one goes last (sync2_pending takes the last); move=False
+    updates one where it is, so fetching Syncs for My Syncs never changes which one is being written."""
+    xs = sync2_list()
+    at = next((k for k, y in enumerate(xs) if (y.get('I'), y.get('i')) == (x['I'], x.get('i'))), None)
+    if move or at is None:
+        xs = [y for y in xs if (y.get('I'), y.get('i')) != (x['I'], x.get('i'))] + [x]
+    else:
+        xs[at] = x
+    got = read_first([SYNC2])
+    write_private([SYNC2], dict(got if isinstance(got, dict) else {}, invites=xs[-50:]))
+
+
+def sync2_pending():
+    """The Sync whose questions this workspace is writing: the newest, asked for within SYNC2_WRITE_HOURS, without them yet."""
+    xs = sync2_list()
+    x = xs[-1] if xs else None
+    return x if x and not x.get('quiz') and time.time() - int(x.get('asked') or x.get('at') or 0) < SYNC2_WRITE_HOURS * 3600 else None
+
+
+def sync2_link(x):
+    return BASE + '/sync/room#s.%s.o.%s' % (x['I'], x['O'])
+
+
+def sync2_light(items):
+    """The questions a Sync takes, in their order: Party's kinds (party_box), never what drives them, and the character
+    question last when there is one: 9 and the finale, or 10."""
+    ok = [q for q in items if isinstance(q, dict) and (q.get('kind') or q.get('k')) not in SYNC2_SKIP_KINDS
+          and str(q.get('about') or '').lower() not in SYNC2_DEEP_ABOUT and isinstance(q.get('o'), list) and 2 <= len(q['o']) <= 4
+          and isinstance(q.get('a'), int) and 0 <= q['a'] < len(q['o'])]
+    fin = [q for q in ok if (q.get('kind') or q.get('k')) == 'finale']
+    rest = [q for q in ok if (q.get('kind') or q.get('k')) != 'finale']
+    return rest[:SYNC2_Q - 1] + fin[:1] if fin and len(rest) >= SYNC2_Q - 1 else rest[:SYNC2_Q]
+
+
+def sync2_finale():
+    """The character question, built as the quiz builds its finale (quiz_finale), or None with no character."""
+    kept = kept_me() or {}
+    first = (str(kept.get('name') or '').split(' ') or [''])[0][:30] or 'they'
+    got = quiz_finale({'kind': 'finale', 'q': 'Which character did PsycheAI say %s is?' % first}, ((kept.get('report') or {}).get('essence') or {}).get('character'))
+    return got if isinstance(got.get('o'), list) else None
+
+
+def sync2_party_questions():
+    """Their last Psyche Party's questions, when a party played them since their latest Psyche and 9 pass, with the character question last: party_box's
+    own list (with each answer's fact), so a Sync uses them as a party does. None otherwise: never an earlier Sync's."""
+    kept = read_first([QUIZ_KEPT, QUIZ_KEPT_SPARE]) or {}
+    try:
+        played_at = os.path.getmtime(PARTY_PLAYED)
+        psyche_at = max(os.path.getmtime(f_) for f_ in (REPORT, REPORT_KEPT) if os.path.exists(f_))
+    except (OSError, ValueError):
+        return None
+    if not kept.get('questions') or kept.get('sync') or int(kept.get('at') or 0) < psyche_at or played_at < int(kept.get('at') or 0):
+        return None
+    box = party_box()
+    fin = sync2_finale()
+    qs = sync2_light(((box or {}).get('qs') or []) + ([fin] if fin else []))
+    return qs if len(qs) == SYNC2_Q else None
+
+
+def sync2_lock(x, qs):
+    """The 10 questions locked onto the Sync's page (/sync/room/own), with their name, card and Sync card (stage 3 writes
+    the Sync from it), and kept as their questions; None, or the server's reason."""
+    kept = kept_me() or {}
+    mine_ = _my_sync_card()
+    card = clean_card(mine_)
+    box = {'name': (str(kept.get('name') or '').split(' ') or [''])[0][:30] or card.get('firstName') or '',
+           'card': {'character': card.get('character'), 'headline': card.get('headline')}, 'sync': mine_,
+           'questions': [dict({'q': q['q'], 'o': q['o'], 'a': q['a'], 'f': str(q.get('f') or '')[:200]}, **({'k': 'finale'} if (q.get('kind') or q.get('k')) == 'finale' else {})) for q in qs]}
+    if x.get('role') == 'friend':
+        status, got = post('/sync/room/put/' + x['id'], {'i': x['i'], 'w': _sync2_proof('sync2-write', x['P']), 'quiz': e2e_seal(box, e2e_key('sync2-pair-quiz', x['P']))})
+    else:
+        status, got = post('/sync/room/own/' + x['id'], {'o': _sync2_proof('sync2-owner', x['O']), 'quiz': e2e_seal(box, e2e_key('sync2-quiz', x['I']))})
+    if status >= 300 or not isinstance(got, dict) or not got.get('ok'):
+        err = got.get('error') if isinstance(got, dict) else None
+        return err if isinstance(err, str) else 'PsycheAI is busy.'
+    _sync2_save(dict(x, quiz=True))
+    prev = read_first([QUIZ_KEPT, QUIZ_KEPT_SPARE]) or {}
+    if not {q['q'] for q in qs} <= {q.get('q') for q in prev.get('questions') or [] if isinstance(q, dict)}:      # a party's, reused, stay the party's
+        write_private([QUIZ_KEPT, QUIZ_KEPT_SPARE], {'code': None, 'sync': x['id'], 'at': int(time.time()), 'name': box['name'],
+                                                     'earlier': (prev.get('earlier') or [])[:2],
+                                                     'questions': [{'q': q['q'], 'o': q['o'], 'a': q['a'], 'kind': q.get('kind') or q.get('k'), 'f': q.get('f')} for q in qs]})
+    return None
+
+
+def sync2_start():
+    """python3 bin/psyche.py sync-start ("Start Psyche Sync with a friend"): their Sync page, open at once with 20 places for 7 days,
+    with their last party's questions on it, or the task to write 10, in the same turn."""
+    if not _my_sync_card():
+        return {'error': 'There\'s no Psyche here yet to start a Sync from. Make their Psyche first.', 'buttons': ['Generate my Psyche', 'Back to the menu'], 'asButtons': True}
+    I, O = _new_code(), _new_code()
+    Ps = [_new_code() for _ in range(SYNC2_PLACES)]
+    sid = _sync2_proof('sync2-invite', I)
+    body = {'id': sid, 'owner': _sync2_hash(_sync2_proof('sync2-owner', O)),
+            'tickets': [e2e_seal({'k': P}, e2e_key('sync2-ticket', I)) for P in Ps],
+            'mine': [e2e_seal({'k': P}, e2e_key('sync2-mine', O)) for P in Ps],
+            'writes': [_sync2_hash(_sync2_proof('sync2-write', P)) for P in Ps],
+            'card': e2e_seal(_my_sync_card(), e2e_key('sync2-card', I))}      # for each friend's Muse to write their Sync from
+    status, got = post('/sync/room/new', body)
+    if status >= 300 or not isinstance(got, dict) or not got.get('ok'):
+        err = got.get('error') if isinstance(got, dict) else None
+        return {'error': err if isinstance(err, str) else 'Your Sync couldn\'t be opened just now. Try again in a minute.', 'buttons': ['Start Psyche Sync with a friend', 'Back to the menu'], 'asButtons': True}
+    x = {'I': I, 'O': O, 'P': Ps, 'id': sid, 'at': int(time.time()), 'until': int(got.get('until') or 0) // 1000, 'quiz': False}
+    _sync2_save(x)
+    own_ = sync2_own_questions()      # README "A friend's own Sync, at once": the questions they just wrote for a friend's Sync
+    if own_ and not sync2_lock(x, own_):
+        nm_ = next((y.get('name') for y in reversed(sync2_list()) if y.get('role') == 'friend' and y.get('name')), None)
+        return {'syncPage': True, 'saved': True, 'page': sync2_link(x), 'say': SYNC2_OWN_SAY % (('Your Sync with %s' % nm_) if nm_ else 'Your first Sync'), 'buttons': SYNC2_BACK, 'asButtons': True}
+    if sync2_party_questions():      # as party_go asks a player with questions from before
+        _sync2_save(dict(x, choice='ask'))
+        return {'syncPage': True, 'page': sync2_link(x), 'say': SYNC2_CHOICE_SAY, 'buttons': [PARTY_REUSE, PARTY_FRESH, 'Back to the menu'], 'asButtons': True}
+    return sync2_write(x, SYNC2_OPEN_SAY)
+
+
+def sync2_choosing():
+    """The Sync waiting on "Use my questions from before" or "Get fresh questions", or None."""
+    x = sync2_pending()
+    return x if x and x.get('choice') == 'ask' else None
+
+
+def sync2_choose(which):
+    """The reuse-or-fresh tap, for a Sync: their questions from before on its page at once (and, for a friend, their
+    Sync to write next), or the quiz writer's task."""
+    x = dict(sync2_choosing(), choice=which, asked=int(time.time()))
+    _sync2_save(x)
+    if which == 'reuse':
+        qs = sync2_party_questions()
+        err = sync2_lock(x, qs) if qs else 'gone'
+        if not err:
+            if x.get('role') == 'friend':
+                return dict(sync2_to_write(dict(x, quiz=True)), syncPage=True)
+            return {'saved': True, 'syncPage': True, 'questions': len(qs), 'say': SYNC2_DONE_SAY, 'buttons': SYNC2_BACK, 'asButtons': True}
+    return sync2_write(x, SYNC2_FRESH_SAY, page=False)
+
+
+def sync2_write(x, say, page=True):
+    task = quiz_task()      # with this Sync waiting: Party's kinds, 10 light questions (quiz_always, quiz_expand, howMany)
+    if not isinstance(task, dict) or task.get('error') or task.get('write') != 'quiz':
+        return task
+    out = {k: task[k] for k in ('write', 'task', 'steps', 'halves') if k in task}
+    out.update(syncPage=True, say=say)
+    if page:
+        out['page'] = sync2_link(x)
+    return out
+
+
+def sync2_half_done(name, got_):
+    """quiz-part-check, for a Sync (17 Dec 2026, asked by Jared: Sync's halves as Party's, README "Sync and Party, one way to
+    write questions"): a half that passes is kept, and the second to pass finishes the Sync at once, with no merge or
+    whole-quiz save: the questions PsycheAI builds, the character last, locked onto the page (sync2_finish)."""
+    if not got_.get('ok'):
+        return got_
+    write_private([quiz_half_path(name + '-done')], {'at': int(time.time()), 'items': HALF_ITEMS.get(name) or []})
+    done_ = [(_load(quiz_half_path(n_ + '-done')) or {}) for n_ in QUIZ_HALVES]
+    if not all(done_):
+        return {'ok': True, 'part': 'saved'}      # the other half finishes the Sync
+    try:      # the two may pass at once: one finishes
+        os.close(os.open(quiz_half_path('sync-finish'), os.O_CREAT | os.O_EXCL))
+    except FileExistsError:
+        return {'ok': True, 'part': 'saved'}
+    items, seen_ = [], set()
+    for d_ in done_:
+        for x in d_.get('items') or []:
+            k_ = re.sub(r'\W+', ' ', str(x.get('q') or '').lower()).strip()
+            if isinstance(x, dict) and k_ and k_ not in seen_:
+                seen_.add(k_)
+                items.append(x)
+    if not any(x.get('kind') == 'finale' for x in items):
+        items.append({'kind': 'finale', 'built': True, 'q': 'Which character did PsycheAI say %s is?' % ((str((kept_me() or {}).get('name') or '').split(' ') or [''])[0][:30] or 'they'), 'o': ['-'], 'a': 0})
+    items = [dict(x, id='q%d' % (i_ + 1)) for i_, x in enumerate(items)]
+    got = _quiz_finish(items)
+    if not got.get('saved'):      # too few for 10: this half writes more, and its check finishes it again
+        for f_ in (quiz_half_path('sync-finish'), quiz_half_path(name + '-done')):
+            try:
+                os.remove(f_)
+            except OSError:
+                pass
+    return got
+
+
+def sync2_fill(items):
+    """17 Dec 2026 (README "Sync and Party, one way to write questions"): as a party does (party_quick, party_box), the
+    questions PsycheAI builds from their Instagram follow what the helpers wrote, and the character question ends it."""
+    first_ = (str((kept_me() or {}).get('name') or '').split(' ') or [''])[0][:30] or 'they'
+    have_ = {str(q.get('q')) for q in items if isinstance(q, dict)}
+    built_ = [b_ for b_ in quiz_built(first_) if isinstance(b_, dict) and b_.get('kind') != 'finale' and b_.get('q') not in have_]
+    fin_ = [q for q in items if isinstance(q, dict) and (q.get('kind') or q.get('k')) == 'finale']
+    return [q for q in items if q not in fin_] + built_ + fin_
+
+
+def sync2_finish(items):
+    """quiz-save, for a Sync: the 10 light questions locked onto the starter's Sync page."""
+    x = sync2_pending()
+    items = sync2_fill(items)
+    qs = sync2_light(items)
+    if len(qs) < SYNC2_Q:
+        fin = any((q.get('kind') or q.get('k')) == 'finale' for q in items if isinstance(q, dict))
+        have = len([q for q in sync2_light(items + [{'kind': 'x', 'q': '', 'o': ['a', 'b'], 'a': 0}] * SYNC2_Q) if q.get('kind') != 'x'])      # what counts toward the 10
+        return {'saved': False, 'problems': ['A Sync takes %d questions, the character one last, and none about what drives them, their values, which post got the most likes or what they do most for fun: %d of these count. Add %d more of any other kind to your half\'s file, then run its quiz-part-check again.' % (SYNC2_Q, have, SYNC2_Q - have)]}
+    err = sync2_lock(x, qs)
+    if err:
+        return {'saved': False, 'problems': ['The Sync page didn\'t take the questions: %s Try again in a minute.' % err]}
+    if x.get('role') == 'friend':      # the friend's side (stage 3): their Sync to write next, in the same turn
+        return dict(sync2_to_write(x), saved=True, syncPage=True, questions=len(qs))
+    return {'saved': True, 'syncPage': True, 'questions': len(qs), 'say': SYNC2_DONE_SAY, 'buttons': SYNC2_BACK, 'asButtons': True}
+
+
+# ---------- Psyche Sync: the friend's side (stage 3; README "Psyche Sync: the friend's side") ----------
+# The friend joins on the starter's page, which gives them one line for their Muse (an install line with their place in
+# it: /sync#s.<I>.f<i>.<P>). Both people make a full Psyche (asked by Jared, 17 Dec 2026): a friend without one makes it
+# first, as with any friend's Psyche link, and What's next then starts with "Sync with <name>". That tap, with what the
+# Sync shares said first, writes their 10 questions as the starter's are written (their last party's, else the quiz
+# writer), then the Sync itself as any Sync is written (to_write, guide.json's sync, save_sync), both in one turn.
+SYNC2_JOIN = re.compile(r'/sync/?#s\.([A-Za-z0-9_-]{22})\.f(\d{1,2})\.([A-Za-z0-9_-]{22})(?![A-Za-z0-9_-])')
+SYNC2_SHARES = ('To make it, your Psyche Card and 10 questions about you, written from your Instagram, go to %s\'s Sync page, '
+                'locked so only you two can open them. Your report and your messages never leave Muse.')
+SYNC2_GO_SAY = ('You\'re in %s\'s Psyche Sync. I\'m writing 10 questions about you for %s now, and then your Sync. '
+                'Meanwhile, take %s\'s quiz on your Sync page: [Open your Sync page](%s)')
+# 18 Dec 2026 (asked by Jared, README "A friend's own Sync, at once"): the friend's page link, and their own Sync next,
+# which reuses the 10 questions just written (sync2_own_questions), so it opens at once.
+SYNC2_READ_SAY = ('Your Sync with %s is on your Sync page, and %s sees it there too: [Open your Sync page](%s)\n\n'
+                  'See how in sync you are with your other friends too: your own Psyche Sync uses the 10 questions you just wrote, so it opens at once.')
+SYNC2_FAST_SAY = ('Your Psyche Card and Report are ready, and so is your Sync with %s, on your Sync page: [Open your Sync page](%s)')
+SYNC2_OWN_SAY = ('Your Psyche Sync is open, with the 10 questions you just wrote. Copy the invite on your page and send it to any friends you like, '
+                 'up to 20 this week. %s stays in My Syncs.')
+
+
+def sync2_friend_link(x):
+    """A friend's own place on the Sync page (the page opens it with its write proof, on any device)."""
+    return BASE + '/sync/room#s.%s.f%d.%s' % (x['I'], x['i'], x['P'])
+
+
+def sync2_own_questions():
+    """The 10 questions they wrote for the Sync they joined, since their latest Psyche, for a Sync of their own; None otherwise."""
+    kept = read_first([QUIZ_KEPT, QUIZ_KEPT_SPARE]) or {}
+    try:
+        psyche_at = max(os.path.getmtime(f_) for f_ in (REPORT, REPORT_KEPT) if os.path.exists(f_))
+    except ValueError:
+        return None
+    joined = {y.get('id') for y in sync2_list() if y.get('role') == 'friend' and y.get('quiz')}
+    qs = [q for q in _l(kept.get('questions')) if isinstance(q, dict)]
+    if not kept.get('sync') or kept['sync'] not in joined or int(kept.get('at') or 0) < psyche_at or len(qs) != SYNC2_Q:
+        return None
+    return qs
+
+
+def sync2_parse(link):
+    m = SYNC2_JOIN.search(str(link or ''))
+    if not m or int(m.group(2)) >= SYNC2_PLACES:
+        return None
+    I, i, P = m.group(1), int(m.group(2)), m.group(3)
+    return {'role': 'friend', 'I': I, 'i': i, 'P': P, 'id': _sync2_proof('sync2-invite', I)}
+
+
+def sync2_starter(x):
+    """The starter's first name and Sync card, opened here from the invite (sync2-card), or None."""
+    status, got = post('/sync/room/data/' + x['id'], {})
+    if status >= 300 or not isinstance(got, dict) or got.get('error'):
+        return None
+    card = e2e_open(got.get('card'), e2e_key('sync2-card', x['I']))
+    if not isinstance(card, dict):
+        return None
+    return {'card': card, 'name': first_of(clean_card(card)), 'open': bool(got.get('open'))}
+
+
+def sync2_preview(link):
+    """sync-preview for a Psyche Sync line: whose Sync it is, kept for after their Psyche, and the tap to start, with what
+    it shares said first. Nothing is sent about them."""
+    x = sync2_parse(link)
+    a = sync2_starter(x) if x else None
+    if not a:
+        return {'error': 'That Psyche Sync couldn\'t be opened. It may have closed: ask your friend for a new invite.', 'buttons': ['Start Psyche Sync with a friend', 'Back to the menu'], 'asButtons': True}
+    has = bool(read_first([REPORT, REPORT_KEPT]))
+    done_ = next((y for y in sync2_list() if y.get('I') == x['I'] and y.get('i') == x['i'] and y.get('read')), None)
+    if done_:
+        return {'own': False, 'with': a['name'], 'already': True, 'hasPsyche': has,
+                'nextStep': _step('Your Sync with %s is already on your Sync page.' % a['name'], ['Back to the menu'])}
+    write_private([SYNC_PENDING], {'link': BASE + '/sync#s.%s.f%d.%s' % (x['I'], x['i'], x['P']), 'name': a['name']})
+    out = {'own': False, 'with': a['name'], 'hasPsyche': has}
+    if has:
+        out['nextStep'] = _step('%s invited you to a Psyche Sync: see how in sync you two are, where you align, where you differ, and how to grow closer.\n\n%s' % (a['name'], SYNC2_SHARES % a['name']),
+                                [sync_label(a['name']), 'Back to the menu'])
+    else:
+        try:
+            out['firstRun'] = first_run()
+        except Exception as err:
+            out['firstRun'] = {'problem': 'Setting up could not finish here (%s).' % type(err).__name__}
+    return out
+
+
+def sync2_go(link, held=None):
+    """"Sync with <name>" for a Psyche Sync: their place marked as coming, then their 10 questions (their last party's at
+    once, else the quiz writer's task) and, once those are on the page, their Sync to write."""
+    x = sync2_parse(link)
+    if not x:
+        return {'error': 'That Psyche Sync line isn\'t complete. Copy it from the Sync page again.', 'buttons': ['Back to the menu'], 'asButtons': True}
+    if not _my_sync_card():
+        return {'error': 'Make your Psyche first: the Sync is written from both of yours.', 'buttons': ['Generate my Psyche', 'Back to the menu'], 'asButtons': True}
+    a = sync2_starter(x)
+    if not a:
+        return {'error': 'That Psyche Sync couldn\'t be opened. It may have closed: ask your friend for a new invite.', 'buttons': ['Start Psyche Sync with a friend', 'Back to the menu'], 'asButtons': True}
+    status, got = post('/sync/room/put/' + x['id'], {'i': x['i'], 'w': _sync2_proof('sync2-write', x['P']), 'coming': True})
+    if status >= 300 or not isinstance(got, dict) or not got.get('ok'):
+        return {'error': 'That place in %s\'s Sync isn\'t open any more. Join again from the Sync page.' % a['name'], 'buttons': ['Start Psyche Sync with a friend', 'Back to the menu'], 'asButtons': True}
+    x.update(at=int(time.time()), asked=int(time.time()), quiz=False, read=False, name=a['name'])
+    if held:      # fast-tracked: their card and report, shown with the Sync (sync2_save_read)
+        x['held'] = held
+    _sync2_save(x)
+    drop_pending_sync(x['I'])
+    say = SYNC2_GO_SAY % (a['name'], a['name'], a['name'], sync2_friend_link(x))
+    if sync2_party_questions() and not held:      # as party_go asks a player with questions from before
+        _sync2_save(dict(x, choice='ask'))
+        return {'syncPage': True, 'say': PARTY_CHOICE_SAY.replace('this party', 'this Sync'), 'buttons': [PARTY_REUSE, PARTY_FRESH, 'Back to the menu'], 'asButtons': True}
+    return sync2_write(x, say, page=False)
+
+
+def sync2_to_write(x, a=None):
+    """Their Sync, to write as any Sync is (to_write: work/sync-task.json with both cards and the facts), saved with
+    save_sync under "s2.<id>.<i>"."""
+    a = a or sync2_starter(x)
+    if not a:
+        return {'error': 'The Sync couldn\'t be opened just now. Try again in a minute.', 'buttons': SYNC2_BACK, 'asButtons': True}
+    return to_write('s2.%s.%d' % (x['id'], x['i']), _my_sync_card(), a['card'])
+
+
+SYNC2_BANDS = ((90, 'Practically twins'), (80, 'Seriously in sync'), (70, 'A great pair'), (60, 'Easy company'),
+               (50, 'Different in good ways'), (0, 'Plenty to discover'))      # warm at every level (Jared, 17 Dec 2026)
+
+
+def _half_up(x):
+    """Rounding as the page's Math.round does (42.5 is 43), where Python's round gives 42: the score is the same on both."""
+    return int(math.floor(x + 0.5))
+
+
+def sync2_click(a, b, report):
+    """How much two Psyches overlap, 0 to 100, by fixed rules in code (never judged by a model), so the same two cards
+    always give the same number: the average of how close their ten motivations are (100 less the average gap) and what
+    the Sync found in common (interests and values, 4 or more is full marks). Its parts too. Never MBTI or the Big Five
+    (Jared, 17 Dec 2026): matching on those barely predicts how well people get on, while shared interests and values do."""
+    parts = {}
+    ma, mb = a.get('motives'), b.get('motives')
+    mot = [abs(_num(ma.get(k)) - _num(mb.get(k))) for k in MOTIVE_ORDER if isinstance(ma, dict) and isinstance(mb, dict)
+           and _num(ma.get(k)) is not None and _num(mb.get(k)) is not None]
+    if len(mot) == len(MOTIVE_ORDER):
+        parts['motives'] = _half_up(100 - sum(mot) / len(mot))
+    common = report.get('inCommon') if isinstance(report.get('inCommon'), dict) else {}
+    n = len(_l(common.get('interests'))) + len(_l(common.get('values')))
+    parts['shared'] = _half_up(100 * min(n, 4) / 4)
+    return {'score': _half_up(sum(parts.values()) / len(parts)), 'parts': parts}
+
+
+def sync2_score(click, mine, theirs):
+    """The Sync score, once both have finished: the average of how well they know each other (both quiz scores) and how
+    much their Psyches overlap (click), with its warm name; None before then or without a click."""
+    if not isinstance(click, int) or not isinstance(mine, int) or not isinstance(theirs, int):
+        return None
+    know = _half_up(100 * (mine + theirs) / (2 * SYNC2_Q))
+    total = _half_up((know + click) / 2)
+    return {'score': total, 'know': know, 'click': click, 'name': next(w for at, w in SYNC2_BANDS if total >= at)}
+
+
+def sync2_save_read(sid, answer):
+    """save_sync for a Psyche Sync: checked as any Sync, the advice turned to the page's sides (A, the starter), locked
+    with the pair key with both cards, and put on the page."""
+    x = next((y for y in sync2_list() if y.get('role') == 'friend' and 's2.%s.%d' % (y['id'], y['i']) == sid), None)
+    a = sync2_starter(x) if x else None
+    if not a:
+        return {'error': 'This Sync\'s key isn\'t in this workspace, so it can\'t be saved here.', 'buttons': SYNC2_BACK, 'asButtons': True}
+    report, problems = clean_sync_report(answer)
+    if problems:
+        return {'saved': False, 'problems': problems}
+    me, them = clean_card(_my_sync_card()), clean_card(a['card'])
+    if report.get('inCommon'):
+        common = on_cards(report['inCommon'], me, them)
+        if common:
+            report['inCommon'] = common
+        else:
+            report.pop('inCommon')
+    play = report.get('howToPartner') or {}      # written with this side as personA: the page's A is the starter
+    report['howToPartner'] = {'forA': play.get('forB') or [], 'forB': play.get('forA') or [], 'together': play.get('together') or []}
+    box = {'report': report, 'cards': {'a': them, 'b': me}, 'at': int(time.time() * 1000), 'click': sync2_click(them, me, report)}
+    status, got = post('/sync/room/put/' + x['id'], {'i': x['i'], 'w': _sync2_proof('sync2-write', x['P']), 'read': e2e_seal(box, e2e_key('sync2-read', x['P']))})
+    if status >= 300 or not isinstance(got, dict) or not got.get('ok'):
+        err = got.get('error') if isinstance(got, dict) else None
+        return {'saved': False, 'problems': ['The Sync page didn\'t take the Sync: %s Try again in a minute.' % (err if isinstance(err, str) else 'PsycheAI is busy.')]}
+    held = x.get('held') if isinstance(x.get('held'), dict) else None
+    _sync2_save(dict({k: v for k, v in x.items() if k != 'held'}, read=True))
+    for f in (SYNC_ANSWER, SYNC_TASK_FILE):
+        if os.path.exists(f):
+            os.remove(f)
+    if held:      # README "A Sync link, fast-tracked": the one message, with their card and report
+        say = SYNC2_FAST_SAY % (a['name'], sync2_friend_link(x)) + ''.join('\n\n' + held[k] for k in ('thinLine',) if held.get(k))
+        return dict({'saved': True, 'syncPage': True, 'name': a['name'], 'say': say, 'buttons': list(AFTER_PUBLISH['buttons']), 'asButtons': True},
+                    **{k: held['files'][k] for k in ('card', 'report') if k in (held.get('files') or {})}, **({'readLine': held['readLine']} if held.get('readLine') else {}))
+    return {'saved': True, 'syncPage': True, 'name': a['name'], 'say': SYNC2_READ_SAY % (a['name'], a['name'], sync2_friend_link(x)),
+            'buttons': ['Start Psyche Sync with a friend', 'Back to the menu'], 'asButtons': True}
+
+
+# ---------- Psyche Sync: Muse's copy (stage 4; README "Psyche Sync: Muse's copy") ----------
+# 18 Dec 2026: the Sync stays on its page (until removed, or a year unopened) and My Syncs links to each page. Whenever My Syncs is shown
+# (or the morning check runs), each Psyche Sync this workspace has keys for is fetched from its page (/sync/room/take),
+# opened here and kept as any Sync is (syncs.json, "s2.<id>.<i>"), with the quiz: both scores and each miss with its
+# answer's fact, the other side pending until both are done. Once a copy with both answers is kept, the next fetch says
+# so (kept), and the server lets the locked contents go when both Muses have one (or 30 days after both finished).
+
+def _sync2_score(quiz, picks):
+    """How someone did on a quiz: {score, misses: [{q, said, right, f}]}, or None before they've answered it."""
+    qs = [q for q in _l((quiz or {}).get('questions')) if isinstance(q, dict)]
+    if not isinstance(picks, list) or not qs or len(picks) != len(qs):
+        return None
+    misses, score = [], 0
+    for q, j in zip(qs, picks):
+        o, a = _l(q.get('o')), q.get('a')
+        if j == a:
+            score += 1
+        elif isinstance(a, int) and 0 <= a < len(o):
+            misses.append({'q': str(q.get('q') or '')[:200], 'said': str(o[j])[:80] if isinstance(j, int) and 0 <= j < len(o) else '',
+                           'right': str(o[a])[:80], 'f': str(q.get('f') or '')[:200] or ('PsycheAI says they\'re %s.' % o[a] if q.get('k') == 'finale' else '')})
+    return {'score': score, 'misses': misses}
+
+
+def _sync2_keep(sid, rd, me_is_a, mine, theirs):
+    """One Psyche Sync into My Syncs, as this side reads it: True when what's kept changed."""
+    report = dict(rd.get('report') or {})
+    cards = rd.get('cards') if isinstance(rd.get('cards'), dict) else {}
+    if not me_is_a:      # the page's A is the starter: the friend's own advice is forB there
+        play = report.get('howToPartner') if isinstance(report.get('howToPartner'), dict) else {}
+        report['howToPartner'] = {'forA': play.get('forB') or [], 'forB': play.get('forA') or [], 'together': play.get('together') or []}
+    me, them = (cards.get('a'), cards.get('b')) if me_is_a else (cards.get('b'), cards.get('a'))
+    quiz = {'mine': mine, 'theirs': theirs if mine is not None else None}      # theirs only ever with both done
+    click = (rd.get('click') or {}).get('score') if isinstance(rd.get('click'), dict) else None
+    if isinstance(click, int):
+        quiz['click'] = click
+    old = sync_store().get(sid) or {}
+    if old.get('report') == report and old.get('quiz') == quiz:
+        return False
+    keep_sync(sid, {'report': report, 'at': rd.get('at'), 'cards': {'me': me or {}, 'them': them or {}}, 'quiz': quiz})
+    return True
+
+
+def _sync2_forget(sid):
+    s = sync_store()
+    if s.pop(sid, None) is not None:
+        write_private([SYNC_STORE, SYNC_STORE_KEPT], s)
+        return True
+    return False
+
+
+def _sync2_places(x):
+    """The friends' places whose Sync the starter's Muse has kept with both answers (place 0 included)."""
+    return [i for i in (x.get('kept') if isinstance(x.get('kept'), list) else []) if isinstance(i, int) and not isinstance(i, bool)]
+
+
+def sync2_take():
+    """Every Psyche Sync this workspace has keys for, fetched, opened and kept in My Syncs: True when anything changed.
+    A Sync the starter removed goes; one whose page has gone stays as it was last kept."""
+    changed = False
+    for x in sync2_list():
+        if x.get('final') or (x.get('role') == 'friend' and not x.get('read')):
+            continue
+        friend = x.get('role') == 'friend'
+        body = {'i': x['i'], 'w': _sync2_proof('sync2-write', x['P']), 'kept': bool(x.get('kept'))} if friend else \
+            {'o': _sync2_proof('sync2-owner', x['O']), 'kept': _sync2_places(x)}
+        try:
+            status, got = post('/sync/room/take/' + x['id'], body)
+        except Exception:      # offline or busy: My Syncs shows what's kept, and the next one tries again
+            continue
+        if not isinstance(got, dict) or status >= 500:
+            continue
+        if got.get('error'):
+            if status in (400, 404):      # the invite has gone: what's kept stays
+                _sync2_save(dict(x, final=True), move=False)
+            continue
+        own = e2e_open(got.get('quiz'), e2e_key('sync2-quiz', x['I']))      # the starter's questions
+        if friend:
+            pr = got.get('pair') if isinstance(got.get('pair'), dict) else {}
+            sid = 's2.%s.%d' % (x['id'], x['i'])
+            if pr.get('gone'):
+                changed = _sync2_forget(sid) or changed
+                _sync2_save(dict(x, final=True), move=False)
+                continue
+            if pr.get('closed'):
+                _sync2_save(dict(x, final=True), move=False)
+                continue
+            rd = e2e_open(pr.get('read'), e2e_key('sync2-read', x['P']))
+            st = _sync2_state(bool(own), pr.get('answeredA'), pr.get('answeredB'), False)
+            if x.get('st') != st:
+                x = dict(x, st=st)
+                _sync2_save(x, move=False)
+                changed = True
+            if not isinstance(rd, dict):
+                continue
+            mine = _sync2_score(own, pr.get('toA'))
+            theirs = _sync2_score(e2e_open(pr.get('quiz'), e2e_key('sync2-pair-quiz', x['P'])), pr.get('toB'))
+            changed = _sync2_keep(sid, rd, False, mine, theirs) or changed
+            if mine is not None and theirs is not None and not x.get('kept'):
+                _sync2_save(dict(x, kept=True), move=False)
+            continue
+        keys = [e2e_open(b, e2e_key('sync2-mine', x['O'])) for b in _l(got.get('mine'))]
+        kept = set(_sync2_places(x))
+        rows = {}
+        for pr in [p_ for p_ in _l(got.get('pairs')) if isinstance(p_, dict) and isinstance(p_.get('i'), int)]:
+            i = pr['i']
+            sid = 's2.%s.%d' % (x['id'], i)
+            if pr.get('gone'):
+                changed = _sync2_forget(sid) or changed
+                continue
+            P = (keys[i] or {}).get('k') if i < len(keys) and isinstance(keys[i], dict) else None
+            if pr.get('closed') or not P:
+                continue
+            rd = e2e_open(pr.get('read'), e2e_key('sync2-read', P))
+            bq = e2e_open(pr.get('quiz'), e2e_key('sync2-pair-quiz', P))
+            name = (bq or {}).get('name') or _first(((rd or {}).get('cards') or {}).get('b')) if (bq or rd) else None
+            rows[str(i)] = {'name': str(name or '')[:30] or None, 'st': _sync2_state(bool(bq), pr.get('answeredB'), pr.get('answeredA'), pr.get('coming'))}
+            if not isinstance(rd, dict):
+                continue
+            mine = _sync2_score(bq, pr.get('toB'))
+            theirs = _sync2_score(own, pr.get('toA'))
+            changed = _sync2_keep(sid, rd, True, mine, theirs) or changed
+            if mine is not None and theirs is not None:
+                kept.add(i)
+        if kept != set(_sync2_places(x)) or rows != x.get('rows') or bool(got.get('open')) != bool(x.get('open', True)):
+            _sync2_save(dict(x, kept=sorted(kept), rows=rows, open=bool(got.get('open'))), move=False)
+            changed = changed or rows != x.get('rows')
+    return changed
+
+
+def _sync2_state(ready, mine_done, theirs_done, coming):
+    """Where a Sync is, for this side: 'coming' (their questions are being written), 'joined', 'turn' (their quiz is
+    ready and you haven't taken it), 'waiting' (you have, they haven't taken yours) or 'done'."""
+    if mine_done and theirs_done:
+        return 'done'
+    if mine_done:
+        return 'waiting'
+    if ready:
+        return 'turn'
+    return 'coming' if coming else 'joined'
+
+
+SYNC2_NEWS = {'turn': '%s\'s quiz is ready for you in your Psyche Sync.', 'done': 'Your Psyche Sync with %s is ready.'}
+SYNC2_STATUS = {'coming': '%s joined. Muse is writing their 10 questions.', 'joined': '%s joined your Sync.',
+                'turn': 'Your turn: take %s\'s quiz.', 'waiting': 'Waiting for %s to take your quiz.', 'done': 'Done.'}
+
+
+def sync2_rows():
+    """Every Psyche Sync in this workspace and where it is, newest first, as (key, name, state, page link)."""
+    out = []
+    for x in reversed(sync2_list()):
+        if x.get('role') == 'friend':
+            if x.get('read') and x.get('st'):
+                out.append(('s2.%s.%d' % (x['id'], x['i']), x.get('name') or None, x['st'], BASE + '/sync/room#s.%s.f%d.%s' % (x['I'], x['i'], x['P'])))
+        elif x.get('O'):
+            for i, r in sorted((x.get('rows') or {}).items(), key=lambda kv: int(kv[0])):
+                if isinstance(r, dict) and r.get('st'):
+                    out.append(('s2.%s.%s' % (x['id'], i), r.get('name'), r['st'], sync2_link(x)))
+    return out
+
+
+def sync2_news():
+    """What's new in their Psyche Syncs since My Syncs was last shown: [(key, line)], a quiz ready for them or a Sync
+    finished. Each is said until they open My Syncs (sync2_seen)."""
+    seen = (read_first([SYNC2]) or {}).get('seen') or {}
+    return [(k, SYNC2_NEWS[st] % (name or 'A friend')) for k, name, st, _ in sync2_rows() if st in SYNC2_NEWS and seen.get(k) != st]
+
+
+def sync2_seen():
+    got = read_first([SYNC2]) or {}
+    seen = {k: st for k, _, st, _ in sync2_rows()}
+    if seen != got.get('seen'):
+        write_private([SYNC2], dict(got, invites=got.get('invites') or [], seen=seen))
+
+
+def sync2_menu(out):
+    """Their welcome-back menu with Psyche Sync in it (stage 5): what's new as news, and "My Syncs (N new)" among the main
+    buttons while something is new; otherwise My Syncs under More once they have a Psyche Sync."""
+    if not sync2_list() or not isinstance(out, dict) or not isinstance(out.get('options'), list):
+        return out
+    sync2_take()
+    news = sync2_news()
+    more = next((o for o in out['options'] if isinstance(o, dict) and o.get('id') == 'more'), None)
+    buttons = more.get('buttons') if more and isinstance(more.get('buttons'), list) else []
+    old = next((b for b in buttons if isinstance(b, str) and b.startswith('My Syncs')), None)
+    n_old = int(re.search(r'\((\d+) new\)', old).group(1)) if old and re.search(r'\((\d+) new\)', old) else 0
+    if news:
+        out['news'] = (out.get('news') if isinstance(out.get('news'), list) else []) + [line for _, line in news[:3]]
+        if more and old:
+            more['buttons'] = [b for b in buttons if b != old]
+        out['options'] = [{'id': 'syncs', 'label': 'My Syncs (%d new)' % (len(news) + n_old)}] + out['options']
+    elif more is not None and not old:
+        at = next((k for k, b in enumerate(buttons) if b == 'My data and privacy'), len(buttons))
+        more['buttons'] = buttons[:at] + ['My Syncs'] + buttons[at:]
+    return out
+
+
 def _quiz_finish(items):
     """The finale, the order and the save, for a quiz that has passed (shared by quiz-save's two paths, release 278)."""
     kept = kept_me() or {}
     items = [quiz_finale(x, ((kept.get('report') or {}).get('essence') or {}).get('character')) if x['kind'] == 'finale' else x for x in items]
     items = quiz_arc(quiz_spread(items))
-    pend = quiz_pending()
-    draft = {'items': items, 'name': (str(kept.get('name') or '').split(' ') or [''])[0][:30],
-             'character': (((kept.get('report') or {}).get('essence') or {}).get('character') or '')[:40], 'at': int(time.time()),
-             'for': (pend or {}).get('name')}
-    write_private([QUIZ_DRAFT], draft)
-    # Made at once (release 230, README "No confirming"): every answer stands on the data, so nothing is put to them.
-    got_ = dict(quiz_publish('{}'), saved=True)
-    if got_.get('invite') and party_pending():      # release 281: made for a Psyche Party: the party, not the quiz link
-        got_ = dict(party_finish(), saved=True)
+    if sync2_pending():      # Psyche Sync (stage 2): the starter's 10 questions go to their Sync page, locked
+        return sync2_finish(items)
+    pend_ = party_pending()
+    if not pend_ or not pend_.get('code'):
+        return dict(POP_QUIZ_ENDED, saved=False)
+    # 17 Dec 2026 (README "The pop quiz removed"): their questions are kept here for the party, and nothing goes to the
+    # server as a quiz of its own; party_finish locks them into their place.
+    items = [dict(x, o=['\u201c%s\u201d' % y.strip('"\u201c\u201d') for y in x['o']]) if x.get('kind') in ('caption', 'liked') else x for x in items]
+    prev = read_first([QUIZ_KEPT, QUIZ_KEPT_SPARE]) or {}
+    write_private([QUIZ_KEPT, QUIZ_KEPT_SPARE], {'code': None, 'party': pend_['code'], 'at': int(time.time()), 'name': (str(kept.get('name') or '').split(' ') or [''])[0][:30],
+                                                 'earlier': (prev.get('earlier') or [])[:2],
+                                                 'questions': [dict({'q': x['q'], 'o': x['o'], 'a': x['a'], 'kind': x.get('kind')}, **({'f': x['f']} if x.get('f') else {})) for x in items]})
+    got_ = dict(party_finish(), saved=True)
     try:      # release 278 (README "One plan per quiz"): this tap's quiz is saved; a second save gives it back
-        if got_.get('invite') or got_.get('party'):
+        if got_.get('party'):
             write_private([QUIZ_SAVED], {'task': os.path.getmtime(QUIZ_BUILT if SPEED.get('quizBuilt') and os.path.exists(QUIZ_BUILT) else QUIZ_TASK), 'result': got_})
     except OSError:
         pass
@@ -13019,14 +13477,14 @@ def quiz_save(raw, dry=False, _left=0):
     """python3 bin/psyche.py quiz-save @work/quiz.json: the ten questions Muse wrote, checked, and made into their quiz at
     once (release 230: every answer stands on the data, so nothing is put to them). dry (release 274, quiz-merge): every
     check, nothing saved."""
-    if not dry and QUIZ_SAVE_ONCE:      # release 278: one quiz per tap; "Generate fresh pop quiz" starts a new one
+    if not dry and QUIZ_SAVE_ONCE:      # release 278: one set per tap
         done_ = _load(QUIZ_SAVED) or {}
         try:
             same_ = done_.get('result') and done_.get('task') == os.path.getmtime(QUIZ_BUILT if SPEED.get('quizBuilt') and os.path.exists(QUIZ_BUILT) else QUIZ_TASK)
         except OSError:
             same_ = False
         if same_:
-            return dict(done_['result'], already='This quiz is saved: its link is above. A new one comes from "Generate fresh pop quiz".')
+            return dict(done_['result'], already='These questions are saved.')
     try:
         got = json.loads(open(raw[1:], encoding='utf-8').read() if str(raw).startswith('@') else raw)
     except (OSError, ValueError) as err:
@@ -13070,7 +13528,7 @@ def quiz_save(raw, dry=False, _left=0):
     # the quiz, wherever a half put it, and a party read that wrote none gets its own here; Muse never has to move it.
     fin_ = [x for x in xs if isinstance(x, dict) and x.get('kind') == 'finale']
     xs = [x for x in xs if not (isinstance(x, dict) and x.get('kind') == 'finale')] + fin_[:1]
-    if party_read() and not fin_:
+    if quiz_party() and not fin_:
         xs.append({'kind': 'finale', 'built': True, 'q': 'Which character did PsycheAI say %s is?' % first_, 'o': ['-'], 'a': 0})
     probs, items = [p_ for x in xs if isinstance(x, dict) for p_ in (x.pop('_probs', None) or [])], []
     min_ = quiz_min()
@@ -13096,12 +13554,12 @@ def quiz_save(raw, dry=False, _left=0):
         best_n = next((sl['count'] for sl in quiz_plan(first_)['slots'] if sl['slot'] == 'best' and isinstance(sl.get('count'), int)), 0) if QUIZ_ONE_PICK else 0
         need = {'year': 1 if posted and 'year' in planned else 0, 'then': next((sl.get('count', QUIZ_MOMENTS) for sl in quiz_plan(first_)['slots'] if sl['slot'] == 'moments'), 0), 'numbers': 1 if facts.get('peakHours') or facts.get('howTheyChanged') else 0, 'fake': 1, 'best': best_n,
                 'favourite': 1 if quiz_top_ok() and ('top' in planned or not QUIZ_ONE_PICK) else 0, 'finale': 1}     # release 247: when the plan offers its slot (292: and keeps it)
-        if party_thin() or (party_read() and _left):
+        if party_thin() or (quiz_party() and _left):
             need = {'finale': 1}      # 9 Dec 2026: a thin party read asks only what its few posts answer (10 Dec: or one with some left out)
         over = ['%s (%d)' % (w_, kinds.count(w_)) for w_, most in (('rather', 1), ('year', 1), ('then', QUIZ_MOMENTS), ('numbers', 1), ('niche', 2), ('place', 1), ('free', 2), ('drive', 2), ('caption', 1), ('never', 1), ('fake', 1), ('favourite', 2), ('liked', 1), ('fave', 1), ('best', 2), ('wisdom', 1), ('count', 1), ('hard', 1), ('mliked', 1), ('reads', 1), ('follows', 1), ('spelling', 1), ('likes', 1), ('habit', 1), ('passion', 1)) if kinds.count(w_) > most]
-        if party_read() and not party_thin() and 'niche' in kinds and 'free' in kinds:      # 10 Dec 2026: one or the other
+        if quiz_party() and not party_thin() and 'niche' in kinds and 'free' in kinds:      # 10 Dec 2026: one or the other
             over.append('a deep cut and a wildcard (a party read has one of the two)')
-        if party_read():
+        if quiz_party():
             # 11 Dec 2026: a party read never sends the set back over counts: the later of two of one kind is left out
             # (quiz_left_out), and only its finale is required, which quiz-save adds itself.
             need, lim_ = {'finale': 1}, dict(r_ for r_ in (('rather', 1), ('year', 1), ('then', QUIZ_MOMENTS), ('numbers', 1), ('niche', 2), ('place', 1), ('free', 2), ('drive', 2), ('caption', 1), ('never', 1), ('fake', 1), ('favourite', 2), ('liked', 1), ('fave', 1), ('best', 2), ('wisdom', 1), ('count', 1), ('hard', 1), ('mliked', 1), ('reads', 1), ('follows', 1), ('spelling', 1), ('likes', 1), ('habit', 1), ('passion', 1)))
@@ -13199,14 +13657,14 @@ def quiz_save(raw, dry=False, _left=0):
         # count of any one (a fixed count made Muse stretch a question to fit).
         abouts = [x.get('about') for x in items if x['kind'] != 'finale']
         found_ = [w_ for w_ in abouts if w_ and w_ != 'feed']
-        if not party_read() and (len(found_) < QUIZ_FOUND_LEAST or len(set(found_)) < 2):
+        if not quiz_party() and (len(found_) < QUIZ_FOUND_LEAST or len(set(found_)) < 2):
             probs.append('the quiz shows too little of who they are: it needs at least %d questions about a finding (this has %d), across at least 2 of motivation, value, passion, pattern, contradiction and turning point (this has %d). Start from the report\'s findings, as guide.json\'s quiz says.' % (QUIZ_FOUND_LEAST, len(found_), len(set(found_))))
         many_ = ['%s (%d)' % (w_, abouts.count(w_)) for w_ in QUIZ_ABOUT if w_ != 'feed' and abouts.count(w_) > 4]
-        if many_ and not party_read():
+        if many_ and not quiz_party():
             probs.append('no more than four questions are about any one part of them; this has %s' % ', '.join(many_))
         # Balanced (release 234): up to half straight from their posts, the rest from what the report finds.
         feed_most = total - QUIZ_FEED_LEAVE      # release 292: seven of twelve (was half)
-        if abouts.count('feed') > feed_most and not party_read():
+        if abouts.count('feed') > feed_most and not quiz_party():
             probs.append('%d of %d questions are straight from their posts (about "feed"); up to %d may be. Make the rest about who they are, from the report\'s findings.' % (abouts.count('feed'), total, feed_most))
         # A portrait, not a scatter (release 232): no two questions reveal the same thing about them.
         for i, x in enumerate(items):
@@ -13231,7 +13689,7 @@ def quiz_save(raw, dry=False, _left=0):
         if sum(1 for x in items if QUIZ_ALL.match(x['o'][-1])) > 2:
             probs.append('at most 2 questions end with "All of the above" (or "None of these", "Both")')
     quiz_log('quiz', probs)
-    if probs and party_read() and _left < 3:
+    if probs and quiz_party() and _left < 3:
         # 10 Dec 2026 (asked by Jared: questions in about 2 minutes): a party read leaves out the questions a problem names
         # (the later one of two that clash) instead of a round of fixes, while at least its least are left.
         bad_ = quiz_left_out(probs, len(orig_))
@@ -13272,93 +13730,6 @@ def quiz_left_out(probs, n_written):
             return None
         bad.update(ns_)
     return bad
-
-
-def _quiz_card_data():
-    """A small JPEG of their Psyche Card, for the quiz page's top, as a data URL; None when there's none here."""
-    own = current_out('Psyche Card', '.png')
-    if not own:
-        return None
-    try:
-        from PIL import Image
-        im = Image.open(own).convert('RGB')
-        im.thumbnail((600, 1068), Image.LANCZOS)        # release 228: sharp enough to open full screen on the quiz page
-        buf = io.BytesIO()
-        im.save(buf, 'JPEG', quality=80, optimize=True, progressive=True)
-        return 'data:image/jpeg;base64,' + base64.b64encode(buf.getvalue()).decode()
-    except Exception:
-        return None
-
-
-def quiz_publish(raw):
-    """python3 bin/psyche.py quiz-publish '<the widget's picks>': the quiz made from the questions they kept, with the
-    answers they picked, locked here under a new code and saved. Its link is the invite."""
-    draft = read_first([QUIZ_DRAFT])
-    if not isinstance(draft, dict) or not draft.get('items'):
-        return {'error': 'There\'s no quiz to make yet. Tap Pop quiz my friends about me first.', 'buttons': [MAKE_QUIZ, 'Back to the menu'], 'asButtons': True}
-    try:
-        picks = json.loads(open(raw[1:], encoding='utf-8').read() if str(raw).startswith('@') else (raw or '{}'))
-    except (OSError, ValueError):
-        picks = None
-    if not isinstance(picks, dict):
-        return {'error': 'The picks are one JSON object: the widget\'s psyche-quiz-picks field, each question\'s id → the answer\'s number or "out".'}
-    # Every question is in (release 227: no leaving out or swapping), with the answer they picked, or the read's guess.
-    chosen = []
-    for it in draft['items']:
-        v = picks.get(it['id'])
-        try:
-            v = int(v)
-        except (TypeError, ValueError):
-            v = it['a']
-        chosen.append(dict(it, a=v if 0 <= v < len(it['o']) else it['a']))
-    finale = [x for x in chosen if x.get('kind') == 'finale']
-    chosen = [x for x in chosen if x.get('kind') != 'finale'] + finale
-    min_q = quiz_min()      # 9 Dec 2026 (Jeff's read): a party read saves with its own least, as quiz-save checked
-    if not min_q <= len(chosen) <= QUIZ_MAX:
-        return {'saved': False, 'problems': ['That leaves %d questions, and a quiz needs at least %d. Tap Write different questions.' % (len(chosen), min_q)],
-                'buttons': [QUIZ_MAKE_BTN, 'Back to the menu'], 'asButtons': True}
-    code = secrets.token_urlsafe(16)
-    while len(code) != 22:
-        code = secrets.token_urlsafe(16)
-    # Release 248 (README "The answer from the counts, the rest clearly not"): a caption question shows its options as quotes.
-    chosen = [dict(x, o=['\u201c%s\u201d' % y.strip('"\u201c\u201d') for y in x['o']]) if x.get('kind') in ('caption', 'liked') else x for x in chosen]
-    quiz = {'v': 1, 'name': draft.get('name') or '', 'character': draft.get('character') or '', 'card': _quiz_card_data(),
-            'questions': [dict({'q': x['q'], 'o': x['o'], 'a': x['a']}, **({'k': x['kind']} if x.get('kind') in QUIZ_KINDS + ('where',) else {}), **({'f': x['f']} if x.get('f') else {})) for x in chosen]}
-    # 11 Dec 2026 (Jeff's thin party read: 4 questions, and the server's pop quiz takes 5 or more, so its refusal stopped
-    # his questions, character and motivations ever reaching the party): a party read under that goes only to the party.
-    if party_pending() and len(chosen) < QUIZ_SERVER_MIN:
-        out = {}
-    else:
-        out = post_tool('quiz_put', {'e2e': {'id': e2e_key('quiz-id', code).hex(), 'box': e2e_seal(quiz, e2e_key('quiz', code)), 'n': len(chosen)}})
-    if not isinstance(out, dict) or out.get('error'):
-        return out if isinstance(out, dict) else {'error': 'PsycheAI could not save the quiz. Try again.'}
-    # Release 253 (README "Old quizzes stay open"): the last two quizzes' codes stay too, so their scores can still be
-    # opened here; the server keeps the same three.
-    prev = read_first([QUIZ_KEPT, QUIZ_KEPT_SPARE]) or {}
-    earlier = ([{'code': prev['code'], 'at': prev.get('at'), 'n': len(prev.get('questions') or [])}] if prev.get('code') and prev.get('code') != code else []) + \
-              [e for e in (prev.get('earlier') or []) if isinstance(e, dict) and e.get('code') and e.get('code') != code]
-    write_private([QUIZ_KEPT, QUIZ_KEPT_SPARE], {'code': code, 'at': int(time.time()), 'name': quiz['name'], 'earlier': earlier[:2],
-                                                 'questions': [{'q': x['q'], 'o': x['o'], 'a': x['a'], 'kind': x.get('kind')} for x in chosen]})
-    try:
-        os.remove(QUIZ_DRAFT)
-    except OSError:
-        pass
-    link = quiz_link(code, quiz['name'])
-    pend = quiz_pending()
-    # The line they copy (README "The quiz, shared by them"): no install words and nothing about them beside the link.
-    # Release 232 (README "A link to the quiz at the top"): their own quiz, one tap away, before the line they copy.
-    say = '[Open your quiz](%s): have a look before you send it.\n\nHere\'s your quiz. Copy the line below and send it to %s:' % (link, pend.get('name') if pend and pend.get('name') else 'friends')
-    res = {'invite': {'url': link, 'line': 'Take my quiz: how well do you know me? ' + link}, 'n': len(chosen)}
-    res['invite']['say'] = say          # release 227: no Story picture with it (it showed their card)
-    buttons = [QUIZ_RESULTS, NEW_QUIZ, 'Back to the menu']      # release 240
-    if pend:
-        res['for'] = pend.get('name')
-        # Release 239 (README "A shorter line to make their own"): no "See what I missed": a friend's right answers stay theirs.
-    res['nextStep'] = _step('Friends answer on the quiz page, no app needed. Their names and answers come back to you here, locked so PsycheAI can\'t read them.', buttons)
-    return res
-
-
-
 # ---------- Psyche Party (release 281, README "Psyche Party") ----------
 # A party game for two to ten friends, each with their Psyche. Each player's pop quiz questions, first name and
 # character are locked under the party's code (in the links after the #, which browsers never send) and kept on the
@@ -13393,6 +13764,19 @@ def party_read():
         return None
     got = read_first([PARTY_READ])
     return got if isinstance(got, dict) and isinstance(got.get('name'), str) else None
+
+
+def quiz_party():
+    """Questions written Party's way (README "Sync and Party, one way to write questions"): a party read's, and since 17
+    Dec 2026 (asked by Jared: "move Sync onto Party's process") a Psyche Sync's or a Psyche Party's when they already have
+    a Psyche: from their posts alone, two helpers of about four each, two rounds of fixes, then what still fails is left
+    out. party_read's shape ({'name'}), or None for a pop quiz."""
+    pr = party_read()
+    if pr or not read_first([REPORT, REPORT_KEPT]):
+        return pr
+    if not (sync2_pending() or (party_pending() or {}).get('code')):
+        return None
+    return {'name': (str((kept_me() or {}).get('name') or '').split(' ') or [''])[0][:30] or 'they', 'psyche': True}
 
 
 def party_read_now():
@@ -13467,16 +13851,9 @@ def party_box():
             quiz_at_ = 0
         if quiz_at_ < pend_at_ and not party_reusing():      # 11 Dec 2026: unless they chose to use them again
             quiz_ = {}
-    qs = None
-    if quiz_.get('code'):
-        try:
-            opened, _ = _quiz_open(quiz_['code'])
-            qs = opened.get('questions') if isinstance(opened, dict) else None
-        except Exception:
-            qs = None
-    if not qs:
-        qs = [dict({'q': x['q'], 'o': x['o'], 'a': x['a']}, **({'k': x['kind']} if x.get('kind') in QUIZ_KINDS + ('where',) else {}))
-              for x in quiz_.get('questions') or [] if isinstance(x, dict) and x.get('q') and isinstance(x.get('o'), list)]
+    # 17 Dec 2026 (README "The pop quiz removed"): kept here with each answer's fact; nothing is fetched from the server.
+    qs = [dict({'q': x['q'], 'o': x['o'], 'a': x['a']}, **({'k': x['kind']} if x.get('kind') in QUIZ_KINDS + ('where',) else {}), **({'f': x['f']} if x.get('f') else {}))
+          for x in quiz_.get('questions') or [] if isinstance(x, dict) and x.get('q') and isinstance(x.get('o'), list)]
     qs = [{k: x[k] for k in ('q', 'o', 'a', 'k', 'f') if k in x} for x in qs or []
           if isinstance(x, dict) and isinstance(x.get('o'), list) and 2 <= len(x['o']) <= 4 and isinstance(x.get('a'), int) and 0 <= x['a'] < len(x['o'])
           and x.get('k') not in ('finale', 'liked', 'habit', 'drive')]      # the finale's answer is their character, which the party shows as their picture;
@@ -14831,7 +15208,7 @@ FRIEND_KIND_SLOTS = {'caption': ('caption', 'wisdom'), 'year': ('year',), 'month
 def party_friend_qs():
     """[{'k', 'a'}]: the host's questions about this player in the party they are reading for, or [] (none, or not picked)."""
     pend = party_pending()
-    if not party_read() or not pend or not pend.get('code'):
+    if not quiz_party() or not pend or not pend.get('code'):
         return []
     pid = (pend.get('claim') or {}).get('pid') if isinstance(pend.get('claim'), dict) else None
     pid = pid or pend.get('pid')
@@ -14894,7 +15271,7 @@ def party_asked_snapshot():
 def party_asked_here():
     """The right answers of their own questions in this party when this read began (11 Dec 2026): a read for different
     ones avoids them."""
-    if not party_read():
+    if not quiz_party():
         return []
     got = _load(PARTY_ASKED)
     if not isinstance(got, dict) or got.get('code') != (party_pending() or {}).get('code'):
@@ -15200,7 +15577,7 @@ def party_home():
     else:
         out['say'] = ('No Psyche Party on this phone right now. Start one at %s/party, or paste the line a party page gives you here.' % site)
     if has:
-        out['say'] += '\n\nYour Psyche, Syncs and pop quiz are in PsycheAI: say "PsycheAI menu".'
+        out['say'] += '\n\nYour Psyche and Syncs are in PsycheAI: say "PsycheAI menu".'
     else:
         out['say'] += ('\n\nWhen you\'re ready, your full Psyche: a personality study from your Instagram, with your messages if you '
                        'like, made by PsycheAI. It takes about 5 minutes.')
@@ -15445,173 +15822,6 @@ def party_first(nxt, pend):
     nxt['say'] = ('Next, %s\'s Psyche Party.' % nm_) if nm_ else 'Next, your friend\'s Psyche Party.'
     nxt['partyWith'] = pend.get('name')
     return nxt
-
-
-def _quiz_open(code):
-    """The quiz behind a code, opened here: (quiz, data from the page's route), or (None, error)."""
-    try:
-        got = json.loads(get('/quiz/data/' + e2e_key('quiz-id', code).hex()).decode())
-    except Exception:
-        return None, {'error': 'That quiz has ended, or the link isn\'t complete.'}
-    q = e2e_open(got.get('box'), e2e_key('quiz', code)) if isinstance(got, dict) else None
-    if not isinstance(q, dict) or not isinstance(q.get('questions'), list):
-        return None, {'error': 'That quiz couldn\'t be opened with this link. Ask for it again.'}
-    return q, got
-
-
-def quiz_preview(link):
-    """A friend's quiz link, pasted into Muse (README "A friend's quiz"): whose it is, kept for after their card, and the reply."""
-    m = QUIZ_E2E.search(str(link or ''))
-    if not m:
-        return {'error': 'That quiz link isn\'t complete. Ask your friend to send it again.'}
-    code, picks = m.group(1), m.group(2) or ''
-    own = read_first([QUIZ_KEPT, QUIZ_KEPT_SPARE]) or {}
-    has = bool(read_first([REPORT, REPORT_KEPT]))
-    if own.get('code') == code:
-        return {'own': True, 'hasPsyche': has, 'nextStep': _step('That\'s your own quiz: it\'s for sending to friends.', [QUIZ_RESULTS, NEW_QUIZ, 'Back to the menu'])}
-    q, got = _quiz_open(code)
-    if q is None:
-        return got
-    name = re.sub(r'\s+', ' ', _letters(str(q.get('name') or ''))).strip()[:30] or 'Your friend'
-    write_private([QUIZ_PENDING], {'link': BASE + '/quiz#' + code + ('.' + picks if picks else ''), 'name': name})
-    out = {'own': False, 'with': name, 'hasPsyche': has}
-    if has:
-        out['nextStep'] = _step('%s sent you their quiz. You already have your Psyche, so you can make yours straight away.' % name, [quiz_label(name), 'Not now'])
-    else:
-        try:
-            out['firstRun'] = first_run()
-        except Exception as err:
-            out['firstRun'] = {'problem': 'Setting up could not finish here (%s).' % type(err).__name__}
-    return out
-
-
-def quiz_missed():
-    """python3 bin/psyche.py quiz-missed: once their own quiz is made, the answers they missed on the friend's quiz that
-    brought them (their picks ride in that link after the #, so only this workspace has them)."""
-    pend = quiz_pending()
-    if not pend:
-        return {'error': 'There\'s no friend\'s quiz kept here.', 'buttons': ['Back to the menu'], 'asButtons': True}
-    if not (read_first([QUIZ_KEPT, QUIZ_KEPT_SPARE]) or {}).get('code'):
-        return {'say': 'Make your own quiz first, and the answers you missed unlock.', 'buttons': [quiz_label(pend.get('name')), 'Back to the menu'], 'asButtons': True}
-    m = QUIZ_E2E.search(pend['link'])
-    q, got = _quiz_open(m.group(1))
-    if q is None:
-        return got
-    name = pend.get('name') or 'Your friend'
-    picks = [int(c) for c in (m.group(2) or '')]
-    rows = []
-    for i, x in enumerate(q['questions']):
-        o = x.get('o') or []
-        right = o[x['a']] if isinstance(x.get('a'), int) and 0 <= x['a'] < len(o) else None
-        if right is None:
-            continue
-        if picks and i < len(picks) and picks[i] == x['a']:
-            continue
-        rows.append({'question': _quiz_clean(x.get('q'), 160), 'answer': _quiz_clean(right, 70),
-                     'yours': _quiz_clean(o[picks[i]], 70) if picks and i < len(picks) and picks[i] < len(o) else None})
-    drop_quiz_pending()
-    if not rows:
-        say = 'You got every one of %s\'s questions right.' % name
-    elif picks:
-        say = 'The %d you missed on %s\'s quiz, and what %s really said:' % (len(rows), name, name)
-    else:
-        say = '%s\'s answers (your own picks weren\'t in the link):' % name
-    # The list is in the say itself, so the result is shown as it comes, with nothing to look up.
-    say += ''.join('\n• "%s" %s said "%s"%s' % (r['question'], name, r['answer'], ('; you said "%s"' % r['yours']) if r['yours'] else '') for r in rows)
-    return {'say': say, 'missed': rows, 'buttons': [QUIZ_RESULTS, NEW_QUIZ, 'Back to the menu'], 'asButtons': True}
-
-
-def quiz_results():
-    """python3 bin/psyche.py quiz-results: who took their quiz and their scores, opened here, and once three have, what
-    friends get wrong about them (counts only)."""
-    kept = read_first([QUIZ_KEPT, QUIZ_KEPT_SPARE]) or {}
-    if not kept.get('code'):
-        return {'say': 'You haven\'t made a quiz yet.', 'buttons': [MAKE_QUIZ, 'Back to the menu'], 'asButtons': True}
-    out = post_tool('quiz_get', {})
-    if not isinstance(out, dict) or out.get('error'):
-        return out if isinstance(out, dict) else {'error': 'PsycheAI could not get your quiz.'}
-    if out.get('none') or out.get('id') != e2e_key('quiz-id', kept['code']).hex():
-        return {'say': 'Your quiz has ended.', 'buttons': [NEW_QUIZ, 'Back to the menu'], 'asButtons': True}
-    qs, key = kept.get('questions') or [], e2e_key('quiz-answer', kept['code'])
-    friends, wrong = [], [dict() for _ in qs]
-    for a in out.get('answers') or []:
-        got = e2e_open(a.get('box'), key)
-        if not isinstance(got, dict):
-            continue
-        nm = re.sub(r'\s+', ' ', _letters(str(got.get('name') or ''))).strip()[:30] or 'Anonymous'      # release 231: they played anonymously
-        friends.append({'name': nm, 'score': '%d/%d' % (int(a.get('s') or 0), len(qs)), 's': int(a.get('s') or 0)})
-        for i, p in enumerate(got.get('p') or []):
-            if i < len(qs) and isinstance(p, int) and p != qs[i].get('a') and 0 <= p < len(qs[i].get('o') or []):
-                wrong[i][p] = wrong[i].get(p, 0) + 1
-    friends.sort(key=lambda f: -f['s'])
-    res = {'link': quiz_link(kept['code'], kept.get('name')), 'friends': [{'name': f['name'], 'score': f['score']} for f in friends], 'new': max(0, len(friends) - int(out.get('seen') or 0))}
-    if not friends:
-        res['say'] = 'No one has taken your quiz yet. Send the link to a few friends.'
-    else:
-        res['say'] = '%d %s took your quiz.' % (len(friends), 'friend' if len(friends) == 1 else 'friends')
-        if len(friends) >= 3:
-            gaps = []
-            for i, w in enumerate(wrong):
-                miss = sum(w.values())
-                if miss and len(friends) and miss / len(friends) >= 0.5:
-                    top = max(w, key=w.get)
-                    gaps.append({'question': qs[i]['q'], 'missed': '%d of %d' % (miss, len(friends)), 'theyThink': qs[i]['o'][top], 'you': qs[i]['o'][qs[i]['a']], 'n': miss})
-            gaps.sort(key=lambda g: -g['n'])
-            res['getWrong'] = [{k: g[k] for k in ('question', 'missed', 'theyThink', 'you')} for g in gaps[:3]]
-        else:
-            res['getWrongAt'] = 'What friends get wrong about you shows once 3 have taken it.'
-    lines = [res['say']] + ['• %s %s' % (f['name'], f['score']) for f in res['friends']]
-    if res.get('getWrong'):
-        lines.append('\nWhat friends get wrong about you:')
-        lines += ['• "%s" %s thought "%s". You said "%s".' % (g['question'], g['missed'], g['theyThink'], g['you']) for g in res['getWrong']]
-    elif res.get('getWrongAt') and res['friends']:
-        lines.append('\n' + res['getWrongAt'])
-    # Earlier quizzes (release 253): their links still work, so their friends' scores show too, newest first.
-    codes = {e2e_key('quiz-id', e['code']).hex(): e for e in (kept.get('earlier') or []) if isinstance(e, dict) and e.get('code')}
-    past = []
-    for q_ in out.get('earlier') or []:
-        e = codes.get(q_.get('id')) if isinstance(q_, dict) else None
-        if not e:
-            continue
-        k_ = e2e_key('quiz-answer', e['code'])
-        fr = []
-        for a in q_.get('answers') or []:
-            got = e2e_open(a.get('box'), k_)
-            if isinstance(got, dict):
-                fr.append({'name': re.sub(r'\s+', ' ', _letters(str(got.get('name') or ''))).strip()[:30] or 'Anonymous',
-                           'score': '%d/%d' % (int(a.get('s') or 0), int(q_.get('n') or e.get('n') or 0)), 's': int(a.get('s') or 0)})
-        fr.sort(key=lambda f: -f['s'])
-        lt_ = time.localtime(int(e.get('at') or (q_.get('at') or 0) / 1000 or 0))
-        when = '%d %s' % (lt_.tm_mday, time.strftime('%b', lt_)) if (e.get('at') or q_.get('at')) else 'earlier'
-        past.append({'made': when, 'link': quiz_link(e['code'], kept.get('name')), 'friends': [{'name': f['name'], 'score': f['score']} for f in fr]})
-        res['new'] = res.get('new', 0) + max(0, len(fr) - int(q_.get('seen') or 0))
-    if past:
-        res['earlier'] = past
-        lines.append('\nEarlier quizzes (their links still work):')
-        for p_ in past:
-            lines.append('• Made %s: %s' % (p_['made'], ', '.join('%s %s' % (f['name'], f['score']) for f in p_['friends']) or 'no one yet'))
-    res['say'] = '\n'.join(lines)
-    res.update(buttons=[NEW_QUIZ, 'Back to the menu'], asButtons=True)
-    return res
-
-
-def quiz_first(nxt, friend):
-    """After their card, with a friend's quiz waiting (README "A friend's quiz"): only "Make my quiz for <name>" and "More",
-    the rest under More, as a friend's Sync link does (sync_first)."""
-    rest = [b for b in nxt['buttons'] if b not in (MAKE_QUIZ, 'More')]
-    nxt['buttons'] = [quiz_label(friend.get('name'))] + [b for b in rest if b == 'Continue Psyche Together'] + ['More']
-    more_ = [b for b in rest if b != 'Continue Psyche Together'] + [b for b in (nxt.get('more') or {}).get('buttons') or [] if b not in rest]
-    nxt['more'] = dict(nxt.get('more') or {}, buttons=more_)
-    try:
-        write_private([MENU], dict(read_first([MENU]) or {}, more=more_, at=int(time.time())))
-    except Exception:
-        pass
-    nm_ = friend.get('name') if friend.get('name') and friend.get('name') != 'Your friend' else ''
-    nxt['say'] = ('Next, your quiz for %s: make yours, and the answers you missed on theirs unlock.' % nm_) if nm_ else 'Next, your quiz: make yours, and the answers you missed on your friend\'s unlock.'
-    nxt['quizFor'] = friend.get('name')
-    return nxt
-
-
 # Release 216 (README "Every reply has its buttons"): an error comes with a way on, so the next step is never made up.
 # On devices, a bare error ("?", "I don't have it") was answered in Muse's own words, with its own buttons.
 ERROR_BUTTONS = ['Back to the menu']
