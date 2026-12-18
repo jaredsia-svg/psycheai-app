@@ -10187,7 +10187,7 @@ print(json.dumps({'lean': [bool(m.LEAN.search(t)) for t in ('You lean N clearly:
     JSON.stringify({ fd: friendDone && friendDone.closesAt, stays, later, otherSeat, removed, gone, afterClose, expired }).slice(0, 900));
   check('Psyche Sync\'s page: opens everything in the browser with the keys after the # (sync2-* purposes), in blue with no nudge, no rings and no questions in the result (asked by Jared, 17 Dec 2026), shows the other side\'s score as pending until they finish, says it stays until either removes it and lists the other Syncs on this phone, ranks who knows the starter best for the starter only, and runs under a script-hash CSP with no outside hosts',
     /keyFor\('sync2-invite',I\)/.test(js) && /keyFor\('sync2-mine',O\)/.test(js) && /keyFor\('sync2-ticket',I\)/.test(js) && /keyFor\('sync2-read',P\)/.test(js) &&
-      js.includes("'num'+(x[0]==null?' wait':'')") && js.includes("'How you two sync'") && !/nudge|missCard|\bring\(/i.test(js) && /#2563eb/.test(sp.page()) && !/#7b3fa0/.test(sp.page()) && js.includes('It stays here until either of you removes it.') && js.includes('My Syncs in Muse links to it any time.') && js.includes("function others(){") && js.includes("do:'remove'") &&
+      js.includes("'num'+(x[0]==null?' wait':'')") && js.includes("'How you two sync'") && !/nudge|missCard|\bring\(/i.test(js) && /#2563eb/.test(sp.page()) && !/#7b3fa0/.test(sp.page()) && js.includes('It stays here until either of you removes it.') && js.includes('My Syncs in Muse links to it any time.') && js.includes("function homeBox(){") && js.includes("'Sync list'") && js.includes("play(p.bq,who,p,'A')") && !js.includes("Your other Syncs") && js.includes("do:'remove'") &&
       js.includes("'Who knows you best'") && js.includes('Only you see this. Each friend sees their own score.') &&
       /script-src 'sha256-[A-Za-z0-9+/=]+'/.test(sp.csp()) && /connect-src 'self';/.test(sp.csp()) && !/https?:\/\/(?!psycheai\.io)/.test(js.replace(/ORIGIN/g, '')),
     sp.csp());
@@ -10386,7 +10386,10 @@ else:
            'howToPartner': {'forA': ['Sam tip 1', 'Sam tip 2', 'Sam tip 3'], 'forB': ['Mei tip 1', 'Mei tip 2', 'Mei tip 3'], 'together': ['One new place a month']}}
     saved = m.call('save_sync', {'sync': qs.get('sync'), 'answer': ans})
     again = m.sync_preview(arg)
-    print(json.dumps({'preview': pv, 'go': go, 'qs': qs, 'task': [task['personA']['name'], task['personB']['name']], 'saved': saved, 'again': again.get('already')}))
+    own = [x for x in m.sync2_list() if x.get('auto')]
+    restart = m.sync2_start()
+    print(json.dumps({'preview': pv, 'go': go, 'qs': qs, 'task': [task['personA']['name'], task['personB']['name']], 'saved': saved, 'again': again.get('already'),
+                      'own': [len(own), bool(own and own[0].get('quiz')), own and own[0].get('I')], 'restart': restart}))
 `;
   const homeA = fs.mkdtempSync(path.join(os.tmpdir(), 's2a-')), homeB = fs.mkdtempSync(path.join(os.tmpdir(), 's2b-'));
   fs.writeFileSync(path.join(homeA, 'who.json'), '"Mei"'); fs.writeFileSync(path.join(homeB, 'who.json'), '"Sam"');
@@ -10431,7 +10434,12 @@ else:
   } catch (e) { err = String(e.stderr || e.message).slice(-700); }
   srv.close();
   {
-    const F = fastRun || {}, sv = F.saved || {};
+    const F = fastRun || {}, sv = F.saved || {}, B = b || {}, bs = B.saved || {};
+    check('A friend\'s own Sync, opened with the join (asked by Jared, 18 Dec 2026): "Sync with <name>" also opens their own Sync page, which takes the same 10 questions; the friend\'s page link carries it after .m. (their Muse only), so the page links to it; their last message says so with My Syncs and Back to the menu; sync-start then gives that page, not another; what joining shares says it first',
+      B.own && B.own[0] === 1 && B.own[1] === true && new RegExp('\\.m\\.' + B.own[2] + '\\.[A-Za-z0-9_-]{22}\\)').test(bs.say || '') && /Your own Psyche Sync is open too, with the same questions/.test(bs.say || '') &&
+        JSON.stringify(bs.buttons) === '["My Syncs","Back to the menu"]' && B.restart && B.restart.page && B.restart.page.includes('#s.' + B.own[2] + '.o.') && /^Your Psyche Sync is open, with your 10 questions/.test(B.restart.say) &&
+        /your own Sync page opens with the same questions, for friends you invite/.test(B.preview && B.preview.nextStep && B.preview.nextStep.say || '') && /Your own Psyche Sync is open too/.test(sv.say || ''),
+      JSON.stringify({ own: B.own, say: bs.say, restart: B.restart }).slice(0, 700));
     const src = fs.readFileSync('skill/bin/psyche.py', 'utf8'), md = require('../lib/skill.js').skillMd();
     check('A Sync link, fast-tracked (18 Dec 2026): with the link pending from a first run, the first step says the Sync comes with the Psyche; show ready joins with no reuse choice and writes the 10 questions; save_sync is the one message, with the Sync page link, the card, the report and the menu, Sync first; the held files are not kept; My Syncs is a list of links to each Sync page, with no book; first-run adds what joining shares, only once they tap, and skips the thin-read stop; SKILL.md and the guide state the one message',
       F.fast === true && /then your Sync with Mei/.test(F.step) && F.go && F.go.write === 'quiz' && !(F.go.buttons || []).length && F.qs && F.qs.write === 'sync' &&
