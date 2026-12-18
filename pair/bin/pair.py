@@ -35,7 +35,7 @@ import urllib.parse
 import urllib.request
 from datetime import date
 
-RELEASE = 22
+RELEASE = 23
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
@@ -97,7 +97,7 @@ WORD_MAX, INTERESTS_MOST, SOURCE_MAX = 30, 30, 80
 # person… give each user a character and a one liner"): the website's limits (lib/pairschema.js), the same here.
 CHARACTER_PICKS, CHAR_WHY_MAX = (2, 3), 110
 DETAIL_MAX, INTEREST_DETAILS = 160, 4
-VALUES_KINDS, VALUE_NAME_MAX, VALUE_DETAIL_MAX = {'value': 2, 'belief': 1}, 40, 200
+VALUES_KINDS, VALUES_MAX, VALUE_NAME_MAX, VALUE_DETAIL_MAX = ('value', 'belief'), 3, 40, 200
 LINE_MAX, READING_MAX, NOTE_MAX = 160, 220, 120
 # Answers the website may fill in for them to confirm (16 Dec 2026, asked by Jared): only these, each from its list.
 ANSWERS = ('does', 'qualification', 'languages', 'city', 'pets')
@@ -405,11 +405,10 @@ def problems(read, who=None, years=None):
         found.append('character: at least one open to women and one open to men (one open to everyone counts for both), since their gender is asked on the website, never guessed.')
     vals = read.get('values', [])
     if not isinstance(vals, list) or not all(isinstance(x, dict) for x in vals):
-        found.append('values must be a list of {"kind", "name", "detail"}: 2 values and 1 belief.')
+        found.append('values must be a list of {"kind", "name", "detail"}: up to %d, values or beliefs in any mix.' % VALUES_MAX)
         vals = []
-    for kind, most in VALUES_KINDS.items():
-        if sum(1 for x in vals if x.get('kind') == kind) > most:
-            found.append('values: %d %s%s at most.' % (most, kind, '' if most == 1 else 's'))
+    if len(vals) > VALUES_MAX:
+        found.append('values: %d at most in all, values or beliefs in any mix.' % VALUES_MAX)
     for j, x in enumerate(vals):
         at = 'values[%d]' % j
         if x.get('kind') not in VALUES_KINDS:

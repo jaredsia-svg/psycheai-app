@@ -8946,7 +8946,9 @@ out = {'ok': m.problems(g, {'name': 'Jared Sia'}, yrs), 'rows': m.rubric_rows(m.
   'lines': bad(lambda r: r['read']['motivations']['lines'].pop('freedom')),
   'care': bad(lambda r: r['read']['care'].pop('receiving')),
   'facts': bad(lambda r: r.__setitem__('facts', [])),
-  'mum': bad(lambda r: r['read']['interests']['value'][0].__setitem__('detail', 'Plays with their mum most weekends.'))}
+  'mum': bad(lambda r: r['read']['interests']['value'][0].__setitem__('detail', 'Plays with their mum most weekends.')),
+  'beliefs': bad(lambda r: r.__setitem__('values', [dict(x, kind='belief') for x in r['values']])),
+  'four': bad(lambda r: r['values'].append({'kind': 'value', 'name': 'Craft', 'detail': 'Does small things well.'}))}
 out['sent'] = m.to_send(g, {})
 print(json.dumps(out))
 `], { env: { ...process.env, GOOD: JSON.stringify(good) } }).toString());
@@ -8955,6 +8957,7 @@ print(json.dumps(out))
   const checked = Array.isArray(py.ok) && !py.ok.length && has('first', /third person/) && has('she', /third person/) && has('side', /open to women and one open to men/) &&
     has('notchar', /one of:/) && has('energy', /own-words/) && has('row', /ledger\[1\]/) && has('noledger', /ledger must list/) && has('lines', /top 3 and the lowest/) &&
     has('care', /receiving/) && has('facts', /"facts" is not part of the read/) && has('mum', /person in their life/) &&
+    Array.isArray(py.beliefs) && !py.beliefs.length && has('four', /3 at most in all/) &&
     py.rows && py.rows.ei.includes('own-words') && !py.rows.ei.includes('initiates') && py.rows.jp.includes('plans-ahead');
   const sent = py.sent || { read: {} }, mb = (sent.read.mbti || {}).value || {};
   const ledgerStays = !JSON.stringify(sent).includes('ledger') && mb.ei && mb.ei.reading && sent.character.length === 2 && sent.values.length === 3 && !('facts' in sent) && !('line' in sent) && !('bio' in sent) &&
@@ -8995,7 +8998,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 22 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 23 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets"]' && /Fill in, even as a guess: religion/.test(readMd);
@@ -9659,9 +9662,12 @@ print(json.dumps([ok(l) for l in ['The planner who gets everyone home', 'A night
   const counted = j.read.activity.value === 4 && j.read.travel.value === 4 && P.activityFrom({ kinds: {} }) === 1 && P.activityFrom({ kinds: { a: 40, b: 40 }, months: 36 }) === 4 &&
     P.travelFrom({ trips: { 2025: 0 } }) === 1 && P.travelFrom({ trips: { 2023: 9, 2024: 1, 2025: 1, 2026: 1 } }) === 2;
   const words = JSON.stringify(j.read.interests.value) === '[{"word":"bachata","item":"dance"},{"word":"Tennis","item":"tennis"},{"word":"Les Mis","item":"musicals"}]' && v.problems.some(x => /@jared\.s/.test(x));
-  // 17 Dec 2026: 2 values and 1 belief; the one with a person in their life is left out.
+  // Up to 3 values or beliefs in any mix (18 Dec 2026); the one with a person in their life is left out.
   const facts = j.values.length === 3 && !j.values.some(x => /girlfriend/.test(x.detail)) && j.values[2].kind === 'belief' && j.character.length === 2 &&
-    P.validatePairProfile({ values: [{ kind: 'value', name: 'x', detail: 'x'.repeat(201) }] }).profile.values === undefined;
+    P.validatePairProfile({ values: [{ kind: 'value', name: 'x', detail: 'x'.repeat(201) }] }).profile.values === undefined &&
+    // Any mix, 3 in all (Jared, 18 Dec 2026: "it can be either or, just up to 3 in total"): 3 beliefs kept, a 4th and a repeat dropped.
+    JSON.stringify((P.validatePairProfile({ values: ['Fairness', 'Effort compounds', 'Fairness', 'Faith in people', 'Courage'].map(n => ({ kind: 'belief', name: n, detail: 'Shows it in what they post.' })) }).profile.values || []).map(x => x.name)) === '["Fairness","Effort compounds","Faith in people"]' &&
+    (P.validatePairProfile({ values: [{ kind: 'value', name: 'Craft', detail: 'Shows it in what they post.' }] }).profile.values || []).length === 1;
   const care = JSON.stringify(j.read.care.value) === '["time together","words"]';
   const refused = !P.validatePairProfile({ read: { motivations: { value: M.slice(0, 9) } } }).profile.read.motivations &&
     !P.validatePairProfile({ read: { mbti: { value: { ei: { letter: 'E', strength: 'moderate' } } } } }).profile.read.mbti;
@@ -9860,7 +9866,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three): an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 22;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 23;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a politician, a call to action or an address',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|Minister|merch|Spam/.test(digest), pubLine.slice(0, 300));
