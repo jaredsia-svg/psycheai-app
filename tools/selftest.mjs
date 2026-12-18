@@ -9062,7 +9062,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 31 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 32 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets"]' && /Fill in, even as a guess: religion/.test(readMd);
@@ -9948,7 +9948,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three): an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 31;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 32;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a politician, a call to action or an address',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|Minister|merch|Spam/.test(digest), pubLine.slice(0, 300));
@@ -10742,6 +10742,24 @@ print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score
   const front = /Muse writes 90% of your profile for you/.test(js) && /Your profile, 90% done by Muse/.test(js);
   check('Pair release 31 (20 Dec 2026): a phrase beside each motivation; personality as letters and weighting; the basics in three groups; a sheet with two switches and five-point scales; the front page says Muse writes 90% and picks the photos',
     means && mbti && groups && sheet && front, JSON.stringify({ means, mbti, groups, sheet, front }));
+}
+// Pair release 32 (18 Dec 2026, Jared): two signature patterns, shown and never scored; star signs shown only for someone
+// who said they matter; one Go to my matches on the front page; the tab's icon is Pair's mark in pine.
+{
+  const pa = require('../lib/pairapp.js'), js = pa.PAGE_JS, pg = pa.page(), P = require('../lib/pairschema.js'), S2 = require('../lib/pairscore.js');
+  const fsP = require('node:fs');
+  const v = P.validatePairProfile({ patterns: [{ name: 'The weekend planner', line: 'Turns a free Saturday into a plan.' }, { name: 'Planner', line: 'x' }, { name: 'The open door', line: 'I host a lot.' }, { name: 'The third', line: 'Never kept.' }], share: { patterns: 'show' } });
+  const pats = v.profile.patterns.map(x => x.name).join() === 'The weekend planner,The third' && v.problems.length === 2 && P.visible(v.profile).patterns[0].name === 'The weekend planner' &&
+    !P.visible({ ...v.profile, share: { patterns: 'off' } }).patterns && P.WRITTEN.includes('patterns') && !/patterns/.test(fsP.readFileSync('lib/pairscore.js', 'utf8'));
+  const py = fsP.readFileSync('pair/bin/pair.py', 'utf8'), rd = fsP.readFileSync('pair/READ.md', 'utf8');
+  const skill = /'patterns', 'answers'/.test(py) && /PATTERNS_MAX, PATTERN_NAME_MAX, PATTERN_LINE_MAX = 2, 40, 160/.test(py) && /## Signature patterns/.test(rd) && /never advice, a weakness or something to work on/.test(rd);
+  const page = /function patsHtml\(l\)/.test(js) && /readVis\('patterns',true\)/.test(js) && /readVis\('character',true\)/.test(js) && /o\.vis\.unscored\?sw\('Show on my profile'/.test(js) && /out\.patterns=r\.patterns/.test(js);
+  const signs = ['2000-01-19', '2000-01-20', '2000-03-21', '2000-12-22', '2000-07-23'].map(P.starSign).join() === 'Capricorn,Aquarius,Aries,Capricorn,Leo' &&
+    P.validatePrefs({ stars: true }).prefs.stars === true && P.validatePrefs({ stars: 'yes' }).prefs.stars === undefined &&
+    /q\('Star signs'/.test(js) && /if\(c\.sign&&SIGNE\[c\.sign\]\)/.test(js) && /sign: prof\.prefs && prof\.prefs\.stars \? P\.starSign\(a\.born\) : null/.test(fsP.readFileSync('lib/pairmatches.js', 'utf8'));
+  const front = /frontHtml\('',back\)/.test(js) && /<link rel="icon" type="image\/svg\+xml" href="data:image\/svg\+xml,[^"]*%231e4d3a/.test(pg);
+  check('Pair release 32 (18 Dec 2026): two signature patterns from the Pair skill, "The" and a noun with one line, shown with one switch and never scored; a star sign only for someone who said star signs matter; the front page has one Go to my matches; the tab icon is the pine mark',
+    pats && skill && page && signs && front, JSON.stringify({ pats, skill, page, signs, front }));
 }
 
 {

@@ -35,7 +35,7 @@ import urllib.parse
 import urllib.request
 from datetime import date
 
-RELEASE = 31
+RELEASE = 32
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
@@ -96,6 +96,7 @@ WORD_MAX, INTERESTS_MOST, SOURCE_MAX = 30, 30, 80
 # How the profile is written (17 Dec 2026, asked by Jared: "look at how it's written in the psyche card / report… All in 3rd
 # person… give each user a character and a one liner"): the website's limits (lib/pairschema.js), the same here.
 CHARACTER_PICKS, CHAR_WHY_MAX = (2, 3), 110
+PATTERNS_MAX, PATTERN_NAME_MAX, PATTERN_LINE_MAX = 2, 40, 160      # signature patterns (18 Dec 2026)
 DETAIL_MAX, INTEREST_DETAILS, HEADING_MAX = 160, 4, 40
 MOTIVATION_LINE_MAX, TRAIT_EVIDENCE = 200, 3
 LINE_MAX, READING_MAX, NOTE_MAX = 160, 220, 120
@@ -241,7 +242,7 @@ def problems(read, who=None, years=None):
         return ['The read must be one JSON object with "read" and "character".']
     if not all(lists_now().values()):
         return ["The website's lists aren't here. Copy a new line from your Psyche Pair page and paste it here again."]
-    found = ['"%s" is not part of the read.' % k for k in sorted(set(read) - {'read', 'character', 'answers'})]
+    found = ['"%s" is not part of the read.' % k for k in sorted(set(read) - {'read', 'character', 'patterns', 'answers'})]
     fields = read.get('read') if isinstance(read.get('read'), dict) else {}
     found += ['read.%s is not one of the seven fields.' % k for k in sorted(set(fields) - set(READ_FIELDS))]
     names = _names(who)
@@ -426,6 +427,18 @@ def problems(read, who=None, years=None):
         found.append('character: each one once.')
     if chars and not (any(n in CHAR_WOMEN for n in picked) and any(n in CHAR_MEN for n in picked)):
         found.append('character: at least one open to women and one open to men (one open to everyone counts for both), since their gender is asked on the website, never guessed.')
+    pats = read.get('patterns')
+    if pats is not None:
+        if not isinstance(pats, list) or not 1 <= len(pats) <= PATTERNS_MAX:
+            found.append('patterns must be 1 or %d {"name", "line"}, strongest first.' % PATTERNS_MAX)
+            pats = []
+        for j, x in enumerate(pats):
+            n = ' '.join(x.get('name', '').split()) if isinstance(x, dict) and isinstance(x.get('name'), str) else ''
+            if not re.match(r'^The \S', n) or len(n) > PATTERN_NAME_MAX:
+                found.append('patterns[%d].name must be "The" and a noun, %d characters at most, like "The weekend planner".' % (j, PATTERN_NAME_MAX))
+                continue
+            text_ok('patterns[%d].name' % j, n)
+            line_ok('patterns[%d].line' % j, x.get('line'), PATTERN_LINE_MAX)
     ans = read.get('answers')
     if ans is not None:
         if not isinstance(ans, dict):
@@ -452,7 +465,7 @@ def problems(read, who=None, years=None):
 
 
 def to_send(read, task):
-    """What is locked: the seven fields with their lines, their character, and the suggested answers, nothing else, with the counting window set here, not by the model. The MBTI ledger stays here."""
+    """What is locked: the seven fields with their lines, their character and signature patterns, and the suggested answers, nothing else, with the counting window set here, not by the model. The MBTI ledger stays here."""
     fields = {k: dict(v) for k, v in (read.get('read') or {}).items() if k in READ_FIELDS and v is not None}
     if 'activity' in fields:
         fields['activity']['counts'] = {'kinds': fields['activity']['counts']['kinds'], 'months': (task or {}).get('months') or COUNT_MONTHS}
@@ -465,6 +478,8 @@ def to_send(read, task):
     keep = lambda c: {k: c[k] for k in ('value', 'counts', 'confidence', 'source', 'lines', 'giving') if k in c}
     return {'kind': 'psyche-pair-read', 'release': RELEASE, 'read': {k: keep(v) for k, v in fields.items()},
             'character': [{'name': x['name'], 'why': ' '.join(x['why'].split())} for x in read.get('character') or []],
+            **({'patterns': [{'name': ' '.join(x['name'].split()), 'line': ' '.join(x['line'].split())} for x in read['patterns']]}
+               if isinstance(read.get('patterns'), list) and read['patterns'] else {}),
             **({'answers': {k: (v.strip() if isinstance(v, str) else v) for k, v in read['answers'].items() if k in ANSWERS}}
                if isinstance(read.get('answers'), dict) and read['answers'] else {}),
             'summary': (task or {}).get('summary') or {}}
