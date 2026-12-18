@@ -7850,12 +7850,12 @@ r = {'summary': 'S.', 'inCommon': {'interests': [{'theme': 'Tennis'}]}, 'align':
 na, nb, s = m.sync_sections(r, me, dict(me, firstName='Ana', mbti='INTP'), quiz={'mine': {'score': 7}, 'theirs': {'score': 6}, 'click': 70})
 short = m._sync_tips({'howToPartner': {'forA': ['a1', 'a2', 'a3'], 'together': []}})
 print(json.dumps({'titles': [x[0] for x in s], 'how': s[1][2].count('class="pt"'), 'side': [k in s[2][2] for k in ('<h3>Personality</h3>', '<div class="mb">', '<div class="db">', 'radar2', 'class="active"')],
-                  'keys': s[2][2].count('class="key"'), 'tips': s[3][2], 'short': short}))`]).toString());
+                  'keys': s[2][2].count('class="key"'), 'tips': s[4][2], 'short': short}))`]).toString());
   const sp = require('../lib/syncpage.js').JS;
   check('the Sync in five sections (README "The Sync in five sections"): You two, How well you know each other, How you two sync with two points where you align and two where you differ, Side by side with one key over personality, the motivation radar and when each is active, and Try this with three tips (one for you, two for you both, filled from either when one is short), in Muse\'s copy and on the web page, which draws Side by side from the two Sync cards in the locked boxes',
-    JSON.stringify(five.titles) === '["You two","How you two sync","Side by side","Try this","How well you know each other"]' && five.how === 4 && five.side.every(Boolean) && five.keys === 1 &&
+    JSON.stringify(five.titles) === '["You two","How you two sync","Side by side","How well you know each other","Try this"]' && five.how === 4 && five.side.every(Boolean) && five.keys === 1 &&
       five.tips === '<ul class="try"><li>a1</li><li>t1</li><li>t2</li></ul>' && five.short === '<ul class="try"><li>a1</li><li>a2</li><li>a3</li></ul>' &&
-      sp.includes('var SHOW_POINTS=2,SHOW_TIPS=3') && sp.includes("if(ready){hero(mine,theirs,myName,them,p,myPicks,theirPicks,both);syncBox(p,side);sideBox(mine,theirs,") && sp.includes("tryBox(p.rd.report,side);knowBox(theirs,mine,them,myPicks,theirPicks,both);") && sp.includes("function sideBox(mine,theirs,na,nb){var a=mine&&mine.sync,b=theirs&&theirs.sync;if(!a||!b)return;") &&
+      sp.includes('var SHOW_POINTS=2,SHOW_TIPS=3') && sp.includes("if(ready){hero(mine,theirs,myName,them,p,myPicks,theirPicks,both);syncBox(p,side);sideBox(mine,theirs,") && sp.includes("knowBox(theirs,mine,them,myPicks,theirPicks,both);tryBox(p.rd.report,side);}") && sp.includes("function sideBox(mine,theirs,na,nb){var a=mine&&mine.sync,b=theirs&&theirs.sync;if(!a||!b)return;") &&
       sp.includes("b.appendChild(el('h2',null,'Try this'))") && /function hx\(s\)\{return String\(s\)\.replace\(\/\[&<>"'\]\/g/.test(sp),
     JSON.stringify(five));
 }

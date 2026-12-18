@@ -98,7 +98,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 461
+RELEASE = 462
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -1279,8 +1279,8 @@ def sync_sections(report, me, them, pics=None, refresh=False, quiz=None):
         return '<div class="who">' + img + ('<b>%s</b>' % _e(card.get('character')) if card.get('character') else '') + '</div>'
     duo = ('<div class="duo">' + who(me, na, 'me') + '<div class="mid">' + SYNC_ART + '</div>' + who(them, nb, 'them') + '</div>'
            + _sync_total(quiz) + '<div class="oneline">' + _e(report['summary']) + '</div>')
-    sections = [('You two', SYNC_A, duo), ('How you two sync', SYNC_B, _sync_how(report)), ('Side by side', SYNC_A, _sync_side(me, them, na, nb)), ('Try this', SYNC_B, _sync_tips(report))] + (
-        [('How well you know each other', SYNC_A, sync_quiz_html(quiz, nb))] if isinstance(quiz, dict) else [])      # 18 Dec 2026 (Jared): the quiz scores last
+    sections = [('You two', SYNC_A, duo), ('How you two sync', SYNC_B, _sync_how(report)), ('Side by side', SYNC_A, _sync_side(me, them, na, nb))] + (
+        [('How well you know each other', SYNC_B, sync_quiz_html(quiz, nb))] if isinstance(quiz, dict) else []) + [('Try this', SYNC_A, _sync_tips(report))]      # 18 Dec 2026 (Jared): Try this last, under the quiz scores
     return na, nb, [x for x in sections if x[2]]
 
 
