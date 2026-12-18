@@ -3130,7 +3130,7 @@ print(json.dumps(out))`, new URL('../skill/bin/psyche.py', import.meta.url).path
           /^60 timed lines: evening 100%, peak 19:00 to 22:00$/.test(got[19][3][0]) && /^Busiest day /.test(got[19][3][1]) && got[19][3][2] === 'a run with a friend in May 2025' &&
           JSON.stringify(got[19][4]) === '["career.strengths"]' && JSON.stringify(got[19][5][0]) === '["patterns[4].evidence"]' && JSON.stringify(got[19][5][1]) === '[3,3,3,3,2]' && got[19][5][2] === 0 &&
           JSON.stringify(got[19][5][3].growth) === '["career","careerAssessment","development","patterns","wellness"]' && JSON.stringify(got[19][5][3].connect) === '["attachment","idealPartner","relationship","wellness"]' &&
-          /E\/I never rests on a close circle, old friends or long threads: that is loyalty, not energy/.test(md) && /A career strength never makes the same point as careerAssessment's edge, and a career weakness never repeats its holdingBack\./.test(md) && /and card \(only its headline\)/.test(md) && JSON.stringify(got[19][5][3].core) === '["beliefs","bonus","card","cardHighlights","confidence","essence","interests","regret","summary","values"]' && JSON.stringify(got[19][5][3].traits) === '["bigFive","mbti","motivators","topMotivators"]' && /one JSON object with essence, summary, cardHighlights, interests, values, beliefs, regret/.test(md) && /mbti, bigFive, motivators and topMotivators/.test(md) &&
+          /E\/I never rests on a close circle, old friends or long threads: that is loyalty, not energy/.test(md) && /A career strength never makes the same point as careerAssessment's edge, and a career weakness never repeats its holdingBack\./.test(md) && /and card \(only its headline\)/.test(md) && JSON.stringify(got[19][5][3].core) === '["beliefs","bonus","card","cardHighlights","confidence","essence","interests","regret","summary","values"]' && JSON.stringify(got[19][5][3].traits) === '["bigFive","interestList","mbti","motivators","topMotivators"]' && /one JSON object with essence, summary, cardHighlights, interests, values, beliefs, regret/.test(md) && /mbti, bigFive, motivators, topMotivators and interestList/.test(md) &&
           got[19][5][4] === true && got[19][5][5] === true && got[19][5][6] === true && JSON.stringify(got[19][6]) === '["summary"]' && got[19][7] === true && got[19][8] === 3 && /^"admit you struggle to…" is in 5 places|^"you admit you struggle…" is in 5 places|^"here you admit you…" is in 5 places/.test(got[11][2]) &&
           got[12][0].length === 1 && /^one moment, two years: a says Apr 2023 and b says Apr 2022, both about hong kong/.test(got[12][0][0]) && got[12][1].length === 0 && got[12][2].length === 0 &&
           got[14].length === 2 && /^questions 1 of 2 .*options 2 and 4 .* are one idea \("kitten"\)/.test(got[14][0]) && /^questions 1 of 2 .*: "dog" is in the question and only in the answer/.test(got[14][1]) &&
@@ -7817,6 +7817,27 @@ print(json.dumps([m.quiz_place_name('Al Maqta, Abu Dhabi'), m.quiz_place_name('E
       g.includes('saying what happened in full ("Swam in a cave", never "Has swum…" or "Rode a horse in French")'), JSON.stringify(pn));
 }
 {
+  // README "Every interest, for Psyche Sync" (asked by Jared, 18 Dec 2026): the read keeps every interest (Pair's shape and
+  // list), hidden; the Sync card carries words and items; code finds every one two people share.
+  const v = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location('p', 'skill/bin/psyche.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+il = lambda xs: [{'word': w, 'item': i, 'from': 'posts', 'posts': 3, 'years': 2, 'others': 1} for w, i in xs]
+a = {'interestList': il([('Tennis', 'tennis'), ('Ramen', None), ('Jazz', None), ('Hiking', 'hiking')])}
+card = m.sync_card(a, 'Mei')
+b = {'interestList': [{'word': 'Padel', 'item': 'padel'}, {'word': 'ramen', 'item': None}, {'word': 'Day hikes', 'item': 'hiking'}]}
+bad = m.interest_list_problems({'interestList': [{'word': 'X', 'item': 'not a thing', 'from': 'dms', 'posts': -1, 'years': 9, 'others': 0}]})
+g = m.pinned_guide()['read']
+print(json.dumps({'card': card.get('interestList'), 'shared': m.shared_interests(card, b), 'old': m.shared_interests({'interests': ['Tennis']}, {'interests': ['tennis']}),
+                  'bad': bad, 'items': len(g.get('interestItems') or []), 'req': 'interestList' in g['schema']['required'], 'spec': '## The interest list (kept with the read, for Psyche Sync)' in g['spec'],
+                  'part': m.part_fields('traits').get('interestList', 0) is None, 'full': m.SHARED_FULL}))`]).toString());
+  const items = require('../lib/pairschema.js').INTEREST_ITEMS;
+  check('Every interest, for Psyche Sync: the read keeps 15 to 30 interests in Psyche Pair\'s shape and on Pair\'s own list (written by the traits helper, never shown), the Sync card carries their words and items only, and code finds every shared one by the same item or the same word (an older Psyche without the list uses the card\'s few); full marks at 8 in common',
+    JSON.stringify(v.card) === JSON.stringify([{ word: 'Tennis', item: 'tennis' }, { word: 'Ramen', item: null }, { word: 'Jazz', item: null }, { word: 'Hiking', item: 'hiking' }]) &&
+      JSON.stringify(v.shared) === JSON.stringify([{ theme: 'Ramen', a: 'Ramen', b: 'ramen' }, { theme: 'Hiking', a: 'Hiking', b: 'Day hikes' }]) && v.old.length === 1 &&
+      v.bad.length === 4 && v.items === items.length && v.req && v.spec && v.part && v.full === 8,
+    JSON.stringify(v).slice(0, 700));
+}
+{
   // README "The Sync in five sections" (asked by Jared, 17 Dec 2026): You two, How well you know each other, How you two
   // sync (chips, two align, two differ), Side by side (personality, motivations, when active) and Try this (three tips), on
   // the web page and in Muse's copy alike.
@@ -7828,13 +7849,13 @@ pts = [{'title': 'P%d' % i, 'detail': 'd'} for i in range(3)]
 r = {'summary': 'S.', 'inCommon': {'interests': [{'theme': 'Tennis'}]}, 'align': pts, 'differ': pts, 'howToPartner': {'forA': ['a1', 'a2'], 'forB': ['b1'], 'together': ['t1', 't2', 't3']}}
 na, nb, s = m.sync_sections(r, me, dict(me, firstName='Ana', mbti='INTP'), quiz={'mine': {'score': 7}, 'theirs': {'score': 6}, 'click': 70})
 short = m._sync_tips({'howToPartner': {'forA': ['a1', 'a2', 'a3'], 'together': []}})
-print(json.dumps({'titles': [x[0] for x in s], 'how': s[2][2].count('class="pt"'), 'side': [k in s[3][2] for k in ('<h3>Personality</h3>', '<div class="mb">', '<div class="db">', 'radar2', 'class="active"')],
-                  'keys': s[3][2].count('class="key"'), 'tips': s[4][2], 'short': short}))`]).toString());
+print(json.dumps({'titles': [x[0] for x in s], 'how': s[1][2].count('class="pt"'), 'side': [k in s[2][2] for k in ('<h3>Personality</h3>', '<div class="mb">', '<div class="db">', 'radar2', 'class="active"')],
+                  'keys': s[2][2].count('class="key"'), 'tips': s[4][2], 'short': short}))`]).toString());
   const sp = require('../lib/syncpage.js').JS;
   check('the Sync in five sections (README "The Sync in five sections"): You two, How well you know each other, How you two sync with two points where you align and two where you differ, Side by side with one key over personality, the motivation radar and when each is active, and Try this with three tips (one for you, two for you both, filled from either when one is short), in Muse\'s copy and on the web page, which draws Side by side from the two Sync cards in the locked boxes',
-    JSON.stringify(five.titles) === '["You two","How well you know each other","How you two sync","Side by side","Try this"]' && five.how === 4 && five.side.every(Boolean) && five.keys === 1 &&
+    JSON.stringify(five.titles) === '["You two","How you two sync","Side by side","How well you know each other","Try this"]' && five.how === 4 && five.side.every(Boolean) && five.keys === 1 &&
       five.tips === '<ul class="try"><li>a1</li><li>t1</li><li>t2</li></ul>' && five.short === '<ul class="try"><li>a1</li><li>a2</li><li>a3</li></ul>' &&
-      sp.includes('var SHOW_POINTS=2,SHOW_TIPS=3') && sp.includes("if(ready){hero(mine,theirs,myName,them,p,myPicks,theirPicks,both);knowBox(theirs,mine,them,myPicks,theirPicks,both);syncBox(p,side);sideBox(mine,theirs,") && sp.includes("function sideBox(mine,theirs,na,nb){var a=mine&&mine.sync,b=theirs&&theirs.sync;if(!a||!b)return;") &&
+      sp.includes('var SHOW_POINTS=2,SHOW_TIPS=3') && sp.includes("if(ready){hero(mine,theirs,myName,them,p,myPicks,theirPicks,both);syncBox(p,side);sideBox(mine,theirs,") && sp.includes("knowBox(theirs,mine,them,myPicks,theirPicks,both);tryBox(p.rd.report,side);}") && sp.includes("function sideBox(mine,theirs,na,nb){var a=mine&&mine.sync,b=theirs&&theirs.sync;if(!a||!b)return;") &&
       sp.includes("b.appendChild(el('h2',null,'Try this'))") && /function hx\(s\)\{return String\(s\)\.replace\(\/\[&<>"'\]\/g/.test(sp),
     JSON.stringify(five));
 }
@@ -10577,7 +10598,7 @@ else:
         /^Your Psyche Card and Report are ready, and so is your Sync with Mei, on your Sync page: \[Open your Sync page\]\(http/.test(sv.say || '') && sv.card === '/c.png' && sv.report === '/r.pdf' && sv.readLine === 'RL' &&
         (sv.buttons || [])[0] === 'Start Psyche Sync with a friend' && F.held === false &&
         F.syncs && /^Psyche Sync, with your invite and your Sync list: \[Open Psyche Sync\]\(http[^)]+#s\.[A-Za-z0-9_-]{22}\.o\.[A-Za-z0-9_-]{22}\)/.test(F.syncs.say || '') && JSON.stringify(F.syncs.buttons) === '["Back to the menu"]' && !F.syncs.book &&
-        /SYNC_READ_LINE % \(/.test(src) && /only once you tap a button below, your Psyche Card and 10 questions '/.test(src) && /not \(sync_fast\(\) and not read_first\(\[REPORT, REPORT_KEPT\]\)\)/.test(src) &&
+        /SYNC_READ_LINE % \(/.test(src) && /only once you tap a button below, your Psyche Card with your interests, and 10 questions '/.test(src) && /not \(sync_fast\(\) and not read_first\(\[REPORT, REPORT_KEPT\]\)\)/.test(src) &&
         /When show ready's result has `syncGo`/.test(md) && /that is the one message/.test(md) && /there is no first message, and save_sync's say, with their card and report, is the only one/.test(require('../lib/instructions.js').MUSE_PROCEDURE),
       err || JSON.stringify({ sv: Object.assign({}, sv, { say: undefined }), held: F.held, syncs: F.syncs }).slice(0, 1200));
   }
@@ -10612,8 +10633,8 @@ r = {'inCommon': {'interests': [{'theme': 'x'}, {'theme': 'y'}], 'values': [{'th
 print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score(70, 9, None), m.sync2_score(10, 2, 3)]))
 `;
     const got = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', cp, 'skill/bin/psyche.py']).toString());
-    // No MBTI or Big Five (Jared, 17 Dec 2026), though both cards have them; motivations: every gap 10 = 90; shared 3 of 4 = 75
-    clickOk = JSON.stringify(got[0]) === JSON.stringify({ score: 83, parts: { motives: 90, shared: 75 } }) &&
+    // No MBTI or Big Five (Jared, 17 Dec 2026), though both cards have them; motivations: every gap 10 = 90; shared 3 of 8 = 38 (18 Dec 2026: every interest compared, full marks at 8)
+    clickOk = JSON.stringify(got[0]) === JSON.stringify({ score: 64, parts: { motives: 90, shared: 38 } }) &&
       JSON.stringify(got[1]) === JSON.stringify({ score: 75, know: 80, click: 70, name: 'A great pair' }) && got[2] === null && got[3].name === 'Plenty to discover' &&
       (() => {      // the page's own code gives the same Sync score as Muse's copy, rounding included (42.5 is 43 on both)
         const html = require('../lib/syncpage.js').page(), src = html.slice(html.indexOf('var BANDS='), html.indexOf('function hero('));

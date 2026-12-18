@@ -15,5 +15,7 @@ const here = path.dirname(new URL(import.meta.url).pathname);
 const file = path.join(here, '..', 'skill', 'guide.json');
 const pinned = JSON.parse(fs.readFileSync(file, 'utf8'));
 pinned.quiz = require(path.join(here, '..', 'lib', 'quizguide.js'));
+// The interest list's items (README "Every interest, for Psyche Sync"): Psyche Pair's own list, one copy (lib/pairschema.js).
+pinned.read.interestItems = require(path.join(here, '..', 'lib', 'pairschema.js')).INTEREST_ITEMS;
 fs.writeFileSync(file, JSON.stringify(pinned, null, 1) + '\n');
 console.log('Pinned the quiz guide into skill/guide.json (' + JSON.stringify(pinned).length + ' characters)');
