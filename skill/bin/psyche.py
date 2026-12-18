@@ -98,7 +98,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 456
+RELEASE = 457
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -8372,7 +8372,7 @@ def my_syncs():
     pages = sync2_pages()
     sync2_seen()      # stage 5: My Syncs shown, so its news has been seen
     if not pages:
-        return {'say': 'No Syncs yet. Start one?', 'buttons': ['Start Psyche Sync with a friend', 'Not now'], 'asButtons': True}
+        return {'say': 'No Syncs yet. Start one?', 'buttons': ['Start Psyche Sync with a friend', 'Back to the menu'], 'asButtons': True}
     say = 'Your Syncs, each on its own page:\n' + '\n'.join('• [%s](%s)%s' % (t_, l_, ' · your turn' if turn_ else '') for t_, l_, turn_ in pages[:12])
     return {'count': len(pages), 'say': say, 'buttons': ['Start Psyche Sync with a friend', 'Back to the menu'], 'asButtons': True}
 
@@ -12836,6 +12836,8 @@ SYNC2_CHOICE_SAY = ('Your Psyche Sync is open. Copy the invite on your page and 
 SYNC2_FRESH_SAY = 'Writing 10 fresh questions now. They go on your Sync page in a few minutes.'
 SYNC2_INVITE = 'How in sync are we? 👀 See where we align, where we differ, and how to grow closer on Psyche Sync: %s'      # the page's own invite line (lib/syncpage.js)
 SYNC2_DONE_SAY = 'Your 10 questions are on your Sync page. Friends who open your invite can take them now.'
+# 18 Dec 2026 (asked by Jared: every Sync message ends with the menu, or a way back to it): the buttons under a Sync's last message.
+SYNC2_BACK = ['My Syncs', 'Back to the menu']
 
 
 def _sync2_proof(purpose, key):
@@ -12958,10 +12960,10 @@ def sync2_start():
     own_ = sync2_own_questions()      # README "A friend's own Sync, at once": the questions they just wrote for a friend's Sync
     if own_ and not sync2_lock(x, own_):
         nm_ = next((y.get('name') for y in reversed(sync2_list()) if y.get('role') == 'friend' and y.get('name')), None)
-        return {'syncPage': True, 'saved': True, 'page': sync2_link(x), 'say': SYNC2_OWN_SAY % (('Your Sync with %s' % nm_) if nm_ else 'Your first Sync')}
+        return {'syncPage': True, 'saved': True, 'page': sync2_link(x), 'say': SYNC2_OWN_SAY % (('Your Sync with %s' % nm_) if nm_ else 'Your first Sync'), 'buttons': SYNC2_BACK, 'asButtons': True}
     if sync2_party_questions():      # as party_go asks a player with questions from before
         _sync2_save(dict(x, choice='ask'))
-        return {'syncPage': True, 'page': sync2_link(x), 'say': SYNC2_CHOICE_SAY, 'buttons': [PARTY_REUSE, PARTY_FRESH], 'asButtons': True}
+        return {'syncPage': True, 'page': sync2_link(x), 'say': SYNC2_CHOICE_SAY, 'buttons': [PARTY_REUSE, PARTY_FRESH, 'Back to the menu'], 'asButtons': True}
     return sync2_write(x, SYNC2_OPEN_SAY)
 
 
@@ -12982,7 +12984,7 @@ def sync2_choose(which):
         if not err:
             if x.get('role') == 'friend':
                 return dict(sync2_to_write(dict(x, quiz=True)), syncPage=True)
-            return {'saved': True, 'syncPage': True, 'questions': len(qs), 'say': SYNC2_DONE_SAY}
+            return {'saved': True, 'syncPage': True, 'questions': len(qs), 'say': SYNC2_DONE_SAY, 'buttons': SYNC2_BACK, 'asButtons': True}
     return sync2_write(x, SYNC2_FRESH_SAY, page=False)
 
 
@@ -13055,7 +13057,7 @@ def sync2_finish(items):
         return {'saved': False, 'problems': ['The Sync page didn\'t take the questions: %s Try again in a minute.' % err]}
     if x.get('role') == 'friend':      # the friend's side (stage 3): their Sync to write next, in the same turn
         return dict(sync2_to_write(x), saved=True, syncPage=True, questions=len(qs))
-    return {'saved': True, 'syncPage': True, 'questions': len(qs), 'say': SYNC2_DONE_SAY}
+    return {'saved': True, 'syncPage': True, 'questions': len(qs), 'say': SYNC2_DONE_SAY, 'buttons': SYNC2_BACK, 'asButtons': True}
 
 
 # ---------- Psyche Sync: the friend's side (stage 3; README "Psyche Sync: the friend's side") ----------
@@ -13122,7 +13124,7 @@ def sync2_preview(link):
     x = sync2_parse(link)
     a = sync2_starter(x) if x else None
     if not a:
-        return {'error': 'That Psyche Sync couldn\'t be opened. It may have closed: ask your friend for a new invite.'}
+        return {'error': 'That Psyche Sync couldn\'t be opened. It may have closed: ask your friend for a new invite.', 'buttons': ['Start Psyche Sync with a friend', 'Back to the menu'], 'asButtons': True}
     has = bool(read_first([REPORT, REPORT_KEPT]))
     done_ = next((y for y in sync2_list() if y.get('I') == x['I'] and y.get('i') == x['i'] and y.get('read')), None)
     if done_:
@@ -13132,7 +13134,7 @@ def sync2_preview(link):
     out = {'own': False, 'with': a['name'], 'hasPsyche': has}
     if has:
         out['nextStep'] = _step('%s invited you to a Psyche Sync: see how in sync you two are, where you align, where you differ, and how to grow closer.\n\n%s' % (a['name'], SYNC2_SHARES % a['name']),
-                                [sync_label(a['name']), 'Not now'])
+                                [sync_label(a['name']), 'Back to the menu'])
     else:
         try:
             out['firstRun'] = first_run()
@@ -13146,15 +13148,15 @@ def sync2_go(link, held=None):
     once, else the quiz writer's task) and, once those are on the page, their Sync to write."""
     x = sync2_parse(link)
     if not x:
-        return {'error': 'That Psyche Sync line isn\'t complete. Copy it from the Sync page again.'}
+        return {'error': 'That Psyche Sync line isn\'t complete. Copy it from the Sync page again.', 'buttons': ['Back to the menu'], 'asButtons': True}
     if not _my_sync_card():
         return {'error': 'Make your Psyche first: the Sync is written from both of yours.', 'buttons': ['Generate my Psyche', 'Back to the menu'], 'asButtons': True}
     a = sync2_starter(x)
     if not a:
-        return {'error': 'That Psyche Sync couldn\'t be opened. It may have closed: ask your friend for a new invite.'}
+        return {'error': 'That Psyche Sync couldn\'t be opened. It may have closed: ask your friend for a new invite.', 'buttons': ['Start Psyche Sync with a friend', 'Back to the menu'], 'asButtons': True}
     status, got = post('/sync/room/put/' + x['id'], {'i': x['i'], 'w': _sync2_proof('sync2-write', x['P']), 'coming': True})
     if status >= 300 or not isinstance(got, dict) or not got.get('ok'):
-        return {'error': 'That place in %s\'s Sync isn\'t open any more. Join again from the Sync page.' % a['name']}
+        return {'error': 'That place in %s\'s Sync isn\'t open any more. Join again from the Sync page.' % a['name'], 'buttons': ['Start Psyche Sync with a friend', 'Back to the menu'], 'asButtons': True}
     x.update(at=int(time.time()), asked=int(time.time()), quiz=False, read=False, name=a['name'])
     if held:      # fast-tracked: their card and report, shown with the Sync (sync2_save_read)
         x['held'] = held
@@ -13163,7 +13165,7 @@ def sync2_go(link, held=None):
     say = SYNC2_GO_SAY % (a['name'], a['name'], a['name'], sync2_friend_link(x))
     if sync2_party_questions() and not held:      # as party_go asks a player with questions from before
         _sync2_save(dict(x, choice='ask'))
-        return {'syncPage': True, 'say': PARTY_CHOICE_SAY.replace('this party', 'this Sync'), 'buttons': [PARTY_REUSE, PARTY_FRESH], 'asButtons': True}
+        return {'syncPage': True, 'say': PARTY_CHOICE_SAY.replace('this party', 'this Sync'), 'buttons': [PARTY_REUSE, PARTY_FRESH, 'Back to the menu'], 'asButtons': True}
     return sync2_write(x, say, page=False)
 
 
@@ -13172,7 +13174,7 @@ def sync2_to_write(x, a=None):
     save_sync under "s2.<id>.<i>"."""
     a = a or sync2_starter(x)
     if not a:
-        return {'error': 'The Sync couldn\'t be opened just now. Try again in a minute.'}
+        return {'error': 'The Sync couldn\'t be opened just now. Try again in a minute.', 'buttons': SYNC2_BACK, 'asButtons': True}
     return to_write('s2.%s.%d' % (x['id'], x['i']), _my_sync_card(), a['card'])
 
 
@@ -13218,7 +13220,7 @@ def sync2_save_read(sid, answer):
     x = next((y for y in sync2_list() if y.get('role') == 'friend' and 's2.%s.%d' % (y['id'], y['i']) == sid), None)
     a = sync2_starter(x) if x else None
     if not a:
-        return {'error': 'This Sync\'s key isn\'t in this workspace, so it can\'t be saved here.'}
+        return {'error': 'This Sync\'s key isn\'t in this workspace, so it can\'t be saved here.', 'buttons': SYNC2_BACK, 'asButtons': True}
     report, problems = clean_sync_report(answer)
     if problems:
         return {'saved': False, 'problems': problems}

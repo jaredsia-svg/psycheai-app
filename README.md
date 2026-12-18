@@ -2360,3 +2360,13 @@ Asked by Jared ("keep the sync data, list and report all on the webpage itself")
 - **Privacy:** psycheai.io's Muse privacy page says a finished Sync stays on its page until either removes it, or a year after either last opened it.
 
 This supersedes "24 hours on the page, kept in Muse" above.
+
+## Every Sync message ends with a way back to the menu (18 Dec 2026)
+Asked by Jared: each message Muse ends a Psyche Sync turn on carries the menu or a way back to it.
+- The starter's last message ("Your 10 questions are on your Sync page") and their own Sync opened at once (`SYNC2_OWN_SAY`) now have `SYNC2_BACK`: My Syncs and Back to the menu. They had none.
+- The reuse-or-fresh choice, for the starter and the friend, adds Back to the menu.
+- A friend's Sync invite, with a Psyche already made, offers "Sync with <name>" and Back to the menu (it was Not now, which led nowhere fixed); "No Syncs yet" does the same.
+- Every Sync error (a closed or incomplete link, a place no longer open, a Sync that couldn't open or be saved) has buttons.
+- Already so: save_sync's last message (Start Psyche Sync with a friend, Back to the menu), the fast-tracked one (the main menu), My Syncs, and the morning news.
+
+The guide says every message a Sync ends on carries its result's buttons; the selftest pins the starter's and the choice's buttons. Messages Muse sends mid-turn (the friend's first message, while their questions and Sync are written) still carry none, since the turn goes on.

@@ -7864,7 +7864,7 @@ print(json.dumps({'yes': yes, 'other': other, 'old': old, 'short': short, 'link'
       own.read.includes('[Open your Sync page](%s)') && own.go.includes('[Open your Sync page](%s)') && own.ap[0] === 'Start Psyche Sync with a friend' && own.blue && own.media &&
       py.includes("'buttons': ['Start Psyche Sync with a friend', 'Back to the menu'], 'asButtons': True}") && py.indexOf('own_ = sync2_own_questions()') < py.indexOf("    if sync2_party_questions():      # as party_go asks a player with questions from before\n        _sync2_save(dict(x, choice='ask'))\n        return {'syncPage': True, 'page': sync2_link(x)") &&
       instructions.MUSE_PROCEDURE.includes("save_sync's result has \\`syncPage\\`: its \\`say\\` (with their page's link) and its buttons are the second and last message, with no file.".replace(/\\`/g, '`')) &&
-      instructions.MUSE_PROCEDURE.includes('With neither (their own Sync reusing the 10 questions they just wrote for a friend\'s), that message is the whole chat.'),
+      instructions.MUSE_PROCEDURE.includes('With `saved` (their own Sync reusing the 10 questions they just wrote for a friend\'s), that message, with its buttons, is the whole chat.'),
     JSON.stringify(own).slice(0, 600));
 }
 check('Gifts (12 Dec 2026, sixth host run): Not here yet opens the next handle\'s pop-up at once',
@@ -10265,11 +10265,13 @@ print(json.dumps({'start': start, 'short': short, 'filled': filled, 'ok': ok, 'a
       v.ok.saved && v.ok.syncPage && v.ok.questions === 10 && v.after === null && /^\/sync\/room\/own\/[0-9a-f]{64}$/.test(v.sent[v.nWrite - 1][0]) &&
       v.keptAfter.sync && v.keptAfter.questions.length === 10 && v.keptAfter.questions[0].f === 'F0' &&
       v.reused.syncPage && !v.reused.write && /You have questions about you from before\. Use them again in this Sync, or get a fresh set\?/.test(v.reused.say) &&
-      JSON.stringify(v.reused.buttons) === '["Use my questions from before","Get fresh questions"]' && v.briefsN === 1 && v.nBefore === v.nWrite + 1 &&
+      JSON.stringify(v.reused.buttons) === '["Use my questions from before","Get fresh questions","Back to the menu"]' && v.briefsN === 1 && v.nBefore === v.nWrite + 1 &&
       v.took.via === 'sync-start' && v.took.saved && /^Your 10 questions are on your Sync page/.test(v.took.say) && v.nTook === v.nBefore + 1 &&
       v.fresh.via === 'sync-start' && v.fresh.write === 'quiz' && !v.fresh.page && /^Writing 10 fresh questions/.test(v.fresh.say) &&
       opened.made && opened.put && opened.idOk && opened.quiz && opened.quiz.name === 'Mei' && opened.quiz.questions.length === 10 && opened.quiz.card.character === 'Moana' && opened.quiz.sync.firstName === 'Mei' &&
-      md.includes('a result with `via`: "sync-start"') && instr.MUSE_PROCEDURE.includes('"sync-start"') && /With buttons \("Use my questions from before" or "Get fresh questions", as a Psyche Party asks\), that is the message/.test(md),
+      md.includes('a result with `via`: "sync-start"') && instr.MUSE_PROCEDURE.includes('"sync-start"') && /With the buttons "Use my questions from before" and "Get fresh questions" \(as a Psyche Party asks\), that is the message/.test(md) &&
+      JSON.stringify(v.took.buttons) === '["My Syncs","Back to the menu"]' && md.includes('Every message a Psyche Sync ends on carries its result\'s buttons, the menu or a way back to it') &&
+      /'buttons': \[sync_label\(a\['name'\]\), 'Back to the menu'\]|\[sync_label\(a\['name'\]\), 'Back to the menu'\]\)/.test(require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8')),
     err || JSON.stringify({ briefs: v && v.briefs, order: v && v.order, took: v && v.took, n: v && [v.sent.length, v.nWrite, v.nBefore, v.nTook], fresh: v && v.fresh && [v.fresh.via, v.fresh.write, v.fresh.say], opened: opened && [opened.made, opened.put, opened.idOk, opened.quiz && opened.quiz.questions.length] }).slice(0, 900));
 }
 
