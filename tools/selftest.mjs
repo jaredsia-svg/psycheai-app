@@ -9062,7 +9062,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 33 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 34 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets"]' && /Fill in, even as a guess: religion/.test(readMd);
@@ -9075,7 +9075,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     JSON.stringify(w2.prefs.note) === '["Loves dogs"]' && !!w2.noteProblem && JSON.stringify(w3.prefs.partnerValues) === '["physical attraction"]' && JSON.stringify(w3.prefs.note) === '["one line"]' &&
     P.ABOUT_OPTIONAL.includes('languages') && !P.ABOUT_OPTIONAL.includes('politics') && P.validateBasics({ politics: 'left' }).basics.politics === undefined && S2;
   const page = P.VISIBILITY.motivations === 'show' && /DEFAULT=L\.visibility/.test(app) && /Motivations and priorities/.test(app) && !/What drives me|A life well lived/.test(app) && /After a busy week, what recharges you\?/.test(app) && /Anything else your matchmaker should know\?/.test(app) &&
-    /Never shown to matches/.test(app) && /One per line/.test(app) && !/q\('Politics'/.test(app) && !/I need my partner to be into|mustInto/.test(app) && !/same things/.test(app) && /Google\\\\'s Gemini/.test(app) && /function suggest\(x\)/.test(app) && /From your Instagram/.test(app);
+    /Private: never on your profile, in an introduction or shown to anyone/.test(app) && /One per line/.test(app) && !/q\('Politics'/.test(app) && !/I need my partner to be into|mustInto/.test(app) && !/same things/.test(app) && /Google\\\\'s Gemini/.test(app) && /function suggest\(x\)/.test(app) && /From your Instagram/.test(app);
   check('Values shown, languages, partner values, anything else, and answers from Instagram (16 Dec 2026): pair.py and lib/pairschema.js share the lists; the skill suggests only work, qualification, languages, city and "has a pet", never a stated-only answer; the note refuses handles; pair.py holds no list of its own (release 15: the server sends them with the key); the page shows "What I value" by default and asks personality in everyday words',
     lists && skill && answers && !('valuesMet' in S) && page, JSON.stringify({ lists, skill, answers, page, py: py.error || { ok: py.ok, sent: py.sent, named: py.named } }).slice(0, 700));
 }
@@ -9230,8 +9230,13 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   // Isolation: nobody else's pool holds them, they get no drop, and runWeek gives the other person no sample.
   const iso = M.poolFor(store.getUser(O.id)).every(u => !Sm.isSample(u)) && M.poolFor(store.getUser(T.id)).filter(u => Sm.isSample(u)).length === Sm.COUNT;
   const w1 = await D.runWeek(now), w2 = await D.runWeek(now);
-  const oDrop = store.getUser(O.id).pairWeb.drop, tDrop = store.getUser(T.id).pairWeb.drop;
-  const weekly = w2.made === 0 && oDrop.week === week && oDrop.ids.every(id => !Sm.isSample(store.getUser(id))) && tDrop.ids.length === 3 &&
+  const oDrop = store.getUser(O.id).pairWeb.drop, tDrop0 = store.getUser(T.id).pairWeb.drop;
+  // No pair fits well enough in Testville (samples never join the weekly run), so nobody this week and no list instead
+  // (18 Dec 2026). The picks below run on a week made before the match of the week: three to pick from, with no `at`.
+  const legacy = (await D.dropFor(store.getUser(T.id).pairWeb.profile, Sm.samplesOf(T.id).map(u => ({ id: u.id, profile: u.pairWeb.profile, answers: {} })))).picks.map(p => p.id);
+  store.updateUser(T.id, { pairWeb: { ...store.getUser(T.id).pairWeb, drop: { week, ids: legacy }, seen: legacy } });
+  const tDrop = store.getUser(T.id).pairWeb.drop;
+  const weekly = w2.made === 0 && oDrop.week === week && oDrop.ids.every(id => !Sm.isSample(store.getUser(id))) && tDrop0.ids.length === 0 && !tDrop0.motw && tDrop.ids.length === 3 &&
     mine.every(u => !store.getUser(u.id).pairWeb.drop) && tDrop.ids.every(id => !tv.find(x => x.id === id).ruledOut);
   // A drop carries only what may be seen: no Private field, note, wants, position, birthday, confidence or source.
   const v = M.view(store.getUser(T.id), now), json = JSON.stringify(v.drop);
@@ -9465,7 +9470,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   N.setCaller(null);
   const pwA = store.getUser(a).pairWeb, pwB = store.getUser(b).pairWeb, wk = require('../lib/weekly.js').weekKey(Date.UTC(2026, 11, 16));
   const pend = Q.pending(pwB, wk), ans = Q.answer(pwB, key, 'yes', wk), wrong = Q.answer(pwB, key, 'sure', wk);
-  const week = w1.made >= 3 && w2.made === 0 && calls === 1 && JSON.stringify(valueWishes) === '["open to a divorcee"]' && pwA.drop.ids.length >= 2 && pwA.noteRead.hash !== pwA.prefs.note[0] &&
+  const week = w1.made >= 3 && w2.made === 0 && calls === 1 && JSON.stringify(valueWishes) === '["open to a divorcee"]' && pwA.drop.week === wk && pwA.drop.ids.length <= 1 && pwA.noteRead.hash !== pwA.prefs.note[0] &&
     pend.length === 1 && pend[0].text === qText && ans && ans.answers[key] === 'yes' && Q.pending({ ...pwB, ask: ans }, wk).length === 0 && wrong === null && !(store.getUser(a).pairWeb.ask);
   for (const id of [a, b, c]) store.deleteUser(id);
   const app = require('node:fs').readFileSync('lib/pairapp.js', 'utf8');
@@ -9948,7 +9953,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three): an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 33;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 34;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a politician, a call to action or an address',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|Minister|merch|Spam/.test(digest), pubLine.slice(0, 300));
@@ -10790,14 +10795,15 @@ print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score
   // Gemini writes why and the openers from what each shows: no name, birthday or city; a line about looks or with a handle is dropped.
   let seenPrompt = '';
   N.setCaller(async t => { if (/match of the week/.test(t)) { seenPrompt = t; return JSON.stringify({ why: 'You both love tennis and plan weekends around it.', a: ['What got you into tennis?', 'You look great in that photo', 'Find me @sam.x', 'Which court do you play on most?'], b: ['How long have you played?', 'What else fills your weekends?', 'Best match you ever played?'] }); } return '{}'; });
-  const A = mk('motw.a@example.com', { name: 'Ana', gender: 'woman' }, { seeking: ['man'] }), B = mk('motw.b@example.com', { name: 'Ben' }), C = mk('motw.c@example.com', { name: 'Cal' });
+  const A = mk('motw.a@example.com', { name: 'Ana', gender: 'woman' }, { seeking: ['man'], note: ['Secretly loves karaoke duets'] }), B = mk('motw.b@example.com', { name: 'Ben' }), C = mk('motw.c@example.com', { name: 'Cal' });
   const run = await D.runWeek(now);
   N.setCaller(null);
   const dA = pw(A.id).drop, dB = pw(B.id).drop, dC = pw(C.id).drop;
-  const rest = dA.motw === B.id ? dC : dB, both = run.introduced === 1 && [B.id, C.id].includes(dA.motw) && pw(dA.motw).drop.motw === A.id && !rest.motw && rest.ids.length >= 1;
+  const rest = dA.motw === B.id ? dC : dB, restV = M.view(g(dA.motw === B.id ? C.id : B.id), now), both = run.introduced === 1 && [B.id, C.id].includes(dA.motw) && pw(dA.motw).drop.motw === A.id && !rest.motw && rest.ids.length === 0 &&
+    restV.noMotw === true && restV.firstWeek === true && restV.drop.length === 0 && !notify.pending(dA.motw === B.id ? C.id : B.id).some(n => /^pair(Drop|Motw)$/.test(n.kind));
   const ben = dA.motw === B.id ? B : C, benD = pw(ben.id).drop;
   const gem = dA.why === 'You both love tennis and plan weekends around it.' && [dA.openers.length, benD.openers.length].sort().join() === '2,3' && [...dA.openers, ...benD.openers].every(t => !/@|look/i.test(t)) &&
-    !/Ana|Ben|Cal|1994|Motwtown|"born"|"city"|"name"/.test(seenPrompt) && /Racket sports/.test(seenPrompt);
+    !/Ana|Ben|Cal|1994|Motwtown|"born"|"city"|"name"|karaoke|"note"/.test(seenPrompt) && /Racket sports/.test(seenPrompt) && !/karaoke/.test(JSON.stringify(D.shownOf(pw(A.id).profile)) + dA.why + dA.openers.join());
   const code = D.introByCode(pw(A.id).profile, pw(ben.id).profile), byCode = /^You both love tennis/.test(code.why) && code.a.length === 3 && code.b.length === 3;
   // Only the introduction shows while it's open; a pick of anyone else waits; the email names no one.
   const v0 = M.view(g(A.id), now), shownOnly = v0.motw && v0.motw.id === ben.id && v0.motw.state === 'open' && v0.drop.length === 0 && v0.motw.openers.length >= 2 &&
@@ -10818,8 +10824,7 @@ print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score
   const t2 = now + 3600000, run2 = await D.runWeek(t2), eM = pw(E.id).drop.motw;
   const remindOnce = M.remind(t2 + DAY) === 0 && M.remind(t2 + 2 * DAY + 1) >= 2 && M.remind(t2 + 2 * DAY + 2) === 0 && notify.pending(E.id).some(n => n.kind === 'pairLastDay');
   const late = t2 + 3 * DAY + 1, vE = M.view(g(E.id), late);
-  const ends = run2.introduced === 1 && M.introState(g(E.id), late).state === 'ended' && !vE.motw && vE.motwDone === 'ended' && vE.drop.length >= 1 && vE.picksLeft === 1 &&
-    M.pickMatch(g(E.id), vE.drop[0].id, late).status === 200;
+  const ends = run2.introduced === 1 && M.introState(g(E.id), late).state === 'ended' && !vE.motw && vE.motwDone === 'ended' && vE.drop.length === 0;
   // Not for me from the other side ends it at once, for the one who said hi too, with the second chance.
   const H = mk('motw.h@example.com', { name: 'Hana', gender: 'woman', city: 'Thirdham', place: [-25.5, 130.1] }, { seeking: ['man'] }), I = mk('motw.i@example.com', { name: 'Ivo', city: 'Thirdham', place: [-25.5, 130.1] }),
     J = mk('motw.j@example.com', { name: 'Jon', city: 'Thirdham', place: [-25.5, 130.1] });
@@ -10827,7 +10832,7 @@ print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score
   const hM = pw(H.id).drop.motw;
   M.hello(g(H.id), hM, 'Hello there', t3 + 10); M.pass(g(hM), H.id, t3 + 20);
   const vH = M.view(g(H.id), t3 + 30);
-  const passed = M.introState(g(H.id), t3 + 30).state === 'ended' && vH.released === 1 && vH.picksLeft === 1 && pw(hM).responded === pw(hM).drop.week && pw(H.id).responded === pw(H.id).drop.week;
+  const passed = M.introState(g(H.id), t3 + 30).state === 'ended' && vH.motwDone === 'ended' && vH.drop.length === 0 && !vH.motw && pw(hM).responded === pw(hM).drop.week && pw(H.id).responded === pw(H.id).drop.week;
   // People who answered last time are paired first.
   const q = (id, d, responded) => ({ id, pairWeb: { drop: d, responded } }), wk = 'w';
   const users = { x: q('x', null), y: q('y', { week: wk, motw: 'zz' }, wk), z: q('z', { week: wk, motw: 'zz' }, null) };
@@ -10840,7 +10845,7 @@ print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score
   // The page: the introduction, openers, the reply, the clock, Not for me without a reason, the reveal, the feedback.
   const js = pa.PAGE_JS;
   const page = /Our pick for you this week/.test(js) && /function helloHtml\(c\)/.test(js) && /Tap one to use it, or write your own/.test(js) && /Reply and start chatting/.test(js) &&
-    /left to say hi/.test(js) && /Nobody is told why/.test(js) && /\.motw\.rev\{animation:reveal/.test(pa.page()) && /How was last week\\'s match\?/.test(js) && /No match of the week this time/.test(js) &&
+    /left to say hi/.test(js) && /your next match comes on Sunday\. Nobody is told why/.test(js) && /Your one match this week\. If you pass, your next comes on Sunday\./.test(js) && /This week\\'s match has ended/.test(js) && /\.motw\.rev\{animation:reveal/.test(pa.page()) && /How was last week\\'s match\?/.test(js) && /No match of the week this time/.test(js) &&
     pa.handles('/pair/web/hello') && pa.handles('/pair/web/feedback') && /M\.remind\(now\)/.test(require('node:fs').readFileSync('lib/pairdrop.js', 'utf8'));
   for (const u of [A, B, C, E, F, G, H, I, J]) store.deleteUser(u.id);
   check('The match of the week (18 Dec 2026): one introduction paired both ways from the week that turns on Sunday at 7pm Singapore time; why and openers from what each shows (no name, birthday or city; a line about looks or with a handle dropped; code writes them when Gemini can\'t); saying hi is the pick, the other sees it, the reply opens the chat; 3 days and a day-2 reminder; it ends for both on no reply or Not for me, with the backups and the second chance; people who answered paired first; one tap on how it went',
