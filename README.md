@@ -2397,3 +2397,17 @@ Asked by Jared: Muse always sends them to the web page. My Syncs (`my_syncs`) is
 
 ## "Psyche Sync", not "Your Psyche Sync" (18 Dec 2026)
 Asked by Jared: the main page is called Psyche Sync. Its title, the back link ("‹ Psyche Sync"), the box on a friend's page and its button ("Open Psyche Sync"), My Syncs in Muse, and Muse's lines ("Psyche Sync is open…") all say Psyche Sync.
+
+## How you two sync first, the quiz scores last (18 Dec 2026)
+Asked by Jared: in a Sync between two people, How well you know each other moves to the bottom. The order is now You two (with the Sync score), How you two sync, Side by side, Try this, then How well you know each other, on the page (`result`) and in Muse's copy (`sync_sections`). This supersedes the order in "The Sync in five sections".
+
+## A Sync between two people: How you two sync first, and "You" (18 Dec 2026)
+Asked by Jared. The order is now You two (with the Sync score), How you two sync, Side by side, Try this, then How well you know each other last, on the page (`result`) and in Muse's copy (`sync_sections`); this supersedes the order in "The Sync in five sections". The person looking is "You", as Psyche Party shows it: the title is "You & Jared", and their own card and the charts' key say You.
+
+## Every interest, for Psyche Sync (18 Dec 2026)
+Asked by Jared ("a whole laundry list of potential interests based on your digest", the way Psyche Pair does it). A Sync compared only the card's few interests (6 at most), and the Sync writer picked up to 4 in common.
+- **The read keeps every interest.** The Psyche read writes `interestList`: 15 to 30 interests in Psyche Pair's own shape (`word`, `item`, `from`, `posts`, `years`, `others`; `pair/READ.md` item 5), with items from Pair's own list, pinned into guide.json as `read.interestItems` from `lib/pairschema.js` `INTEREST_ITEMS` by `tools/pin-guide.mjs` (one copy of the list). The guide's section "The interest list (kept with the read, for Psyche Sync)" gives Pair's rules: their own words, topics only, never a person, looks, health or a place that locates them, news and politics as topics, never a side. The traits helper writes it (it finishes first); `interest_list_problems` checks it as Pair's check does.
+- **Never shown.** It is not in the report, the PDF, the card or the quiz. It goes, as words and items only, into the Sync card (`sync_card`), so only into a Sync they choose; what joining shares now says "your Psyche Card with your interests".
+- **Every shared interest, by code.** At save (`sync2_save_read`), the writer's few are kept and `shared_interests` adds every other one the two lists share, by the same item on Pair's list or the same word, 12 at most, shown as chips in How you two sync. An older Psyche without the list uses the card's few. The In common part of the Sync score now gives full marks at 8 shared interests and values (`SHARED_FULL`, was 4).
+
+One process across products: the same list and rules as Psyche Pair, so the two can share one read later.

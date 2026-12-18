@@ -98,7 +98,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 460
+RELEASE = 461
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -1279,8 +1279,8 @@ def sync_sections(report, me, them, pics=None, refresh=False, quiz=None):
         return '<div class="who">' + img + ('<b>%s</b>' % _e(card.get('character')) if card.get('character') else '') + '</div>'
     duo = ('<div class="duo">' + who(me, na, 'me') + '<div class="mid">' + SYNC_ART + '</div>' + who(them, nb, 'them') + '</div>'
            + _sync_total(quiz) + '<div class="oneline">' + _e(report['summary']) + '</div>')
-    sections = [('You two', SYNC_A, duo)] + ([('How well you know each other', SYNC_B, sync_quiz_html(quiz, nb))] if isinstance(quiz, dict) else []) + [
-                ('How you two sync', SYNC_A, _sync_how(report)), ('Side by side', SYNC_B, _sync_side(me, them, na, nb)), ('Try this', SYNC_A, _sync_tips(report))]
+    sections = [('You two', SYNC_A, duo), ('How you two sync', SYNC_B, _sync_how(report)), ('Side by side', SYNC_A, _sync_side(me, them, na, nb)), ('Try this', SYNC_B, _sync_tips(report))] + (
+        [('How well you know each other', SYNC_A, sync_quiz_html(quiz, nb))] if isinstance(quiz, dict) else [])      # 18 Dec 2026 (Jared): the quiz scores last
     return na, nb, [x for x in sections if x[2]]
 
 
@@ -6635,7 +6635,7 @@ def evidence_problems(data):
 REPORT_PARTS = {
     # Release 274 (README "Interests, values and beliefs to the core"): they left traits for the core, which had finished
     # two minutes early; the guide's "two that overlap are one" for interests and values needs one writer to see both.
-    'traits': {'mbti': None, 'bigFive': None, 'motivators': None, 'topMotivators': None},
+    'traits': {'mbti': None, 'bigFive': None, 'motivators': None, 'topMotivators': None, 'interestList': None},      # 18 Dec 2026: traits finishes first
     'connect': {'relationship': None, 'attachment': None, 'idealPartner': None,
                 'wellness': ('lifeTrajectory', 'outlook', 'socialConnection', 'cognitiveLoad', 'meaning', 'rhythmAndActivity', 'overall')},
     'growth': {'patterns': None, 'career': None, 'careerAssessment': None, 'development': None,
@@ -6974,6 +6974,36 @@ NAME_STOP = set('the a an of and in on at for to with your you their my our'.spl
 LEAN = re.compile(r'\b(a|slight|small|mild|gentle)\s+lean\b|\bleans?\s+(?:towards?\s+)?(?:[EINSTFJP]\b,?\s*)?(only\s+)?(slightly|a little|a touch|just)\b|\bnot a (loud|strong|clear) preference\b|\bonly just\b|\bnarrowly\b', re.I)
 
 
+INTEREST_FROM = ('posts', 'stories', 'saves', 'likes', 'tagged', 'follows')      # Psyche Pair's (pair/bin/pair.py FROM)
+INTEREST_LIST_MOST = 30
+
+
+def interest_list_problems(answer):
+    """The interest list (README "Every interest, for Psyche Sync"): Psyche Pair's shape, items from Pair's own list
+    (guide.json read.interestItems), never shown, carried only into a Sync they choose."""
+    v = answer.get('interestList')
+    if 'interestList' not in answer:
+        return []      # missing is said with the other sections
+    if not isinstance(v, list) or not 1 <= len(v) <= INTEREST_LIST_MOST:
+        return ['interestList is 15 to %d interests (fewer only when their Instagram shows fewer)' % INTEREST_LIST_MOST]
+    items = set((pinned_guide() or {}).get('read', {}).get('interestItems') or [])
+    out = []
+    for i, x in enumerate(v):
+        at = 'interestList[%d]' % i
+        if not isinstance(x, dict) or not isinstance(x.get('word'), str) or not 0 < len(x['word'].strip()) <= 30:
+            out.append('%s is {"word", "item", "from", "posts", "years", "others"}, its word 30 characters at most' % at)
+            continue
+        if x.get('item') is not None and items and x.get('item') not in items:
+            out.append('%s.item "%s" is not on interestItems (null when none is close)' % (at, str(x.get('item'))[:40]))
+        if x.get('from') not in INTEREST_FROM:
+            out.append('%s.from is one of %s' % (at, ', '.join(INTEREST_FROM)))
+        if not (type(x.get('posts')) is int and 0 <= x['posts'] <= 999) or not (type(x.get('others')) is int and 0 <= x['others'] <= 999):
+            out.append('%s.posts and .others are counts, 0 to 999' % at)
+        if not (type(x.get('years')) is int and 0 <= x['years'] <= 3):
+            out.append('%s.years is in how many of the last 3 years it shows, 0 to 3' % at)
+    return out[:8]
+
+
 def depth_problems(answer):
     """What made a thin report pass (README "A thin report, caught"): all ten motivators scored, a letter's
     strength that matches what its own words say, a roast of two or more paragraphs, and patterns whose names
@@ -7290,7 +7320,7 @@ def answer_check(args):
     problems = ['answer is missing the %s section' % k for k in schema.get('required', []) if k not in answer]
     problems += answer_problems(answer) + confidence_problems(answer) + quote_problems(answer)
     problems += card_date_problems(answer)
-    problems += ei_problems(answer) + holding_problems(answer) + edge_problems(answer) + plan_problems(answer) + list_problems(answer) + evidence_problems(answer) + sample_problems(answer) + depth_problems(answer) + reuse_problems(answer) + phrase_problems(answer) + date_problems(answer) + landed_problems(answer) + echo_problems(answer) + value_problems(answer)
+    problems += ei_problems(answer) + holding_problems(answer) + edge_problems(answer) + plan_problems(answer) + list_problems(answer) + evidence_problems(answer) + sample_problems(answer) + depth_problems(answer) + interest_list_problems(answer) + reuse_problems(answer) + phrase_problems(answer) + date_problems(answer) + landed_problems(answer) + echo_problems(answer) + value_problems(answer)
     # The format's own words copied in place of a kind of work, as psycheai.io's bundleFrom refused.
     fit = (answer.get('careerAssessment') or {}).get('fit') if isinstance(answer.get('careerAssessment'), dict) else None
     for k in ('suits', 'draining'):
@@ -7383,7 +7413,7 @@ def sync_first(nxt, friend):
 # formats it never writes included, and one went into the script to see which fields were its own. With a part, the
 # guide is the shared rules and only that part's sections and schema.
 GUIDE_SHARED = ('Sources', 'Evidence, strongest first', 'Who a sentence is about', 'Time', 'Writing', 'Depth', 'Thin evidence', 'Limits', 'Before saving', 'Output')
-GUIDE_OWN = {'core': ('Character', 'Confidence', 'Facebook they added', 'WhatsApp chats they added'), 'traits': ('Type and traits',),
+GUIDE_OWN = {'core': ('Character', 'Confidence', 'Facebook they added', 'WhatsApp chats they added'), 'traits': ('Type and traits', 'The interest list (kept with the read, for Psyche Sync)'),
              'connect': ('Wellness', 'Attachment', 'Ideal partner'), 'growth': ('Career', 'Development and the plan', 'Wellness')}
 
 
@@ -7399,6 +7429,7 @@ def guide_slice(full, part):
            'schema': schema, 'part': part}
     if part == 'traits':
         out['rubric'] = full.get('rubric')
+        out['interestItems'] = full.get('interestItems')
     return out
 
 
@@ -7669,9 +7700,32 @@ def clean_sync_report(r):
     return out, problems
 
 
+def _interest_words(card):
+    """A card's interests for matching: the interest list's words (and items), else the card's few."""
+    il = [x for x in _l(card.get('interestList')) if isinstance(x, dict)]
+    return [(str(x.get('word') or ''), x.get('item')) for x in il] if il else [(str(w), None) for w in _l(card.get('interests'))]
+
+
+def shared_interests(a, b, most=12):
+    """Every interest two cards share, by fixed rules (never a model): the same item on Pair's list, or the same word.
+    Each once, as {theme, a, b}, the item as the theme when there is one."""
+    out, seen = [], set()
+    bs = _interest_words(b)
+    for wa, ia in _interest_words(a):
+        for wb, ib in bs:
+            same = (ia and ia == ib) or (wa.strip().lower() and wa.strip().lower() == wb.strip().lower())
+            key = (ia or wa.strip().lower())
+            if same and key not in seen:
+                seen.add(key)
+                out.append({'theme': sync_plain((ia or wa).capitalize() if ia else wa, 40), 'a': sync_plain(wa, 60), 'b': sync_plain(wb, 60)})
+                break
+    return out[:most]
+
+
 def on_cards(common, a, b):
     has = lambda xs, x: any(str(y).lower() == str(x).lower() for y in (xs or []))
-    keep = lambda items, f: [x for x in items if has(a.get(f), x['a']) and has(b.get(f), x['b'])]
+    words = lambda c, f: (c.get(f) or []) + ([w for w, _ in _interest_words(c)] if f == 'interests' else [])
+    keep = lambda items, f: [x for x in items if has(words(a, f), x['a']) and has(words(b, f), x['b'])]
     out = {'interests': keep(common.get('interests') or [], 'interests'), 'values': keep(common.get('values') or [], 'values')}
     return out if out['interests'] or out['values'] else None
 
@@ -7764,7 +7818,7 @@ def pending_sync():
 # needs one tap. The welcome says what joining shares, in the same sentence as the tap that allows it; the read never
 # stops for being thin; show ready joins the Sync and writes the questions and the Sync in that same turn; and the card,
 # the report and the Sync page come in one message (save_sync's).
-SYNC_READ_LINE = ('Then I\'ll join %s\'s Psyche Sync in the same go: only once you tap a button below, your Psyche Card and 10 questions '
+SYNC_READ_LINE = ('Then I\'ll join %s\'s Psyche Sync in the same go: only once you tap a button below, your Psyche Card with your interests, and 10 questions '
                   'about you, written from your Instagram, go to %s\'s Sync page, locked so only you two can open them, and your own Sync page '
                   'opens with the same questions, for friends you invite.')
 SYNC_STEP_ONE = "On it. Reading your Instagram and writing your Psyche, then your Sync with %s, takes about 8 minutes. I'll show it all here when it's ready."
@@ -8395,6 +8449,11 @@ def sync_card(answer, name):
             scores[k] = v
     if len(scores) == len(MOTIVATOR_LABELS):
         card['motives'] = scores
+    # Every interest, for what a Sync finds in common (README "Every interest, for Psyche Sync"): word and item only.
+    il = [{'word': _clip(x.get('word'), 30), 'item': x.get('item') if isinstance(x.get('item'), str) else None}
+          for x in _ls((answer if isinstance(answer, dict) else {}).get('interestList'))[:INTEREST_LIST_MOST] if isinstance(x, dict) and str(x.get('word') or '').strip()]
+    if il:
+        card['interestList'] = il
     # Their daily rhythm, as shares only, for the Sync page's chart (README "The daily rhythm, back in a Sync").
     act = digest_activity()
     if act:
@@ -13105,7 +13164,7 @@ def sync2_finish(items):
 # Sync shares said first, writes their 10 questions as the starter's are written (their last party's, else the quiz
 # writer), then the Sync itself as any Sync is written (to_write, guide.json's sync, save_sync), both in one turn.
 SYNC2_JOIN = re.compile(r'/sync/?#s\.([A-Za-z0-9_-]{22})\.f(\d{1,2})\.([A-Za-z0-9_-]{22})(?![A-Za-z0-9_-])')
-SYNC2_SHARES = ('To make it, your Psyche Card and 10 questions about you, written from your Instagram, go to %s\'s Sync page, '
+SYNC2_SHARES = ('To make it, your Psyche Card with your interests, and 10 questions about you, written from your Instagram, go to %s\'s Sync page, '
                 'locked so only you two can open them, and your own Sync page opens with the same questions, for friends you invite. '
                 'Your report and your messages never leave Muse.')
 SYNC2_GO_SAY = ('You\'re in %s\'s Psyche Sync. I\'m writing 10 questions about you for %s now, and then your Sync. '
@@ -13236,6 +13295,9 @@ def _half_up(x):
     return int(math.floor(x + 0.5))
 
 
+SHARED_FULL = 8      # 18 Dec 2026: interests and values in common for full marks, with every interest compared (was 4 of the card's few)
+
+
 def sync2_click(a, b, report):
     """How much two Psyches overlap, 0 to 100, by fixed rules in code (never judged by a model), so the same two cards
     always give the same number: the average of how close their ten motivations are (100 less the average gap) and what
@@ -13249,7 +13311,7 @@ def sync2_click(a, b, report):
         parts['motives'] = _half_up(100 - sum(mot) / len(mot))
     common = report.get('inCommon') if isinstance(report.get('inCommon'), dict) else {}
     n = len(_l(common.get('interests'))) + len(_l(common.get('values')))
-    parts['shared'] = _half_up(100 * min(n, 4) / 4)
+    parts['shared'] = _half_up(100 * min(n, SHARED_FULL) / SHARED_FULL)
     return {'score': _half_up(sum(parts.values()) / len(parts)), 'parts': parts}
 
 
@@ -13274,12 +13336,15 @@ def sync2_save_read(sid, answer):
     if problems:
         return {'saved': False, 'problems': problems}
     me, them = clean_card(_my_sync_card()), clean_card(a['card'])
-    if report.get('inCommon'):
-        common = on_cards(report['inCommon'], me, them)
-        if common:
-            report['inCommon'] = common
-        else:
-            report.pop('inCommon')
+    common = on_cards(report['inCommon'], me, them) if report.get('inCommon') else None
+    common = common or {'interests': [], 'values': []}
+    have_ = {x['theme'].lower() for x in common['interests']} | {x['a'].lower() for x in common['interests']}
+    common['interests'] += [x for x in shared_interests(me, them) if x['theme'].lower() not in have_ and x['a'].lower() not in have_]
+    common['interests'] = common['interests'][:12]
+    if common['interests'] or common['values']:
+        report['inCommon'] = common
+    else:
+        report.pop('inCommon', None)
     play = report.get('howToPartner') or {}      # written with this side as personA: the page's A is the starter
     report['howToPartner'] = {'forA': play.get('forB') or [], 'forB': play.get('forA') or [], 'together': play.get('together') or []}
     box = {'report': report, 'cards': {'a': them, 'b': me}, 'at': int(time.time() * 1000), 'click': sync2_click(them, me, report)}

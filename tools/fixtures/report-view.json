@@ -765,7 +765,49 @@
      ]
     },
     "regret": "If the quiet-organiser pattern holds, the regret most likely to find you is not a missed chance but a missing person: you. Four years of posts plan trips, birthdays and deadlines for everyone else, and 41 of 47 deadlines were closed, yet no caption in all that time says what you wanted, or that the load was heavy.\n\nPeople who live this way rarely regret the help they gave. They regret that nobody, themselves included, ever got to know what they would have chosen. One thing to do this month: plan one day around something only you want, put it in the calendar before anyone else's plans, and tell one person about it afterwards."
-   }
+   },
+   "interestList": [
+    {
+     "word": "Tennis",
+     "item": "tennis",
+     "from": "posts",
+     "posts": 14,
+     "years": 3,
+     "others": 6
+    },
+    {
+     "word": "Hiking",
+     "item": "hiking",
+     "from": "posts",
+     "posts": 9,
+     "years": 2,
+     "others": 3
+    },
+    {
+     "word": "Ramen",
+     "item": null,
+     "from": "stories",
+     "posts": 5,
+     "years": 2,
+     "others": 8
+    },
+    {
+     "word": "Travel",
+     "item": "travel",
+     "from": "posts",
+     "posts": 12,
+     "years": 3,
+     "others": 10
+    },
+    {
+     "word": "Jazz",
+     "item": null,
+     "from": "follows",
+     "posts": 0,
+     "years": 0,
+     "others": 7
+    }
+   ]
   },
   "full": {
    "overview": {
@@ -1994,7 +2036,49 @@
    "bonus": {
     "harsh": "Mock uncharitable reading, first paragraph.\n\nMock uncharitable reading, second paragraph, going after a pattern rather than the person.",
     "advice": "Mock unsoftened advice, first paragraph.\n\nMock unsoftened advice, second paragraph, drawn from the digest rather than the posting habits alone."
-   }
+   },
+   "interestList": [
+    {
+     "word": "Tennis",
+     "item": "tennis",
+     "from": "posts",
+     "posts": 14,
+     "years": 3,
+     "others": 6
+    },
+    {
+     "word": "Hiking",
+     "item": "hiking",
+     "from": "posts",
+     "posts": 9,
+     "years": 2,
+     "others": 3
+    },
+    {
+     "word": "Ramen",
+     "item": null,
+     "from": "stories",
+     "posts": 5,
+     "years": 2,
+     "others": 8
+    },
+    {
+     "word": "Travel",
+     "item": "travel",
+     "from": "posts",
+     "posts": 12,
+     "years": 3,
+     "others": 10
+    },
+    {
+     "word": "Jazz",
+     "item": null,
+     "from": "follows",
+     "posts": 0,
+     "years": 0,
+     "others": 7
+    }
+   ]
   },
   "full": {
    "overview": {
