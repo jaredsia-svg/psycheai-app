@@ -35,7 +35,7 @@ import urllib.parse
 import urllib.request
 from datetime import date
 
-RELEASE = 26
+RELEASE = 27
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
@@ -372,8 +372,10 @@ def problems(read, who=None, years=None):
             found.append('read.interests: a detail on %d of them at most, the ones their posts show most.' % INTEREST_DETAILS)
     c = cell('care')
     if c is not None:
-        # Love languages (17 Dec 2026): giving and receiving, 1 or 2 each, primary first, each with a line.
-        for side in ('giving', 'receiving'):
+        # Love languages: their top two ways of showing care, primary first, each with a line (19 Dec 2026: giving only).
+        if 'receiving' in c:
+            found.append('read.care.receiving is not part of the read: only giving, how they show care.')
+        for side in ('giving',):
             v = c.get(side)
             if not isinstance(v, list) or not 1 <= len(v) <= 2 or not all(isinstance(x, dict) and x.get('language') in CARE for x in v) \
                     or len({x['language'] for x in v}) != len(v):
@@ -449,7 +451,7 @@ def to_send(read, task):
         fields['travel']['counts'] = {'trips': {y: sum(1 for x in journeys if x['when'][:4] == y) for y in years_}, 'journeys': journeys}
     if 'mbti' in fields and isinstance(fields['mbti'].get('value'), dict):
         fields['mbti']['value'] = {k: {x: g[x] for x in ('letter', 'strength', 'reading') if x in g} for k, g in fields['mbti']['value'].items() if isinstance(g, dict)}
-    keep = lambda c: {k: c[k] for k in ('value', 'counts', 'confidence', 'source', 'lines', 'giving', 'receiving') if k in c}
+    keep = lambda c: {k: c[k] for k in ('value', 'counts', 'confidence', 'source', 'lines', 'giving') if k in c}
     return {'kind': 'psyche-pair-read', 'release': RELEASE, 'read': {k: keep(v) for k, v in fields.items()},
             'character': [{'name': x['name'], 'why': ' '.join(x['why'].split())} for x in read.get('character') or []],
             **({'answers': {k: (v.strip() if isinstance(v, str) else v) for k, v in read['answers'].items() if k in ANSWERS}}
