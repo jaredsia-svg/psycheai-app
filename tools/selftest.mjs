@@ -10269,7 +10269,7 @@ print(json.dumps({'lean': [bool(m.LEAN.search(t)) for t in ('You lean N clearly:
     JSON.stringify({ fd: friendDone && friendDone.closesAt, stays, later, otherSeat, removed, gone, afterClose, expired }).slice(0, 900));
   check('Psyche Sync\'s page: opens everything in the browser with the keys after the # (sync2-* purposes), in blue with no nudge, no rings and no questions in the result (asked by Jared, 17 Dec 2026), shows the other side\'s score as pending until they finish, says it stays until either removes it and lists the other Syncs on this phone, ranks who knows the starter best for the starter only, and runs under a script-hash CSP with no outside hosts',
     /keyFor\('sync2-invite',I\)/.test(js) && /keyFor\('sync2-mine',O\)/.test(js) && /keyFor\('sync2-ticket',I\)/.test(js) && /keyFor\('sync2-read',P\)/.test(js) &&
-      js.includes("'num'+(x[0]==null?' wait':'')") && js.includes("'How you two sync'") && !/nudge|missCard|\bring\(/i.test(js) && /#2563eb/.test(sp.page()) && !/#7b3fa0/.test(sp.page()) && js.includes('It stays here until either of you removes it.') && js.includes('My Syncs in Muse links to it any time.') && js.includes("function others(){") && js.includes("do:'remove'") &&
+      js.includes("'num'+(x[0]==null?' wait':'')") && js.includes("'How you two sync'") && !/nudge|missCard|\bring\(/i.test(js) && /#2563eb/.test(sp.page()) && !/#7b3fa0/.test(sp.page()) && js.includes('It stays here until either of you removes it.') && js.includes('My Syncs in Muse links to it any time.') && js.includes("function homeBox(){") && js.includes("are listed on this device only.") && js.includes("'Sync list'") && js.includes("play(p.bq,who,p,'A')") && !js.includes("Your other Syncs") && js.includes("do:'remove'") &&
       js.includes("'Who knows you best'") && js.includes('Only you see this. Each friend sees their own score.') &&
       /script-src 'sha256-[A-Za-z0-9+/=]+'/.test(sp.csp()) && /connect-src 'self';/.test(sp.csp()) && !/https?:\/\/(?!psycheai\.io)/.test(js.replace(/ORIGIN/g, '')),
     sp.csp());
@@ -10340,7 +10340,7 @@ print(json.dumps({'start': start, 'short': short, 'filled': filled, 'ok': ok, 'a
   const instr = require('../lib/instructions.js'), md = require('../lib/skill.js').skillMd();
   check('Psyche Sync stage 2: sync-start opens the starter\'s page at once (20 places, the owner link with its key after the #); with no party questions it briefs the quiz writer for a Sync (Party\'s kinds, the finale built in, never what drives them) and quiz-save locks exactly 10 light questions onto the page (a problem naming how many more when short), keeps them as their questions for their next party, and says so in one line; with their last party\'s questions (played since their latest Psyche, 10 passing) it asks as a party does, "Use my questions from before" putting them on the page with nothing written and "Get fresh questions" writing new ones; the character question ends a Sync, as a party\'s finale does, and Party\'s other skips hold (no most-likes pick, what they do most for fun or what drives them); the page\'s own code opens what the skill locked; the "Sync with a friend" button opens a Psyche Sync (stage 5); SKILL.md\'s Sync section states the whole chat without naming the quiz past the install read',
     v && opened && v.off === true && v.hook && v.how && v.start.syncPage === true && v.start.write === 'quiz' && /\/sync\/room#s\.[A-Za-z0-9_-]{22}\.o\.[A-Za-z0-9_-]{22}$/.test(v.start.page) &&
-      /^Your Psyche Sync is open\./.test(v.start.say) && v.sent[0][0] === '/sync/room/new' && v.sent[0][1].tickets.length === 20 &&
+      /^Psyche Sync is open\./.test(v.start.say) && v.sent[0][0] === '/sync/room/new' && v.sent[0][1].tickets.length === 20 &&
       JSON.stringify(v.briefs[0]) === '[true,["finale"]]' && v.order.length === 10 && v.order[9] === 'finale' && !v.order.includes('habit') && JSON.stringify(v.normalAlways) === '["finale","drive"]' &&
       JSON.stringify(v.filled) === JSON.stringify(['favourite', 'favourite', 'favourite', 'favourite', 'favourite', 'favourite', 'favourite', 'favourite', 'numbers', 'finale']) &&
       v.short.saved === false && /9 of these count\. Add 1 more/.test(v.short.problems[0]) && !/quiz-save/.test(v.short.problems[0]) &&
@@ -10468,7 +10468,10 @@ else:
            'howToPartner': {'forA': ['Sam tip 1', 'Sam tip 2', 'Sam tip 3'], 'forB': ['Mei tip 1', 'Mei tip 2', 'Mei tip 3'], 'together': ['One new place a month']}}
     saved = m.call('save_sync', {'sync': qs.get('sync'), 'answer': ans})
     again = m.sync_preview(arg)
-    print(json.dumps({'preview': pv, 'go': go, 'qs': qs, 'task': [task['personA']['name'], task['personB']['name']], 'saved': saved, 'again': again.get('already')}))
+    own = [x for x in m.sync2_list() if x.get('auto')]
+    restart = m.sync2_start()
+    print(json.dumps({'preview': pv, 'go': go, 'qs': qs, 'task': [task['personA']['name'], task['personB']['name']], 'saved': saved, 'again': again.get('already'),
+                      'own': [len(own), bool(own and own[0].get('quiz')), own and own[0].get('I')], 'restart': restart}))
 `;
   const homeA = fs.mkdtempSync(path.join(os.tmpdir(), 's2a-')), homeB = fs.mkdtempSync(path.join(os.tmpdir(), 's2b-'));
   fs.writeFileSync(path.join(homeA, 'who.json'), '"Mei"'); fs.writeFileSync(path.join(homeB, 'who.json'), '"Sam"');
@@ -10513,13 +10516,18 @@ else:
   } catch (e) { err = String(e.stderr || e.message).slice(-700); }
   srv.close();
   {
-    const F = fastRun || {}, sv = F.saved || {};
+    const F = fastRun || {}, sv = F.saved || {}, B = b || {}, bs = B.saved || {};
+    check('A friend\'s own Sync, opened with the join (asked by Jared, 18 Dec 2026): "Sync with <name>" also opens their own Sync page, which takes the same 10 questions; the friend\'s page link carries it after .m. (their Muse only), so the page links to it; their last message says so with My Syncs and Back to the menu; sync-start then gives that page, not another; what joining shares says it first',
+      B.own && B.own[0] === 1 && B.own[1] === true && new RegExp('\\.m\\.' + B.own[2] + '\\.[A-Za-z0-9_-]{22}\\)').test(bs.say || '') && /Your own Psyche Sync is open too, with the same questions/.test(bs.say || '') &&
+        JSON.stringify(bs.buttons) === '["My Syncs","Back to the menu"]' && B.restart && B.restart.page && B.restart.page.includes('#s.' + B.own[2] + '.o.') && /^Psyche Sync is open, with your 10 questions/.test(B.restart.say) &&
+        /your own Sync page opens with the same questions, for friends you invite/.test(B.preview && B.preview.nextStep && B.preview.nextStep.say || '') && /Your own Psyche Sync is open too/.test(sv.say || ''),
+      JSON.stringify({ own: B.own, say: bs.say, restart: B.restart }).slice(0, 700));
     const src = fs.readFileSync('skill/bin/psyche.py', 'utf8'), md = require('../lib/skill.js').skillMd();
     check('A Sync link, fast-tracked (18 Dec 2026): with the link pending from a first run, the first step says the Sync comes with the Psyche; show ready joins with no reuse choice and writes the 10 questions; save_sync is the one message, with the Sync page link, the card, the report and the menu, Sync first; the held files are not kept; My Syncs is a list of links to each Sync page, with no book; first-run adds what joining shares, only once they tap, and skips the thin-read stop; SKILL.md and the guide state the one message',
       F.fast === true && /then your Sync with Mei/.test(F.step) && F.go && F.go.write === 'quiz' && !(F.go.buttons || []).length && F.qs && F.qs.write === 'sync' &&
         /^Your Psyche Card and Report are ready, and so is your Sync with Mei, on your Sync page: \[Open your Sync page\]\(http/.test(sv.say || '') && sv.card === '/c.png' && sv.report === '/r.pdf' && sv.readLine === 'RL' &&
         (sv.buttons || [])[0] === 'Start Psyche Sync with a friend' && F.held === false &&
-        F.syncs && /^Your Syncs, each on its own page:\n• \[/.test(F.syncs.say || '') && !F.syncs.book &&
+        F.syncs && /^Psyche Sync, with your invite and your Sync list: \[Open Psyche Sync\]\(http[^)]+#s\.[A-Za-z0-9_-]{22}\.o\.[A-Za-z0-9_-]{22}\)/.test(F.syncs.say || '') && JSON.stringify(F.syncs.buttons) === '["Back to the menu"]' && !F.syncs.book &&
         /SYNC_READ_LINE % \(/.test(src) && /only once you tap a button below, your Psyche Card and 10 questions '/.test(src) && /not \(sync_fast\(\) and not read_first\(\[REPORT, REPORT_KEPT\]\)\)/.test(src) &&
         /When show ready's result has `syncGo`/.test(md) && /that is the one message/.test(md) && /there is no first message, and save_sync's say, with their card and report, is the only one/.test(require('../lib/instructions.js').MUSE_PROCEDURE),
       err || JSON.stringify({ sv: Object.assign({}, sv, { say: undefined }), held: F.held, syncs: F.syncs }).slice(0, 1200));
@@ -10535,7 +10543,7 @@ else:
   {
     const z = stage5 || {}, m1 = (z.menuA || {}).m1 || {}, m2 = (z.menuA || {}).m2 || {}, more2 = (m2.options || []).find(o => o.id === 'more') || {};
     check('Psyche Sync stage 5: the welcome-back menu says what\'s new in their Psyche Syncs ("Sam\'s quiz is ready for you") with "My Syncs (1 new)" first among the main buttons, until My Syncs is shown, then My Syncs sits under More; My Syncs lists Syncs in progress first, their turn at the top, each opening its page; a friend\'s own line opens their place on any device, and no other proof does; "Sync with a friend" opens a Psyche Sync',
-      Boolean(z.menuA) && JSON.stringify(m1.news) === JSON.stringify(['Sam\'s quiz is ready for you in your Psyche Sync.']) && m1.options[0].label === 'My Syncs (1 new)' &&
+      Boolean(z.menuA) && JSON.stringify(m1.news) === JSON.stringify(['Sam\'s quiz is ready for you in Psyche Sync.']) && m1.options[0].label === 'My Syncs (1 new)' &&
         !(m2.news || []).length && m2.options[0].id === 'party' && JSON.stringify(more2.buttons) === JSON.stringify(['Ask PsycheAI questions about myself', 'My Syncs', 'My data and privacy']) &&
         /<section class="going"><h2>In progress<\/h2><a class="gorow turn" href="[^"]+\/sync\/room#s\.[A-Za-z0-9_-]{22}\.o\.[A-Za-z0-9_-]{22}"><b>Sam<\/b><span>Your turn: take Sam&#x27;s quiz\.<\/span>/.test(z.menuA.book) &&
         /how to grow closer on Psyche Sync: [^<]+\/sync#s\.[A-Za-z0-9_-]{22}</.test(z.menuA.book) && z.byLine === true && z.byWrong === true,

@@ -2385,3 +2385,21 @@ Asked by Jared: each message Muse ends a Psyche Sync turn on carries the menu or
 - Already so: save_sync's last message (Start Psyche Sync with a friend, Back to the menu), the fast-tracked one (the main menu), My Syncs, and the morning news.
 
 The guide says every message a Sync ends on carries its result's buttons; the selftest pins the starter's and the choice's buttons. Messages Muse sends mid-turn (the friend's first message, while their questions and Sync are written) still carry none, since the turn goes on.
+
+## One Sync list, a friend's own Sync opened with the join, and fewer taps (18 Dec 2026)
+Asked by Jared after Jeff's run:
+- **Steps in their own tints.** Each numbered step on the Sync page has its own shade within the theme while it's the one to do: 1 indigo, 2 cyan, 3 sky (`.ls.k1`–`.k3`). Done steps stay green and small; later ones faded.
+- **One Sync list.** The starter's page had "Your Syncs" and "Your other Syncs"; it now has one "Sync list": the Syncs this phone joined (someone else's invite) and every friend on this invite. The back link reads "‹ Sync list".
+- **Start the quiz from the row.** When a friend's 10 questions are in, their row says so with a Start quiz button that opens the quiz at once; after it, the page shows that Sync.
+- **A friend's own Sync, opened with the join** (supersedes "A friend's own Sync, at once"). "Sync with <name>" (and the fast track) also opens the friend's own Sync page (`_sync2_new`, marked `auto`), and their 10 questions go onto both pages (`sync2_own_lock`). What joining shares says so before the tap (`SYNC2_SHARES`, `SYNC_READ_LINE`: "your own Sync page opens with the same questions, for friends you invite"). Their page link from Muse carries their own page after `.m.` (`sync2_friend_link`); only their Muse gives it, to them, and the starter's page never has it. The friend's page keeps it on the phone and shows "Your Psyche Sync" with Open your Psyche Sync, where they copy their invite and see the Sync with the starter in their Sync list. Muse's last message says their own Sync is open too, with My Syncs and Back to the menu; a later "Start Psyche Sync with a friend" gives that same page (`SYNC2_STILL_SAY`). Nothing more is needed in Muse.
+
+## Two kinds of Sync page, and the way home (18 Dec 2026)
+Asked by Jared. A Psyche Sync has two kinds of page: **Your Psyche Sync** (the main page: invite and Sync list) and a **Sync with one person** (the two of you: the quiz to take, then the Sync). On every Sync with one person, "‹ Your Psyche Sync" at the top goes to their main page, and so does the Psyche Sync logo (`homeHash`, `goHome`, `homeNav`): for the starter, their own page; for a friend, the page opened with their join, kept on this phone (`psyche-sync-home`). With no main page known (a friend from an older link), the logo goes to psycheai.io and there is no back link.
+
+The page no longer counts the questions: "Your Psyche Card and pop quiz are in", "Muse is writing your pop quiz", "A pop quiz about <name>". Muse's own lines still say 10 questions where they say what is shared.
+
+## My Syncs sends them to their Psyche Sync page (18 Dec 2026)
+Asked by Jared: Muse always sends them to the web page. My Syncs (`my_syncs`) is now one link, their Psyche Sync page (their invite and Sync list), with Back to the menu, and says when someone's quiz is ready there. Only someone with no page of their own yet (a friend from an older link) still gets a link per Sync. The main page's footer says that Syncs joined from a friend's invite are listed on this device only, while friends on their own invite show on any device.
+
+## "Psyche Sync", not "Your Psyche Sync" (18 Dec 2026)
+Asked by Jared: the main page is called Psyche Sync. Its title, the back link ("‹ Psyche Sync"), the box on a friend's page and its button ("Open Psyche Sync"), My Syncs in Muse, and Muse's lines ("Psyche Sync is open…") all say Psyche Sync.
