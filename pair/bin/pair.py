@@ -35,7 +35,7 @@ import urllib.parse
 import urllib.request
 from datetime import date
 
-RELEASE = 21
+RELEASE = 24
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
@@ -54,9 +54,9 @@ HOSTS = {_BASE_HOST} | ({'psycheai.io', 'app.psycheai.io'} if _BASE_HOST.endswit
 # Release 15 (16 Dec 2026, Jared's review: "anything repeated"): one copy of each list, on the server. `start` keeps them
 # with the line and in work/pair-task.json, so the read and the check below always use the website's current lists.
 
-LISTS = {'motivations': 'MOTIVATIONS', 'interests': 'INTEREST_ITEMS', 'kinds': 'FACT_KINDS', 'care': 'CARE', 'traits': 'TRAITS', 'prompts': 'PROMPTS',
-         'does': 'DOES', 'qualifications': 'QUALIFICATIONS', 'languages': 'LANGUAGES'}
-MOTIVATIONS, INTEREST_ITEMS, FACT_KINDS, CARE, TRAITS, PROMPTS, DOES, QUALIFICATIONS, LANGUAGES = [], [], [], [], [], [], [], [], []
+LISTS = {'motivations': 'MOTIVATIONS', 'interests': 'INTEREST_ITEMS', 'care': 'CARE', 'traits': 'TRAITS', 'characters': 'CHARACTERS',
+         'women': 'CHAR_WOMEN', 'men': 'CHAR_MEN', 'does': 'DOES', 'qualifications': 'QUALIFICATIONS', 'languages': 'LANGUAGES'}
+MOTIVATIONS, INTEREST_ITEMS, CARE, TRAITS, CHARACTERS, CHAR_WOMEN, CHAR_MEN, DOES, QUALIFICATIONS, LANGUAGES = [], [], [], [], [], [], [], [], [], []
 
 
 def use_lists(lists):
@@ -72,18 +72,36 @@ def lists_now():
 
 
 MBTI_PAIRS = {'ei': ['E', 'I'], 'ns': ['N', 'S'], 'tf': ['T', 'F'], 'jp': ['J', 'P']}
+MBTI_AXES = {'ei': 'E/I', 'ns': 'N/S', 'tf': 'T/F', 'jp': 'J/P'}
+# Rows of the report's rubric that need their messages, which Pair never reads (17 Dec 2026).
+ROWS_NEED_MESSAGES = {'initiates', 'private-softening'}
+
+
+def rubric_rows(rubric):
+    """The row ids of the Psyche report's MBTI rubric (lib/pairweb.js rubric, from skill/guide.json), by axis."""
+    out, axis = {}, None
+    for line in str(rubric or '').splitlines():
+        m = re.match(r'^\*\*([ENTJ])/([ISFP])\*\*', line.strip())
+        if m:
+            axis = next((k for k, v in MBTI_PAIRS.items() if v == [m.group(1), m.group(2)]), None)
+            continue
+        m = re.match(r'^\|\s*`([a-z0-9-]+)`\s*\|', line.strip())
+        if m and axis and m.group(1) not in ROWS_NEED_MESSAGES:
+            out.setdefault(axis, []).append(m.group(1))
+    return out
 STRENGTHS = ['slight', 'moderate', 'clear']
 FROM = ['posts', 'stories', 'saves', 'likes', 'tagged', 'follows']
 READ_FIELDS = ['motivations', 'mbti', 'activity', 'travel', 'interests', 'care', 'traits']
-FACTS_MOST, FACT_MAX, WORD_MAX, INTERESTS_MOST, SOURCE_MAX = 6, 100, 30, 30, 80
-# 16 Dec 2026 (asked by Jared): each fact answers a prompt heading (lists.prompts), the one that fits it best, each
-# heading once; all are shown on the website and they remove any they like.
+WORD_MAX, INTERESTS_MOST, SOURCE_MAX = 30, 30, 80
+# How the profile is written (17 Dec 2026, asked by Jared: "look at how it's written in the psyche card / report… All in 3rd
+# person… give each user a character and a one liner"): the website's limits (lib/pairschema.js), the same here.
+CHARACTER_PICKS, CHAR_WHY_MAX = (2, 3), 110
+DETAIL_MAX, INTEREST_DETAILS = 160, 4
+VALUES_KINDS, VALUES_MAX, BELIEFS_MAX, VALUE_NAME_MAX, VALUE_DETAIL_MAX = ('value', 'belief'), 3, 1, 40, 200
+LINE_MAX, READING_MAX, NOTE_MAX = 160, 220, 120
 # Answers the website may fill in for them to confirm (16 Dec 2026, asked by Jared): only these, each from its list.
 ANSWERS = ('does', 'qualification', 'languages', 'city', 'pets')
-FACT_FROM = ('posts', 'saves', 'likes', 'tagged')      # 16 Dec 2026 (Jared): a fact may come from these, beside the standouts; posts: any of their own
 PHOTOS_YEARS, PHOTOS_MOST = 3, 200      # 16 Dec 2026: every wordless photo of the last 3 years, newest first, up to 200
-LINE_MAX, LINE_WORDS = 50, (3, 8)      # In a few words (15 Dec 2026, asked by Jared: the one-liner, no character)
-BIO_MAX, BIO_SENTENCES = 600, (3, 5)   # About me (17 Dec 2026, asked by Jared): 3 to 5 sentences, first person
 STANDOUT_YEARS, STANDOUT_YEARS_BACK, COUNT_MONTHS = 5, 10, 36
 # 15 Dec 2026 (Jared's third read: 239 highlight items, 0 posts, and Party's quiz caps of 6 highlights and 4 posts left half
 # the standouts to his latest stories, his app launch among them). Pair keeps more of each, and drops a post that promotes
@@ -93,16 +111,17 @@ PROMO = re.compile(r'\b(use (this|my|the) code|codes?:|referral|free tokens?|mes
                    r'any feedback|happy to get (any )?feedback|soft[- ]?launch\w*|link (below|in (my |the )?bio)|discount\w*|promo|sign[- ]?ups?|download|'
                    r'subscribe|giveaway|order now|shop now|buy now)\b', re.I)
 # Free words never carry a handle, an address, a long number or someone else's call to action (lib/pairschema.js IDENT);
-# a fact never touches the people in their life, health, looks, weight or diet (FACT_NEVER); their own work only described, never
-# named, and a place only by area (16 Dec 2026, Jared: READ.md). Politics may be a
-# fact (Jared, 16 Dec 2026: "allow politics"), with no tags, as faith: it never counts, and never fills the politics question.
+# a line about them never touches the people in their life, health, looks, weight or diet (FACT_NEVER); their own work only
+# described, never named, and a place only by area (16 Dec 2026, Jared: READ.md). Friends in general may be named as friends.
 IDENT = re.compile(r'@[a-z0-9_.]{2,}|https?://|www\.|\.(com|io|net|org|sg)\b|\b\d{6,}\b|\b(dm|follow|subscribe|link in bio|use code|click|swipe up)\b', re.I)
 FACT_NEVER = [re.compile(x, re.I) for x in (
-    r'\b(wife|husband|boyfriend|girlfriend|partner|fianc[eé]e?|ex|son|daughter|baby|babies|kids?|children|mum|mom|dad|father|mother|brother|sister|cousin|grand\w*|friends?|colleagues?|boss|wedding|engage\w*|divorc\w*|pregnan\w*|funeral|passed away)\b',
+    r'\b(wife|husband|boyfriend|girlfriend|partner|fianc[eé]e?|ex|son|daughter|baby|babies|kids?|children|mum|mom|dad|father|mother|brother|sister|cousin|grand\w*|boss|wedding|engage\w*|divorc\w*|pregnan\w*|funeral|passed away)\b',
     r'\b(hospital|surgery|cancer|diagnos\w*|therap\w*|depress\w*|anxiety|illness|disab\w*|rehab|medic\w*)\b',
-    r'\b(weight|kg|kilos?|pounds|lbs|diet\w*|fasting|calories|body|abs|looks?|pretty|handsome|beautiful)\b')]
+    r'\b(weight|kg|kilos?|pounds|lbs|diet\w*|fasting|calories|body|abs|looks?(?!\s+(?:after|out|for|forward|into|up|back|like|at))|pretty|handsome|beautiful)\b')]
 FACT_NEVER_WHY = ['a person in their life, a family event or a relationship', 'health', 'looks, weight or diet']
-POLITICS = re.compile(r'\b(politic\w*|election\w*|vot\w*|protest\w*|impeach\w*|democra\w*|parliament\w*|party member)\b', re.I)
+# Third person (17 Dec 2026): never "I", "my", "he" or "she", never a quote. An MBTI reading may name the letter I.
+NOT_THIRD = re.compile(r'["\u201c\u201d]|\b(my|me|mine|myself|i\'m|i\'ve|i\'d|we|our|he|she|his|her|hers|him|himself|herself)\b', re.I)
+NOT_THIRD_I = re.compile(r'\bI\b')
 
 
 def b64e(b):
@@ -219,10 +238,10 @@ def problems(read, who=None, years=None):
     """Why this read can't be sent yet, or []. Only the read's own fields, in the shapes the website takes, and nothing
     that names them or anyone else: no handle, address or long number anywhere, and the rules for Things about me."""
     if not isinstance(read, dict):
-        return ['The read must be one JSON object with "read" and "facts".']
+        return ['The read must be one JSON object with "read", "character" and "values".']
     if not all(lists_now().values()):
         return ["The website's lists aren't here. Copy a new line from your Psyche Pair page and paste it here again."]
-    found = ['"%s" is not part of the read.' % k for k in sorted(set(read) - {'read', 'facts', 'line', 'bio', 'answers'})]
+    found = ['"%s" is not part of the read.' % k for k in sorted(set(read) - {'read', 'character', 'values', 'answers'})]
     fields = read.get('read') if isinstance(read.get('read'), dict) else {}
     found += ['read.%s is not one of the seven fields.' % k for k in sorted(set(fields) - set(READ_FIELDS))]
     names = _names(who)
@@ -232,6 +251,21 @@ def problems(read, who=None, years=None):
             found.append('%s looks like a handle, address, number or call to action: "%s".' % (at, x[:60]))
         elif any(rx.search(x) for rx in names):
             found.append('%s names them: "%s".' % (at, x[:60]))
+
+    def line_ok(at, x, most, letter_i=False):
+        """One line about them: third person, short, never touching what a profile never holds."""
+        t = ' '.join(x.split()) if isinstance(x, str) else ''
+        if not t:
+            found.append('%s must be a line of text.' % at)
+            return
+        if len(t) > most:
+            found.append('%s is %d characters; %d at most.' % (at, len(t), most))
+        if NOT_THIRD.search(t) or (not letter_i and NOT_THIRD_I.search(t)):
+            found.append('%s is about them in the third person, without "I", "my", "he" or "she", and with no quote: "%s".' % (at, t[:60]))
+        text_ok(at, t)
+        for rx, why in zip(FACT_NEVER, FACT_NEVER_WHY):
+            if rx.search(t):
+                found.append('%s touches %s, which the profile never does: "%s".' % (at, why, t[:60]))
 
     def cell(k):
         c = fields.get(k)
@@ -256,13 +290,41 @@ def problems(read, who=None, years=None):
         v = c.get('value')
         if not (isinstance(v, list) and sorted(v) == sorted(MOTIVATIONS)):
             found.append('read.motivations.value must be all ten, each once, strongest first: %s.' % ', '.join(MOTIVATIONS))
+        else:
+            ls = c.get('lines') if isinstance(c.get('lines'), dict) else {}
+            want = v[:3] + [v[-1]]
+            if sorted(ls) != sorted(want):
+                found.append('read.motivations.lines must have a line for each of the top 3 and the lowest, by name: %s.' % ', '.join(want))
+            for m, t in ls.items():
+                line_ok('read.motivations.lines["%s"]' % m, t, LINE_MAX)
     c = cell('mbti')
     if c is not None:
         v = c.get('value') if isinstance(c.get('value'), dict) else {}
+        rows = rubric_rows(RUBRIC)
         for k, letters in MBTI_PAIRS.items():
             g = v.get(k) if isinstance(v.get(k), dict) else {}
+            at = 'read.mbti.value.%s' % k
             if g.get('letter') not in letters or g.get('strength') not in STRENGTHS:
-                found.append('read.mbti.value.%s must be {"letter": %s or %s, "strength": slight, moderate or clear}.' % (k, letters[0], letters[1]))
+                found.append('%s must be {"ledger", "letter": %s or %s, "strength": slight, moderate or clear, "reading"}.' % (at, letters[0], letters[1]))
+                continue
+            # The Psyche report's way (17 Dec 2026, asked by Jared): every piece of evidence for either letter, each on a row
+            # of the rubric for this axis, then the letter. The ledger is checked here and never sent.
+            led = g.get('ledger')
+            if not isinstance(led, list) or not led:
+                found.append('%s.ledger must list the evidence for either letter, each {"row", "pointsTo", "note"}, from the %s rows of work/pair-task.json\'s mbtiRubric.' % (at, MBTI_AXES[k]))
+                led = []
+            good = []
+            for j, x in enumerate(led):
+                if not isinstance(x, dict) or (rows.get(k) and x.get('row') not in rows[k]) or x.get('pointsTo') not in letters + ['neutral'] \
+                        or not isinstance(x.get('note'), str) or not 0 < len(x['note']) <= NOTE_MAX:
+                    found.append('%s.ledger[%d] must be {"row": one of %s, "pointsTo": %s, %s or neutral, "note": %d characters at most}.' % (at, j, ', '.join(rows.get(k) or ['the rubric\'s rows']), letters[0], letters[1], NOTE_MAX))
+                else:
+                    good.append(x)
+            if good and g['strength'] != 'slight' and not any(x['pointsTo'] == g['letter'] for x in good):
+                found.append('%s: nothing in the ledger points to %s, so it is slight at most.' % (at, g['letter']))
+            if k == 'ei' and good and g['strength'] != 'slight' and not any(x['row'] == 'own-words' for x in good):
+                found.append('%s: without their own words about their energy (own-words), E/I is slight at most.' % at)
+            line_ok('%s.reading' % at, g.get('reading'), READING_MAX, letter_i=True)
     c = cell('activity')
     if c is not None:
         kinds = (c.get('counts') or {}).get('kinds') if isinstance(c.get('counts'), dict) else None
@@ -304,57 +366,69 @@ def problems(read, who=None, years=None):
             if 'others' in x and not (type(x['others']) is int and 0 <= x['others'] <= 999):
                 found.append('%s.others must be how many of what they save, like and the pages they follow are about it (0 when none).' % at)
             text_ok(at, x['word'])
+            if 'detail' in x:
+                line_ok('%s.detail' % at, x['detail'], DETAIL_MAX)
+        if sum(1 for x in v if isinstance(x, dict) and 'detail' in x) > INTEREST_DETAILS:
+            found.append('read.interests: a detail on %d of them at most, the ones their posts show most.' % INTEREST_DETAILS)
     c = cell('care')
     if c is not None:
-        v = c.get('value')
-        if not isinstance(v, list) or not 1 <= len(v) <= 2 or not all(x in CARE for x in v):
-            found.append('read.care.value must be 1 or 2 of: %s.' % ', '.join(CARE))
+        # Love languages (17 Dec 2026): giving and receiving, 1 or 2 each, primary first, each with a line.
+        for side in ('giving', 'receiving'):
+            v = c.get(side)
+            if not isinstance(v, list) or not 1 <= len(v) <= 2 or not all(isinstance(x, dict) and x.get('language') in CARE for x in v) \
+                    or len({x['language'] for x in v}) != len(v):
+                found.append('read.care.%s must be 1 or 2 {"language", "line"}, primary first, language one of: %s.' % (side, ', '.join(CARE)))
+                continue
+            for j, x in enumerate(v):
+                line_ok('read.care.%s[%d].line' % (side, j), x.get('line'), LINE_MAX)
     c = cell('traits')
     if c is not None:
         v = c.get('value')
         if not isinstance(v, list) or not 1 <= len(v) <= 3 or len(set(v)) != len(v) or not all(x in TRAITS for x in v):
             found.append('read.traits.value must be 1 to 3 of: %s.' % ', '.join(TRAITS))
 
-    facts = read.get('facts', [])
-    if not isinstance(facts, list) or len(facts) > FACTS_MOST:
-        found.append('facts must be a list of %d at most.' % FACTS_MOST)
-        facts = []
-    for i, f in enumerate(facts):
-        at = 'facts[%d]' % i
-        if not isinstance(f, dict) or not isinstance(f.get('fact'), str) or not f['fact'].strip():
-            found.append('%s must be {"prompt", "fact", "kind", "tags", "standout"}.' % at)
+    chars = read.get('character', [] if 'read' not in read else None)
+    if 'read' not in read and not chars:
+        pass
+    elif not isinstance(chars, list) or not CHARACTER_PICKS[0] <= len(chars) <= CHARACTER_PICKS[1]:
+        found.append('character must be %d or %d {"name", "why"}, closest first.' % CHARACTER_PICKS)
+        chars = []
+    picked = [x.get('name') for x in chars if isinstance(x, dict)]
+    for j, x in enumerate(chars):
+        if not isinstance(x, dict) or x.get('name') not in CHARACTERS:
+            found.append('character[%d].name must be one of: %s.' % (j, ', '.join(CHARACTERS)))
             continue
-        if f.get('prompt') not in PROMPTS:
-            found.append('%s.prompt must be one of the prompt headings in READ.md.' % at)
-        elif [g.get('prompt') for g in facts if isinstance(g, dict)].count(f['prompt']) > 1:
-            found.append('%s.prompt "%s" is used twice; each heading once.' % (at, f['prompt']))
-        t = f['fact'].strip()
-        if len(t) > FACT_MAX:
-            found.append('%s is %d characters; %d at most.' % (at, len(t), FACT_MAX))
-        text_ok(at, t)
-        for rx, why in zip(FACT_NEVER, FACT_NEVER_WHY):
-            if rx.search(t):
-                found.append('%s touches %s, which Things about me never does: "%s".' % (at, why, t[:60]))
-        if f.get('kind') not in FACT_KINDS:
-            found.append('%s.kind must be one of %s.' % (at, ', '.join(FACT_KINDS)))
-        tags = f.get('tags')
-        if f.get('kind') == 'faith' or POLITICS.search(t):
-            if tags:
-                found.append('%s is about %s, so it has no tags.' % (at, 'faith' if f.get('kind') == 'faith' else 'politics'))
-        elif not isinstance(tags, list) or not 1 <= len(tags) <= 3:
-            found.append('%s.tags must be 1 to 3 {"word", "item"}.' % at)
+        line_ok('character[%d].why' % j, x.get('why'), CHAR_WHY_MAX)
+    if len(set(picked)) != len(picked):
+        found.append('character: each one once.')
+    if chars and not (any(n in CHAR_WOMEN for n in picked) and any(n in CHAR_MEN for n in picked)):
+        found.append('character: at least one open to women and one open to men (one open to everyone counts for both), since their gender is asked on the website, never guessed.')
+    vals = read.get('values', [])
+    if not isinstance(vals, list) or not all(isinstance(x, dict) for x in vals):
+        found.append('values must be a list of {"kind", "name", "detail"} (a value also "motivation"): up to %d, values or beliefs in any mix.' % VALUES_MAX)
+        vals = []
+    if len(vals) > VALUES_MAX:
+        found.append('values: %d at most in all, values or beliefs in any mix.' % VALUES_MAX)
+    if sum(1 for x in vals if x.get('kind') == 'belief') > BELIEFS_MAX:
+        found.append('values: %d belief at most.' % BELIEFS_MAX)
+    mv = ((read.get('read') or {}).get('motivations') or {}).get('value') or []
+    top = mv[:3] if isinstance(mv, list) else []
+    tied = [x.get('motivation') for x in vals if x.get('kind') == 'value']
+    for j, x in enumerate(vals):
+        if x.get('kind') == 'value' and x.get('motivation') not in top:
+            found.append('values[%d].motivation must be one of their top 3 motivations (%s): the value sits under it in A life well lived.' % (j, ', '.join(top) or 'none read'))
+    if len(set(tied)) < len(tied):
+        found.append('values: one value for each motivation.')
+    for j, x in enumerate(vals):
+        at = 'values[%d]' % j
+        if x.get('kind') not in VALUES_KINDS:
+            found.append('%s.kind must be value or belief.' % at)
+        nm = x.get('name') if isinstance(x.get('name'), str) else ''
+        if not nm.strip() or len(nm) > VALUE_NAME_MAX:
+            found.append('%s.name must be a short name, %d characters at most.' % (at, VALUE_NAME_MAX))
         else:
-            for j, x in enumerate(tags):
-                if not isinstance(x, dict) or not isinstance(x.get('word'), str) or not 0 < len(x['word']) <= WORD_MAX:
-                    found.append('%s.tags[%d] must be {"word", "item"}.' % (at, j))
-                    continue
-                if x.get('item') is not None and x.get('item') not in INTEREST_ITEMS:
-                    found.append('%s.tags[%d].item "%s" is not on the interests list (null when none is close).' % (at, j, x.get('item')))
-                text_ok('%s.tags[%d]' % (at, j), x['word'])
-        if f.get('from') in FACT_FROM:
-            pass
-        elif not isinstance(f.get('standout'), int):
-            found.append('%s.standout must be its number in work/pair-task.json, or "from": one of %s.' % (at, ', '.join(FACT_FROM)))
+            text_ok(at + '.name', nm)
+        line_ok(at + '.detail', x.get('detail'), VALUE_DETAIL_MAX)
     ans = read.get('answers')
     if ans is not None:
         if not isinstance(ans, dict):
@@ -377,34 +451,11 @@ def problems(read, who=None, years=None):
                 found.append('answers.city is a city name, 40 characters at most.')
             else:
                 text_ok('answers.city', c)
-    if 'line' in read:
-        ln = read['line'].strip() if isinstance(read['line'], str) else ''
-        if not ln or len(ln) > LINE_MAX or not LINE_WORDS[0] <= len(ln.split()) <= LINE_WORDS[1]:
-            found.append('line must be %d to %d words, %d characters at most.' % (LINE_WORDS + (LINE_MAX,)))
-        elif re.search(r'["\u201c\u201d]|\b(he|she|his|her)\b', ln, re.I):
-            found.append('line has a quote or "he"/"she": "%s".' % ln)
-        else:
-            text_ok('line', ln)
-            for rx, why in zip(FACT_NEVER, FACT_NEVER_WHY):
-                if rx.search(ln):
-                    found.append('line touches %s, which it never does: "%s".' % (why, ln))
-    if 'bio' in read:
-        bio = ' '.join(read['bio'].split()) if isinstance(read['bio'], str) else ''
-        n = len(re.findall(r'[^.!?]+[.!?]+(?:\s|$)', bio))
-        if not bio or len(bio) > BIO_MAX or not BIO_SENTENCES[0] <= n <= BIO_SENTENCES[1]:
-            found.append('bio must be %d to %d sentences, %d characters at most.' % (BIO_SENTENCES + (BIO_MAX,)))
-        elif re.search(r'["\u201c\u201d]|\b(he|she|his|her|him)\b', bio, re.I):
-            found.append('bio is in their own voice (I, my), with no quote and no one else in it.')
-        else:
-            text_ok('bio', bio)
-            for rx, why in zip(FACT_NEVER, FACT_NEVER_WHY):
-                if rx.search(bio):
-                    found.append('bio touches %s, which it never does.' % why)
     return found
 
 
 def to_send(read, task):
-    """What is locked: the seven fields, the facts, the line, About me and the suggested answers, nothing else, with the counting window set here, not by the model."""
+    """What is locked: the seven fields with their lines, their character, values and beliefs, and the suggested answers, nothing else, with the counting window set here, not by the model. The MBTI ledger stays here."""
     fields = {k: dict(v) for k, v in (read.get('read') or {}).items() if k in READ_FIELDS and v is not None}
     if 'activity' in fields:
         fields['activity']['counts'] = {'kinds': fields['activity']['counts']['kinds'], 'months': (task or {}).get('months') or COUNT_MONTHS}
@@ -412,12 +463,12 @@ def to_send(read, task):
         journeys = sorted([{'when': x['when'], 'where': x['where'].strip()} for x in fields['travel'].pop('trips', None) or []], key=lambda x: x['when'])
         years_ = (task or {}).get('tripYears') or sorted({x['when'][:4] for x in journeys})
         fields['travel']['counts'] = {'trips': {y: sum(1 for x in journeys if x['when'][:4] == y) for y in years_}, 'journeys': journeys}
-    keep = lambda c: {k: c[k] for k in ('value', 'counts', 'confidence', 'source') if k in c}
+    if 'mbti' in fields and isinstance(fields['mbti'].get('value'), dict):
+        fields['mbti']['value'] = {k: {x: g[x] for x in ('letter', 'strength', 'reading') if x in g} for k, g in fields['mbti']['value'].items() if isinstance(g, dict)}
+    keep = lambda c: {k: c[k] for k in ('value', 'counts', 'confidence', 'source', 'lines', 'giving', 'receiving') if k in c}
     return {'kind': 'psyche-pair-read', 'release': RELEASE, 'read': {k: keep(v) for k, v in fields.items()},
-            'facts': [dict({k: f[k] for k in ('prompt', 'fact', 'kind', 'tags') if k in f}, **({'tags': []} if POLITICS.search(f.get('fact') or '') else {}))
-                      for f in read.get('facts') or []],
-            **({'line': read['line'].strip()} if isinstance(read.get('line'), str) and read['line'].strip() else {}),
-            **({'bio': ' '.join(read['bio'].split())} if isinstance(read.get('bio'), str) and read['bio'].strip() else {}),
+            'character': [{'name': x['name'], 'why': ' '.join(x['why'].split())} for x in read.get('character') or []],
+            'values': [dict({'kind': x['kind'], 'name': x['name'].strip(), 'detail': ' '.join(x['detail'].split())}, **({'motivation': x.get('motivation')} if x['kind'] == 'value' else {})) for x in read.get('values') or []],
             **({'answers': {k: (v.strip() if isinstance(v, str) else v) for k, v in read['answers'].items() if k in ANSWERS}}
                if isinstance(read.get('answers'), dict) and read['answers'] else {}),
             'summary': (task or {}).get('summary') or {}}
@@ -441,7 +492,7 @@ def connect(line):
     except ValueError:
         spki = b''
     k = checked(spki, fp)
-    return k if isinstance(k, dict) else (code, spki, got.get('lists') or {})
+    return k if isinstance(k, dict) else (code, spki, got.get('lists') or {}, got.get('rubric') or '')
 
 
 def checked(spki, fp):
@@ -570,10 +621,12 @@ def start(line, account=None):
         k = connect(line)
         if isinstance(k, dict):
             return out(k)
-        code, spki, lists = k
+        code, spki, lists, rubric = k
         m = LINK.search(line)
         use_lists(lists)
-        _keep(LINK_FILE, {'code': code, 'publicKey': b64e(spki), 'fp': m.group(3), 'lists': lists_now()})
+        global RUBRIC
+        RUBRIC = rubric
+        _keep(LINK_FILE, {'code': code, 'publicKey': b64e(spki), 'fp': m.group(3), 'lists': lists_now(), 'rubric': rubric})
     elif not _load(LINK_FILE):
         return out({'error': "There's no Psyche Pair line here yet. Copy the line from your Psyche Pair page on the website."})
     psyche = reader()
@@ -619,11 +672,11 @@ def start(line, account=None):
     summary = {'posts': r.get('posts', 0), 'stories': r.get('stories', 0), 'archived stories': int(arch.group(1)) if arch else None,
                'archived posts': int(arch_p.group(1)) if arch_p else 0, 'span': got.get('span')}
     notes = [str(n)[:200] for n in (got.get('notes') or [])][:8]
-    _keep(TASK, {'about': 'Their Instagram, read for Psyche Pair: digest/digest.md holds it; these are their standout moments for Things about me.',
+    _keep(TASK, {'about': 'Their Instagram, read for Psyche Pair: digest/digest.md holds it; these are their standout moments, for the lines about them, and the Psyche report\'s MBTI rubric.',
                  'today': today.isoformat(), 'standoutsSince': since, 'countSince': '%d-%02d' % (today.year - 3, today.month),
                  'months': months_counted(digest, today), 'tripYears': [str(today.year - i) for i in (2, 1, 0)],
                  'standouts': moments, 'places': places_by_month(digest, today), 'summary': summary,
-                 'lists': lists_now()})
+                 'lists': lists_now(), 'mbtiRubric': RUBRIC})
     return out(dict({'ok': True, 'read': summary, 'standouts': len(moments)}, **({'notes': notes} if notes else {})))
 
 
@@ -728,6 +781,7 @@ def main(argv):
 
 
 use_lists((_load(LINK_FILE) or {}).get('lists'))
+RUBRIC = (_load(LINK_FILE) or {}).get('rubric') or ''
 
 if __name__ == '__main__':
     sys.exit(main(sys.argv[1:]))
