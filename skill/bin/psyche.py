@@ -98,7 +98,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 460
+RELEASE = 461
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -8957,6 +8957,8 @@ def main(argv):
             got_ = party_half_done(argv[1], got_)
         elif argv[1] in QUIZ_HALVES and sync2_pending():
             got_ = sync2_half_done(argv[1], got_)
+        elif argv[1] in QUIZ_HALVES and party_psyche_halves():
+            got_ = party_psyche_half_done(argv[1], got_)
         print(json.dumps(got_, ensure_ascii=False, indent=1))
         return
     if argv[0] == 'quiz-merge':
@@ -9696,7 +9698,7 @@ def quiz_task():
     taste_ = _digest_section('## Interests')
     facts_ = quiz_facts()
     for f_ in [quiz_half_path(n_) for n_ in QUIZ_HALVES] + [os.path.join(WORK, 'quiz-%s-tries.json' % n_) for n_ in QUIZ_HALVES] + [os.path.join(WORK, 'character-tries.json')] + [os.path.join(WORK, 'quiz-stop.json')] + \
-               [quiz_half_path(n_ + '-dropped') for n_ in QUIZ_HALVES] + [quiz_half_path(n_ + '-done') for n_ in QUIZ_HALVES] + [os.path.join(WORK, 'quiz-merge-tries.json'), quiz_half_path('sync-finish')]:      # release 270: a new quiz starts clean
+               [quiz_half_path(n_ + '-dropped') for n_ in QUIZ_HALVES] + [quiz_half_path(n_ + '-done') for n_ in QUIZ_HALVES] + [os.path.join(WORK, 'quiz-merge-tries.json'), quiz_half_path('sync-finish'), quiz_half_path('party-finish')]:      # release 270: a new quiz starts clean
         try:
             os.remove(f_)
         except OSError:
@@ -9755,7 +9757,7 @@ def quiz_task():
         # writes is in guide.json's quiz ("In two halves"), where the helpers read the rest.
         out['halves'] = [{'half': 'slots', 'reads': 'work/quiz-task-slots.json', 'writes': 'work/quiz-slots.json', 'then': 'quiz-merge, then quiz-save', 'returns': "quiz-save's result, the invite"},
                          {'half': 'findings', 'reads': 'work/quiz-task-findings.json', 'writes': 'work/quiz-findings.json', 'returns': 'part saved, with nothing to send'}]
-        if sync2_pending():      # 17 Dec 2026 (README "Sync and Party, one way to write questions"): each half goes in as it passes
+        if sync2_pending() or party_psyche_halves():      # 17 Dec 2026 (README "Sync and Party, one way to write questions"): each half goes in as it passes (18 Dec 2026: a party with their Psyche too)
             out['halves'] = [{'half': n_, 'reads': 'work/quiz-task-%s.json' % n_, 'writes': 'work/quiz-%s.json' % n_, 'then': 'quiz-part-check %s, until it passes' % n_,
                               'returns': "quiz-part-check's result"} for n_ in ('slots', 'findings')]
     try:
@@ -13917,7 +13919,7 @@ def party_box():
     # Release 296: a party read's first questions (party_quick) stay first and in order, so one already asked keeps its number.
     # 18 Dec 2026: and the questions already in their place, for More questions with a Psyche (party_more).
     qf_ = read_first([PARTY_QUICK]) or {}
-    quick_ = qf_.get('qs') if (party_read() or (party_pending() or {}).get('more')) and qf_.get('code') and qf_.get('code') == (party_pending() or {}).get('code') else None
+    quick_ = qf_.get('qs') if (party_read() or (party_pending() or {}).get('more') or (party_pending() or {}).get('halfIn')) and qf_.get('code') and qf_.get('code') == (party_pending() or {}).get('code') else None
     # 9 Dec 2026 (asked by Jared: "mix up the type of questions asked every round"): the kinds take turns, in
     # QUIZ_KINDS' order, so the party (which starts each player at their own point in this list) asks different kinds
     # in a row and covers many in a game. Always the same order for the same questions, so a number never moves.
@@ -15131,6 +15133,9 @@ def party_go():
                 with open(quiz_half_path('slots'), 'w', encoding='utf-8') as f:
                     json.dump({'questions': []}, f)
                 out['slotsDone'] = True
+                if party_psyche_halves():      # 18 Dec 2026: no slots helper, so the findings half finishes on its own
+                    write_private([quiz_half_path('slots-done')], {'at': int(time.time()), 'items': []})
+                    out['halves'] = [h_ for h_ in out.get('halves') or [] if h_.get('half') != 'slots']
             if party_read() and not (party_pending() or {}).get('more'):      # release 296: their first questions go in now (12 Dec 2026: not for ➕ More questions: theirs are in)
                 q_ = party_quick()
                 if q_:
@@ -15413,6 +15418,101 @@ def party_early(items):
         box_['st'] = st_
     got = party_finish(box_, quick=True)
     return {'early': len(more_)} if isinstance(got, dict) and not got.get('error') else None
+
+def party_psyche_halves():
+    """18 Dec 2026 (asked by Jared): a party's questions written from their Psyche, in two halves: each goes into their
+    place as it passes, as a party read's and a Sync's do, with no merge or whole-quiz save."""
+    qp_ = quiz_party() or {}
+    return bool(SPEED['quizHalves'] and qp_.get('psyche') and not party_read() and not sync2_pending() and (party_pending() or {}).get('code'))
+
+
+def _party_lock():
+    """The two halves can pass at once: one puts its questions in at a time."""
+    import fcntl
+    f_ = open(quiz_half_path('party-lock'), 'a')
+    fcntl.flock(f_, fcntl.LOCK_EX)
+    return f_
+
+
+def _party_qs(items):
+    return [dict({'q': x['q'], 'o': x['o'], 'a': x['a'], 'k': x.get('kind')}, **({'f': x['fact']} if x.get('fact') else {}))
+            for x in items if isinstance(x, dict) and x.get('kind') != 'finale' and isinstance(x.get('o'), list)
+            and 2 <= len(x['o']) <= 4 and isinstance(x.get('a'), int) and 0 <= x['a'] < len(x['o'])]
+
+
+def party_psyche_early(items):
+    """The first half to pass, from their Psyche: into their place now, after any questions already there (➕ More
+    questions), kept in PARTY_QUICK so party_box keeps them first and in order when the second half lands."""
+    pend_ = party_pending()
+    if not pend_ or not pend_.get('code'):
+        return None
+    qf_ = read_first([PARTY_QUICK]) or {}
+    quick_ = list(qf_.get('qs') or []) if qf_.get('code') == pend_['code'] else []
+    have_q = {x.get('q') for x in quick_}
+    have_a = {_ans_key(x['o'][x['a']]) for x in quick_ if isinstance(x.get('o'), list) and isinstance(x.get('a'), int) and 0 <= x['a'] < len(x['o'])} - {''}
+    new_ = [x for x in _party_qs(items) if x['q'] not in have_q and _ans_key(x['o'][x['a']]) not in have_a]
+    qs = quick_ + new_
+    if not new_ or len(qs) < PARTY_MIN_Q:
+        return None
+    write_private([PARTY_QUICK], {'qs': qs, 'code': pend_['code'], 'at': int(time.time())})
+    write_private([PARTY_PENDING], dict(pend_, halfIn=True))
+    kept = kept_me() or {}
+    report = kept.get('report') if isinstance(kept.get('report'), dict) else {}
+    name = (str(kept.get('name') or '').split(' ') or [''])[0][:30]
+    if pend_.get('seatName') and name and pend_['seatName'] != name:
+        qs = [dict(x, q=re.sub(r'(?<![\w])%s(?![\w])' % re.escape(name), pend_['seatName'], x['q'])) for x in qs]
+        name = pend_['seatName']
+    box_ = {'v': 1, 'name': (pend_.get('seatName') or name)[:30], 'character': ((report.get('essence') or {}).get('character') or '')[:40], 'qs': qs[:PARTY_MAX_Q]}
+    if box_['character'] and party_line_kept():
+        box_['line'] = party_line_kept()
+    st_ = party_numbers(pend_['code'])
+    if st_:
+        box_['st'] = st_
+    kept_ = read_first([PARTY_KEPT]) or {}
+    if kept_.get('code') == pend_['code'] and isinstance(kept_.get('us'), dict):
+        box_['us'] = kept_['us']
+    got = party_finish(box_, quick=True)
+    return {'early': len(new_)} if isinstance(got, dict) and not got.get('error') else None
+
+
+def party_psyche_half_done(name, got_):
+    """quiz-part-check, for a party with their Psyche here (18 Dec 2026, asked by Jared: their first questions in as soon
+    as a half passes, as a party read's and a Sync's): the first half to pass goes into their place at once and needs no
+    reply; the second finishes their place with both (_quiz_finish), and its result is the reply."""
+    if not got_.get('ok'):
+        return got_
+    lock_ = _party_lock()
+    try:
+        write_private([quiz_half_path(name + '-done')], {'at': int(time.time()), 'items': HALF_ITEMS.get(name) or []})
+        done_ = [(_load(quiz_half_path(n_ + '-done')) or {}) for n_ in QUIZ_HALVES]
+        if os.path.exists(quiz_half_path('party-finish')):
+            return {'ok': True, 'part': 'saved'}
+        if not all(done_):
+            try:
+                party_psyche_early(HALF_ITEMS.get(name) or [])
+            except Exception:
+                pass
+            return {'ok': True, 'part': 'saved'}      # in their place now; the other half's result is the reply
+        items, seen_ = [], set()
+        for d_ in done_:
+            for x in d_.get('items') or []:
+                k_ = re.sub(r'\W+', ' ', str(x.get('q') or '').lower()).strip()
+                if isinstance(x, dict) and k_ and k_ not in seen_:
+                    seen_.add(k_)
+                    items.append(x)
+        items = [dict(x, id='q%d' % (i_ + 1)) for i_, x in enumerate(items)]
+        write_private([quiz_half_path('party-finish')], {'at': int(time.time())})
+        got = _quiz_finish(items)
+        if not got.get('saved') or got.get('error'):      # not enough yet: this half writes more, and its check finishes it again
+            for f_ in (quiz_half_path('party-finish'), quiz_half_path(name + '-done')):
+                try:
+                    os.remove(f_)
+                except OSError:
+                    pass
+        return got
+    finally:
+        lock_.close()
+
 
 # 9 Dec 2026 (asked by Jared): a party read also picks their Psyche character, with one short line why, from the same
 # posts, stories, saves and likes (never their messages), for the party's finale ("Which character are you?"). Only for a party read:

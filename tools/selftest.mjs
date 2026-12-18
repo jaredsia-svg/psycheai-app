@@ -10628,6 +10628,50 @@ print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score
 }
 
 {
+  // 18 Dec 2026 (asked by Jared): a party's questions from their Psyche go in half by half, as a party read's and a Sync's:
+  // the first half to pass is in their place at once (no reply), the second finishes it, the first half's numbers kept.
+  const fsH = require('node:fs'), pathH = require('node:path'), osH = require('node:os');
+  const dirH = fsH.mkdtempSync(pathH.join(osH.tmpdir(), 'partyhalves-'));
+  fsH.mkdirSync(pathH.join(dirH, 'bin')); fsH.mkdirSync(pathH.join(dirH, 'digest')); fsH.mkdirSync(pathH.join(dirH, 'work'));
+  fsH.copyFileSync(pathH.join(process.cwd(), 'skill', 'bin', 'psyche.py'), pathH.join(dirH, 'bin', 'psyche.py'));
+  fsH.copyFileSync(pathH.join(process.cwd(), 'skill', 'guide.json'), pathH.join(dirH, 'guide.json'));
+  let H = null, herr = '';
+  try {
+    H = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', String.raw`
+import importlib.util, json, sys, os
+d = sys.argv[1]
+os.environ['PSYCHEAI_HOME'] = os.path.join(d, 'home')
+spec = importlib.util.spec_from_file_location('p', os.path.join(d, 'bin', 'psyche.py')); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+m.get = lambda p: json.dumps({'players': [], 'friends': None}).encode()
+code = 'PaRtYcOdE_0123456789-x'
+sent = []
+def post_tool(name, args):
+    sent.append([name, bool(args.get('quick')), [x['q'] for x in m.e2e_open(args['e2e']['box'], m.e2e_key('party', code))['qs']]])
+    return {'pid': 'p3'}
+m.post_tool = post_tool
+m.write_private([m.REPORT], {'name': 'Jared Sia', 'report': {'essence': {'character': 'Odysseus'}}})
+m.write_private([m.PARTY_PENDING], {'role': 'guest', 'code': code, 'name': 'Jared', 'at': int(m.time.time()), 'qsChoice': 'fresh', 'freshAt': m.time.time(), 'own': True, 'claim': {'pid': 'p3', 'key': 'K' * 22}})
+out = {'on': m.party_psyche_halves()}
+half = lambda p, n: [{'q': '%s%d' % (p, i), 'o': ['%s%d' % (p.lower(), i), 'x', 'y'], 'a': 0, 'kind': 'fave'} for i in range(n)]
+m.HALF_ITEMS['findings'] = half('F', 4)
+out['first'] = m.party_psyche_half_done('findings', {'ok': True})
+m.HALF_ITEMS['slots'] = half('S', 4)
+got = m.party_psyche_half_done('slots', {'ok': True})
+out['second'] = {'saved': got.get('saved'), 'say': bool(got.get('say')), 'error': got.get('error')}
+out['sent'] = sent
+out['fail'] = m.party_psyche_half_done('slots', {'ok': False, 'problems': ['x']}).get('ok')
+print(json.dumps(out))`, dirH], { timeout: 30000 }).toString());
+  } catch (e) { herr = String(e.stderr || e.message).slice(-800); }
+  fsH.rmSync(dirH, { recursive: true, force: true });
+  const mdH = require('../lib/partyskill.js').skillMd();
+  check('Psyche Party (18 Dec 2026, asked by Jared): with a Psyche, each half of their questions goes into their place as it passes; the first needs no reply, the second finishes with the first half\'s questions still first',
+    H && H.on === true && JSON.stringify(H.first) === '{"ok":true,"part":"saved"}' && H.second.saved === true && H.second.say && !H.second.error && H.fail === false &&
+      H.sent.length === 2 && H.sent[0][1] === true && JSON.stringify(H.sent[0][2]) === '["F0","F1","F2","F3"]' && H.sent[1][1] === false &&
+      JSON.stringify(H.sent[1][2].slice(0, 4)) === '["F0","F1","F2","F3"]' && H.sent[1][2].length === 8 &&
+      mdH.includes("quiz-save, or each half's quiz-part-check, checks it and adds it to their party: reply to the result that has a say"),
+    herr || JSON.stringify(H));
+}
+{
   // 18 Dec 2026 (asked by Jared): no pop-up asks for more questions once the finale is coming; the finale's reveal and the
   // end's "Your character" card in white and lilac, left-aligned, with the guess as a pill inside it.
   const pp = require('../lib/partypage.js');
