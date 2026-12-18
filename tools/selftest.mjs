@@ -811,7 +811,7 @@ function signup(email, d) {
     /"Posts only" reads posts and stories only \(with the skill, collect --no-messages\) and nothing more is asked about messages/.test(core) && /from the lists of accounts on Muse's two Instagram connections \(no message is read\)/.test(core) &&
     /MESSAGES FIRST then runs for "Include my messages" on an account whose messages aren't connected, and decides what comes next/.test(core) && (core.match(/Your messages are where you're most yourself/g) || []).length === 1 && /Your messages are where you're most yourself/.test(core) && !/message your matches straight from here/.test(core));
   check('Sync is Psyche Sync only, made with the skill: sync-start, a friend\'s Psyche Sync link, My Syncs, and an older link closed (README "The old Sync removed")',
-    /"Sync with a friend": python3 bin\/psyche\.py sync-start\./.test(core) && /A friend's Psyche Sync link in their message: with a Psyche already made \(status says hasPsyche\), python3 bin\/psyche\.py sync-preview <the link>, then its nextStep\.[^]*The Sync is made only when they tap it: python3 bin\/psyche\.py sync-with/.test(core) &&
+    /"Start Psyche Sync with a friend" \(or "Sync with a friend"\): python3 bin\/psyche\.py sync-start\./.test(core) && /A friend's Psyche Sync link in their message: with a Psyche already made \(status says hasPsyche\), python3 bin\/psyche\.py sync-preview <the link>, then its nextStep\.[^]*The Sync is made only when they tap it: python3 bin\/psyche\.py sync-with/.test(core) &&
       /"My Syncs" or "Show my Syncs": python3 bin\/psyche\.py call get_syncs\./.test(core) && /has closed: say so/.test(core) && /never dating, and nothing to do with Psyche Pair/.test(core) &&
       !/call sync_link|get_sync with|sync-ready|call get_syncs once|PsycheAI never takes a handle/.test(core));
   check('a friend\'s Psyche link with a Psyche already kept goes straight to the Sync (no welcome, no new read), a Sync from a friend\'s link no longer offers "Let <name> know", and a morning check set earlier can be stopped',
@@ -962,7 +962,7 @@ function signup(email, d) {
     check('save_card keeps only the card summary, its known fields clipped as summarize clips them, locked under a key handed back and never kept, sends nothing to psycheai.io, and comes back with the card image, What\'s next and ask ideas; the skill calls it only before a Sync tool (README "Nothing leaves Muse unless they Sync"), and publishes through psyche_saved, which sends nothing',
       sc.ok && sc.cardKey && /\/card\/.+\.png$/.test(sc.image) && opened && opened.character === 'Mulan' && opened.bigFive.openness === 80 && !('evidence' in opened) && !('summary' in opened) &&
         JSON.stringify(opened.letters) === '[{"letter":"E","strength":"slight"}]' && !JSON.stringify(store.kvGet('psyche', user.id)).includes(sc.cardKey) &&
-        psyche.saveCard(user, {}).ok === false && seen.length === before && sd && sd.ok && sd.nextStep && sd.nextStep.buttons[0] === 'Start a Psyche Party' && Array.isArray(sd.askIdeas) && JSON.stringify(sd.askButtons) === JSON.stringify([...sd.askIdeas, 'Back to the menu']) &&
+        psyche.saveCard(user, {}).ok === false && seen.length === before && sd && sd.ok && sd.nextStep && sd.nextStep.buttons[0] === 'Start Psyche Sync with a friend' && Array.isArray(sd.askIdeas) && JSON.stringify(sd.askButtons) === JSON.stringify([...sd.askIdeas, 'Back to the menu']) &&
         !/call\('publish_psyche'/.test(require('node:fs').readFileSync(require('node:path').join(process.cwd(), 'skill', 'bin', 'psyche.py'), 'utf8')) &&
         !/call\('psyche_saved'/.test(require('node:fs').readFileSync(require('node:path').join(process.cwd(), 'skill', 'bin', 'psyche.py'), 'utf8')) &&
         /nxt = json\.loads\(json\.dumps\(AFTER_PUBLISH\)\)[\s\S]{0,3000}'nextStep': nxt, 'askIdeas': ideas, 'askButtons': ideas \+ \['Back to the menu'\]\}/.test(require('node:fs').readFileSync(require('node:path').join(process.cwd(), 'skill', 'bin', 'psyche.py'), 'utf8')) &&
@@ -977,7 +977,7 @@ function signup(email, d) {
     await mcp.handle(store.getUser(fresh.id), { jsonrpc: '2.0', id: 12, method: 'tools/call', params: { name: 'psyche_saved', arguments: {} } });
     const after = mcp.startMenu(store.getUser(fresh.id)).options.map(o => o.id).join();
     check('psyche_saved takes nothing and notes only that a Psyche exists: What\'s next and ask ideas come back, the start menu then welcomes them back, and no card is kept for them',
-      md && md.ok && md.nextStep && md.nextStep.buttons[0] === 'Start a Psyche Party' && Array.isArray(md.askIdeas) && Object.keys(mcp.TOOLS.find(t => t.name === 'psyche_saved').inputSchema.properties).length === 0 &&
+      md && md.ok && md.nextStep && md.nextStep.buttons[0] === 'Start Psyche Sync with a friend' && Array.isArray(md.askIdeas) && Object.keys(mcp.TOOLS.find(t => t.name === 'psyche_saved').inputSchema.properties).length === 0 &&
         before === 'messages,posts' && /together,source,more/.test(after) && !psyche.has(fresh.id), JSON.stringify({ before, after }));
   }
   {
@@ -1551,7 +1551,7 @@ print(json.dumps({'after': m.AFTER_PUBLISH, 'ideas': m.ASK_IDEAS, 'own': m.ask_i
     const fresh = mcp.startMenu({ id: 'u_new_menu' });
     const back = mcp.startMenu({ id: 'u_back_menu', profile: {}, reviewedAt: Date.now() });
     check('someone new is told what PsycheAI is and offered only their read, with what they\'ll learn and privacy', /^I'm PsycheAI, your personal AI coach that already knows you\./.test(fresh.say) && /MBTI, attachment style, career strengths and blind spots/.test(fresh.say) &&
-      /It takes about 5 minutes\. Then Sync with a friend to see how you two sync\./.test(fresh.say) && /I can give you a full personality study from your data within Muse\. No questions asked\. No upload required\./.test(fresh.say) && fresh.reel === 'https://www.instagram.com/reel/DfboxNlyEx9/' && !fresh.attach && /Say it as written, with its two buttons, then go on as the guide's step 0 says: on their tap, the account question only if they have more than one account, then MESSAGES FIRST when they chose their messages and those aren't connected, then step 1\. No other buttons\./.test(fresh.after) && JSON.stringify(fresh.options) === '[{"id":"messages","label":"Include my messages (Recommended)"},{"id":"posts","label":"Posts only"}]' &&
+      /It takes about 5 minutes\. Then Sync with a friend to see how in sync you two are\./.test(fresh.say) && /I can give you a full personality study from your data within Muse\. No questions asked\. No upload required\./.test(fresh.say) && fresh.reel === 'https://www.instagram.com/reel/DfboxNlyEx9/' && !fresh.attach && /Say it as written, with its two buttons, then go on as the guide's step 0 says: on their tap, the account question only if they have more than one account, then MESSAGES FIRST when they chose their messages and those aren't connected, then step 1\. No other buttons\./.test(fresh.after) && JSON.stringify(fresh.options) === '[{"id":"messages","label":"Include my messages (Recommended)"},{"id":"posts","label":"Posts only"}]' &&
       ((process.env.PSYCHE_REEL_URL = 'https://www.instagram.com/reel/abc/'), mcp.startMenu({ id: 'u_reel' }).reel === 'https://www.instagram.com/reel/abc/') && (delete process.env.PSYCHE_REEL_URL, true) &&
       fresh.say.endsWith(require('../lib/mcp.js').GO_AHEAD + '\n\n▶ [See what you\'ll get, in a minute](https://www.instagram.com/reel/DfboxNlyEx9/)\n\n' + mcp.MESSAGES_LINE) && /^🔒 Your Instagram is read right here in your Muse account: nothing to export or upload\.\n🙈 Your posts and chats are de-identified first: names, handles, numbers and links removed, and no one else is quoted\.\n🗑️ Your report and Psyche Card are made right here in Muse\. None of your posts, messages or report go to PsycheAI\.\n✋ Your results are private to you\. Nothing is posted or shared with other people unless you choose to\. Delete it all any time\.$/.test(require('../lib/mcp.js').GO_AHEAD) && !/look again/.test(fresh.say) &&
       /: PsycheAI's own introduction, in four short parts, its privacy lines as they are, since they're worded to match exactly what the code does: "I'm PsycheAI, your personal AI coach that already knows you\."/.test(instructions.MUSE_PROCEDURE) && !/muse-sample/.test(instructions.MUSE_PROCEDURE + fresh.say) && /x/.test(instructions.MUSE_PROCEDURE) && !/look again the same way/.test(instructions.MUSE_PROCEDURE) &&
@@ -1559,10 +1559,10 @@ print(json.dumps({'after': m.AFTER_PUBLISH, 'ideas': m.ASK_IDEAS, 'own': m.ask_i
       /psycheai\.io\/muse-privacy for the details: PsycheAI keeps none of your report, and a short summary of it is kept, locked, for the card picture and Syncs/.test(instructions.MUSE_PROCEDURE));
     check('someone with a read gets the products first and More (Ask, Sync, Syncs, their data; 16 Dec 2026: Psyche Party first with the skill, then Psyche Together, Sync under More and no pop quiz), three sources, one for WhatsApp, Facebook and Messenger', JSON.stringify(back.options.map(o => o.label)) ===
       '["Psyche Together with my partner","Add more data sources to raise my confidence score","More"]' &&
-      JSON.stringify(mcp.startMenu({ id: 'u_back_quiz', via: 'skill', profile: {} }).returning.options.map(o => o.label)) === '["Start a Psyche Party","Psyche Together with my partner","Add more data sources to raise my confidence score","More"]' &&
+      JSON.stringify(mcp.startMenu({ id: 'u_back_quiz', via: 'skill', profile: {} }).returning.options.map(o => o.label)) === '["Start Psyche Sync with a friend","Start a Psyche Party","Psyche Together with my partner","Add more data sources to raise my confidence score","More"]' &&
       !JSON.stringify(mcp.startMenu({ id: 'u_back_quiz', via: 'skill', profile: {} }).returning).includes('Pop quiz') &&
       Array.isArray(back.options.find(o => o.id === 'more').askButtons) &&
-      !JSON.stringify(back.options).includes('Deep Psyche') && JSON.stringify(back.options.find(o => o.id === 'more').buttons.filter(b => !/^Psyche Pair|matches|My Syncs/.test(b))) === '["Ask PsycheAI questions about myself","My data and privacy"]' && mcp.startMenu({ id: 'u_back_sk', via: 'skill', profile: {} }).returning.options.find(o => o.id === 'more').buttons.includes('Sync with a friend') && JSON.stringify(back.options.find(o => o.id === 'source').sources) === '["WhatsApp, Facebook and Messenger","WhatsApp chats","Facebook and Messenger"]' &&
+      !JSON.stringify(back.options).includes('Deep Psyche') && JSON.stringify(back.options.find(o => o.id === 'more').buttons.filter(b => !/^Psyche Pair|matches|My Syncs/.test(b))) === '["Ask PsycheAI questions about myself","My data and privacy"]' && !mcp.startMenu({ id: 'u_back_sk', via: 'skill', profile: {} }).returning.options.find(o => o.id === 'more').buttons.some(b => /Sync/.test(b)) && JSON.stringify(back.options.find(o => o.id === 'source').sources) === '["WhatsApp, Facebook and Messenger","WhatsApp chats","Facebook and Messenger"]' &&
       JSON.stringify(back.options.find(o => o.id === 'source').whatsapp.buttons) === '["I\'ve shared my chats","Not now"]' &&
       /ADDING A SOURCE \("Add WhatsApp or Facebook"\): with the PsycheAI skill, run python3 bin\/psyche\.py tap "Add more data sources to raise my confidence score" first and show its result, its news first; without the skill, answer at once\. Either way: "Which would you like to add\?" with the buttons "WhatsApp, Facebook and Messenger", "WhatsApp chats", "Facebook and Messenger" and "Back to the menu"/.test(instructions.MUSE_PROCEDURE) && /ALL THREE \("WhatsApp, Facebook and Messenger"\): the WhatsApp steps first/.test(instructions.MUSE_PROCEDURE) && /Then ONE fresh Psyche from the digest and everything in sources\/, written once with all of it, never once per source\./.test(instructions.MUSE_PROCEDURE) && /run python3 bin\/psyche\.py collect-facebook --me "<their full name>": it reads/.test(instructions.MUSE_PROCEDURE) && !/Facebook posts only/.test(instructions.MUSE_PROCEDURE) && /Never read Facebook or Messenger yourself, and never read Muse's own Messenger side chat/.test(instructions.MUSE_PROCEDURE) && /with no count of messages/.test(instructions.MUSE_PROCEDURE) && /FACEBOOK \("Facebook and Messenger", or "add my Facebook"\):/.test(instructions.MUSE_PROCEDURE) && /Without the skill, read their own Facebook posts through Muse's Facebook connection the same way, never Messenger/.test(instructions.MUSE_PROCEDURE) &&
       /MY DATA AND PRIVACY/.test(instructions.MUSE_PROCEDURE) && /"Your Instagram is read right here in your Muse account: nothing to export or upload\."/.test(instructions.MUSE_PROCEDURE) && /None of your posts, messages or report go to PsycheAI; only if you start or join a Psyche Sync, your questions and your card's few lines, motivation scores and daily rhythm \(when in the day you post and message\) are shared, locked so only you and that friend can read them\."/.test(instructions.MUSE_PROCEDURE) && !/PsycheAI received only your finished Psyche/.test(instructions.MUSE_PROCEDURE) && /"Yes, delete everything"/.test(instructions.MUSE_PROCEDURE) &&
@@ -1588,7 +1588,7 @@ print(json.dumps({'after': m.AFTER_PUBLISH, 'ideas': m.ASK_IDEAS, 'own': m.ask_i
     check('the old Sync\'s tools and steps are gone from the server (README "The old Sync removed")',
       ['sync_link', 'sync_with', 'get_syncs', 'get_sync', 'save_sync', 'remove_sync'].every(n => !mcp.TOOLS.some(t => t.name === n) && nextFor(n, { ok: true, saved: true, written: true, url: 'x' }) === null) &&
       !require('node:fs').existsSync('lib/sync.js'));
-    check('results end with a next step: a line and buttons', pubNext.asButtons && JSON.stringify(pubNext.buttons) === '["Start a Psyche Party","Psyche Together with my partner","Add more data sources to raise my confidence score","More"]' && JSON.stringify(pubNext.sources) === '["WhatsApp, Facebook and Messenger","WhatsApp chats","Facebook and Messenger"]' && JSON.stringify(pubNext.more.buttons) === '["Ask PsycheAI questions about myself","Sync with a friend","My data and privacy"]' && pubNext.say === 'What\'s next?' && /whenever they ask what else they can do \("What can I do next\?", "What's next\?", "Help", "Menu"\): call start/.test(instructions.MUSE_PROCEDURE) && /every one of its buttons, word for word, in its order, never one you made up, renamed \(no "Sync with <name>" here\) or left out/.test(instructions.MUSE_PROCEDURE) && /Anything you offer is a button/.test(instructions.MUSE_PROCEDURE) &&
+    check('results end with a next step: a line and buttons', pubNext.asButtons && JSON.stringify(pubNext.buttons) === '["Start Psyche Sync with a friend","Start a Psyche Party","Psyche Together with my partner","Add more data sources to raise my confidence score","More"]' && JSON.stringify(pubNext.sources) === '["WhatsApp, Facebook and Messenger","WhatsApp chats","Facebook and Messenger"]' && JSON.stringify(pubNext.more.buttons) === '["Ask PsycheAI questions about myself","My data and privacy"]' && pubNext.say === 'What\'s next?' && /whenever they ask what else they can do \("What can I do next\?", "What's next\?", "Help", "Menu"\): call start/.test(instructions.MUSE_PROCEDURE) && /every one of its buttons, word for word, in its order, never one you made up, renamed \(no "Sync with <name>" here\) or left out/.test(instructions.MUSE_PROCEDURE) && /Anything you offer is a button/.test(instructions.MUSE_PROCEDURE) &&
       /THE ROAST: their report's send-up and its advice are an intermission in their report file, after What drives you \("Your roast 🔥", closed until they open it\), with no button for it; the regret \("What will you regret most when you're old\?"\) is a second one, after How you work/.test(instructions.MUSE_PROCEDURE) && !/Reveal my roast/.test(instructions.MUSE_PROCEDURE) && /class="roast" id="roast"/.test(require('node:fs').readFileSync(new URL('../skill/bin/psyche.py', import.meta.url), 'utf8')) &&
       nextFor('get_weekly_matches', { cards: [{ firstName: 'Mei' }, { firstName: 'Jun', picked: true }], picksLeft: 2 }).buttons[0] === 'Pick Mei' &&
       nextFor('publish_psyche', { error: 'x' }) === null &&
@@ -4499,7 +4499,7 @@ shown = m.route_tap('Show my Sync with Jeff')
 print(json.dumps({'again': again, 'fresh': fresh, 'viaCall': viaCall, 'wrote': len(wrote), 'empty': empty, 'installed': installed, 'shown': shown}))
 `]).toString());
       check('an old Sync link has closed (README "The old Sync removed"): sync-preview and sync_with say so, with Sync with a friend, sending and keeping nothing; "Show my Sync with <name>" runs nothing; Psyche Together is installed only with its SKILL.md (release 220)',
-        r220.again.closed === true && /^That Sync link has closed/.test(r220.again.nextStep.say) && JSON.stringify(r220.again.nextStep.buttons) === '["Sync with a friend","Back to the menu"]' &&
+        r220.again.closed === true && /^That Sync link has closed/.test(r220.again.nextStep.say) && JSON.stringify(r220.again.nextStep.buttons) === '["Start Psyche Sync with a friend","Back to the menu"]' &&
           r220.fresh.closed === true && /^That Sync link has closed/.test(r220.viaCall.error) && r220.wrote === 0 &&
           r220.empty && r220.empty.via === 'together-intro' && r220.installed === null && r220.shown === null &&
           /once Psyche Together is installed, its own buttons go as its own SKILL\.md says/.test(require('../lib/skill.js').skillMd()),
@@ -5398,7 +5398,7 @@ import importlib.util, json, os
 spec = importlib.util.spec_from_file_location('p', ${JSON.stringify(pathx.join(pathx.dirname(new URL(import.meta.url).pathname), '..', 'skill', 'bin', 'psyche.py'))}); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 print(json.dumps({'gone': not hasattr(m, 'top_people') and not hasattr(m, 'people_in')}))
 `], { maxBuffer: 1 << 24 })).stdout); } catch (e) { return { error: String(e).slice(0, 300) }; } })();
-  const syncPart = (instructions.MUSE_PROCEDURE.match(/\nPsyche Sync \("Sync with a friend"[^]*?(?=\n[A-Z][A-Z ]+ \(|$)/) || [''])[0];
+  const syncPart = (instructions.MUSE_PROCEDURE.match(/\nPsyche Sync \("Start Psyche Sync with a friend"[^]*?(?=\n[A-Z][A-Z ]+ \(|$)/) || [''])[0];
   check('Sync, shared by them (PsycheAI skill release 197): no contact lookups in the script, and nothing in the guide\'s Sync section sends a message; the daily check is one command; no "whose task is"',
     r194.gone === true && syncPart.length > 1000 && !/tap Send|Instagram message from|send that person/i.test(syncPart) &&
       /sync-check/.test(require('../lib/skill.js').skillMd()) && !/whose task is/.test(instructions.MUSE_PROCEDURE) && !/on Send, send/.test(instructions.MUSE_PROCEDURE),
@@ -5850,7 +5850,7 @@ print(json.dumps({'task': m.quiz_task(), 'tap': m.route_tap('Pop quiz my friends
       !/name: 'quiz_(put|get|end)'/.test(fsq.readFileSync(pathq.join(process.cwd(), 'lib', 'mcp.js'), 'utf8')) && !/quiz\.news/.test(fsq.readFileSync(pathq.join(process.cwd(), 'lib', 'mcp.js'), 'utf8')) &&
       /Pop quizzes have ended/.test(page.page()) && /psycheai\.io\/party/.test(page.page()) && JSON.stringify(Object.keys(page)) === '["page","CSS","CRYPTO"]' &&
       /return send\(res, 410, \{ error: 'Pop quizzes have ended\.' \}\)/.test(srvSrc) && !/quizImage/.test(fsq.readFileSync(pathq.join(process.cwd(), 'lib', 'preview.js'), 'utf8')) &&
-      /^Pop quizzes have ended\./.test(gone.task.say) && JSON.stringify(gone.task.buttons) === '["Start a Psyche Party","Sync with a friend","Back to the menu"]' && gone.fns.every(x => x === false) && gone.tap.via === 'quiz' && /^Pop quizzes have ended\./.test(gone.tap.say) &&
+      /^Pop quizzes have ended\./.test(gone.task.say) && JSON.stringify(gone.task.buttons) === '["Start a Psyche Party","Start Psyche Sync with a friend","Back to the menu"]' && gone.fns.every(x => x === false) && gone.tap.via === 'quiz' && /^Pop quizzes have ended\./.test(gone.tap.say) &&
       /\n- \*\*Questions for a Psyche Party or a Psyche Sync\*\* \(a result with `write`: "quiz"\)[^\n]*nothing from their messages is quoted or described\./.test(md) && !/Pop quiz my friends about me|quiz-publish|quiz-preview/.test(md),
     JSON.stringify(gone).slice(0, 600));
   fsq.rmSync(dir, { recursive: true, force: true });
@@ -7834,9 +7834,38 @@ print(json.dumps({'titles': [x[0] for x in s], 'how': s[2][2].count('class="pt"'
   check('the Sync in five sections (README "The Sync in five sections"): You two, How well you know each other, How you two sync with two points where you align and two where you differ, Side by side with one key over personality, the motivation radar and when each is active, and Try this with three tips (one for you, two for you both, filled from either when one is short), in Muse\'s copy and on the web page, which draws Side by side from the two Sync cards in the locked boxes',
     JSON.stringify(five.titles) === '["You two","How well you know each other","How you two sync","Side by side","Try this"]' && five.how === 4 && five.side.every(Boolean) && five.keys === 1 &&
       five.tips === '<ul class="try"><li>a1</li><li>t1</li><li>t2</li></ul>' && five.short === '<ul class="try"><li>a1</li><li>a2</li><li>a3</li></ul>' &&
-      sp.includes('var SHOW_POINTS=2,SHOW_TIPS=3') && sp.includes("if(p.rd&&p.rd.report){sideBox(mine,theirs,") && sp.includes("function sideBox(mine,theirs,na,nb){var a=mine&&mine.sync,b=theirs&&theirs.sync;if(!a||!b)return;") &&
+      sp.includes('var SHOW_POINTS=2,SHOW_TIPS=3') && sp.includes("if(ready){hero(mine,theirs,myName,them,p,myPicks,theirPicks,both);knowBox(theirs,mine,them,myPicks,theirPicks,both);syncBox(p,side);sideBox(mine,theirs,") && sp.includes("function sideBox(mine,theirs,na,nb){var a=mine&&mine.sync,b=theirs&&theirs.sync;if(!a||!b)return;") &&
       sp.includes("b.appendChild(el('h2',null,'Try this'))") && /function hx\(s\)\{return String\(s\)\.replace\(\/\[&<>"'\]\/g/.test(sp),
     JSON.stringify(five));
+}
+{
+  // 18 Dec 2026 (asked by Jared): the Sync page in numbered steps as Party's lobby, one faded section until the Sync is in,
+  // Psyche Sync's mark from psycheai.io; Sync first in the menus; My Syncs in the page's blue; a friend's own Sync at once.
+  const own = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `import importlib.util, json, sys, os, tempfile
+spec = importlib.util.spec_from_file_location('p', 'skill/bin/psyche.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+d = tempfile.mkdtemp(); rep = os.path.join(d, 'r.json'); open(rep, 'w').write('{}'); os.utime(rep, (1000, 1000))
+m.REPORT = rep; m.REPORT_KEPT = os.path.join(d, 'none.json')
+qs = [{'q': 'Q%d' % i, 'o': ['a', 'b'], 'a': 0, 'kind': 'moment'} for i in range(10)]
+store = {'kept': {'sync': 'room1', 'at': 2000, 'questions': qs}}
+m.read_first = lambda f: store['kept']
+m.sync2_list = lambda: [{'role': 'friend', 'id': 'room1', 'quiz': True, 'name': 'Jared'}]
+yes = m.sync2_own_questions() == qs
+store['kept'] = dict(store['kept'], sync='other'); other = m.sync2_own_questions()
+store['kept'] = dict(store['kept'], sync='room1', at=500); old = m.sync2_own_questions()
+store['kept'] = dict(store['kept'], at=2000, questions=qs[:9]); short = m.sync2_own_questions()
+link = m.sync2_friend_link({'I': 'A' * 22, 'i': 3, 'P': 'B' * 22})
+print(json.dumps({'yes': yes, 'other': other, 'old': old, 'short': short, 'link': link, 'read': m.SYNC2_READ_SAY, 'go': m.SYNC2_GO_SAY, 'ap': m.AFTER_PUBLISH['buttons'],
+                  'blue': '.top{color:#fff' in m.SYNC_BLUE_CSS and m.SYNC_MARK in m.sync_top('x', 'y'), 'media': '@media (min-width:700px){.who button' in m.SYNC_CSS and '@media (prefers-reduced-motion:reduce){.spin' in m.SYNC_CSS}))`]).toString());
+  const sp = require('../lib/syncpage.js'), py = require('node:fs').readFileSync('skill/bin/psyche.py', 'utf8');
+  check('Psyche Sync, 18 Dec 2026 (asked by Jared): the page in numbered steps as Party\'s lobby (a friend: 1 Generate your Psyche in Muse, 2 Test how well you know them; done steps shrink to a green tick) with one faded section until the Sync is in; Psyche Sync\'s mark from psycheai.io; Start Psyche Sync with a friend first after the card; My Syncs in the page\'s blue; a friend\'s own Sync reuses the 10 questions they just wrote (only for a Sync they joined, since their latest Psyche), and their page link is in what Muse says',
+    sp.JS.includes("function step(n,state,head,sub){") && sp.JS.includes("step(1,'now','Generate your Psyche in Muse',") && sp.JS.includes("var s2,head='Test how well you know '+them;") &&
+      sp.JS.includes("var f=el('section','box faded');") && sp.CSS.includes('.ls.done{') && sp.page().includes('<circle cx="52" cy="70" r="34" stroke="#2d5fa8"/>') && !sp.page().includes('<i>◎</i>') &&
+      own.yes === true && own.other === null && own.old === null && own.short === null && /\/sync\/room#s\.A{22}\.f3\.B{22}$/.test(own.link) &&
+      own.read.includes('[Open your Sync page](%s)') && own.go.includes('[Open your Sync page](%s)') && own.ap[0] === 'Start Psyche Sync with a friend' && own.blue && own.media &&
+      py.includes("'buttons': ['Start Psyche Sync with a friend', 'Back to the menu'], 'asButtons': True}") && py.indexOf('own_ = sync2_own_questions()') < py.indexOf("    if sync2_party_questions():      # as party_go asks a player with questions from before\n        _sync2_save(dict(x, choice='ask'))\n        return {'syncPage': True, 'page': sync2_link(x)") &&
+      instructions.MUSE_PROCEDURE.includes("save_sync's result has \\`syncPage\\`: its \\`say\\` (with their page's link) and its buttons are the second and last message, with no file.".replace(/\\`/g, '`')) &&
+      instructions.MUSE_PROCEDURE.includes('With neither (their own Sync reusing the 10 questions they just wrote for a friend\'s), that message is the whole chat.'),
+    JSON.stringify(own).slice(0, 600));
 }
 check('Gifts (12 Dec 2026, sixth host run): Not here yet opens the next handle\'s pop-up at once',
   require('../lib/partypage.js').JS.includes("col.appendChild(btn('Not here yet',function(){close();setTimeout(function(){if(data)friendCard(null);},150);},'ghost'));"));
@@ -10105,7 +10134,7 @@ print(json.dumps({'lean': [bool(m.LEAN.search(t)) for t in ('You lean N clearly:
   const md = require('../lib/skill.js').skillMd();
   check('Jared\'s read of 17 Dec 2026 (release 445): "You lean N clearly" keeps its strength and only hesitant forms mark a letter slight; a month and year on the card must match the digest\'s lines then (not checked against a month written in another language, still caught with nothing then); the core brief caps confidence at 79 with messages and 74 without; a post stands out for its year only with 15 likes or more; the report\'s What to do next starts with Psyche Party and Psyche Together and keeps Ask and Sync',
     v && JSON.stringify(v.lean) === '[false,false,true,true,true]' && v.wrong.length === 1 && /essence\.why says May 2025 about "cave camp in Vietnam"/.test(v.wrong[0]) && v.right.length === 0 && v.foreign.length === 0 && v.empty.length === 1 &&
-      JSON.stringify(v.prompts.slice(0, 4)) === '["Start a Psyche Party","Psyche Together with my partner","Ask PsycheAI questions about myself","Sync with a friend"]' && v.floor === 15 &&
+      JSON.stringify(v.prompts.slice(0, 4)) === '["Start Psyche Sync with a friend","Start a Psyche Party","Psyche Together with my partner","Ask PsycheAI questions about myself"]' && v.floor === 15 &&
       /at most 79 when the digest says messages: included, and at most 74 when it says not included/.test(md) && !/read without their Instagram messages, at most 74/.test(md) &&
       /never as a pattern's main evidence/.test(md),
     err || JSON.stringify(v));
@@ -10326,7 +10355,7 @@ if mode == 'start':
     st = m.sync2_start(); done = m.sync2_finish([it(k) for k in range(10)])
     print(json.dumps({'page': st['page'], 'done': done}))
 elif mode == 'menu':
-    menu = lambda: m.sync2_menu({'say': 'x', 'news': [], 'options': [{'id': 'party', 'label': 'Start a Psyche Party'}, {'id': 'more', 'label': 'More', 'buttons': ['Sync with a friend', 'My data and privacy']}]})
+    menu = lambda: m.sync2_menu({'say': 'x', 'news': [], 'options': [{'id': 'party', 'label': 'Start a Psyche Party'}, {'id': 'more', 'label': 'More', 'buttons': ['Ask PsycheAI questions about myself', 'My data and privacy']}]})
     m1 = menu(); book = m.build_book(); m.sync2_seen(); m2 = menu()
     print(json.dumps({'m1': m1, 'm2': m2, 'book': open(book).read() if book else ''}))
 elif mode == 'take':
@@ -10396,9 +10425,9 @@ else:
     const z = stage5 || {}, m1 = (z.menuA || {}).m1 || {}, m2 = (z.menuA || {}).m2 || {}, more2 = (m2.options || []).find(o => o.id === 'more') || {};
     check('Psyche Sync stage 5: the welcome-back menu says what\'s new in their Psyche Syncs ("Sam\'s quiz is ready for you") with "My Syncs (1 new)" first among the main buttons, until My Syncs is shown, then My Syncs sits under More; My Syncs lists Syncs in progress first, their turn at the top, each opening its page; a friend\'s own line opens their place on any device, and no other proof does; "Sync with a friend" opens a Psyche Sync',
       Boolean(z.menuA) && JSON.stringify(m1.news) === JSON.stringify(['Sam\'s quiz is ready for you in your Psyche Sync.']) && m1.options[0].label === 'My Syncs (1 new)' &&
-        !(m2.news || []).length && m2.options[0].id === 'party' && JSON.stringify(more2.buttons) === JSON.stringify(['Sync with a friend', 'My Syncs', 'My data and privacy']) &&
+        !(m2.news || []).length && m2.options[0].id === 'party' && JSON.stringify(more2.buttons) === JSON.stringify(['Ask PsycheAI questions about myself', 'My Syncs', 'My data and privacy']) &&
         /<section class="going"><h2>In progress<\/h2><a class="gorow turn" href="[^"]+\/sync\/room#s\.[A-Za-z0-9_-]{22}\.o\.[A-Za-z0-9_-]{22}"><b>Sam<\/b><span>Your turn: take Sam&#x27;s quiz\.<\/span>/.test(z.menuA.book) &&
-        /Take my Psyche Sync: [^<]+\/sync#s\.[A-Za-z0-9_-]{22}</.test(z.menuA.book) && z.byLine === true && z.byWrong === true,
+        /how to grow closer on Psyche Sync: [^<]+\/sync#s\.[A-Za-z0-9_-]{22}</.test(z.menuA.book) && z.byLine === true && z.byWrong === true,
       err || JSON.stringify({ news: m1.news, o1: m1.options && m1.options[0], m2: m2.news, more2: more2.buttons, going: ((z.menuA || {}).book || '').split('class="going"')[1], byLine: z.byLine, byWrong: z.byWrong }).slice(0, 1500));
   }
   let clickOk = false;

@@ -98,7 +98,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 454
+RELEASE = 455
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -481,11 +481,12 @@ footer b{color:var(--ink)}
 # What to do next, at the end of the report (README "The report ends in prompts to copy"): each a card with what it
 # does and the line to paste in their PsycheAI chat. Each line is one the chat already answers. Nothing sold here.
 # 17 Dec 2026 (asked by Jared): Psyche Party and Psyche Together first, as What's next has them; Ask and Sync stay.
+# 18 Dec 2026 (asked by Jared, README "Sync first"): Start Psyche Sync with a friend first, as the menu has it.
 PROMPTS = [
+    ('🤝', '#2d5fa8', 'How in sync you are, and how to grow closer', 'Start Psyche Sync with a friend'),      # Psyche Sync's line (PLAN.md)
     ('🎉', '#c2571a', 'The party game about you and your friends', 'Start a Psyche Party'),
     ('💞', '#c2366d', 'One private read of the two of you', 'Psyche Together with my partner'),
     ('💬', '#7b3fa0', 'Hard questions, answered from your data', 'Ask PsycheAI questions about myself'),
-    ('🤝', '#2d5fa8', 'How well you know each other, and how you sync', 'Sync with a friend'),      # Psyche Sync's line (PLAN.md)
     ('➕', '#2f7d5b', 'More of you, for a sharper Psyche', 'Add more data sources to raise my confidence score'),
     ('🔄', '#6a4bb5', 'Rewritten from your Instagram today', 'Fresh Psyche'),
     ('🔒', '#5a4f66', 'What\'s kept, and deleting it all', 'My data and privacy'),
@@ -502,7 +503,7 @@ def prompt_catalogue(prompts=None):
 def sync_prompts(them):
     """What to do next on a Sync's page (README "A Sync's What to do next"): the same copy-into-chat cards as the report's.
     The friend gets the same page, so each line works in their PsycheAI chat too."""
-    return [('🤝', '#2d5fa8', 'How well you know each other, and how you sync', 'Sync with a friend'),
+    return [('🤝', '#2d5fa8', 'How in sync you are, and how to grow closer', 'Start Psyche Sync with a friend'),
             ('📚', '#2f7d5b', 'Every Sync you have, in one place', 'My Syncs'),
             ('💞', '#c2366d', 'One private read of the two of you', 'Psyche Together with my partner'),
             ('💬', '#c2571a', 'Hard questions, answered from your data', 'Ask PsycheAI questions about myself')]
@@ -1016,8 +1017,8 @@ SYNC_CSS = '''
 .beat{transform-origin:60px 60px;animation:beat 1.8s ease-in-out infinite}
 .tw{transform-box:fill-box;transform-origin:center;animation:tw 2.4s ease-in-out infinite}.tw.d2{animation-delay:.8s}.tw.d3{animation-delay:1.6s}
 @keyframes spin{to{transform:rotate(360deg)}}@keyframes beat{50%{transform:scale(1.12)}}@keyframes tw{50%{transform:scale(.4);opacity:.4}}
- .who button,.who .nopic{width:132px}.duo{grid-template-columns:minmax(0,1fr) 110px minmax(0,1fr)}.mid{margin-top:72px}.mid .link{width:86px;height:86px}.who b{font-size:21px}
- .spin,.beat,.tw{animation:none}
+@media (min-width:700px){.who button,.who .nopic{width:132px}.duo{grid-template-columns:minmax(0,1fr) 110px minmax(0,1fr)}.mid{margin-top:72px}.mid .link{width:86px;height:86px}.who b{font-size:21px}}
+@media (prefers-reduced-motion:reduce){.spin,.beat,.tw{animation:none}}
 .oneline{margin-top:14px;padding:14px 16px;border-radius:16px;background:linear-gradient(135deg,#eff6ff,#ecfeff);border:1px solid #dbeafe;font-size:16.5px;line-height:1.45;font-weight:650;color:#1e293b}
 .key{display:flex;gap:14px;font-size:12.5px;color:var(--soft);margin:0 0 8px}
 .key i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
@@ -1291,13 +1292,11 @@ def sync_html(report, me, them, pics=None, when=''):
     body = ''.join('<section class="box" style="--c:%s"><h2><i>%02d</i>%s</h2>%s</section>' % (c, i, _e(t), inner)
                    for i, (t, c, inner) in enumerate(sections, 1))
     title = '%s & %s · Psyche Sync' % (na, nb)
-    banner = ('<header class="banner" id="top">' + W_LOGO + '<div class="row"><div class="txt"><div class="facts">Psyche Sync</div>'
-              '<h1>' + _e(na) + ' &amp; ' + _e(nb) + '</h1><p class="lede">How you two sync, from both your Psyche Cards.</p>'
-              + '<div class="sub">' + _e(' · '.join(x for x in [when, 'written by Muse'] if x)) + '</div></div></div></header>')
+    banner = sync_top('%s & %s' % (na, nb), 'How in sync you two are: where you align, where you differ, and how to grow closer.', ' · '.join(x for x in [when, 'written by Muse'] if x))
     viewer = '<div class="viewer" id="viewer" role="dialog" aria-label="Psyche Card" hidden><img alt=""><span>Tap to close</span></div>' if pics else ''
     foot = '<footer><b>PsycheAI</b> · psycheai.io<br>This file was made in your own Muse workspace.</footer>'
     return ('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
-            '<title>' + _e(title) + '</title><style>' + W_CSS + SYNC_CSS + '</style></head><body><div class="wrap">' + banner + '<div style="height:14px"></div>'
+            '<title>' + _e(title) + '</title><style>' + W_CSS + SYNC_CSS + BOOK_CSS + SYNC_BLUE_CSS + '</style></head><body><div class="wrap">' + banner + '<div style="height:14px"></div>'
             + body + prompt_catalogue(sync_prompts(_first(them))) + foot + '</div>' + viewer + '<script>' + SYNC_JS + COPY_JS + '</script></body></html>')
 
 
@@ -1446,6 +1445,44 @@ details.sbk[open]>summary{border-bottom:1px solid #efe6f4}
 .sbody{padding:4px 14px 14px}.sbody .box{box-shadow:none;margin-top:12px}
 .none{color:var(--soft);font-size:14px;padding:6px 2px}
 """
+# 18 Dec 2026 (asked by Jared, README "My Syncs in blue"): My Syncs and a Sync's own file look like the Sync page
+# (lib/syncpage.js): its blue, white rounded boxes, its header with Psyche Sync's mark from psycheai.io. Last, so it wins.
+SYNC_MARK = ('<span class="mk"><svg viewBox="0 0 140 140" aria-hidden="true"><g fill="none" stroke-width="9"><circle cx="52" cy="70" r="34" stroke="#2d5fa8"/>'
+             '<circle cx="88" cy="70" r="34" stroke="#6b8fd6"/></g><circle cx="70" cy="70" r="9" fill="#2d5fa8"/></svg></span>')
+
+
+def sync_top(title, lede, sub=''):
+    return ('<header class="top" id="top"><div class="brand">' + SYNC_MARK + '<span>Psyche Sync<small>by PsycheAI</small></span></div>'
+            '<h1>' + _e(title) + '</h1><p>' + _e(lede) + '</p>' + ('<p class="when">' + _e(sub) + '</p>' if sub else '') + '</header>')
+
+
+SYNC_BLUE_CSS = """
+:root{--ink:#0f1b33;--soft:#475569;--mute:#64748b;--line:#e2e8f0;--accent:#2563eb;--accent2:#0891b2}
+html,body{background:#0b2a6b}
+body{min-height:100vh;background:radial-gradient(120% 70% at 0% 0%,#3b82f6 0%,transparent 55%),radial-gradient(110% 70% at 100% 100%,#22d3ee 0%,transparent 55%),linear-gradient(160deg,#0b2a6b,#1d4ed8 50%,#0e7490);background-attachment:fixed}
+.wrap{max-width:560px}
+.top{color:#fff;text-align:center;padding:16px 4px 4px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px;letter-spacing:-.01em;color:#fff;margin:0 0 14px;text-align:left}
+.brand .mk{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:#fff;box-shadow:0 4px 14px rgba(5,20,60,.25)}.brand .mk svg{width:28px;height:28px}
+.brand small{display:block;font-size:9px;letter-spacing:.18em;font-weight:700;opacity:.8;text-transform:uppercase}
+.top h1{margin:0 0 4px;font-size:28px;line-height:1.1;letter-spacing:-.03em;text-shadow:0 4px 24px rgba(0,0,0,.18)}
+.top p{margin:0;opacity:.9}.top .when{margin-top:6px;font-size:12.5px;opacity:.7}
+.box{border:0;border-radius:26px;padding:4px 18px 20px;box-shadow:0 18px 50px rgba(5,20,60,.35)}
+.box>h2{justify-content:center;text-align:center;font-size:20px}.box>h2 i{display:none}
+details.sbk{border:0;border-radius:26px;box-shadow:0 18px 50px rgba(5,20,60,.35)}
+details.sbk[open]>summary{border-bottom:1px solid #e2e8f0}
+.sbody .box{border:1px solid #e2e8f0;border-radius:20px;box-shadow:none}
+.thumbs img,.thumbs .nopic{box-shadow:0 2px 6px rgba(29,78,216,.25)}.thumbs .nopic{background:linear-gradient(135deg,#2563eb,#0891b2);color:#fff;font-weight:800}
+.going h2,.invite h2,.prompts h2{color:#fff;text-align:center}.invite>.soft,.prompts>.soft{color:rgba(255,255,255,.85);text-align:center}
+.gorow{border:0;border-radius:20px;box-shadow:0 10px 30px rgba(5,20,60,.25)}.gorow em{color:#2563eb}
+.gorow.turn{border:1.5px solid #93c5fd;background:#eff6ff}.gorow.turn em{color:#2563eb}
+.inv,.pmenu{border:0;border-radius:22px;box-shadow:0 18px 50px rgba(5,20,60,.3)}.inv code{background:#eff6ff}
+.inv button{border:0;background:linear-gradient(135deg,#2563eb,#06b6d4)}
+.empty{border-radius:26px;box-shadow:0 18px 50px rgba(5,20,60,.35)}.empty p{color:#475569}.empty b{color:#0f1b33}
+.find input{border:0;border-radius:99px;padding:12px 16px}
+.none{color:rgba(255,255,255,.85)}
+footer{color:rgba(255,255,255,.7)}footer b{color:#fff}
+"""
 BOOK_JS = """(function(){var me=document.getElementById('mecard');if(me)[].slice.call(document.querySelectorAll('img[data-me]')).forEach(function(i){i.src=me.getAttribute('src');});
 var f=document.getElementById('find'),rows=[].slice.call(document.querySelectorAll('details.sbk')),none=document.getElementById('none');
 if(f)f.addEventListener('input',function(){var q=f.value.trim().toLowerCase(),n=0;rows.forEach(function(r){var hit=!q||r.getAttribute('data-name').indexOf(q)>=0;r.hidden=!hit;if(hit)n++;});if(none)none.hidden=n>0;});})();"""
@@ -1474,15 +1511,14 @@ def sync_book_html(entries, own=None, invite=None, going=None):
             '<a class="gorow%s" href="%s"><b>%s</b><span>%s</span><em>Open ›</em></a>'
             % (' turn' if st == 'turn' else '', _e(link), _e(name or 'A friend'), _e(SYNC2_STATUS[st] % (name or 'A friend')))
             for name, st, link in going) + '</section>')
-    banner = ('<header class="banner" id="top">' + W_LOGO + '<div class="row"><div class="txt"><div class="facts">My Syncs</div><h1>Your Syncs</h1>'
-              '<p class="lede">Every Sync you\'ve opened, newest first. Tap one to see all of it.</p><div class="sub">%d %s</div></div></div></header>' % (n, 'Sync' if n == 1 else 'Syncs'))
+    banner = sync_top('My Syncs', 'How in sync you are with each friend. Tap one to see all of it.', '%d %s' % (n, 'Sync' if n == 1 else 'Syncs'))
     find = '<div class="find"><input id="find" type="search" placeholder="Find a friend" aria-label="Find a friend by name"></div>' if n > 3 else ''
     # Before anyone has synced (README "My Syncs from the first link"): their own card and a line, so the file is there
     # from the moment they share their link.
     if not n and not going:
         rows = ['<div class="empty">' + ('<img alt="Your Psyche Card" data-me="1" src="">' if own else '') +
                 '<p><b>No Syncs yet.</b> When a friend syncs with you, they\'ll appear here.</p></div>']
-    # Their own Sync link, to copy for the next friend: the link "Sync with a friend" gives in the chat, sent by them.
+    # Their own Sync link, to copy for the next friend: the link "Start Psyche Sync with a friend" gives in the chat, sent by them.
     more = ''
     if invite and invite[1]:
         line = invite[2] if len(invite) > 2 else INVITE_LINE % invite[1]
@@ -1494,7 +1530,7 @@ def sync_book_html(entries, own=None, invite=None, going=None):
     mecard = '<img id="mecard" alt="" hidden src="%s">' % _img_src(own) if own else ''
     viewer = '<div class="viewer" id="viewer" role="dialog" aria-label="Psyche Card" hidden><img alt=""><span>Tap to close</span></div>'
     return ('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
-            '<title>My Syncs</title><style>' + W_CSS + SYNC_CSS + BOOK_CSS + '</style></head><body><div class="wrap">' + banner + '<div style="height:14px"></div>' + find
+            '<title>My Syncs</title><style>' + W_CSS + SYNC_CSS + BOOK_CSS + SYNC_BLUE_CSS + '</style></head><body><div class="wrap">' + banner + '<div style="height:14px"></div>' + find
             + ''.join(rows) + '<p class="none" id="none" hidden>No Sync with that name.</p>' + more + '<footer><b>PsycheAI</b> · psycheai.io<br>This file was made in your own Muse workspace, from the Syncs kept here.</footer></div>'
             + mecard + viewer + '<script>' + BOOK_JS + SYNC_JS + COPY_JS + '</script></body></html>')
 
@@ -7318,9 +7354,9 @@ def sync_first(nxt, friend):
     """Release 223 (README "The Sync first"): with a friend's link waiting, What's next is only "Sync with <name>" and "More",
     so the Sync is the next step; the rest goes under More, kept here so tap "More" gives it. "Continue Psyche Together"
     stays beside it when a partner's invite waits too."""
-    rest = [b for b in nxt['buttons'] if b not in ('Sync with a friend', 'More')]
+    rest = [b for b in nxt['buttons'] if b not in ('Start Psyche Sync with a friend', 'More')]
     nxt['buttons'] = [sync_label(friend.get('name'))] + [b for b in rest if b == 'Continue Psyche Together'] + ['More']
-    more_ = [b for b in rest if b != 'Continue Psyche Together'] + [b for b in (nxt.get('more') or {}).get('buttons') or [] if b not in rest and b != 'Sync with a friend']
+    more_ = [b for b in rest if b != 'Continue Psyche Together'] + [b for b in (nxt.get('more') or {}).get('buttons') or [] if b not in rest and b != 'Start Psyche Sync with a friend']
     nxt['more'] = dict(nxt.get('more') or {}, buttons=more_)
     try:
         write_private([MENU], dict(read_first([MENU]) or {}, more=more_, at=int(time.time())))
@@ -7747,7 +7783,7 @@ def sync_preview(link):
         return party_preview(p_.group(1), p_.group(2), p_.group(3), more=bool(p_.group(4)))
     # 17 Dec 2026 (README "The old Sync removed"): an old Sync link (/sync#<code>, /sync/<code>) has closed.
     return {'closed': True, 'hasPsyche': bool(read_first([REPORT, REPORT_KEPT])),
-            'nextStep': _step(SYNC_CLOSED, ['Sync with a friend', 'Back to the menu'])}
+            'nextStep': _step(SYNC_CLOSED, ['Start Psyche Sync with a friend', 'Back to the menu'])}
 
 
 def _open_pair(info):
@@ -7982,7 +8018,7 @@ TOGETHER_DIR = os.path.join(os.path.dirname(HERE), 'psyche-together')
 # Each button that is one command, by label (and the forms that carry a name or a count).
 TAP_ROUTES = {
     'Back to the menu': 'start', 'Done': 'start',
-    'Sync with a friend': 'sync_link', 'Sync with someone else': 'sync_link', 'Sync with someone new': 'sync_link',
+    'Start Psyche Sync with a friend': 'sync_link', 'Sync with a friend': 'sync_link', 'Sync with someone else': 'sync_link', 'Sync with someone new': 'sync_link',
     'My Syncs': 'get_syncs', 'Show my Syncs': 'get_syncs',
     "I've shared it. Show our results": 'sync-ready', 'Show our results': 'sync-ready', 'My friend has synced': 'sync-ready',
     'Psyche Together with my partner': 'together-intro',
@@ -8172,7 +8208,7 @@ UNSIGNED = ('show', 'after', 'first', 'namesFirst')
 LABELS = frozenset([
     'Generate my Psyche', 'Generate my Psyche. DMs included (Recommended)', 'Generate my Psyche. DMs excluded', 'What will I learn?', 'Is it private?',
     'Fresh Psyche. DMs included (Recommended)', 'Fresh Psyche. DMs excluded', 'I\'ve connected them', 'Continue without messages', 'Continue without Messenger', 'Not now',
-    'Reveal my roast 🔥', 'Ask PsycheAI questions about myself', 'Sync with a friend', 'Weekly check-ins on my plan',
+    'Reveal my roast 🔥', 'Ask PsycheAI questions about myself', 'Start Psyche Sync with a friend', 'Weekly check-ins on my plan',
     'Add WhatsApp or Facebook as data source', 'Find potential romantic matches', 'Join the Psyche Pair waitlist', 'See this week\'s matches',
     'WhatsApp, Facebook and Messenger', 'Facebook and Messenger', 'Facebook posts only', 'Facebook posts', 'Add more data sources to raise my confidence score', 'Add WhatsApp or Facebook', 'WhatsApp chats', 'I\'ve shared my chats', 'I\'ve connected it', 'My Syncs',
     'Done', 'Yes', 'No thanks', 'Show my Syncs', 'Check daily for me', 'Someone else', 'I\'ll share it myself', 'I\'ve shared it. Show our results', 'Show our results', 'My friend has synced', 'Sync with someone else', 'Sync with someone new', 'Write it again',
@@ -8232,7 +8268,7 @@ def with_other_account(buttons):
 # ASK_IDEAS and askIdeas), here so publishing asks nothing of it. The selftest holds them to the server's.
 # 16 Dec 2026 (asked by Jared, README "What's next: the products first"): the products first, Sync under More, the
 # pop quiz no longer offered (Psyche Party is the game; its taps still work for a quiz already made).
-AFTER_PUBLISH = {"say": "What's next?", "buttons": ["Start a Psyche Party", "Psyche Together with my partner", "Add more data sources to raise my confidence score", "More"], "asButtons": True, "sources": ["WhatsApp, Facebook and Messenger", "WhatsApp chats", "Facebook and Messenger"], "more": {"buttons": ["Ask PsycheAI questions about myself", "Sync with a friend", "My data and privacy"]}}
+AFTER_PUBLISH = {"say": "What's next?", "buttons": ["Start Psyche Sync with a friend", "Start a Psyche Party", "Psyche Together with my partner", "Add more data sources to raise my confidence score", "More"], "asButtons": True, "sources": ["WhatsApp, Facebook and Messenger", "WhatsApp chats", "Facebook and Messenger"], "more": {"buttons": ["Ask PsycheAI questions about myself", "My data and privacy"]}}
 ASK_IDEAS = [
 "Who am I when I'm not being useful, impressive or needed?",
 "What do I keep trying to prove, and to whom?",
@@ -8259,11 +8295,11 @@ def ask_ideas(patterns=None, n=4):
 
 SYNC_OLD_TOOLS = ('sync_link', 'sync_with', 'get_syncs', 'get_sync', 'save_sync', 'remove_sync')
 SYNC_CLOSED = ('That Sync link has closed: the old Sync ended on 17 Dec 2026. Ask your friend to start a Psyche Sync '
-               'and send you its invite, or tap Sync with a friend to start your own.')
+               'and send you its invite, or tap Start Psyche Sync with a friend to start your own.')
 
 
 def sync_local(tool, args):
-    """The Sync tools, answered here (README "The old Sync removed"): "Sync with a friend" starts a Psyche Sync, a
+    """The Sync tools, answered here (README "The old Sync removed"): "Start Psyche Sync with a friend" starts a Psyche Sync, a
     friend's Psyche Sync line joins it, its read is saved to its page, and My Syncs is made from what's kept here.
     An older Sync's link or id has closed."""
     if tool == 'sync_link':
@@ -8274,7 +8310,7 @@ def sync_local(tool, args):
         return sync2_save_read(str(args['sync']), args.get('answer'))
     if tool == 'get_syncs':
         return my_syncs()
-    return {'error': SYNC_CLOSED, 'buttons': ['Sync with a friend', 'Back to the menu'], 'asButtons': True}
+    return {'error': SYNC_CLOSED, 'buttons': ['Start Psyche Sync with a friend', 'Back to the menu'], 'asButtons': True}
 
 
 def my_syncs():
@@ -8284,11 +8320,11 @@ def my_syncs():
     rows = sync2_rows()
     sync2_seen()      # stage 5: My Syncs shown, so its news has been seen
     if not book:
-        return {'say': 'No Syncs yet. Sync with a friend?', 'buttons': ['Sync with a friend', 'Not now'], 'asButtons': True}
+        return {'say': 'No Syncs yet. Start one?', 'buttons': ['Start Psyche Sync with a friend', 'Not now'], 'asButtons': True}
     n = len(rows)
     turn = sum(1 for r in rows if r[2] == 'turn')
     say = 'Your Syncs.' + (' %d waiting for you.' % turn if turn else '')
-    return {'book': book, 'count': n, 'say': say, 'buttons': ['Sync with a friend', 'Back to the menu'], 'asButtons': True}
+    return {'book': book, 'count': n, 'say': say, 'buttons': ['Start Psyche Sync with a friend', 'Back to the menu'], 'asButtons': True}
 
 
 def sync_card(answer, name):
@@ -9570,8 +9606,8 @@ def _report_mark():
     return hashlib.sha256(json.dumps(kept.get('report') or {}, sort_keys=True, ensure_ascii=False).encode('utf-8')).hexdigest()[:16]
 QUIZ_THIN_SAY = ("Your quiz needs more of your own posts to build ten good questions from. "
                  "Adding WhatsApp chats or Facebook to your Psyche gives it more to ask about.")
-POP_QUIZ_ENDED = {'say': 'Pop quizzes have ended. To see how well your friends know you, play Psyche Party together, or Sync with a friend.',
-                  'buttons': ['Start a Psyche Party', 'Sync with a friend', 'Back to the menu'], 'asButtons': True}      # README "The pop quiz removed"
+POP_QUIZ_ENDED = {'say': 'Pop quizzes have ended. To see how well your friends know you, play Psyche Party together, or start a Psyche Sync.',
+                  'buttons': ['Start a Psyche Party', 'Start Psyche Sync with a friend', 'Back to the menu'], 'asButtons': True}      # README "The pop quiz removed"
 
 
 def quiz_task():
@@ -12728,14 +12764,14 @@ def quiz_polished(draft, polished):
 
 
 # ---------- Psyche Sync: the starter's side (PLAN.md "Psyche Sync", stage 2; README "Psyche Sync: the starter's side") ----------
-# "Sync with a friend" opens the starter's Sync page at once. Its questions come the way a Psyche Party host's do
+# "Start Psyche Sync with a friend" opens the starter's Sync page at once. Its questions come the way a Psyche Party host's do
 # (party_go), from what this workspace already has: their last Psyche Party's questions when those make 10 (party_box,
 # no writing at all), else the quiz writer (quiz_task: their kept report and the digest their Psyche was written from,
 # guide.json's quiz, quiz-save's checks), and quiz-save locks them onto the page. Either way they are kept as their
 # questions (QUIZ_KEPT), so their next party can use them too. The keys stay in this workspace (KEEP) and after the # in
 # the page's links: the server can't open anything. Every key is e2e_key(purpose, key), as lib/syncpage.js derives it.
 SYNC2 = os.path.join(KEEP, 'sync2.json')
-SYNC2_ON = True          # stage 5: "Sync with a friend" opens a Psyche Sync (sync-start); old Sync links still open as before
+SYNC2_ON = True          # stage 5: "Start Psyche Sync with a friend" opens a Psyche Sync (sync-start); old Sync links still open as before
 SYNC2_PLACES = 20        # lib/syncroom.js FRIENDS_MOST
 SYNC2_Q = 10             # lib/syncroom.js QUESTIONS
 SYNC2_WRITE_HOURS = 2    # how long a Sync waits for its questions in this workspace
@@ -12748,7 +12784,7 @@ SYNC2_CHOICE_SAY = ('Your Psyche Sync is open. Copy the invite on your page and 
                     'week. You have questions about you from before. Use them again in this Sync, or get a fresh set? A fresh set '
                     'takes a few minutes.')      # Party's PARTY_CHOICE_SAY, for a Sync
 SYNC2_FRESH_SAY = 'Writing 10 fresh questions now. They go on your Sync page in a few minutes.'
-SYNC2_INVITE = 'Let\'s see how well we know each other 👀 Take my Psyche Sync: %s'      # the page's own invite line (lib/syncpage.js)
+SYNC2_INVITE = 'How in sync are we? 👀 See where we align, where we differ, and how to grow closer on Psyche Sync: %s'      # the page's own invite line (lib/syncpage.js)
 SYNC2_DONE_SAY = 'Your 10 questions are on your Sync page. Friends who open your invite can take them now.'
 
 
@@ -12851,7 +12887,7 @@ def sync2_lock(x, qs):
 
 
 def sync2_start():
-    """python3 bin/psyche.py sync-start ("Sync with a friend"): their Sync page, open at once with 20 places for 7 days,
+    """python3 bin/psyche.py sync-start ("Start Psyche Sync with a friend"): their Sync page, open at once with 20 places for 7 days,
     with their last party's questions on it, or the task to write 10, in the same turn."""
     if not _my_sync_card():
         return {'error': 'There\'s no Psyche here yet to start a Sync from. Make their Psyche first.', 'buttons': ['Generate my Psyche', 'Back to the menu'], 'asButtons': True}
@@ -12866,9 +12902,13 @@ def sync2_start():
     status, got = post('/sync/room/new', body)
     if status >= 300 or not isinstance(got, dict) or not got.get('ok'):
         err = got.get('error') if isinstance(got, dict) else None
-        return {'error': err if isinstance(err, str) else 'Your Sync couldn\'t be opened just now. Try again in a minute.', 'buttons': ['Sync with a friend', 'Back to the menu'], 'asButtons': True}
+        return {'error': err if isinstance(err, str) else 'Your Sync couldn\'t be opened just now. Try again in a minute.', 'buttons': ['Start Psyche Sync with a friend', 'Back to the menu'], 'asButtons': True}
     x = {'I': I, 'O': O, 'P': Ps, 'id': sid, 'at': int(time.time()), 'until': int(got.get('until') or 0) // 1000, 'quiz': False}
     _sync2_save(x)
+    own_ = sync2_own_questions()      # README "A friend's own Sync, at once": the questions they just wrote for a friend's Sync
+    if own_ and not sync2_lock(x, own_):
+        nm_ = next((y.get('name') for y in reversed(sync2_list()) if y.get('role') == 'friend' and y.get('name')), None)
+        return {'syncPage': True, 'saved': True, 'page': sync2_link(x), 'say': SYNC2_OWN_SAY % (('Your Sync with %s' % nm_) if nm_ else 'Your first Sync')}
     if sync2_party_questions():      # as party_go asks a player with questions from before
         _sync2_save(dict(x, choice='ask'))
         return {'syncPage': True, 'page': sync2_link(x), 'say': SYNC2_CHOICE_SAY, 'buttons': [PARTY_REUSE, PARTY_FRESH], 'asButtons': True}
@@ -12977,9 +13017,33 @@ def sync2_finish(items):
 SYNC2_JOIN = re.compile(r'/sync/?#s\.([A-Za-z0-9_-]{22})\.f(\d{1,2})\.([A-Za-z0-9_-]{22})(?![A-Za-z0-9_-])')
 SYNC2_SHARES = ('To make it, your Psyche Card and 10 questions about you, written from your Instagram, go to %s\'s Sync page, '
                 'locked so only you two can open them. Your report and your messages never leave Muse.')
-SYNC2_GO_SAY = ('You\'re in %s\'s Psyche Sync. I\'m writing 10 questions about you for %s now, and then your Sync: '
-                'take %s\'s quiz on the page meanwhile.')
-SYNC2_READ_SAY = 'Your Sync with %s is on your Sync page, and %s sees it there too. Your scores join it as you each finish the other\'s quiz.'
+SYNC2_GO_SAY = ('You\'re in %s\'s Psyche Sync. I\'m writing 10 questions about you for %s now, and then your Sync. '
+                'Meanwhile, take %s\'s quiz on your Sync page: [Open your Sync page](%s)')
+# 18 Dec 2026 (asked by Jared, README "A friend's own Sync, at once"): the friend's page link, and their own Sync next,
+# which reuses the 10 questions just written (sync2_own_questions), so it opens at once.
+SYNC2_READ_SAY = ('Your Sync with %s is on your Sync page, and %s sees it there too: [Open your Sync page](%s)\n\n'
+                  'See how in sync you are with your other friends too: your own Psyche Sync uses the 10 questions you just wrote, so it opens at once.')
+SYNC2_OWN_SAY = ('Your Psyche Sync is open, with the 10 questions you just wrote. Copy the invite on your page and send it to any friends you like, '
+                 'up to 20 this week. %s stays in My Syncs.')
+
+
+def sync2_friend_link(x):
+    """A friend's own place on the Sync page (the page opens it with its write proof, on any device)."""
+    return BASE + '/sync/room#s.%s.f%d.%s' % (x['I'], x['i'], x['P'])
+
+
+def sync2_own_questions():
+    """The 10 questions they wrote for the Sync they joined, since their latest Psyche, for a Sync of their own; None otherwise."""
+    kept = read_first([QUIZ_KEPT, QUIZ_KEPT_SPARE]) or {}
+    try:
+        psyche_at = max(os.path.getmtime(f_) for f_ in (REPORT, REPORT_KEPT) if os.path.exists(f_))
+    except ValueError:
+        return None
+    joined = {y.get('id') for y in sync2_list() if y.get('role') == 'friend' and y.get('quiz')}
+    qs = [q for q in _l(kept.get('questions')) if isinstance(q, dict)]
+    if not kept.get('sync') or kept['sync'] not in joined or int(kept.get('at') or 0) < psyche_at or len(qs) != SYNC2_Q:
+        return None
+    return qs
 
 
 def sync2_parse(link):
@@ -13016,7 +13080,7 @@ def sync2_preview(link):
     write_private([SYNC_PENDING], {'link': BASE + '/sync#s.%s.f%d.%s' % (x['I'], x['i'], x['P']), 'name': a['name']})
     out = {'own': False, 'with': a['name'], 'hasPsyche': has}
     if has:
-        out['nextStep'] = _step('%s invited you to a Psyche Sync: you quiz each other, then see how you two sync.\n\n%s' % (a['name'], SYNC2_SHARES % a['name']),
+        out['nextStep'] = _step('%s invited you to a Psyche Sync: see how in sync you two are, where you align, where you differ, and how to grow closer.\n\n%s' % (a['name'], SYNC2_SHARES % a['name']),
                                 [sync_label(a['name']), 'Not now'])
     else:
         try:
@@ -13043,7 +13107,7 @@ def sync2_go(link):
     x.update(at=int(time.time()), asked=int(time.time()), quiz=False, read=False, name=a['name'])
     _sync2_save(x)
     drop_pending_sync(x['I'])
-    say = SYNC2_GO_SAY % (a['name'], a['name'], a['name'])
+    say = SYNC2_GO_SAY % (a['name'], a['name'], a['name'], sync2_friend_link(x))
     if sync2_party_questions():      # as party_go asks a player with questions from before
         _sync2_save(dict(x, choice='ask'))
         return {'syncPage': True, 'say': PARTY_CHOICE_SAY.replace('this party', 'this Sync'), 'buttons': [PARTY_REUSE, PARTY_FRESH], 'asButtons': True}
@@ -13123,7 +13187,8 @@ def sync2_save_read(sid, answer):
     for f in (SYNC_ANSWER, SYNC_TASK_FILE):
         if os.path.exists(f):
             os.remove(f)
-    return {'saved': True, 'syncPage': True, 'name': a['name'], 'say': SYNC2_READ_SAY % (a['name'], a['name'])}
+    return {'saved': True, 'syncPage': True, 'name': a['name'], 'say': SYNC2_READ_SAY % (a['name'], a['name'], sync2_friend_link(x)),
+            'buttons': ['Start Psyche Sync with a friend', 'Back to the menu'], 'asButtons': True}
 
 
 # ---------- Psyche Sync: Muse's copy (stage 4; README "Psyche Sync: Muse's copy") ----------
