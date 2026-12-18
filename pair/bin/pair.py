@@ -35,7 +35,7 @@ import urllib.parse
 import urllib.request
 from datetime import date
 
-RELEASE = 35
+RELEASE = 36
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
@@ -91,7 +91,7 @@ def rubric_rows(rubric):
     return out
 STRENGTHS = ['slight', 'moderate', 'clear']
 FROM = ['posts', 'stories', 'saves', 'likes', 'tagged', 'follows']
-READ_FIELDS = ['motivations', 'mbti', 'activity', 'travel', 'interests', 'care', 'traits']
+READ_FIELDS = ['motivations', 'mbti', 'interests', 'care', 'traits']     # activity and travel went in release 36
 WORD_MAX, INTERESTS_MOST, SOURCE_MAX = 30, 30, 80
 # How the profile is written (17 Dec 2026, asked by Jared: "look at how it's written in the psyche card / report… All in 3rd
 # person… give each user a character and a one liner"): the website's limits (lib/pairschema.js), the same here.
@@ -235,7 +235,7 @@ def _names(who):
     return [re.compile(r'\b%s\b' % re.escape(x), re.I) for x in parts + ([handle] if len(handle) >= 3 else [])]
 
 
-def problems(read, who=None, years=None):
+def problems(read, who=None):
     """Why this read can't be sent yet, or []. Only the read's own fields, in the shapes the website takes, and nothing
     that names them or anyone else: no handle, address or long number anywhere, and the rules for Things about me."""
     if not isinstance(read, dict):
@@ -244,7 +244,7 @@ def problems(read, who=None, years=None):
         return ["The website's lists aren't here. Copy a new line from your Psyche Pair page and paste it here again."]
     found = ['"%s" is not part of the read.' % k for k in sorted(set(read) - {'read', 'character', 'patterns', 'answers'})]
     fields = read.get('read') if isinstance(read.get('read'), dict) else {}
-    found += ['read.%s is not one of the seven fields.' % k for k in sorted(set(fields) - set(READ_FIELDS))]
+    found += ['read.%s is not one of the five fields.' % k for k in sorted(set(fields) - set(READ_FIELDS))]
     names = _names(who)
 
     def text_ok(at, x):
@@ -326,24 +326,6 @@ def problems(read, who=None, years=None):
             if k == 'ei' and good and g['strength'] != 'slight' and not any(x['row'] == 'own-words' for x in good):
                 found.append('%s: without their own words about their energy (own-words), E/I is slight at most.' % at)
             line_ok('%s.reading' % at, g.get('reading'), READING_MAX, letter_i=True)
-    c = cell('activity')
-    if c is not None:
-        kinds = (c.get('counts') or {}).get('kinds') if isinstance(c.get('counts'), dict) else None
-        if not isinstance(kinds, dict) or not all(isinstance(d, int) and 0 < d <= 1100 for d in kinds.values()):
-            found.append('read.activity.counts.kinds must be {"<sport or outdoor activity>": <days>}, {} when none is shown.')
-        else:
-            for k in kinds:
-                text_ok('read.activity.counts.kinds', str(k))
-    c = cell('travel')
-    if c is not None:
-        trips = c.get('trips')
-        years = set(years or [str(date.today().year - i) for i in range(3)])
-        if not isinstance(trips, list) or len(trips) > 60 or not all(isinstance(x, dict) and re.match(r'^(\d{4})-(0[1-9]|1[0-2])$', str(x.get('when') or ''))
-                                                                      and str(x['when'])[:4] in years and isinstance(x.get('where'), str) and 0 < len(x['where'].strip()) <= 40 for x in trips):
-            found.append('read.travel.trips must be a list of {"when": "<YYYY-MM>", "where": "<country>"}, one per journey, in %s.' % ', '.join(sorted(years)))
-        else:
-            for x in trips:
-                text_ok('read.travel.trips', x['where'])
     c = cell('interests')
     if c is not None:
         v = c.get('value')
@@ -465,14 +447,8 @@ def problems(read, who=None, years=None):
 
 
 def to_send(read, task):
-    """What is locked: the seven fields with their lines, their character and signature patterns, and the suggested answers, nothing else, with the counting window set here, not by the model. The MBTI ledger stays here."""
+    """What is locked: the five fields with their lines, their character and signature patterns, and the suggested answers, nothing else The MBTI ledger stays here."""
     fields = {k: dict(v) for k, v in (read.get('read') or {}).items() if k in READ_FIELDS and v is not None}
-    if 'activity' in fields:
-        fields['activity']['counts'] = {'kinds': fields['activity']['counts']['kinds'], 'months': (task or {}).get('months') or COUNT_MONTHS}
-    if 'travel' in fields:      # 16 Dec 2026: the model lists journeys; code counts them, a year with none as 0
-        journeys = sorted([{'when': x['when'], 'where': x['where'].strip()} for x in fields['travel'].pop('trips', None) or []], key=lambda x: x['when'])
-        years_ = (task or {}).get('tripYears') or sorted({x['when'][:4] for x in journeys})
-        fields['travel']['counts'] = {'trips': {y: sum(1 for x in journeys if x['when'][:4] == y) for y in years_}, 'journeys': journeys}
     if 'mbti' in fields and isinstance(fields['mbti'].get('value'), dict):
         fields['mbti']['value'] = {k: {x: g[x] for x in ('letter', 'strength', 'reading') if x in g} for k, g in fields['mbti']['value'].items() if isinstance(g, dict)}
     keep = lambda c: {k: c[k] for k in ('value', 'counts', 'confidence', 'source', 'lines', 'giving') if k in c}
@@ -548,7 +524,7 @@ def reader():
     # own sliding scale (PHOTO_SCALE: 120 photos when their own words are few, 50, then none).
     # 16 Dec 2026 (Jared's fifth read): with the story archive his own words passed 30,000 characters, the scale gave 0 and
     # only the 12 photos Instagram had described came through (Hong Kong in Sep 2026 was a place with no picture). Pair keeps
-    # at least PHOTOS_LEAST: wordless trips and courts are what travel and activity are counted from.
+    # at least PHOTOS_LEAST: wordless trips and courts are what interests are read from (travel and activity were counted from them until release 36).
     # Then (asked by Jared, 16 Dec 2026: the cost is low and the time small): every photo with no words of their own, or a
     # short caption, from the last PHOTOS_YEARS years, newest first, up to PHOTOS_MOST, after their most liked wordless posts.
     # PsycheAI and Psyche Party keep PHOTO_SCALE.
@@ -617,16 +593,6 @@ def places_by_month(digest, today=None):
     return sorted(out, key=lambda r: r['when'])
 
 
-def months_counted(digest, today=None):
-    """How many of the last 36 months their posts cover: activity's days a month are over this, never over empty years."""
-    today = today or date.today()
-    m = re.search(r'span: (\d{4})-(\d{2})', digest or '')
-    if not m:
-        return COUNT_MONTHS
-    since = (today.year - int(m.group(1))) * 12 + today.month - int(m.group(2)) + 1
-    return max(1, min(COUNT_MONTHS, since))
-
-
 def start(line, account=None):
     if line:
         k = connect(line)
@@ -684,8 +650,7 @@ def start(line, account=None):
                'archived posts': int(arch_p.group(1)) if arch_p else 0, 'span': got.get('span')}
     notes = [str(n)[:200] for n in (got.get('notes') or [])][:8]
     _keep(TASK, {'about': 'Their Instagram, read for Psyche Pair: digest/digest.md holds it; these are their standout moments, for the lines about them, and the Psyche report\'s MBTI rubric.',
-                 'today': today.isoformat(), 'standoutsSince': since, 'countSince': '%d-%02d' % (today.year - 3, today.month),
-                 'months': months_counted(digest, today), 'tripYears': [str(today.year - i) for i in (2, 1, 0)],
+                 'today': today.isoformat(), 'standoutsSince': since,
                  'standouts': moments, 'places': places_by_month(digest, today), 'summary': summary,
                  'lists': lists_now(), 'mbtiRubric': RUBRIC})
     return out(dict({'ok': True, 'read': summary, 'standouts': len(moments)}, **({'notes': notes} if notes else {})))
@@ -699,7 +664,7 @@ def send(arg=None):
     if read is None:
         return out({'error': "The read couldn't be opened as JSON, so nothing was sent."})
     task = _load(TASK) or {}
-    found = problems(read, _load(WHO), task.get('tripYears'))
+    found = problems(read, _load(WHO))
     if found:
         return out({'error': 'Nothing was sent yet.', 'problems': found})
     try:

@@ -12,7 +12,7 @@ Agreed with Jared, 15 December 2026. Every rule below follows from one of the fi
 4. **First-date comfortable.** Pair holds only what you'd happily say on a first date, and asks rather than guesses anything sensitive.
 5. **Every field and step earns its place.** Each one answers a question no other answers. Pair reuses what already works.
 
-## The read: seven fields *(2, 5)*
+## The read: five fields *(2, 5)*
 
 Each field answers one matching question, and no two measure the same thing. What posts can't show reliably is asked once on the website instead: pets (one question: have one, open, rather not), what they do (studying or a kind of work), and, optionally, their highest qualification.
 
@@ -20,8 +20,6 @@ Each field answers one matching question, and no two measure the same thing. Wha
 |---|---|---|
 | **Motivations** | What drives them? Long-term fit. | All 10 ranked (Schwartz). Freedom also covers how much of a life of their own they keep. |
 | **MBTI** | How do they think, talk and recharge? | Four letters, each with its strength: slight, moderate or clear. A slight letter means balance and shows as x (for example ENxP); a letter counts in matching only where both people are moderate or clear on it. They confirm or change it. |
-| **Activity** 1–5 | How much sport and outdoors? | Counted: the kinds of sport and outdoors they did themselves, and how often. Watching never counts, and a ride or tour isn't a sport. |
-| **Travel** 1–5 | How much of life is trips? | Counted: trips per year. |
 | **Interests** | What would they do together? | 10–20 in their own words, however niche (bachata, Formula 1, Les Mis), each linked to its nearest item on a fixed list for matching. Food, cooking, cocktails, wine and animals included. |
 | **Love languages** | How do they show they care? | Their top two ways of showing care (19 Dec 2026, Jared: "just show two top love languages, and explain how the user shows care through it"): Quality time, Words of affirmation, Gifts, Acts of service, each with a line on how they show it. What makes them feel cared for is no longer read. It counts lightly, like MBTI: it barely predicts fit, but it gives the explainer something real. |
 | **Traits** | Are they what the other wants in a partner? | Up to 3 from the partner values list (all but physical attraction), read from what they do and write (16 Dec 2026, asked by Jared), each only where at least 3 separate posts or stories show it (18 Dec 2026; the evidence stays in Muse). Since 18 Dec 2026 the list is kind (with empathetic and generous), honest (with genuine), funny, loyal, ambitious, intelligent, creative, curious, positive, adventurous, steady and thoughtful (curious and positive added by Jared the same day); an old word reads as the one it joined. Never from how they look. Hidden from everyone else: scored, never on a card (Jared: "there can be hidden fields that are still scored"); they see their own under Private and may remove one, never add one, so nobody picks what everyone wants (Jared, 18 Dec 2026). |
@@ -32,7 +30,8 @@ Each field answers one matching question, and no two measure the same thing. Wha
 
 **Matching** *(1)*
 - **The drop:** each week, each person's best 3, best first, with no wildcards. Chosen by rank, not by a fixed score, so it means the same in a small pool and a big one. An empty week says "Be patient, your match is coming."
-- **A floor rules out real mismatches** an average would hide: activity or travel 3 or more steps apart, motivations close to opposite, or a fit under 70. Only pairs above it can be in a drop.
+- **A floor rules out real mismatches** an average would hide: motivations close to opposite, or a fit under 70. Only pairs above it can be in a drop.
+- **What fit weighs** (pair release 36, 18 Dec 2026, Jared: "these two seem quite weak as matching criteria… let's remove them as criteria. give the others higher weighting"): motivations 4, work 1.5, qualification 1.5, love languages 1, MBTI 1, and a pair needs 3 of these on both sides. Activity (sport and outdoors, counted) and travel (trips a year) were read and weighed 2 each until then: interests already say what someone does, posts overstate trips and courts, and the two outweighed motivations. They are no longer read, shown or scored; an older profile that has them keeps nothing of them.
 - **Honest numbers.** One step apart on a scale is 75%, two steps 50%, so a fit reads as it sounds.
 - **One pick a week** (19 Dec 2026, Jared: "once he selected the one match, the rest will disappear and he can chat"; two until then). Up to three matches a week, each opened in full from a short list; picking one is a real choice, and the others go for the week. Pair has no paid tier.
 - **Rules choose the matches:** filters, dealbreakers, the fit score.
@@ -43,7 +42,7 @@ Each field answers one matching question, and no two measure the same thing. Wha
 
 **Reading** *(2, 3, 5)*
 - **Muse only reads.** Everything else happens on the website.
-- **The read is Psyche Party's, reused:** the same sources, standouts, filters and photo descriptions. Pair keeps more standouts (up to 20 highlight items and 10 posts, where Party's quiz keeps 6 and 4) and drops any that promotes something (try it, use a code, message me, feedback) before numbering, since their own work is never what the profile praises. Pair also describes every photo with no words of their own, or a short caption, from the last 3 years, newest first, up to 200 (Party and PsycheAI describe fewer as their own words grow): wordless trips and courts are what travel and activity are counted from.
+- **The read is Psyche Party's, reused:** the same sources, standouts, filters and photo descriptions. Pair keeps more standouts (up to 20 highlight items and 10 posts, where Party's quiz keeps 6 and 4) and drops any that promotes something (try it, use a code, message me, feedback) before numbering, since their own work is never what the profile praises. Pair also describes every photo with no words of their own, or a short caption, from the last 3 years, newest first, up to 200 (Party and PsycheAI describe fewer as their own words grow): wordless trips and courts are what interests are read from.
 - **Digest first, one pass:** code collects Instagram into a digest on the phone (reused if Party read it recently), picks the standouts and does the counting. The model reads the digest once, for the judged fields and the profile's lines, and code checks what it wrote. Muse never browses Instagram item by item.
 - **What it reads:**
   - their own posts, reels, stories, highlights and bio, with the posts and stories they archived (Jared, 15 Dec 2026: "include", for Party too)
