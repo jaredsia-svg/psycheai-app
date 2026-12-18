@@ -2411,3 +2411,9 @@ Asked by Jared ("a whole laundry list of potential interests based on your diges
 - **Every shared interest, by code.** At save (`sync2_save_read`), the writer's few are kept and `shared_interests` adds every other one the two lists share, by the same item on Pair's list or the same word, 12 at most, shown as chips in How you two sync. An older Psyche without the list uses the card's few. The In common part of the Sync score now gives full marks at 8 shared interests and values (`SHARED_FULL`, was 4).
 
 One process across products: the same list and rules as Psyche Pair, so the two can share one read later.
+
+## Both names, "(You)", a badge, and less on screen (18 Dec 2026)
+Asked by Jared after trying release 460:
+- **Both names in the title**, the starter first ("Jared & Jeff") on both sides; the person looking is marked "(You)" under their own picture, and their name stays in the charts. This replaces "You" in place of their name.
+- **A badge on the main page**, top right: their name and how many Syncs they have (friends on their invite with their quiz in, and Syncs this phone joined).
+- **Less clutter.** Once a Sync is ready, its two steps go (the scores are in How well you know each other). On the main page, once their quiz is in, the "questions are in" step goes and the invite is one plain box.
