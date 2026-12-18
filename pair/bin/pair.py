@@ -35,7 +35,7 @@ import urllib.parse
 import urllib.request
 from datetime import date
 
-RELEASE = 27
+RELEASE = 28
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
@@ -96,7 +96,7 @@ WORD_MAX, INTERESTS_MOST, SOURCE_MAX = 30, 30, 80
 # How the profile is written (17 Dec 2026, asked by Jared: "look at how it's written in the psyche card / report… All in 3rd
 # person… give each user a character and a one liner"): the website's limits (lib/pairschema.js), the same here.
 CHARACTER_PICKS, CHAR_WHY_MAX = (2, 3), 110
-DETAIL_MAX, INTEREST_DETAILS = 160, 4
+DETAIL_MAX, INTEREST_DETAILS, HEADING_MAX = 160, 4, 40
 MOTIVATION_LINE_MAX, TRAIT_EVIDENCE = 200, 3
 LINE_MAX, READING_MAX, NOTE_MAX = 160, 220, 120
 # Answers the website may fill in for them to confirm (16 Dec 2026, asked by Jared): only these, each from its list.
@@ -368,6 +368,17 @@ def problems(read, who=None, years=None):
             text_ok(at, x['word'])
             if 'detail' in x:
                 line_ok('%s.detail' % at, x['detail'], DETAIL_MAX)
+                # A top interest's heading: its theme, broader than the word (19 Dec 2026, Jared: "Ramen would be too specific").
+                h = x.get('heading')
+                if not isinstance(h, str) or not 0 < len(h.strip()) <= HEADING_MAX or h.strip()[:1] != h.strip()[:1].upper():
+                    found.append('%s.heading must name its theme, broader than the word, %d characters at most with a capital first letter ("Racket sports" for tennis).' % (at, HEADING_MAX))
+                else:
+                    line_ok('%s.heading' % at, h, HEADING_MAX)
+            elif 'heading' in x:
+                found.append('%s.heading goes only with a detail, on a top interest.' % at)
+        heads = [str(x.get('heading', '')).strip().lower() for x in v if isinstance(x, dict) and x.get('heading')]
+        if len(heads) != len(set(heads)):
+            found.append('read.interests: two top interests share a heading; give each its own theme.')
         if sum(1 for x in v if isinstance(x, dict) and 'detail' in x) > INTEREST_DETAILS:
             found.append('read.interests: a detail on %d of them at most, the ones their posts show most.' % INTEREST_DETAILS)
     c = cell('care')
