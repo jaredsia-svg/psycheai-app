@@ -2382,3 +2382,6 @@ Asked by Jared after Jeff's run:
 Asked by Jared. A Psyche Sync has two kinds of page: **Your Psyche Sync** (the main page: invite and Sync list) and a **Sync with one person** (the two of you: the quiz to take, then the Sync). On every Sync with one person, "‹ Your Psyche Sync" at the top goes to their main page, and so does the Psyche Sync logo (`homeHash`, `goHome`, `homeNav`): for the starter, their own page; for a friend, the page opened with their join, kept on this phone (`psyche-sync-home`). With no main page known (a friend from an older link), the logo goes to psycheai.io and there is no back link.
 
 The page no longer counts the questions: "Your Psyche Card and pop quiz are in", "Muse is writing your pop quiz", "A pop quiz about <name>". Muse's own lines still say 10 questions where they say what is shared.
+
+## My Syncs sends them to their Psyche Sync page (18 Dec 2026)
+Asked by Jared: Muse always sends them to the web page. My Syncs (`my_syncs`) is now one link, their Psyche Sync page (their invite and Sync list), with Back to the menu, and says when someone's quiz is ready there. Only someone with no page of their own yet (a friend from an older link) still gets a link per Sync. The main page's footer says that Syncs joined from a friend's invite are listed on this device only, while friends on their own invite show on any device.

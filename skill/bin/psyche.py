@@ -98,7 +98,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 458
+RELEASE = 459
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -8374,6 +8374,11 @@ def my_syncs():
     sync2_seen()      # stage 5: My Syncs shown, so its news has been seen
     if not pages:
         return {'say': 'No Syncs yet. Start one?', 'buttons': ['Start Psyche Sync with a friend', 'Back to the menu'], 'asButtons': True}
+    home_ = next((y for y in reversed(sync2_list()) if y.get('O') and y.get('role') != 'friend' and y.get('quiz')), None)
+    if home_:      # 18 Dec 2026 (asked by Jared: Muse sends them to the web page): their main page, with every Sync in its list
+        turn_ = any(tn_ for _, _, tn_ in pages)
+        say = 'Your Psyche Sync, with your invite and your Sync list: [Open your Psyche Sync](%s)%s' % (sync2_link(home_), '\n\nSomeone\'s quiz is ready for you there.' if turn_ else '')
+        return {'count': len(pages), 'page': sync2_link(home_), 'say': say, 'buttons': ['Back to the menu'], 'asButtons': True}
     say = 'Your Syncs, each on its own page:\n' + '\n'.join('• [%s](%s)%s' % (t_, l_, ' · your turn' if turn_ else '') for t_, l_, turn_ in pages[:12])
     return {'count': len(pages), 'say': say, 'buttons': ['Start Psyche Sync with a friend', 'Back to the menu'], 'asButtons': True}
 
