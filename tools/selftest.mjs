@@ -9062,7 +9062,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 32 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 33 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets"]' && /Fill in, even as a guess: religion/.test(readMd);
@@ -9457,7 +9457,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     store.updateUser(user.id, { pairWeb: { profile: prof(words), sharedAt: 1, prefs: note ? { note } : {} } }); return user.id; };
   const a = mk(['tennis'], ['Need someone fine with my divorce']), b = mk(['tennis']), c = mk(['tennis']);
   let calls = 0;
-  N.setCaller(async t => { if (/weighing people/.test(t)) return '{}'; calls++; return JSON.stringify({ suggest: [], wishes: [{ line: 1, kind: 'ask', niche: 'rare', about: 'open to a divorcee', question: { key } }] }); });
+  N.setCaller(async t => { if (/weighing people/.test(t)) return '{}'; if (/match of the week/.test(t)) return 'null'; calls++; return JSON.stringify({ suggest: [], wishes: [{ line: 1, kind: 'ask', niche: 'rare', about: 'open to a divorcee', question: { key } }] }); });
   // Partner values are broad wishes (review item 2); physical attraction never is.
   store.updateUser(a, { pairWeb: { ...store.getUser(a).pairWeb, prefs: { note: ['Need someone fine with my divorce'], partnerValues: ['kindness', 'physical attraction'] } } });
   const valueWishes = (await D.wishesFor(store.getUser(a))).map(w => w.about);
@@ -9948,7 +9948,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three): an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 32;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 33;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a politician, a call to action or an address',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|Minister|merch|Spam/.test(digest), pubLine.slice(0, 300));
@@ -10760,6 +10760,91 @@ print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score
   const front = /frontHtml\('',back\)/.test(js) && /<link rel="icon" type="image\/svg\+xml" href="data:image\/svg\+xml,[^"]*%231e4d3a/.test(pg);
   check('Pair release 32 (18 Dec 2026): two signature patterns from the Pair skill, "The" and a noun with one line, shown with one switch and never scored; a star sign only for someone who said star signs matter; the front page has one Go to my matches; the tab icon is the pine mark',
     pats && skill && page && signs && front, JSON.stringify({ pats, skill, page, signs, front }));
+}
+// The match of the week (18 Dec 2026, asked by Jared: "build the match of the week release"): one introduction a week,
+// paired both ways, shown to both at once; an opening line each, the reply opens the chat; 3 days; a reminder on day 2;
+// the backups and the second chance when it ends; why the two of them and openers from what each shows; people who
+// answered last time paired first; one tap on how it went.
+{
+  const store = require('../lib/store.js'), P = require('../lib/pairschema.js'), D = require('../lib/pairdrop.js'), M = require('../lib/pairmatches.js');
+  const PC = require('../lib/pairchat.js'), notify = require('../lib/notify.js'), N = require('../lib/notemap.js'), W = require('../lib/weekly.js'), pa = require('../lib/pairapp.js');
+  const DAY = 86400000, now = Date.UTC(2027, 0, 3, 11, 30);   // a Sunday, half an hour after the week turns
+  const mk = (email, o = {}, pr = {}) => {
+    const { user } = store.createUser({ email });
+    const about = P.validateBasics({ name: 'Sam', born: '1994-03-01', gender: 'man', city: 'Motwtown', place: [-33.1, 151.2], height: 175, marital: 'never_married', religion: 'none',
+      family: 'both', drinking: 'sometimes', smoking: 'no', does: 'tech', qualification: 'bachelor', ...o }, now).basics;
+    const prefs = P.validatePrefs({ seeking: ['woman'], intent: 'serious', partnerValues: ['kindness', 'humour'], height: { rule: 'any' }, ...pr }, P.ageOf(about.born, now)).prefs;
+    const { profile } = P.validatePairProfile({ read: {
+      motivations: { value: P.MOTIVATIONS, confidence: 0.8 }, mbti: { value: { ei: { letter: 'E', strength: 'clear' }, ns: { letter: 'N', strength: 'moderate' }, tf: { letter: 'T', strength: 'slight' }, jp: { letter: 'P', strength: 'clear' } }, confidence: 0.6 },
+      activity: { counts: { kinds: { tennis: 20 }, months: 36 }, confidence: 0.8 }, travel: { counts: { trips: { 2024: 3, 2025: 3, 2026: 3 } }, confidence: 0.8 },
+      interests: { value: [{ word: 'tennis', item: 'tennis', heading: 'Racket sports', detail: 'Plays most weekends.' }, ...P.INTEREST_ITEMS.slice(5, 15).map(i => ({ word: i, item: i }))], confidence: 0.8 },
+      care: { value: ['words'], confidence: 0.5 }, traits: { value: ['kindness', 'humour'], confidence: 0.7 } },
+      share: { activity: 'match', travel: 'match', traits: 'match' } });
+    profile.about = about; profile.aboutShare = { ...P.ABOUT_SHARE }; profile.prefs = prefs;
+    store.updateUser(user.id, { photos: { count: 3, at: now, checked: { face: 0, full: 1 } }, pairWeb: { basics: about, prefs, profile, sharedAt: now - DAY } });
+    return store.getUser(user.id);
+  };
+  const g = id => store.getUser(id), pw = id => g(id).pairWeb;
+  // The week turns on Sunday at 11:00 UTC (7pm in Singapore).
+  const turn = M.pairWeek(Date.UTC(2027, 0, 3, 10, 59)) === W.weekKey(Date.UTC(2026, 11, 30)) && M.pairWeek(Date.UTC(2027, 0, 3, 11, 0)) === W.weekKey(Date.UTC(2027, 0, 6));
+  // Gemini writes why and the openers from what each shows: no name, birthday or city; a line about looks or with a handle is dropped.
+  let seenPrompt = '';
+  N.setCaller(async t => { if (/match of the week/.test(t)) { seenPrompt = t; return JSON.stringify({ why: 'You both love tennis and plan weekends around it.', a: ['What got you into tennis?', 'You look great in that photo', 'Find me @sam.x', 'Which court do you play on most?'], b: ['How long have you played?', 'What else fills your weekends?', 'Best match you ever played?'] }); } return '{}'; });
+  const A = mk('motw.a@example.com', { name: 'Ana', gender: 'woman' }, { seeking: ['man'] }), B = mk('motw.b@example.com', { name: 'Ben' }), C = mk('motw.c@example.com', { name: 'Cal' });
+  const run = await D.runWeek(now);
+  N.setCaller(null);
+  const dA = pw(A.id).drop, dB = pw(B.id).drop, dC = pw(C.id).drop;
+  const rest = dA.motw === B.id ? dC : dB, both = run.introduced === 1 && [B.id, C.id].includes(dA.motw) && pw(dA.motw).drop.motw === A.id && !rest.motw && rest.ids.length >= 1;
+  const ben = dA.motw === B.id ? B : C, benD = pw(ben.id).drop;
+  const gem = dA.why === 'You both love tennis and plan weekends around it.' && [dA.openers.length, benD.openers.length].sort().join() === '2,3' && [...dA.openers, ...benD.openers].every(t => !/@|look/i.test(t)) &&
+    !/Ana|Ben|Cal|1994|Motwtown|"born"|"city"|"name"/.test(seenPrompt) && /Racket sports/.test(seenPrompt);
+  const code = D.introByCode(pw(A.id).profile, pw(ben.id).profile), byCode = /^You both love tennis/.test(code.why) && code.a.length === 3 && code.b.length === 3;
+  // Only the introduction shows while it's open; a pick of anyone else waits; the email names no one.
+  const v0 = M.view(g(A.id), now), shownOnly = v0.motw && v0.motw.id === ben.id && v0.motw.state === 'open' && v0.drop.length === 0 && v0.motw.openers.length >= 2 &&
+    M.pickMatch(g(A.id), ben.id, now).status === 400 && notify.pending(A.id).some(n => n.kind === 'pairMotw') && /3 days to say hi/.test(notify.line({ kind: 'pairMotw', data: {} }));
+  // Saying hi: their pick; the other sees the line on the card (who, never what in the email); no chat until the reply.
+  const hi = M.hello(g(A.id), ben.id, 'Hi! Which court do you play on?', now + 1000).body;
+  const vB = M.view(g(ben.id), now + 2000), vA = M.view(g(A.id), now + 2000);
+  const said = hi.ok && hi.mutual === false && vB.motw.state === 'theirs' && vB.motw.hello.text === 'Hi! Which court do you play on?' && vA.motw.state === 'waiting' && vA.motw.hello.mine &&
+    M.hello(g(A.id), ben.id, 'again', now + 2500).status === 400 && PC.read(g(ben.id), A.id, now).status === 404 && PC.send(g(A.id), ben.id, 'more', now).status === 404 &&
+    notify.pending(ben.id).some(n => n.kind === 'pairHello' && n.data.name === 'Ana' && !JSON.stringify(n).includes('court')) && !JSON.stringify(store.getChat(PC.threadId(A.id, ben.id))).includes('court');
+  // The reply opens the chat, with both lines in it.
+  const rep = M.hello(g(ben.id), A.id, 'Hi Ana, the one by the river', now + 3000).body, ch = PC.read(g(A.id), ben.id, now + 4000).body;
+  const opened = rep.mutual === true && ch.messages.map(m => m.text).join('|') === 'Hi! Which court do you play on?|Hi Ana, the one by the river' && M.view(g(A.id), now + 5000).mutual.length === 1 &&
+    M.view(g(A.id), now + 5000).motwDone === 'mutual' && M.hello(g(A.id), ben.id, 'x', now + 6000).status === 400;
+  // Three days with no reply, or Not for me: it ends for both; the backups come back and the pick is theirs again.
+  const E = mk('motw.e@example.com', { name: 'Eva', gender: 'woman', city: 'Otherton', place: [-30.5, 140.1] }, { seeking: ['man'] }), F = mk('motw.f@example.com', { name: 'Finn', city: 'Otherton', place: [-30.5, 140.1] }),
+    G = mk('motw.g@example.com', { name: 'Gus', city: 'Otherton', place: [-30.5, 140.1] });
+  const t2 = now + 3600000, run2 = await D.runWeek(t2), eM = pw(E.id).drop.motw;
+  const remindOnce = M.remind(t2 + DAY) === 0 && M.remind(t2 + 2 * DAY + 1) >= 2 && M.remind(t2 + 2 * DAY + 2) === 0 && notify.pending(E.id).some(n => n.kind === 'pairLastDay');
+  const late = t2 + 3 * DAY + 1, vE = M.view(g(E.id), late);
+  const ends = run2.introduced === 1 && M.introState(g(E.id), late).state === 'ended' && !vE.motw && vE.motwDone === 'ended' && vE.drop.length >= 1 && vE.picksLeft === 1 &&
+    M.pickMatch(g(E.id), vE.drop[0].id, late).status === 200;
+  // Not for me from the other side ends it at once, for the one who said hi too, with the second chance.
+  const H = mk('motw.h@example.com', { name: 'Hana', gender: 'woman', city: 'Thirdham', place: [-25.5, 130.1] }, { seeking: ['man'] }), I = mk('motw.i@example.com', { name: 'Ivo', city: 'Thirdham', place: [-25.5, 130.1] }),
+    J = mk('motw.j@example.com', { name: 'Jon', city: 'Thirdham', place: [-25.5, 130.1] });
+  const t3 = t2 + 3600000; await D.runWeek(t3);
+  const hM = pw(H.id).drop.motw;
+  M.hello(g(H.id), hM, 'Hello there', t3 + 10); M.pass(g(hM), H.id, t3 + 20);
+  const vH = M.view(g(H.id), t3 + 30);
+  const passed = M.introState(g(H.id), t3 + 30).state === 'ended' && vH.released === 1 && vH.picksLeft === 1 && pw(hM).responded === pw(hM).drop.week && pw(H.id).responded === pw(H.id).drop.week;
+  // People who answered last time are paired first.
+  const q = (id, d, responded) => ({ id, pairWeb: { drop: d, responded } }), wk = 'w';
+  const users = { x: q('x', null), y: q('y', { week: wk, motw: 'zz' }, wk), z: q('z', { week: wk, motw: 'zz' }, null) };
+  const lists = { x: [{ id: 'y', score: 85, moved: 0 }, { id: 'z', score: 86, moved: 0 }], y: [{ id: 'x', score: 85, moved: 0 }], z: [{ id: 'x', score: 86, moved: 0 }] };
+  const firstPaired = JSON.stringify(D.pairUp(lists, users)) === '[["x","y"]]' && D.RESPONSIVE_BONUS === 5 && D.MOTW_MIN === 80 &&
+    JSON.stringify(D.pairUp({ x: [{ id: 'y', score: 79, moved: 0 }], y: [{ id: 'x', score: 90, moved: 0 }] }, users)) === '[]';
+  // Next week: one tap on how it went, once; never shown to anyone.
+  const nx = now + 7 * DAY; await D.runWeek(nx);
+  const fb = M.view(g(A.id), nx).feedback === pw(A.id).past.week && M.feedback(g(A.id), 'good', nx).body.ok && !M.view(g(A.id), nx).feedback && M.feedback(g(A.id), 'meh', nx).status === 400;
+  // The page: the introduction, openers, the reply, the clock, Not for me without a reason, the reveal, the feedback.
+  const js = pa.PAGE_JS;
+  const page = /Our pick for you this week/.test(js) && /function helloHtml\(c\)/.test(js) && /Tap one to use it, or write your own/.test(js) && /Reply and start chatting/.test(js) &&
+    /left to say hi/.test(js) && /Nobody is told why/.test(js) && /\.motw\.rev\{animation:reveal/.test(pa.page()) && /How was last week\\'s match\?/.test(js) && /No match of the week this time/.test(js) &&
+    pa.handles('/pair/web/hello') && pa.handles('/pair/web/feedback') && /M\.remind\(now\)/.test(require('node:fs').readFileSync('lib/pairdrop.js', 'utf8'));
+  for (const u of [A, B, C, E, F, G, H, I, J]) store.deleteUser(u.id);
+  check('The match of the week (18 Dec 2026): one introduction paired both ways from the week that turns on Sunday at 7pm Singapore time; why and openers from what each shows (no name, birthday or city; a line about looks or with a handle dropped; code writes them when Gemini can\'t); saying hi is the pick, the other sees it, the reply opens the chat; 3 days and a day-2 reminder; it ends for both on no reply or Not for me, with the backups and the second chance; people who answered paired first; one tap on how it went',
+    turn && both && gem && byCode && shownOnly && said && opened && remindOnce && ends && passed && firstPaired && fb && page, JSON.stringify({ turn, both, gem, byCode, shownOnly, said, opened, remindOnce, ends, passed, firstPaired, fb, page }));
 }
 
 {
