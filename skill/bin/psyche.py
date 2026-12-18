@@ -98,7 +98,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 455
+RELEASE = 456
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -1793,6 +1793,11 @@ def local_ready(r):
         out['thinLine'] = THIN_LINE_ADDED if added else THIN_LINE
     if len(files) < 2:
         out['missing'] = [k for k in ('card', 'report') if k not in files]
+    fast_ = sync_fast()
+    if fast_ and len(files) == 2:      # README "A Sync link, fast-tracked": the card and report wait for the Sync
+        go_ = sync2_go(fast_['link'], held={'files': files, 'thinLine': out.get('thinLine'), 'readLine': out.get('readLine')})
+        if isinstance(go_, dict) and not go_.get('error'):
+            out['syncGo'] = go_
     return out
 
 
@@ -2902,6 +2907,13 @@ def first_run():
         out['partyRead'] = True
         host_ = (party_pending() or {}).get('name') or ''
         out['say'] = PARTY_READ_SAY % ((host_ + '\'s') if host_ and host_ != 'Your friend' else 'your friend\'s')
+    pend_ = pending_sync()
+    if pend_ and not party_ and not out.get('hasPsyche'):      # README "A Sync link, fast-tracked"
+        nm_ = pend_.get('name') if pend_.get('name') and pend_.get('name') != 'Your friend' else 'your friend'
+        write_private([SYNC_PENDING], dict(pend_, fast=True))
+        out['syncRead'] = True
+        out['say'] = str(out.get('say') or '') + '\n\n' + SYNC_READ_LINE % (nm_, nm_)
+        out['stepOne'] = keep['stepOne'] = first_step_line(out.get('buttons'))
     write_private([FIRST_RUN_KEPT], dict(keep, at=int(time.time()), **({'messagesChoice': 'posts'} if party_ else {})))
     return out
 
@@ -7336,7 +7348,9 @@ def local_publish(args):
         nxt['say'] = 'Next, your Psyche Together: your partner\'s invite is waiting. Tap Continue Psyche Together to go on.'
         nxt['continueTogether'] = True     # offered first; the Together skill is theirs to install (lib/instructions.js TOGETHER)
     friend = pending_sync()
-    if friend:     # a friend's link came with the install (README "The friend's link, kept"): their Sync first, only on a tap
+    if friend and friend.get('fast'):      # README "A Sync link, fast-tracked": show ready joins it, with no tap
+        pass
+    elif friend:     # a friend's link came with the install (README "The friend's link, kept"): their Sync first, only on a tap
         sync_first(nxt, friend)
         nm_ = friend.get('name') if friend.get('name') and friend.get('name') != 'Your friend' else ''
         nxt['say'] = (('Next, your Sync with %s: their link is waiting.' % nm_) if nm_ else 'Next, your Sync: your friend\'s link is waiting.') + '\n\n' + SYNC_SHARES
@@ -7746,6 +7760,28 @@ def pending_sync():
     return got if isinstance(got, dict) and SYNC2_JOIN.search(str(got.get('link') or '')) else None
 
 
+# 18 Dec 2026 (asked by Jared, README "A Sync link, fast-tracked"): a friend's Psyche Sync link that came with the install
+# needs one tap. The welcome says what joining shares, in the same sentence as the tap that allows it; the read never
+# stops for being thin; show ready joins the Sync and writes the questions and the Sync in that same turn; and the card,
+# the report and the Sync page come in one message (save_sync's).
+SYNC_READ_LINE = ('Then I\'ll join %s\'s Psyche Sync in the same go: only once you tap a button below, your Psyche Card and 10 questions '
+                  'about you, written from your Instagram, go to %s\'s Sync page, locked so only you two can open them.')
+SYNC_STEP_ONE = "On it. Reading your Instagram and writing your Psyche, then your Sync with %s, takes about 8 minutes. I'll show it all here when it's ready."
+
+
+def sync_fast():
+    """A friend's Sync link, fast-tracked from the first run (first_run marks it), or None."""
+    got = pending_sync()
+    return got if got and got.get('fast') else None
+
+
+def first_step_line(buttons):
+    fast_ = sync_fast()
+    if fast_ and not read_first([REPORT, REPORT_KEPT]):
+        return named_step(SYNC_STEP_ONE % (fast_.get('name') if fast_.get('name') and fast_.get('name') != 'Your friend' else 'your friend'), buttons)
+    return named_step(FRESH_STEP_ONE if read_first([REPORT, REPORT_KEPT]) else STEP_ONE, buttons)
+
+
 def drop_pending_sync(code=None):
     got = pending_sync()
     if got and (code is None or code in got['link']):
@@ -8054,7 +8090,7 @@ def accounts_result():
         out = {'accounts': None, 'problem': 'The account lists could not be read here (%s).' % type(err).__name__}
     with_reply(with_connect(out))
     # A first Psyche gets the first line even after "I've connected them"; a fresh one, its own (README "Connect, ready-made").
-    out['stepOne'] = named_step(FRESH_STEP_ONE if read_first([REPORT, REPORT_KEPT]) else STEP_ONE, out.get('buttons'))
+    out['stepOne'] = first_step_line(out.get('buttons'))
     old = read_first([FIRST_RUN_KEPT]) or {}
     if old.get('messagesChoice') == 'include' and any(b.get('messages_connected') for b in out.get('buttons') or [] if isinstance(b, dict)):
         # Release 282: "connected" and step 1's line are one message, not two.
@@ -8313,18 +8349,32 @@ def sync_local(tool, args):
     return {'error': SYNC_CLOSED, 'buttons': ['Start Psyche Sync with a friend', 'Back to the menu'], 'asButtons': True}
 
 
+def sync2_pages():
+    """Each Psyche Sync's page, newest first, as (title, link, their turn): their own (every friend's Sync with them is on
+    it) and each they joined. 18 Dec 2026 (README "The Sync lives on its page"): My Syncs is these links."""
+    turn = {k.split('.')[1] for k, _, st, _ in sync2_rows() if st == 'turn'}
+    out, seen = [], set()
+    for x in reversed(sync2_list()):
+        if not x.get('I') or x.get('I') in seen and not x.get('role'):
+            continue
+        if x.get('role') == 'friend' and x.get('P') is not None and x.get('i') is not None:
+            out.append(('%s\'s Psyche Sync' % (x.get('name') or 'A friend'), sync2_friend_link(x), x.get('id') in turn))
+        elif x.get('O') and (x.get('rows') or int(x.get('until') or 0) > time.time()):
+            seen.add(x['I'])
+            n_ = sum(1 for r in (x.get('rows') or {}).values() if isinstance(r, dict) and r.get('st'))
+            out.append(('Your Psyche Sync' + (' · %d friend%s' % (n_, '' if n_ == 1 else 's') if n_ else ''), sync2_link(x), x.get('id') in turn))
+    return out
+
+
 def my_syncs():
-    """My Syncs: each Psyche Sync's latest from its page, then every Sync kept here in one book (README "My Syncs")."""
+    """My Syncs (README "The Sync lives on its page"): a link to each Psyche Sync's page, where all of it is."""
     sync2_take()
-    book = build_book()
-    rows = sync2_rows()
+    pages = sync2_pages()
     sync2_seen()      # stage 5: My Syncs shown, so its news has been seen
-    if not book:
+    if not pages:
         return {'say': 'No Syncs yet. Start one?', 'buttons': ['Start Psyche Sync with a friend', 'Not now'], 'asButtons': True}
-    n = len(rows)
-    turn = sum(1 for r in rows if r[2] == 'turn')
-    say = 'Your Syncs.' + (' %d waiting for you.' % turn if turn else '')
-    return {'book': book, 'count': n, 'say': say, 'buttons': ['Start Psyche Sync with a friend', 'Back to the menu'], 'asButtons': True}
+    say = 'Your Syncs, each on its own page:\n' + '\n'.join('• [%s](%s)%s' % (t_, l_, ' · your turn' if turn_ else '') for t_, l_, turn_ in pages[:12])
+    return {'count': len(pages), 'say': say, 'buttons': ['Start Psyche Sync with a friend', 'Back to the menu'], 'asButtons': True}
 
 
 def sync_card(answer, name):
@@ -9070,7 +9120,7 @@ def main(argv):
             out['tooThin'] = {'ownWriting': 0, 'nothing': True, 'say': (NOTHING_SAY_LINK % ('@' + who if who else 'your Instagram', link_, CONNECT_IG_HOW)) if link_ else
                               NOTHING_SAY % ('@' + who if who else 'your Instagram'),
                               'buttons': ['Add more data sources to raise my confidence score', "I've connected another account"]}
-        elif out.get('ok') and own < MIN_OWN_WRITING and (party_pending() or {}).get('role') != 'guest':
+        elif out.get('ok') and own < MIN_OWN_WRITING and (party_pending() or {}).get('role') != 'guest' and not (sync_fast() and not read_first([REPORT, REPORT_KEPT])):
             # A friend's party invite came with the install (release 282, README "Psyche Party"): they came to play, so a
             # thin read goes on with no question; the ready message's thinLine still offers more sources.
             # Too little to read well (README "A thin read, said and capped"): the read stops here, with the offer.
@@ -13023,6 +13073,7 @@ SYNC2_GO_SAY = ('You\'re in %s\'s Psyche Sync. I\'m writing 10 questions about y
 # which reuses the 10 questions just written (sync2_own_questions), so it opens at once.
 SYNC2_READ_SAY = ('Your Sync with %s is on your Sync page, and %s sees it there too: [Open your Sync page](%s)\n\n'
                   'See how in sync you are with your other friends too: your own Psyche Sync uses the 10 questions you just wrote, so it opens at once.')
+SYNC2_FAST_SAY = ('Your Psyche Card and Report are ready, and so is your Sync with %s, on your Sync page: [Open your Sync page](%s)')
 SYNC2_OWN_SAY = ('Your Psyche Sync is open, with the 10 questions you just wrote. Copy the invite on your page and send it to any friends you like, '
                  'up to 20 this week. %s stays in My Syncs.')
 
@@ -13090,7 +13141,7 @@ def sync2_preview(link):
     return out
 
 
-def sync2_go(link):
+def sync2_go(link, held=None):
     """"Sync with <name>" for a Psyche Sync: their place marked as coming, then their 10 questions (their last party's at
     once, else the quiz writer's task) and, once those are on the page, their Sync to write."""
     x = sync2_parse(link)
@@ -13105,10 +13156,12 @@ def sync2_go(link):
     if status >= 300 or not isinstance(got, dict) or not got.get('ok'):
         return {'error': 'That place in %s\'s Sync isn\'t open any more. Join again from the Sync page.' % a['name']}
     x.update(at=int(time.time()), asked=int(time.time()), quiz=False, read=False, name=a['name'])
+    if held:      # fast-tracked: their card and report, shown with the Sync (sync2_save_read)
+        x['held'] = held
     _sync2_save(x)
     drop_pending_sync(x['I'])
     say = SYNC2_GO_SAY % (a['name'], a['name'], a['name'], sync2_friend_link(x))
-    if sync2_party_questions():      # as party_go asks a player with questions from before
+    if sync2_party_questions() and not held:      # as party_go asks a player with questions from before
         _sync2_save(dict(x, choice='ask'))
         return {'syncPage': True, 'say': PARTY_CHOICE_SAY.replace('this party', 'this Sync'), 'buttons': [PARTY_REUSE, PARTY_FRESH], 'asButtons': True}
     return sync2_write(x, say, page=False)
@@ -13183,16 +13236,21 @@ def sync2_save_read(sid, answer):
     if status >= 300 or not isinstance(got, dict) or not got.get('ok'):
         err = got.get('error') if isinstance(got, dict) else None
         return {'saved': False, 'problems': ['The Sync page didn\'t take the Sync: %s Try again in a minute.' % (err if isinstance(err, str) else 'PsycheAI is busy.')]}
-    _sync2_save(dict(x, read=True))
+    held = x.get('held') if isinstance(x.get('held'), dict) else None
+    _sync2_save(dict({k: v for k, v in x.items() if k != 'held'}, read=True))
     for f in (SYNC_ANSWER, SYNC_TASK_FILE):
         if os.path.exists(f):
             os.remove(f)
+    if held:      # README "A Sync link, fast-tracked": the one message, with their card and report
+        say = SYNC2_FAST_SAY % (a['name'], sync2_friend_link(x)) + ''.join('\n\n' + held[k] for k in ('thinLine',) if held.get(k))
+        return dict({'saved': True, 'syncPage': True, 'name': a['name'], 'say': say, 'buttons': list(AFTER_PUBLISH['buttons']), 'asButtons': True},
+                    **{k: held['files'][k] for k in ('card', 'report') if k in (held.get('files') or {})}, **({'readLine': held['readLine']} if held.get('readLine') else {}))
     return {'saved': True, 'syncPage': True, 'name': a['name'], 'say': SYNC2_READ_SAY % (a['name'], a['name'], sync2_friend_link(x)),
             'buttons': ['Start Psyche Sync with a friend', 'Back to the menu'], 'asButtons': True}
 
 
 # ---------- Psyche Sync: Muse's copy (stage 4; README "Psyche Sync: Muse's copy") ----------
-# The page closes 24 hours after both finish; the lasting copy is in each person's My Syncs. Whenever My Syncs is shown
+# 18 Dec 2026: the Sync stays on its page (until removed, or a year unopened) and My Syncs links to each page. Whenever My Syncs is shown
 # (or the morning check runs), each Psyche Sync this workspace has keys for is fetched from its page (/sync/room/take),
 # opened here and kept as any Sync is (syncs.json, "s2.<id>.<i>"), with the quiz: both scores and each miss with its
 # answer's fact, the other side pending until both are done. Once a copy with both answers is kept, the next fetch says

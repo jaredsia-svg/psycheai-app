@@ -2340,3 +2340,23 @@ Asked by Jared after his and Jeff's two-account test.
 - **My Syncs in blue** (`SYNC_BLUE_CSS`, `sync_top`): the page's background, header and white rounded boxes, for My Syncs and a Sync's own file. Two media queries that had lost their wrappers (wide card pictures, reduced motion) are back.
 - **A friend's own Sync at once.** save_sync's result for a friend links their Sync page and offers "Start Psyche Sync with a friend"; sync-start then reuses the 10 questions they just wrote for the Sync they joined (`sync2_own_questions`: only a Sync they joined, written since their latest Psyche, all 10), so their page opens with no writing. The Sync they joined stays in My Syncs. The friend's "You're in <name>'s Psyche Sync" also links their page now, so they can take the quiz while Muse writes.
 - **Chat plan:** a starter reusing those questions gets one message (say and page). A friend's save_sync message now carries its two buttons.
+
+## A Sync link, fast-tracked (18 Dec 2026)
+Jeff's run on 18 Dec took about 13 minutes, nine Muse messages and four taps from pasting Jared's Sync link to a ready Sync. Asked by Jared ("let's reduce it as much as possible"), a pasted Sync link from someone with no Psyche yet now runs as one path:
+- **First run** (`first_run`, with the link pending from `sync-preview`): the introduction ends with `SYNC_READ_LINE`, which says what joining shares and that it goes only once they tap a button below. The messages question is the one tap. The pending link is marked `fast` and the result has `syncRead`.
+- **No thin-read stop** for a fast Sync with no Psyche yet: they asked for the Sync, so the read goes on, as a Party guest's does.
+- **The step-one line** (`first_step_line`) says the Psyche, then the Sync, take about 8 minutes.
+- **show ready** (`local_ready`) joins the Sync in the same turn (`sync2_go(link, held=…)`, no reuse choice) and returns `syncGo`; Muse writes the 10 questions and the Sync with no message between. `local_publish` does not also queue the old "Sync with <name>" first step.
+- **One message** (`sync2_save_read`, `SYNC2_FAST_SAY`): "Your Psyche Card and Report are ready, and so is your Sync with <name>", the Sync page link, `readLine`, the card picture and the report, with the main menu (Sync first). The held file paths are not kept.
+
+The plan is about three messages and one tap: the introduction with its question, the step-one line, and the final message. SKILL.md (First run, steps 1 and 4) and the guide state it, and the selftest runs it end to end ("A Sync link, fast-tracked"). Safety check: the line that says what is shared sits in the same message as the tap that allows it, and no result names a next command.
+
+## The Sync lives on its page (18 Dec 2026)
+Asked by Jared ("keep the sync data, list and report all on the webpage itself"):
+- **No 24-hour close.** A finished Sync stays on its page, locked so only the two people can open it, until either removes it there, or a year after either last opened it (`IDLE_MS`; `data()` notes the last opening once a day, `seenAt`). A Sync not finished still goes after 30 days. `closesAt` is a year after the last opening.
+- **A friend can remove their Sync** (`manage` `do:'remove'` with their pair's proof), as the starter always could.
+- **The page lists the other Syncs on this phone** ("Your other Syncs", from the browser's own storage, `psyche-syncs`: each Sync's title and link, never sent anywhere).
+- **My Syncs in Muse is a list of links**, one per Sync page (own invites and Syncs joined), with its status; there is no My Syncs file. Muse still takes its locked copy (`sync2_take`) so the menu's news and a friend's own Sync keep working.
+- **Privacy:** psycheai.io's Muse privacy page says a finished Sync stays on its page until either removes it, or a year after either last opened it.
+
+This supersedes "24 hours on the page, kept in Muse" above.

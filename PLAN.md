@@ -401,6 +401,8 @@ Agreed with Jared on 17 December 2026. Psyche Sync becomes the full version of "
 - [x] **The Sync score** (17 Dec 2026, Jared): one % from both quiz scores and how much the Psyches overlap (worked out in code), named warmly at every level, once both have finished.
 - [x] **5. My Syncs as the one place** (17 Dec 2026): "Sync with a friend" opens a Psyche Sync; the menu's news and "My Syncs (N new)" while something is new; My Syncs lists Syncs in progress first, each opening its page (a friend's from their own line, on any device); old Sync links still open as before; psycheai.io's Sync box beside Party.
 - [x] **6. The old Sync removed** (17 Dec 2026, asked by Jared): its tools, pages, news and stored rows are gone; old Sync links answer "This Sync has closed"; "Sync with a friend" is offered only with the skill; My Syncs is made in Muse (README "The old Sync removed").
+- [x] **7. A Sync link, fast-tracked** (18 Dec 2026): one tap from a pasted link to their Psyche and Sync, one final message with card, report and Sync page.
+- [x] **8. The Sync lives on its page** (18 Dec 2026): no 24-hour close (until removed, or a year unopened), a friend can remove theirs, the page lists this phone's Syncs, My Syncs in Muse is a list of links.
 
 ## One digest for every product (17 Dec 2026)
 

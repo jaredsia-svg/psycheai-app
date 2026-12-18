@@ -2355,7 +2355,7 @@ print(json.dumps({'tiny': tiny, 'mid': mid, 'full': full, 'say': m.THIN_SAY, 'li
         /3\) When collect answers: if its result has tooThin and this brief doesn't say to write it even though it's thin, return only that tooThin as your result and write nothing\./.test(md) &&
         /On "Make it anyway": send its anyway line as its own message, then start ONE helper with the (?:same|one-helper) brief with its step 1 left out/.test(md) &&
         /and its thinLine, when it has one, right under it/.test(instructions.MUSE_PROCEDURE) &&
-        /if out\.get\('ok'\) and own < MIN_OWN_WRITING and \(party_pending\(\) or \{\}\)\.get\('role'\) != 'guest':\n[^\n]*\n[^\n]*\n            # Too little to read well[^\n]*\n            out\['tooThin'\] = \{'ownWriting': own, 'say': THIN_SAY, 'buttons': \['Add more data sources to raise my confidence score', 'Make it anyway'\] \+/.test(fsx.readFileSync(new URL('../skill/bin/psyche.py', import.meta.url), 'utf8')), JSON.stringify(T));
+        /if out\.get\('ok'\) and own < MIN_OWN_WRITING and \(party_pending\(\) or \{\}\)\.get\('role'\) != 'guest' and not \(sync_fast\(\) and not read_first\(\[REPORT, REPORT_KEPT\]\)\):\n[^\n]*\n[^\n]*\n            # Too little to read well[^\n]*\n            out\['tooThin'\] = \{'ownWriting': own, 'say': THIN_SAY, 'buttons': \['Add more data sources to raise my confidence score', 'Make it anyway'\] \+/.test(fsx.readFileSync(new URL('../skill/bin/psyche.py', import.meta.url), 'utf8')), JSON.stringify(T));
     }
     {
       // Release 291 (README "A different account"): a wrong or empty Instagram is easy to see and to change.
@@ -3716,7 +3716,7 @@ print(json.dumps({'first': first, 'moreTap': moreTap, 'withTogether': withTogeth
       const src = fsx.readFileSync(new URL('../skill/bin/psyche.py', import.meta.url), 'utf8');
       check('from a friend\'s link: sync-preview keeps it, What\'s next after the card is only "Sync with <name>" and "More" (release 223; the rest under More, which a tap gives), sync-with uses it, sync-with uses it, and it goes once synced; after that Sync there is no "Let <name> know" (release 199), though let-know still gives the line to copy for older chats; status says verified; call --help answers with usage',
         K && K.kept && K.kept.name === 'Kai' && K.still === true && K.gone === true &&
-          JSON.stringify(K.labels) === '[true,true,false]' && /    if friend:[^\n]*\n        sync_first\(nxt, friend\)/.test(src) && JSON.stringify(K.first.buttons) === '["Sync with Kai","More"]' &&
+          JSON.stringify(K.labels) === '[true,true,false]' && /    elif friend:[^\n]*\n        sync_first\(nxt, friend\)/.test(src) && JSON.stringify(K.first.buttons) === '["Sync with Kai","More"]' &&
           JSON.stringify(K.first.more.buttons) === '["Start a Psyche Party","Psyche Together with my partner","Add more data sources to raise my confidence score","Ask PsycheAI questions about myself","My data and privacy"]' &&
           JSON.stringify(K.moreTap.buttons) === '["Start a Psyche Party","Psyche Together with my partner","Add more data sources to raise my confidence score","Ask PsycheAI questions about myself","Read a different Instagram account","My data and privacy","Back to the menu"]' &&
           JSON.stringify(K.withTogether.buttons) === '["Sync with Kai","Continue Psyche Together","More"]' &&
@@ -10162,7 +10162,7 @@ print(json.dumps({'lean': [bool(m.LEAN.search(t)) for t in ('You lean N clearly:
   const ownerMid = sr.data(id, { o }, t0 + 6).pairs[0], friendMid = sr.data(id, { f: seats[0], i: 0 }, t0 + 6).pair;
   const a2 = sr.answer(id, { i: 0, o, picks: p10.slice().reverse() }, t0 + 7);
   const friendDone = sr.data(id, { f: seats[0], i: 0 }, t0 + 8).pair;
-  const later = sr.data(id, { f: seats[0], i: 0 }, t0 + 7 + sr.RESULT_MS + 1).pair;
+  const stays = sr.data(id, { f: seats[0], i: 0 }, t0 + 7 + sr.RESULT_MS + 1).pair;      // 18 Dec 2026: it stays on its page
   const otherSeat = sr.data(id, { f: seats[1], i: 0 }, t0 + 8).pair;
   const removed = sr.manage(id, { o, do: 'remove', i: 1 }, t0 + 9), gone = sr.data(id, { f: seats[1], i: 1 }, t0 + 9).pair;
   const id2 = R();
@@ -10172,21 +10172,22 @@ print(json.dumps({'lean': [bool(m.LEAN.search(t)) for t in ('You lean N clearly:
   sr.create({ id: id3, owner: H(o), quiz: bx(), tickets: Array.from({ length: 20 }, () => bx()), mine: Array.from({ length: 20 }, () => bx()), writes: Array.from({ length: 20 }, () => H(R())) }, 'ip-sync3', t0);
   const expired = sr.join(id3, { seat: R() }, 'ip-y', t0 + sr.JOIN_MS + 1);
   const stored = JSON.stringify(require('../lib/store.js').kvGet(sr.TABLE, id));
+  const later = sr.data(id, { f: seats[0], i: 0 }, t0 + 7 + sr.RESULT_MS + 1 + sr.IDLE_MS + 1).pair;
   const js = sp.JS;
-  check('Psyche Sync stage 1: an invite opens with exactly 20 places; each friend gets one ticket, once (the same seat comes back to its own), the 21st is turned away; a friend sees only their own Sync and a stranger none; only the starter sees every place; a friend\'s Muse writes only with its pair\'s proof; answers are 10 option numbers, once; neither side sees the other\'s answers until both are done; a finished Sync shows for 24 hours, then only that it closed; a removed friend\'s Sync is gone; a closed or week-old invite takes nobody; the server stores proofs only as hashes',
+  check('Psyche Sync stage 1: an invite opens with exactly 20 places; each friend gets one ticket, once (the same seat comes back to its own), the 21st is turned away; a friend sees only their own Sync and a stranger none; only the starter sees every place; a friend\'s Muse writes only with its pair\'s proof; answers are 10 option numbers, once; neither side sees the other\'s answers until both are done; a finished Sync stays on its page and closes a year after either last opened it; a removed friend\'s Sync is gone; a closed or week-old invite takes nobody; the server stores proofs only as hashes',
     made.ok && few.error && joins.slice(0, 20).every((j, k) => j.ok && j.i === k) && joins[20].error && again.ok && again.i === 0 &&
       friend0.pair && friend0.pair.i === 0 && !friend0.mine && !friend0.pairs && !stranger.pair && !anyone.pair && !anyone.mine &&
       owner.owner && owner.pairs.length === 20 && owner.mine.length === 20 && !notOwner.owner && !notOwner.mine &&
       badPut.error && goodPut.ok && shortPicks.error && a1.ok && twice.error &&
       ownerMid.answeredA && ownerMid.toA === undefined && friendMid.toA && friendMid.toB === undefined &&
-      a2.ok && friendDone.toB && friendDone.doneAt === t0 + 7 && friendDone.closesAt === t0 + 7 + sr.RESULT_MS &&
-      later.closed && !later.quiz && !later.toA && !otherSeat && removed.ok && gone && gone.gone &&
+      a2.ok && friendDone.toB && friendDone.doneAt === t0 + 7 && friendDone.closesAt === t0 + 8 + sr.IDLE_MS && stays && !stays.closed && stays.read !== undefined &&
+      (!later || (later.closed && !later.quiz && !later.toA)) && !otherSeat && removed.ok && gone && gone.gone &&
       closeIt.ok && afterClose.error && expired.error &&
       !stored.includes(o) && !stored.includes(seats[0]) && !stored.includes(writes[0]) && stored.includes(H(o)),
-    JSON.stringify({ made, few, j20: joins[20], again, ownerMid, friendMid, later, afterClose, expired }).slice(0, 600));
-  check('Psyche Sync\'s page: opens everything in the browser with the keys after the # (sync2-* purposes), in blue with no nudge, no rings and no questions in the result (asked by Jared, 17 Dec 2026), shows the other side\'s score as pending until they finish, says it closes 24 hours after both finish and is saved in Muse under My Syncs, ranks who knows the starter best for the starter only, and runs under a script-hash CSP with no outside hosts',
+    JSON.stringify({ fd: friendDone && friendDone.closesAt, stays, later, otherSeat, removed, gone, afterClose, expired }).slice(0, 900));
+  check('Psyche Sync\'s page: opens everything in the browser with the keys after the # (sync2-* purposes), in blue with no nudge, no rings and no questions in the result (asked by Jared, 17 Dec 2026), shows the other side\'s score as pending until they finish, says it stays until either removes it and lists the other Syncs on this phone, ranks who knows the starter best for the starter only, and runs under a script-hash CSP with no outside hosts',
     /keyFor\('sync2-invite',I\)/.test(js) && /keyFor\('sync2-mine',O\)/.test(js) && /keyFor\('sync2-ticket',I\)/.test(js) && /keyFor\('sync2-read',P\)/.test(js) &&
-      js.includes("'num'+(x[0]==null?' wait':'')") && js.includes("'How you two sync'") && !/nudge|missCard|\bring\(/i.test(js) && /#2563eb/.test(sp.page()) && !/#7b3fa0/.test(sp.page()) && js.includes('This page closes 24 hours after you\\\'ve both finished') && js.includes('tap My Syncs any time') &&
+      js.includes("'num'+(x[0]==null?' wait':'')") && js.includes("'How you two sync'") && !/nudge|missCard|\bring\(/i.test(js) && /#2563eb/.test(sp.page()) && !/#7b3fa0/.test(sp.page()) && js.includes('It stays here until either of you removes it.') && js.includes('My Syncs in Muse links to it any time.') && js.includes("function others(){") && js.includes("do:'remove'") &&
       js.includes("'Who knows you best'") && js.includes('Only you see this. Each friend sees their own score.') &&
       /script-src 'sha256-[A-Za-z0-9+/=]+'/.test(sp.csp()) && /connect-src 'self';/.test(sp.csp()) && !/https?:\/\/(?!psycheai\.io)/.test(js.replace(/ORIGIN/g, '')),
     sp.csp());
@@ -10362,6 +10363,16 @@ elif mode == 'take':
     took = m.sync2_take(); store = m.sync_store(); book = m.build_book()
     e = next((v for k, v in store.items() if k.startswith('s2.')), None)
     print(json.dumps({'took': took, 'e': e, 'book': open(book).read() if book else '', 'x': m.sync2_list()[-1]}))
+elif mode == 'fast':      # README "A Sync link, fast-tracked": show ready joins, writes and saves; one message with card and report
+    m.write_private([m.SYNC_PENDING], {'link': arg, 'name': 'Mei', 'fast': True})
+    os.remove(m.REPORT); fast = bool(m.sync_fast()); step = m.first_step_line(['x']); json.dump({'name': me['firstName'], 'report': {}}, open(m.REPORT, 'w'))
+    go = m.sync2_go(arg, held={'files': {'card': '/c.png', 'report': '/r.pdf'}, 'readLine': 'RL'})
+    qs = m.sync2_finish([it(k) for k in range(10)])
+    ans = {'mode': 'platonic', 'summary': 'Two planners.', 'caveats': '', 'align': [{'title': 'Food', 'detail': 'Both eat.', 'evidence': []}, {'title': 'Hikes', 'detail': 'Both hike.', 'evidence': []}], 'differ': [{'title': 'Pace', 'detail': 'Mei plans.', 'evidence': []}],
+           'howToPartner': {'forA': ['a1', 'a2', 'a3'], 'forB': ['b1', 'b2', 'b3'], 'together': ['c']}}
+    saved = m.call('save_sync', {'sync': qs.get('sync'), 'answer': ans})
+    syncs = m.my_syncs()
+    print(json.dumps({'fast': fast, 'step': step, 'go': go, 'qs': qs, 'saved': saved, 'held': 'held' in json.dumps(m.sync2_list()), 'syncs': syncs}))
 else:
     pv = m.sync_preview(arg)
     go = m.route_tap(pv['nextStep']['buttons'][0] if pv.get('nextStep') else '')
@@ -10378,7 +10389,7 @@ else:
   const homeA = fs.mkdtempSync(path.join(os.tmpdir(), 's2a-')), homeB = fs.mkdtempSync(path.join(os.tmpdir(), 's2b-'));
   fs.writeFileSync(path.join(homeA, 'who.json'), '"Mei"'); fs.writeFileSync(path.join(homeB, 'who.json'), '"Sam"');
   const env = { ...process.env, PSYCHEAI_BASE: base };
-  let a = null, b = null, err = '', view = null, stage4 = null, stage5 = null;
+  let a = null, b = null, err = '', view = null, stage4 = null, stage5 = null, fastRun = null;
   try {
     a = JSON.parse((await run('python3', ['-c', py, 'skill/bin/psyche.py', 'start', homeA], { env })).stdout);
     const I = a.page.split('#s.')[1].split('.o.')[0];
@@ -10411,8 +10422,24 @@ else:
     room.sweep(later);
     const after = room.take(id, { o }, later), b3 = await take(homeB);
     stage4 = { b1, a2, b2, before: before.pairs[0], pageLater: pageLater.pairs[0], after: after.pairs[0], b3 };
+    const j2 = await post('/sync/room/join/' + id, { seat: 'cd'.repeat(32) });
+    const P2 = (await f.open(j2.ticket, await f.keyFor('sync2-ticket', I))).k, homeC = fs.mkdtempSync(path.join(os.tmpdir(), 's2c-'));
+    fs.writeFileSync(path.join(homeC, 'who.json'), '"Sam"');
+    fastRun = JSON.parse((await run('python3', ['-c', py, 'skill/bin/psyche.py', 'fast', homeC, base + '/sync#s.' + I + '.f' + j2.i + '.' + P2], { env })).stdout);
   } catch (e) { err = String(e.stderr || e.message).slice(-700); }
   srv.close();
+  {
+    const F = fastRun || {}, sv = F.saved || {};
+    const src = fs.readFileSync('skill/bin/psyche.py', 'utf8'), md = require('../lib/skill.js').skillMd();
+    check('A Sync link, fast-tracked (18 Dec 2026): with the link pending from a first run, the first step says the Sync comes with the Psyche; show ready joins with no reuse choice and writes the 10 questions; save_sync is the one message, with the Sync page link, the card, the report and the menu, Sync first; the held files are not kept; My Syncs is a list of links to each Sync page, with no book; first-run adds what joining shares, only once they tap, and skips the thin-read stop; SKILL.md and the guide state the one message',
+      F.fast === true && /then your Sync with Mei/.test(F.step) && F.go && F.go.write === 'quiz' && !(F.go.buttons || []).length && F.qs && F.qs.write === 'sync' &&
+        /^Your Psyche Card and Report are ready, and so is your Sync with Mei, on your Sync page: \[Open your Sync page\]\(http/.test(sv.say || '') && sv.card === '/c.png' && sv.report === '/r.pdf' && sv.readLine === 'RL' &&
+        (sv.buttons || [])[0] === 'Start Psyche Sync with a friend' && F.held === false &&
+        F.syncs && /^Your Syncs, each on its own page:\n• \[/.test(F.syncs.say || '') && !F.syncs.book &&
+        /SYNC_READ_LINE % \(/.test(src) && /only once you tap a button below, your Psyche Card and 10 questions '/.test(src) && /not \(sync_fast\(\) and not read_first\(\[REPORT, REPORT_KEPT\]\)\)/.test(src) &&
+        /When show ready's result has `syncGo`/.test(md) && /that is the one message/.test(md) && /there is no first message, and save_sync's say, with their card and report, is the only one/.test(require('../lib/instructions.js').MUSE_PROCEDURE),
+      err || JSON.stringify({ sv: Object.assign({}, sv, { say: undefined }), held: F.held, syncs: F.syncs }).slice(0, 1200));
+  }
   check('Psyche Sync stage 3: the friend\'s line names the starter from the card that went up with the invite and says what it shares before "Sync with <name>"; the tap marks their place and writes their 10 questions as the starter\'s are written, which go up under the pair key, then their Sync is written as any Sync (both cards in the task) and saved onto the page with the advice turned to the starter as A; the same line again says it\'s done; both chats end on one line with no file or buttons',
     a && b && view && b.preview.with === 'Mei' && /Psyche Sync/.test(b.preview.nextStep.say) && /10 questions about you/.test(b.preview.nextStep.say) && b.preview.nextStep.buttons[0] === 'Sync with Mei' &&
       b.go.via === 'sync-with' && b.go.syncPage && /^You're in Mei's Psyche Sync\./.test(b.go.say) && b.go.write === 'quiz' && !b.go.page &&
@@ -10461,8 +10488,9 @@ print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score
         mei.quiz.theirs.misses.length === 2 && sam.quiz.theirs.misses.length === 1 && sam.quiz.mine.misses[0].f && sam.quiz.mine.misses[0].said &&
         /You know Sam better, by 1/.test(z.a2.book) && /Mei knows you better, by 1/.test(z.b2.book) && !/Write my Sync with/.test(z.a2.book) && /<b>9\/10<\/b><small>You on Sam<\/small><\/div><div><b>8\/10<\/b><small>Sam on you<\/small>/.test(z.a2.book) && !/What you got wrong|What Sam got wrong|qmiss/.test(z.a2.book) && /<li>Mei tip 1<\/li>/.test(z.a2.book) && !/You know you/.test(z.a2.book + z.b2.book) &&
         mei.report.howToPartner.forA[0] === 'Mei tip 1' && sam.report.howToPartner.forA[0] === 'Sam tip 1' && mei.cards.them.firstName === 'Sam' && sam.cards.them.firstName === 'Mei' &&
-        z.before && z.before.read && z.pageLater && z.pageLater.closed && !z.pageLater.read && z.after && z.after.closed && !z.after.read &&
-        z.b3 && z.b3.e && z.b3.e.quiz.theirs.score === 9 && z.b3.x.final === true &&
+        z.before && z.before.read && z.pageLater && !z.pageLater.closed && z.pageLater.read && z.after && !z.after.closed && z.after.read &&
+        z.b3 && z.b3.e && z.b3.e.quiz.theirs.score === 9 && z.b3.x.final !== true &&      // 18 Dec 2026: the page stays, so the Sync isn't final
+       
         mei.quiz.click === 0 && /Your Sync score<\/small><b>43%<\/b><span>Plenty to discover<\/span><p>Know each other 85% · In common 0%/.test(z.a2.book) &&
         /Your Sync score<\/small><b>…<\/b><p>When you've both finished/.test(z.b1.book) && clickOk,
       err || JSON.stringify([sam1 && sam1.quiz, mei && mei.quiz, sam && sam.quiz, z.before && Object.keys(z.before), z.pageLater, z.after, z.b3 && z.b3.x, /Mei hasn&#x27;t taken your quiz yet/.test((z.b1||{}).book||''), /You know Sam better, by 1/.test((z.a2||{}).book||''), /Mei knows you better, by 1/.test((z.b2||{}).book||''), mei && mei.report.howToPartner.forA[0], sam && sam.report.howToPartner.forA[0], clickOk, mei && mei.quiz.click, ((z.a2||{}).book||'').split('class="qtotal')[1], ((z.b1||{}).book||'').split('class="qtotal')[1]]).slice(-1500));

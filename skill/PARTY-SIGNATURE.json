@@ -1,10 +1,10 @@
 {
-  "version": "96b6b9f850ad",
-  "release": 455,
+  "version": "c979b4e99440",
+  "release": 456,
   "hashes": {
-    "SKILL.md": "586fb930985819e7d428146568b8db612ac957a1eca5d8d645d38b63e84b3b09",
-    "bin/psyche.py": "f6ee0883e8831724e448eb963cef8c8fd89eaefea5769145b19254bf110a6363",
+    "SKILL.md": "47af6d91a17ef6f355d5800129cf0e9b42ac86f1e0488db7025fc2f7be37d9d3",
+    "bin/psyche.py": "4bf93b9fddd2698cbae0ac124a104d6e32b8d27bd97ef979b6383bfe98357094",
     "guide.json": "942aba13bd033879683bc712acd845d016bcd469ae08f234002e8e39ce543f8d"
   },
-  "signature2": "-HVil5ZOsum13bp1eUJJAcoSMvY_NBR7wG9IhQ-GhUnh-QeHHris-SoDKj1cGHOEx41RUD7u0irg4RUzBWUWBw"
+  "signature2": "0DyvPW9i9HNkTOZpv8w8YOkgFGabLgAKuuoK6_FLWY1yTGUWAyMVcaS1B224sgPU_YViUXHniFNoTo8f1M5XBg"
 }
