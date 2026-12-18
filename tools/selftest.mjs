@@ -7999,8 +7999,46 @@ print(json.dumps(out))`, dirM], { timeout: 30000 }).toString());
       pj.includes("ask('Remove this question?','It won\\'t be asked in this party.','Remove','Keep it',") && pj.includes("if(!done[k]){var del=el('button','p-x','✕');") &&
       pj.includes("return out.filter(function(e){return dr.indexOf(e[1])<0;});") && pj.includes("seat.claim+(more?'.more':'')") &&
       src.includes("const own = who === me && Number.isInteger(k) && ((k >= 0 && k < (me.n || 0))") && src.includes('const MIN_Q = 1, MAX_Q = 30;') &&
-      /\*\*`partyMore`\*\* \(they tapped More questions on the party page, and their Instagram is already read on this phone\): send its say, start PARTY HELPERS below with its `account`/.test(md),
+      /\*\*`partyMore`\*\* \(they tapped More questions on the party page, and their Instagram is already read on this phone, or their Psyche is kept here\): send its say\. With `write`: "quiz", go on as WITH A PSYCHE below says for that result\. Otherwise start PARTY HELPERS below with its `account`/.test(md),
     merr || JSON.stringify(M));
+}
+{
+  // 18 Dec 2026 (asked by Jared: More questions mid-game did nothing for a player with a Psyche): with a Psyche here,
+  // .more writes a fresh set at once (write: quiz, no question first), and their place keeps the questions it has first.
+  const fsN = require('node:fs'), pathN = require('node:path'), osN = require('node:os');
+  const dirN = fsN.mkdtempSync(pathN.join(osN.tmpdir(), 'partymore2-'));
+  fsN.mkdirSync(pathN.join(dirN, 'bin')); fsN.mkdirSync(pathN.join(dirN, 'digest'));
+  fsN.copyFileSync(pathN.join(process.cwd(), 'skill', 'bin', 'psyche.py'), pathN.join(dirN, 'bin', 'psyche.py'));
+  fsN.copyFileSync(pathN.join(process.cwd(), 'skill', 'guide.json'), pathN.join(dirN, 'guide.json'));
+  let N = null, nerr = '';
+  try {
+    N = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', String.raw`
+import importlib.util, json, sys, os
+d = sys.argv[1]
+os.environ['PSYCHEAI_HOME'] = os.path.join(d, 'home')
+spec = importlib.util.spec_from_file_location('p', os.path.join(d, 'bin', 'psyche.py')); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+m.get = lambda p: json.dumps({'players': [], 'friends': None}).encode()
+m.quiz_task = lambda: {'write': 'quiz', 'task': 'work/quiz-task.json', 'say': 'Writing your questions now: it takes a few minutes.'}
+code = 'PaRtYcOdE_0123456789-x'
+old = [{'q': 'Old%d' % i, 'o': ['a%d' % i, 'b'], 'a': 0, 'k': 'fave'} for i in range(3)]
+out = {'noSeat': m.party_more(code, 'p3', 'K' * 22, {'qs': []}, 'Jared', 'Jared', True)}
+m.write_private([m.REPORT], {'name': 'Jared Sia', 'report': {'essence': {'character': 'Odysseus'}}})
+m.write_private([m.QUIZ_KEPT], {'questions': [{'q': 'Old0', 'o': ['a0', 'b'], 'a': 0, 'kind': 'fave'}]})
+os.utime(m.QUIZ_KEPT, (1, 1))
+got = m.party_more(code, 'p3', 'K' * 22, {'qs': old}, 'Jared', 'Jared', True)
+out['more'] = {k: got.get(k) for k in ('partyMore', 'write', 'say', 'account')} if isinstance(got, dict) else got
+pend = m.party_pending() or {}
+out['pend'] = [pend.get('more'), pend.get('qsChoice'), (pend.get('claim') or {}).get('pid'), m.party_fresh()]
+m.write_private([m.QUIZ_KEPT], {'questions': [{'q': 'New%d' % i, 'o': ['n%d' % i, 'b'], 'a': 0, 'kind': 'fave'} for i in range(4)] + [{'q': 'Again', 'o': ['a1', 'b'], 'a': 0, 'kind': 'fave'}]})
+box = m.party_box() or {}
+out['box'] = [x['q'] for x in box.get('qs') or []]
+print(json.dumps(out))`, dirN], { timeout: 30000 }).toString());
+  } catch (e) { nerr = String(e.stderr || e.message).slice(-800); }
+  fsN.rmSync(dirN, { recursive: true, force: true });
+  check('Psyche Party (18 Dec 2026, asked by Jared): ➕ More questions with a Psyche on this phone writes a fresh set at once (write: quiz, nothing asked), its questions already in place first, none repeated',
+    N && N.noSeat === null && N.more.partyMore === true && N.more.write === 'quiz' && !N.more.account && /after the ones you have/.test(N.more.say) &&
+      JSON.stringify(N.pend) === '[true,"fresh","p3",true]' && JSON.stringify(N.box) === '["Old0","Old1","Old2","New0","New1","New2","New3"]',
+    nerr || JSON.stringify(N));
 }
 {
   // 12 Dec 2026 (asked by Jared, README "A light read"): a party read expecting fewer than 6 written questions asks about
@@ -10626,6 +10664,59 @@ print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score
     front && split && love && mot && pills && ints && profile && photoLine, JSON.stringify({ front, split, love, mot, pills, ints, profile, photoLine, care }));
 }
 
+{
+  // 18 Dec 2026 (asked by Jared): a party's questions from their Psyche go in half by half, as a party read's and a Sync's:
+  // the first half to pass is in their place at once (no reply), the second finishes it, the first half's numbers kept.
+  const fsH = require('node:fs'), pathH = require('node:path'), osH = require('node:os');
+  const dirH = fsH.mkdtempSync(pathH.join(osH.tmpdir(), 'partyhalves-'));
+  fsH.mkdirSync(pathH.join(dirH, 'bin')); fsH.mkdirSync(pathH.join(dirH, 'digest')); fsH.mkdirSync(pathH.join(dirH, 'work'));
+  fsH.copyFileSync(pathH.join(process.cwd(), 'skill', 'bin', 'psyche.py'), pathH.join(dirH, 'bin', 'psyche.py'));
+  fsH.copyFileSync(pathH.join(process.cwd(), 'skill', 'guide.json'), pathH.join(dirH, 'guide.json'));
+  let H = null, herr = '';
+  try {
+    H = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', String.raw`
+import importlib.util, json, sys, os
+d = sys.argv[1]
+os.environ['PSYCHEAI_HOME'] = os.path.join(d, 'home')
+spec = importlib.util.spec_from_file_location('p', os.path.join(d, 'bin', 'psyche.py')); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+m.get = lambda p: json.dumps({'players': [], 'friends': None}).encode()
+code = 'PaRtYcOdE_0123456789-x'
+sent = []
+def post_tool(name, args):
+    sent.append([name, bool(args.get('quick')), [x['q'] for x in m.e2e_open(args['e2e']['box'], m.e2e_key('party', code))['qs']]])
+    return {'pid': 'p3'}
+m.post_tool = post_tool
+m.write_private([m.REPORT], {'name': 'Jared Sia', 'report': {'essence': {'character': 'Odysseus'}}})
+m.write_private([m.PARTY_PENDING], {'role': 'guest', 'code': code, 'name': 'Jared', 'at': int(m.time.time()), 'qsChoice': 'fresh', 'freshAt': m.time.time(), 'own': True, 'claim': {'pid': 'p3', 'key': 'K' * 22}})
+out = {'on': m.party_psyche_halves()}
+half = lambda p, n: [{'q': '%s%d' % (p, i), 'o': ['%s%d' % (p.lower(), i), 'x', 'y'], 'a': 0, 'kind': 'fave'} for i in range(n)]
+m.HALF_ITEMS['findings'] = half('F', 4)
+out['first'] = m.party_psyche_half_done('findings', {'ok': True})
+m.HALF_ITEMS['slots'] = half('S', 4)
+got = m.party_psyche_half_done('slots', {'ok': True})
+out['second'] = {'saved': got.get('saved'), 'say': bool(got.get('say')), 'error': got.get('error')}
+out['sent'] = sent
+out['fail'] = m.party_psyche_half_done('slots', {'ok': False, 'problems': ['x']}).get('ok')
+print(json.dumps(out))`, dirH], { timeout: 30000 }).toString());
+  } catch (e) { herr = String(e.stderr || e.message).slice(-800); }
+  fsH.rmSync(dirH, { recursive: true, force: true });
+  const mdH = require('../lib/partyskill.js').skillMd();
+  check('Psyche Party (18 Dec 2026, asked by Jared): with a Psyche, each half of their questions goes into their place as it passes; the first needs no reply, the second finishes with the first half\'s questions still first',
+    H && H.on === true && JSON.stringify(H.first) === '{"ok":true,"part":"saved"}' && H.second.saved === true && H.second.say && !H.second.error && H.fail === false &&
+      H.sent.length === 2 && H.sent[0][1] === true && JSON.stringify(H.sent[0][2]) === '["F0","F1","F2","F3"]' && H.sent[1][1] === false &&
+      JSON.stringify(H.sent[1][2].slice(0, 4)) === '["F0","F1","F2","F3"]' && H.sent[1][2].length === 8 &&
+      mdH.includes("quiz-save, or each half's quiz-part-check, checks it and adds it to their party: reply to the result that has a say"),
+    herr || JSON.stringify(H));
+}
+{
+  // 18 Dec 2026 (asked by Jared): no pop-up asks for more questions once the finale is coming; the finale's reveal and the
+  // end's "Your character" card in white and lilac, left-aligned, with the guess as a pill inside it.
+  const pp = require('../lib/partypage.js');
+  check('Psyche Party (18 Dec 2026, asked by Jared): no add-questions pop-up near the finale; the character card has no orange line',
+    pp.JS.includes("&&!(st.cd>0||st.final||lastWw());") && pp.JS.includes("if(st.cd>0||st.final||lastWw())outDue=false;") &&
+      pp.JS.includes("t.appendChild(el('span','p-me-line',lineOf(me)))") && !pp.JS.includes("t.appendChild(el('b','p-ww-line',lineOf(me)))") &&
+      pp.JS.includes("if(mc_)mc_.appendChild(v);") && pp.CSS.includes('.p-me-char .p-me-line{'));
+}
 // ---------- summary ----------
 
 console.log(`${passed} passed, ${failures.length} failed`);
