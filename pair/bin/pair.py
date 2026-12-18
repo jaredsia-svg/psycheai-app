@@ -35,7 +35,7 @@ import urllib.parse
 import urllib.request
 from datetime import date
 
-RELEASE = 24
+RELEASE = 26
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
@@ -97,7 +97,7 @@ WORD_MAX, INTERESTS_MOST, SOURCE_MAX = 30, 30, 80
 # person… give each user a character and a one liner"): the website's limits (lib/pairschema.js), the same here.
 CHARACTER_PICKS, CHAR_WHY_MAX = (2, 3), 110
 DETAIL_MAX, INTEREST_DETAILS = 160, 4
-VALUES_KINDS, VALUES_MAX, BELIEFS_MAX, VALUE_NAME_MAX, VALUE_DETAIL_MAX = ('value', 'belief'), 3, 1, 40, 200
+MOTIVATION_LINE_MAX, TRAIT_EVIDENCE = 200, 3
 LINE_MAX, READING_MAX, NOTE_MAX = 160, 220, 120
 # Answers the website may fill in for them to confirm (16 Dec 2026, asked by Jared): only these, each from its list.
 ANSWERS = ('does', 'qualification', 'languages', 'city', 'pets')
@@ -238,10 +238,10 @@ def problems(read, who=None, years=None):
     """Why this read can't be sent yet, or []. Only the read's own fields, in the shapes the website takes, and nothing
     that names them or anyone else: no handle, address or long number anywhere, and the rules for Things about me."""
     if not isinstance(read, dict):
-        return ['The read must be one JSON object with "read", "character" and "values".']
+        return ['The read must be one JSON object with "read" and "character".']
     if not all(lists_now().values()):
         return ["The website's lists aren't here. Copy a new line from your Psyche Pair page and paste it here again."]
-    found = ['"%s" is not part of the read.' % k for k in sorted(set(read) - {'read', 'character', 'values', 'answers'})]
+    found = ['"%s" is not part of the read.' % k for k in sorted(set(read) - {'read', 'character', 'answers'})]
     fields = read.get('read') if isinstance(read.get('read'), dict) else {}
     found += ['read.%s is not one of the seven fields.' % k for k in sorted(set(fields) - set(READ_FIELDS))]
     names = _names(who)
@@ -296,7 +296,7 @@ def problems(read, who=None, years=None):
             if sorted(ls) != sorted(want):
                 found.append('read.motivations.lines must have a line for each of the top 3 and the lowest, by name: %s.' % ', '.join(want))
             for m, t in ls.items():
-                line_ok('read.motivations.lines["%s"]' % m, t, LINE_MAX)
+                line_ok('read.motivations.lines["%s"]' % m, t, MOTIVATION_LINE_MAX)
     c = cell('mbti')
     if c is not None:
         v = c.get('value') if isinstance(c.get('value'), dict) else {}
@@ -385,7 +385,17 @@ def problems(read, who=None, years=None):
     if c is not None:
         v = c.get('value')
         if not isinstance(v, list) or not 1 <= len(v) <= 3 or len(set(v)) != len(v) or not all(x in TRAITS for x in v):
-            found.append('read.traits.value must be 1 to 3 of: %s.' % ', '.join(TRAITS))
+            found.append('read.traits.value must be 1 to 3 of: %s (leave traits out when none has %d posts behind it).' % (', '.join(TRAITS), TRAIT_EVIDENCE))
+        else:
+            # Each trait needs at least TRAIT_EVIDENCE separate posts or stories showing it (18 Dec 2026, Jared: only clear
+            # evidence counts). The evidence is checked here and never sent.
+            ev = c.get('evidence') if isinstance(c.get('evidence'), dict) else {}
+            for t in v:
+                notes = ev.get(t)
+                ok = isinstance(notes, list) and all(isinstance(x, dict) and isinstance(x.get('when'), str) and re.match(r'^\d{4}-\d\d', x['when'])
+                                                     and isinstance(x.get('note'), str) and 0 < len(x['note']) <= NOTE_MAX for x in notes)
+                if not ok or len({(x['when'], x['note'].strip().lower()) for x in notes}) < TRAIT_EVIDENCE:
+                    found.append('read.traits: "%s" needs read.traits.evidence["%s"], at least %d separate posts or stories that show it, each {"when": "YYYY-MM", "note": %d characters at most}; keep it only if they are there.' % (t, t, TRAIT_EVIDENCE, NOTE_MAX))
 
     chars = read.get('character', [] if 'read' not in read else None)
     if 'read' not in read and not chars:
@@ -403,32 +413,6 @@ def problems(read, who=None, years=None):
         found.append('character: each one once.')
     if chars and not (any(n in CHAR_WOMEN for n in picked) and any(n in CHAR_MEN for n in picked)):
         found.append('character: at least one open to women and one open to men (one open to everyone counts for both), since their gender is asked on the website, never guessed.')
-    vals = read.get('values', [])
-    if not isinstance(vals, list) or not all(isinstance(x, dict) for x in vals):
-        found.append('values must be a list of {"kind", "name", "detail"} (a value also "motivation"): up to %d, values or beliefs in any mix.' % VALUES_MAX)
-        vals = []
-    if len(vals) > VALUES_MAX:
-        found.append('values: %d at most in all, values or beliefs in any mix.' % VALUES_MAX)
-    if sum(1 for x in vals if x.get('kind') == 'belief') > BELIEFS_MAX:
-        found.append('values: %d belief at most.' % BELIEFS_MAX)
-    mv = ((read.get('read') or {}).get('motivations') or {}).get('value') or []
-    top = mv[:3] if isinstance(mv, list) else []
-    tied = [x.get('motivation') for x in vals if x.get('kind') == 'value']
-    for j, x in enumerate(vals):
-        if x.get('kind') == 'value' and x.get('motivation') not in top:
-            found.append('values[%d].motivation must be one of their top 3 motivations (%s): the value sits under it in A life well lived.' % (j, ', '.join(top) or 'none read'))
-    if len(set(tied)) < len(tied):
-        found.append('values: one value for each motivation.')
-    for j, x in enumerate(vals):
-        at = 'values[%d]' % j
-        if x.get('kind') not in VALUES_KINDS:
-            found.append('%s.kind must be value or belief.' % at)
-        nm = x.get('name') if isinstance(x.get('name'), str) else ''
-        if not nm.strip() or len(nm) > VALUE_NAME_MAX:
-            found.append('%s.name must be a short name, %d characters at most.' % (at, VALUE_NAME_MAX))
-        else:
-            text_ok(at + '.name', nm)
-        line_ok(at + '.detail', x.get('detail'), VALUE_DETAIL_MAX)
     ans = read.get('answers')
     if ans is not None:
         if not isinstance(ans, dict):
@@ -455,7 +439,7 @@ def problems(read, who=None, years=None):
 
 
 def to_send(read, task):
-    """What is locked: the seven fields with their lines, their character, values and beliefs, and the suggested answers, nothing else, with the counting window set here, not by the model. The MBTI ledger stays here."""
+    """What is locked: the seven fields with their lines, their character, and the suggested answers, nothing else, with the counting window set here, not by the model. The MBTI ledger stays here."""
     fields = {k: dict(v) for k, v in (read.get('read') or {}).items() if k in READ_FIELDS and v is not None}
     if 'activity' in fields:
         fields['activity']['counts'] = {'kinds': fields['activity']['counts']['kinds'], 'months': (task or {}).get('months') or COUNT_MONTHS}
@@ -468,7 +452,6 @@ def to_send(read, task):
     keep = lambda c: {k: c[k] for k in ('value', 'counts', 'confidence', 'source', 'lines', 'giving', 'receiving') if k in c}
     return {'kind': 'psyche-pair-read', 'release': RELEASE, 'read': {k: keep(v) for k, v in fields.items()},
             'character': [{'name': x['name'], 'why': ' '.join(x['why'].split())} for x in read.get('character') or []],
-            'values': [dict({'kind': x['kind'], 'name': x['name'].strip(), 'detail': ' '.join(x['detail'].split())}, **({'motivation': x.get('motivation')} if x['kind'] == 'value' else {})) for x in read.get('values') or []],
             **({'answers': {k: (v.strip() if isinstance(v, str) else v) for k, v in read['answers'].items() if k in ANSWERS}}
                if isinstance(read.get('answers'), dict) and read['answers'] else {}),
             'summary': (task or {}).get('summary') or {}}
