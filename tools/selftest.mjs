@@ -9283,7 +9283,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     const flag = P.validatePairProfile({ character: [{ name: 'Moana', why: 'Sets off first.', mine: true }, { name: 'Simba', why: 'Brings everyone.', mine: 'yes' }], patterns: [{ name: 'The Planner', line: 'Plans the trip.', mine: true }] }).profile;
     const mineFlag = flag.character[0].mine === true && !('mine' in flag.character[1]) && flag.patterns[0].mine === true;
     const page = /'Copy for Muse'/.test(js) && /Muse picks my photos too/.test(js) && /var MSTEPS=\['Copy','Paste into Muse','Muse reads','Done'\]/.test(js) && /<details class="seel">/.test(js) &&
-      !/Your line works for 30 days/.test(js) && /function answersQ\(\)/.test(js) && /Your quick answers/.test(js) && /function originOf\(o\)/.test(js) && /From your Instagram<\/span><span class="o-you">Your answers and changes/.test(js) &&
+      !/Your line works for 30 days/.test(js) && /function answersQ\(\)/.test(js) && /Your quick answers/.test(js) && /function originOf\(o\)/.test(js) && /Blue: from your Instagram<\/span><span class="o-you">Coral: your own input/.test(js) && !/'Yours':'From Instagram'/.test(js) &&
       /ch\.mine=true/.test(js) && /x\.mine=true/.test(js);
     const py = fs.readFileSync('pair/bin/pair.py', 'utf8'), rd = fs.readFileSync('pair/READ.md', 'utf8');
     const muse = /EVIDENCE_MIN, MBTI_SURE, SHOW_MIN = 3, 3, 0\.7/.test(py) && /MBTI_NET = \{'moderate': 2, 'clear': 4\}/.test(py) && /def confident\(fields\)/.test(py) &&
