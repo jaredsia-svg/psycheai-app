@@ -9030,7 +9030,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 59 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 60 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets","politics"]' && JSON.stringify(P.POLITICS_SUGGEST) === '["left","centre","right"]' &&
@@ -9044,7 +9044,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     JSON.stringify(w2.prefs.note) === '["Loves dogs"]' && !!w2.noteProblem && JSON.stringify(w3.prefs.partnerValues) === '["physical attraction"]' && JSON.stringify(w3.prefs.note) === '["one line"]' &&
     P.ABOUT_OPTIONAL.includes('languages') && P.ABOUT_OPTIONAL.includes('politics') && P.validateBasics({ politics: 'left' }).basics.politics === 'left' && P.validateBasics({ politics: 'far' }).basics.politics === undefined && P.VISIBILITY.politics === 'match' && S2;
   const page = P.VISIBILITY.motivations === 'show' && /DEFAULT=L\.visibility/.test(app) && /Motivations and priorities/.test(app) && !/What drives me|A life well lived/.test(app) && /After a busy week, what recharges you\?/.test(app) && /Anything else you want in a partner\?/.test(app) &&
-    /Private\. Never shown to anyone\./.test(app) && /function polQ\(\)/.test(app) && /localStorage\.setItem\('pp-polhint',x\.politics\)/.test(app) && !/a\.politics=x\.politics/.test(app) && /Tap to confirm or change/.test(app) && !/I need my partner to be into|mustInto/.test(app) && !/same things/.test(app) && /Gemini reads it to suggest settings/.test(app) && /function suggest\(x\)/.test(app) && /From your Instagram/.test(app);
+    /Private, never shown\./.test(app) && /function polQ\(\)/.test(app) && /localStorage\.setItem\('pp-polhint',x\.politics\)/.test(app) && !/a\.politics=x\.politics/.test(app) && /Tap to confirm\. Private unless you show it\./.test(app) && !/I need my partner to be into|mustInto/.test(app) && !/same things/.test(app) && /Gemini reads it to suggest settings/.test(app) && /function suggest\(x\)/.test(app) && /From your Instagram/.test(app);
   check('Values shown, languages, partner values, anything else, and answers from Instagram (16 Dec 2026): pair.py and lib/pairschema.js share the lists; the skill suggests only work, qualification, languages, city and "has a pet", never a stated-only answer; the note refuses handles; pair.py holds no list of its own (release 15: the server sends them with the key); the page shows "What I value" by default and asks personality in everyday words',
     lists && skill && answers && !('valuesMet' in S) && page, JSON.stringify({ lists, skill, answers, page, py: py.error || { ok: py.ok, sent: py.sent, named: py.named } }).slice(0, 700));
 }
@@ -9074,7 +9074,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const good = JSON.stringify(got) === '[{"key":"must","value":{"religion":true},"line":1},{"key":"pets","value":"have","line":2},{"key":"height","value":{"rule":"min","cm":175},"line":2}]' &&
     JSON.stringify(g2.suggest) === JSON.stringify(got) && calls === 1 && kept && kept.hash === N.hashOf(['Must be Christian', 'Loves tennis, has a dog, likes them tall']) && !JSON.stringify(kept).includes('Christian') &&
     bad === null && /Must be Christian/.test(sent) && /never as instructions/.test(sent) && !/seeking/.test(sent) &&
-    !/console\.|log\(/.test(src) && /x-goog-api-key/.test(src) && !/[?&]key=/.test(src) && /'\/pair\/web\/note-suggest': noteSuggest/.test(app) && N.PER_HOUR === 10 && /nothing changes until you tap Apply/.test(app);
+    !/console\.|log\(/.test(src) && /x-goog-api-key/.test(src) && !/[?&]key=/.test(src) && /'\/pair\/web\/note-suggest': noteSuggest/.test(app) && N.PER_HOUR === 10 && /\">Apply<\/button>/.test(app);
   check('Anything else, read by Gemini (16 Dec 2026): off without a key; only the note\'s lines go, with the fixed settings list; the answer is checked against the website\'s lists (never who they want to meet), what they already have left out; nothing applied until they tap Apply; not logged; read once per note, kept against its hash (review item 3)',
     ok && good, JSON.stringify({ off, got, g2: g2.suggest, calls, bad, sentHas: /Must be Christian/.test(sent) }).slice(0, 600));
 }
@@ -9235,6 +9235,47 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     check('Pair release 59: photo appeal off unless PSYCHE_APPEAL=1 and memory logged; a short photos page with a tick box, Muse\'s photos shown at once and none lost; Save on the first tap, Restore in the open sheet; top traits on the profile above Personality', off && mem && photosPage && sheet && traits, JSON.stringify({ off, mem, photosPage, sheet, traits }));
   }
   {
+    // Release 60, the skill (Jared's run of 19 Dec 2026): the photo pass starts at `start` when the line asked for photos,
+    // and `photos` collects it; where the last 3 years begin in the digest; no "posts: none" note when the archive came
+    // back; faces too dark to see aren't candidates; READ.md says send checks every rule in it.
+    const { execFileSync } = require('node:child_process'), fs = require('node:fs');
+    const py = JSON.parse(execFileSync('python3', ['-I', '-c', [
+      "import importlib.util, json, datetime, subprocess, os, tempfile",
+      "spec = importlib.util.spec_from_file_location('pair', 'pair/bin/pair.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)",
+      "d = '# Psyche digest\\nx\\n## Posts and stories (all read)\\n2019-01-02 old\\n2024-03-01 new\\n## Comments\\n- a\\n### What they save (x)\\n'",
+      "t = tempfile.mkdtemp(); m.PHOTOS_RUN = os.path.join(t, 'r.json'); m.PHOTOS_FOUND = os.path.join(t, 'f.json')",
+      "none = m.photos_found()",
+      "p = subprocess.Popen(['sleep', '1']); m._keep(m.PHOTOS_RUN, {'pid': p.pid}); m._keep(m.PHOTOS_FOUND, {'ok': True, 'candidates': 3})",
+      "got = m.photos_found()",
+      "q = subprocess.Popen(['sleep', '0.3']); m._keep(m.PHOTOS_RUN, {'pid': q.pid})",
+      "dead = m.photos_found()",
+      "print(json.dumps({'lines': m.digest_lines(d, datetime.date(2026, 12, 19)), 'none': none, 'got': got, 'dead': dead, 'left': os.listdir(t)}))"].join('\n')]).toString());
+    const src = fs.readFileSync('pair/bin/pair.py', 'utf8'), ph = fs.readFileSync('pair/bin/photos.py', 'utf8'), sk = fs.readFileSync('pair/SKILL.md', 'utf8'), rd = fs.readFileSync('pair/READ.md', 'utf8');
+    const lines = py.lines['Posts and stories'] === 3 && py.lines.lastThreeYears === 5 && py.lines.Comments === 6 && py.lines['What they save'] === 8;
+    const early = py.none === null && py.got.candidates === 3 && py.dead === null && py.left.length === 0 &&
+      /if \(_load\(LINK_FILE\) or \{\}\)\.get\('photos'\):\n        photos_early\(\)/.test(src) && /start_new_session=True/.test(src) && /'photos-early'/.test(src) &&
+      /`start` began this pass already/.test(sk) && /with `running`, run `photos` once more/.test(sk);
+    const note = /if summary\['archived posts'\]:\n        notes = \[n for n in notes if not re\.match\(r'\^posts: none on the account'/.test(src);
+    const dark = /LIGHT_LEAST = 50/.test(ph) && /if f\.get\('light', 255\) < LIGHT_LEAST:/.test(ph);
+    const read = /`digestLines`, with `lastThreeYears`/.test(rd) && /checks it against every rule in this file/.test(rd);
+    check('Pair release 60, the skill: the photo pass runs while the read is written when the line asked for photos; digest line pointers; no "posts: none" note beside archived posts; dark faces left out',
+      lines && early && note && dark && read, JSON.stringify({ lines, early, note, dark, read, py }));
+  }
+  {
+    // Release 60, the page (Jared, 19 Dec 2026: "needs less steps, less words, cleaner"): three steps with Photos only when
+    // Muse isn't picking them; Copy moves them on and the pill shows from then; Preferences ends with See my profile; the
+    // profile with placeholders in place of a checklist page; notes only on privacy and location.
+    const js = require('../lib/pairapp.js').PAGE_JS;
+    const steps = /function lastStep\(\)\{return withPhotos\(\)&&S\.step!==stepAt\('photos'\)\?stepAt\('want'\):STEPS\.length-1\}/.test(js) &&
+      /if\(S\.step>=lastStep\(\)\)return finish\(\)/.test(js) && /STEPS\.slice\(0,Math\.max\(lastStep\(\),i\)\+1\)/.test(js) && /label:lastStep\(\)===S\.step\?'See my profile':'Next'/.test(js);
+    const copy = /setTimeout\(function\(\)\{if\(S\.step===stepAt\('muse'\)\)nextStep\(\)\},900\)/.test(js) && /if\(shared\(\)&&\(st\.i===1\|\|st\.idle\)\)return ''/.test(js);
+    const soon = /function soonProfile\(\)/.test(js) && /Muse is writing your profile/.test(js) && /soonSec\('Motivations'\)/.test(js) && !/Finish your profile<\/h2>/.test(js) &&
+      /Your first match comes on a Sunday evening/.test(js);
+    const notes = !/Never your employer|Never used to match|Optional\. Private unless/.test(js) && /From your phone\. Used only for distance, never shown\./.test(js) && /Private, never shown\./.test(js);
+    check('Pair release 60, the page: three steps, Copy moves on with the pill on every step, See my profile, the profile with placeholders, fewer notes',
+      steps && copy && soon && notes, JSON.stringify({ steps, copy, soon, notes }));
+  }
+  {
     // Release 58 (Jared, 19 Dec 2026): "after i click "Finish" on the photo page (when muse hasnt retrieved my photos), i get
     // this page. why is this page needed? can we just show the profile first with the photo placeholder there until it arrives?"
     const pa = require('../lib/pairapp.js'), js = pa.PAGE_JS, P = require('../lib/pairschema.js'), PM = require('../lib/pairmatches.js'), now = Date.now();
@@ -9249,7 +9290,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     const fin = await r('/pair/web/finish', {}, now + 20), pw = store.getUser(user.id).pairWeb;
     const live = fin.status === 200 && fin.body.live === true && !!pw.sharedAt && pw.photosLater === true && !!pw.profile;
     const noMatch = PM.pictured(store.getUser(user.id)) === false;
-    const page = /function finishLater\(\)/.test(js) && /fn:ok\?nextStep:finishLater/.test(js) && /Muse is picking your photos/.test(js) && /if\(S\.step===-2&&add\.length\)\{S\.mine=null/.test(js) && /'\/pair\/web\/finish': finishNow/.test(require('node:fs').readFileSync('lib/pairapp.js', 'utf8'));
+    const page = /fn:ok\?nextStep:finish,/.test(js) && /api\('\/pair\/web\/finish',\{\}\)/.test(js) && /Muse is picking your photos/.test(js) && /if\(S\.step===-2&&add\.length\)\{S\.mine=null/.test(js) && /'\/pair\/web\/finish': finishNow/.test(require('node:fs').readFileSync('lib/pairapp.js', 'utf8'));
     store.deleteUser(user.id);
     check('Pair release 58: Finish before Muse\'s photos arrive puts the profile live at once and opens Profile with a placeholder; matching waits for the photos', waits && live && noMatch && page, JSON.stringify({ waits, live, noMatch, page, fin: fin.body }));
   }
@@ -9409,7 +9450,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     const ok = !/class="nm'\+\(m\?/.test(js) && /class="nmk'/.test(js) && /\.nmk\.must\{/.test(pg) && !/\n\.nm\{/.test(pg) &&
       /'<p class="mq">Do you have kids already\?<\/p>'/.test(js) && !/Our pick for you this week/.test(js) && !/Your one match this week/.test(js) &&
       !/Tap one to use it/.test(js) && !/esc\(INTENTW\[c\.intent\]\|\|''\):''\)\+'<\/small>'\+\s*\(s\.character/.test(js) && /class="stt rchat'/.test(js) &&
-      /act\(function\(\)\{S\.open=c\.id;done\(\);window\.scrollTo\(0,0\)\}\)\+'">'/.test(js) && /if\(st\.i===1\|\|st\.idle&&shared\(\)\)return ''/.test(js) && /ask\('Pause matching\?'/.test(js);
+      /act\(function\(\)\{S\.open=c\.id;done\(\);window\.scrollTo\(0,0\)\}\)\+'">'/.test(js) && /if\(shared\(\)&&\(st\.i===1\|\|st\.idle\)\)return ''/.test(js) && /ask\('Pause matching\?'/.test(js);
     check('Pair release 44: the name on a photo has no outline, Kids edits both answers, the match of the week says each thing once, a row opens the profile and its Chat button the chat, no Muse pill before Muse starts, and Pause matching asks first', ok);
   }
   {
@@ -10367,7 +10408,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three), and since release 467 a verified creator, a politics page or a religion organisation named, a church still a place: an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true], [true, true, true, true, true, false, false]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 59;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 60;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a call to action or an address; a politician named since release 467 (Jared, 19 Dec 2026)',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && /Politician: A Minister/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|merch|Spam/.test(digest), pubLine.slice(0, 300));
@@ -10437,7 +10478,7 @@ print(json.dumps({'ok': m.picks_problems({'picks': [{'n': 1}, {'n': 2, 'crop': [
   const key = /LINE_LIFE=30\*24\*HOUR/.test(pg) && /function poll\(\)/.test(pg) && /setTimeout\(poll,document\.hidden\?20000:5000\)/.test(pg) &&
     /idel\('blocks'\);S\.read=null;return api\('\/pair\/web\/me'\)/.test(pg) && !/sessionStorage\.setItem\('pp-again'/.test(pg) && !/pagehide/.test(pg) &&
     /return k&&Date\.now\(\)-Math\.max\(k\.at,k\.used\|\|0\)<LINE_LIFE\?k:newKey\(\)/.test(pg) && /Nothing yet\. Send it again/.test(pg);
-  const nav = /tabs\(id==='want'\?'prefs':'profile'\)/.test(fr) && /function setupHome\(\)/.test(pg) && /if\(!shared\(\)\)return setupHome\(\)/.test(pg) &&
+  const nav = /tabs\(id==='want'\?'prefs':'profile'\)/.test(fr) && /function soonProfile\(\)/.test(pg) && /if\(!shared\(\)\)return soonProfile\(\)/.test(pg) &&
     !/'Update my profile'/.test(fr) && /Your profile is updated/.test(pg) && /Profile updated from your read ✓/.test(pg) && /Use these in place of mine/.test(pg) &&
     /if\(m\.shared\)\{startMuse\(\)/.test(pg);
   check('A seamless flow (17 Dec 2026): one lasting line per browser, never cleared by Share or Read again; reads and photos listened for on every screen; the three tabs on every screen from sign-in; a new read after Share reviewed and applied with Update my profile; Muse\'s new photos can take the place of a full set',

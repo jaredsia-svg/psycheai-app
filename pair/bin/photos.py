@@ -58,6 +58,7 @@ SAME = 0.363               # SFace's own cosine threshold for the same person
 IN_FOCUS = 0.4             # another face at least this share of their face's width means they aren't the main person
 FACE_SHOT = 0.12           # their face at least this share of the photo's width: a face photo
 FACE_LEAST = 36            # a face narrower than this, in pixels, is too small to tell who it is
+LIGHT_LEAST = 50           # a face darker than this on average (0 to 255) is too dark to see (pair release 60: Muse left out 2 of 11 as too dark)
 CANDIDATES_MOST, PER_SHEET, TILE = 36, 12, 320
 PICKS_LEAST, PICKS_MOST = 1, 6      # 17 Dec 2026 (Jared): 6 to choose from on the website, or every usable one if fewer
 SEND_SIDE, SEND_BYTES = 1280, 380 * 1024
@@ -309,6 +310,8 @@ def choose(cv2, np, photos, me):
         if not mine:
             continue
         f = max(mine, key=lambda f: f['box'][2])
+        if f.get('light', 255) < LIGHT_LEAST:
+            continue      # too dark to see them
         if any(g is not f and g['box'][2] >= IN_FOCUS * f['box'][2] for g in p['faces']):
             continue      # someone else is as much in focus
         sharp = f['sharp']
@@ -391,6 +394,7 @@ def pick(psyche, account, handle):
             x, y, w, h = [int(max(0, v)) for v in f['box']]
             crop = gray[y:y + max(h, 1), x:x + max(w, 1)]
             f['sharp'] = float(cv2.Laplacian(crop, cv2.CV_64F).var()) if crop.size else 0.0
+            f['light'] = float(crop.mean()) if crop.size else 0.0
         photos[n] = {'faces': faces, 'w': im.shape[1], 'h': im.shape[0], 'hash': dhash(cv2, gray), 'path': path}
     me = them_face(np, photos, seed)
     if me is None:

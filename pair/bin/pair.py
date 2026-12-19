@@ -13,8 +13,8 @@ the server can open what is sent.
   python3 bin/pair.py send [@work/pair-read.json]
         checks the read, locks it with their browser's key and puts it on their page; the digest and the read stay here
   python3 bin/pair.py photos
-        only after they tap or write Pick my photos (their line can say it): finds them in their own posts and stories from the last 3 years with
-        bin/photos.py and writes numbered contact sheets in work/photos for Muse to look at
+        only after they tap or write Pick my photos (their line can say it): finds them in their own posts and stories from the last 6 years with
+        bin/photos.py (already under way when their line asked for them) and writes numbered contact sheets in work/photos for Muse to look at
   python3 bin/pair.py photos-send [@work/pair-photos.json]
         only after they tap or write Pick my photos (their line can say it): locks the photos Muse picked with their browser's key and puts them on their page
   python3 bin/pair.py version
@@ -35,7 +35,7 @@ import urllib.parse
 import urllib.request
 from datetime import date
 
-RELEASE = 59
+RELEASE = 60
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
@@ -659,6 +659,21 @@ def places_by_month(digest, today=None):
     return sorted(out, key=lambda r: r['when'])
 
 
+def digest_lines(digest, today=None):
+    """Where each part of the digest starts, and where the last 3 years begin in their posts and stories, by line (pair
+    release 60: Jared's run of 19 Dec 2026 spent a step finding where 2024 began in a 641-line digest)."""
+    today = today or date.today()
+    since = '%04d-01' % (today.year - 2)
+    got, posts = {}, False
+    for i, ln in enumerate(digest.split('\n'), 1):
+        if ln.startswith('## ') or ln.startswith('### '):
+            got[ln.lstrip('# ').split(' (')[0].strip()] = i
+            posts = ln.startswith('## Posts and stories')
+        elif posts and 'lastThreeYears' not in got and re.match(r'^\d{4}-\d{2}', ln) and ln[:7] >= since:
+            got['lastThreeYears'] = i
+    return got
+
+
 def start(line, account=None):
     if line:
         k = connect(line)
@@ -715,10 +730,18 @@ def start(line, account=None):
     summary = {'posts': r.get('posts', 0), 'stories': r.get('stories', 0), 'archived stories': int(arch.group(1)) if arch else None,
                'archived posts': int(arch_p.group(1)) if arch_p else 0, 'span': got.get('span')}
     notes = [str(n)[:200] for n in (got.get('notes') or [])][:8]
+    # Pair release 60 (Jared's run, 19 Dec 2026: "Posts couldn't be read: none on the account" though 20 archived posts were
+    # read): nothing on the profile is no gap when the archive came back.
+    if summary['archived posts']:
+        notes = [n for n in notes if not re.match(r'^posts: none on the account', n)]
     _keep(TASK, {'about': 'Their Instagram, read for Psyche Pair: digest/digest.md holds it; these are their standout moments, for the lines about them, and the Psyche report\'s MBTI rubric.',
                  'today': today.isoformat(), 'standoutsSince': since,
                  'standouts': moments, 'places': places_by_month(digest, today), 'summary': summary,
-                 'lists': lists_now(), 'mbtiRubric': RUBRIC})
+                 'digestLines': digest_lines(digest, today), 'lists': lists_now(), 'mbtiRubric': RUBRIC})
+    # Their line asked for their photos too (they said Pick my photos): the photo pass starts now, on its own, while the read
+    # is written, and `photos` collects its result (pair release 60: it took 2½ minutes after the read in Jared's run).
+    if (_load(LINK_FILE) or {}).get('photos'):
+        photos_early()
     return out(dict({'ok': True, 'read': summary, 'standouts': len(moments)}, **({'notes': notes} if notes else {})))
 
 
@@ -768,7 +791,60 @@ def _photos():
     return photos
 
 
-def photos_pick():
+PHOTOS_FOUND = os.path.join(WORK, 'photos-found.json')    # the early photo pass's result, until `photos` collects it
+PHOTOS_RUN = os.path.join(WORK, 'photos-run.json')        # its process number, while it runs
+PHOTOS_WAIT = 100                                         # seconds `photos` waits for it, inside one command's time
+
+
+def photos_early():
+    for f in (PHOTOS_FOUND, PHOTOS_RUN):
+        try:
+            os.remove(f)
+        except OSError:
+            pass
+    try:
+        import subprocess
+        p = subprocess.Popen([sys.executable, os.path.abspath(__file__), 'photos-early'], cwd=HERE, start_new_session=True,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        _keep(PHOTOS_RUN, {'pid': p.pid})
+    except Exception:
+        pass      # `photos` then runs the pass itself
+
+
+def _alive(pid):
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False
+    try:      # a finished child not yet collected still answers: read its state
+        with open('/proc/%d/stat' % pid) as f:
+            return f.read().split(')')[-1].split()[0] != 'Z'
+    except OSError:
+        return True
+
+
+def photos_found():
+    """The early pass's result: waits for it while it runs, None when there is none."""
+    run = _load(PHOTOS_RUN)
+    end = time.time() + PHOTOS_WAIT
+    while run and not os.path.exists(PHOTOS_FOUND) and _alive(int(run.get('pid') or 0)) and time.time() < end:
+        time.sleep(2)
+    got = _load(PHOTOS_FOUND) if os.path.exists(PHOTOS_FOUND) else None
+    if got is None and run and _alive(int(run.get('pid') or 0)):
+        return {'error': 'Still looking through your photos.', 'running': True}
+    for f in (PHOTOS_FOUND, PHOTOS_RUN):
+        try:
+            os.remove(f)
+        except OSError:
+            pass
+    return got
+
+
+def photos_pick(early=False):
+    if not early:
+        got = photos_found()
+        if got is not None:
+            return out(got)
     link, who = _load(LINK_FILE), _load(WHO) or {}
     if not link or not who.get('handle'):
         return out({'error': "There's no Psyche Pair line here now. Open your Psyche Pair page for a new line to read again, or add photos there."})
@@ -780,7 +856,11 @@ def photos_pick():
     pick = next((b for b in buttons if b['label'].split(' ')[0] == who['handle']), None)
     if not pick:
         return out({'error': "The Instagram account that was read isn't connected to Muse now, so no photos were picked."})
-    return out(_photos().pick(psyche, pick['account_id'], who['handle'].lstrip('@')))
+    got = _photos().pick(psyche, pick['account_id'], who['handle'].lstrip('@'))
+    if early:
+        _keep(PHOTOS_FOUND, got)
+        return 0
+    return out(got)
 
 
 def photos_send(arg=None):
@@ -818,6 +898,8 @@ def main(argv):
         return send(rest[0] if rest else None)
     if cmd == 'photos':
         return photos_pick()
+    if cmd == 'photos-early':      # started by `start` when their line asked for their photos too
+        return photos_pick(early=True)
     if cmd == 'photos-send':
         return photos_send(rest[0] if rest else None)
     if cmd == 'version':

@@ -4,7 +4,7 @@ The read is a dating profile's starting point, written from their own Instagram.
 
 ## What to read
 - `digest/digest.md`: their own posts, reels, stories, highlights and bio, with dates and Instagram's descriptions of their photos; the comments they wrote; how many people and what kinds of page they follow, with the public pages by name (musicians, athletes, shows, media, brands and causes; never a person or a place they go); and the topics of posts they save and like and posts they are tagged in. It holds no messages.
-- `work/pair-task.json`: their standout moments, numbered (`standouts`), every place they tagged in the last 3 years by month (`places`), today's date, the website's lists (`lists`), named below, and the Psyche report's MBTI rubric (`mbtiRubric`).
+- `work/pair-task.json`: their standout moments, numbered (`standouts`), every place they tagged in the last 3 years by month (`places`), today's date, the website's lists (`lists`), named below, the Psyche report's MBTI rubric (`mbtiRubric`), and the line where each part of the digest starts (`digestLines`, with `lastThreeYears` where the last 3 years begin in their posts and stories).
 
 Weigh the last 3 years most; use older content only where newer content shows nothing. What they save and like, and the kinds of page they follow, show interests, never who posted it or whom they follow. The comments they wrote are their own words, good for MBTI and love languages: never quoted and never who they wrote to. A post they're tagged in with other people counts toward the fields, never naming anyone in it.
 
@@ -62,4 +62,4 @@ Write `work/pair-read.json`:
  "answers": {"does": "…", "languages": ["…"], "city": "…"}}
 ```
 
-`python3 bin/pair.py send` checks it before anything leaves this folder. When it lists problems, nothing was sent: correct those parts of the file and run it again.
+`python3 bin/pair.py send` checks it against every rule in this file before anything leaves this folder, so this file is all you need to write it. When it lists problems, nothing was sent: correct those parts of the file and run it again.
