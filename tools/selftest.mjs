@@ -9063,7 +9063,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 46 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 47 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets"]' && /Fill in, even as a guess: religion/.test(readMd);
@@ -9213,6 +9213,16 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
       waits && live && applied && told && undone && back && kept && outOfPool && inPool && page, JSON.stringify({ waits, live, applied, told, undone, back, kept, outOfPool, inPool, page, ch }).slice(0, 900));
     delete process.env.PSYCHE_PAIR_WEB;
     store.deleteUser(uid);      // out of every later test's pool
+  }
+  {
+    // Release 47 (Jared, 19 Dec 2026): why the two of them stays on a match's profile, above Signature patterns, after the
+    // chat opens and after the week turns; the phone's Back moves through the site and asks before leaving it.
+    const fs = require('node:fs'), js = require('../lib/pairapp.js').PAGE_JS, dr = fs.readFileSync('lib/pairdrop.js', 'utf8'), mt = fs.readFileSync('lib/pairmatches.js', 'utf8');
+    const ok = /charHtml\(s\.character\)\+\(c\.why\?'<div class="sec mwy"><h4>Why you two<\/h4>/.test(js) && /\+patsHtml\(s\.patterns\)/.test(js) &&
+      /whys = motw && intro\.why \?/.test(dr) && /\.slice\(-20\)/.test(dr) && /chat: pairchat\.status\(user, u\.id\), why: whyOf\(pw, u\.id\)/.test(mt) &&
+      /history\.pushState\(st,''\)/.test(js) && /window\.addEventListener\('popstate'/.test(js) && /ask\('Leave Psyche Pair\?'/.test(js) && /function navGuard\(\)/.test(js) &&
+      /function done\(problems\)\{acts=\{\};S\.step=-1;if\(problems\)S\.problems=problems;track\(\);/.test(js) && /S\.step=-2;track\(\);/.test(js);
+    check('Pair release 47: why the two of them stays on their profile above Signature patterns once chatting, and Back goes to the page before, closes what is open first, and asks before leaving the site', ok);
   }
   {
     // Release 46 (Jared, 19 Dec 2026: "can we just put it upfront if he wants photos to be included too … one-shot update
@@ -10187,7 +10197,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three): an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 46;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 47;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a politician, a call to action or an address',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|Minister|merch|Spam/.test(digest), pubLine.slice(0, 300));
