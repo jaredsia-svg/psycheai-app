@@ -8,24 +8,19 @@
 //   POST /oauth/login, /oauth/verify, /oauth/consent, /oauth/token
 //   GET  /read/:id            the private read as a page to save as PDF (lib/reads.js)
 //   GET  /card/:token.png     a card as an image, for the chat (lib/cardimage.js)
-//   GET  /m/:token            the card page; POST /m/:token/:action for its buttons
+//   GET  /m/:token            the card page
 //   GET  /, /add-to-muse, /privacy, /terms, /safety   301 to psycheai.io/skill and the /muse-* pages (lib/site.js)
-//   GET  /intro/:id?t=&a=     answer an intro from an email link
-//   GET  /chat/:id?t=         the private chat page for a mutual match
-//   POST /chat/:id?t=         send a message from that page (form post)
 //   POST /dev/signup          dev only (PSYCHE_DEV=1): make a user, get a token
 //   GET  /health
 
 const http = require('node:http');
 const store = require('./lib/store');
 const mcp = require('./lib/mcp');
-const pairform = require('./lib/pairform');
 const skill = require('./lib/skill');
 // The two sample reports (/sample, /together/sample) may be framed only by psycheai.io, whose front page opens them in a pop-up.
 const SAMPLE_FRAMED = "frame-ancestors 'self' https://psycheai.io https://www.psycheai.io";
 const usage = require('./lib/usage');
 const photos = require('./lib/photos');
-const weekly = require('./lib/weekly');
 const chat = require('./lib/chat');
 const oauth = require('./lib/oauth');
 const notify = require('./lib/notify');
@@ -206,52 +201,12 @@ async function handleMcp(req, res) {
   return out ? send(res, 200, out) : send(res, 202, '');
 }
 
-// From an email: the link carries the intro's own secret, so it works without
-// signing in. This is where a paid "connect" step would sit (README "Money").
-function handleIntroLink(res, id, url) {
-  const intro = store.getIntro(id);
-  if (!intro || url.searchParams.get('t') !== intro.linkToken) return send(res, 404, page('Link not found', 'This link has expired or was already used.'), 'text/html');
-  const accept = url.searchParams.get('a') === 'accept';
-  const out = weekly.respond(intro.to, id, accept);
-  if (!out.ok) return send(res, 410, page('Already answered', out.error), 'text/html');
-  return send(res, 200, accept
-    ? page("It's mutual", 'You both said yes. Open Muse and say "Psyche Pair" to chat, or to swap Instagram if you both want to.')
-    : page('Thanks', "We won't show you to each other again."), 'text/html');
-}
-
-const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-
-// The chat page: no script, no cookies. The link's own token says who you
-// are, so keep it to yourself; a form post sends, and redirects back.
-function chatUser(id, url) {
-  const intro = store.getIntro(id);
-  const t = url.searchParams.get('t');
-  if (!intro || !intro.chatTokens || !t) return null;
-  return Object.keys(intro.chatTokens).find(uid => intro.chatTokens[uid] === t) || null;
-}
-
-async function handleChat(req, res, id, url) {
-  const userId = chatUser(id, url);
-  if (!userId) return send(res, 404, page('Chat not found', 'This link has expired or is not yours.'), 'text/html');
-  notify.seen(userId);
-  if (req.method === 'POST') {
-    const text = new URLSearchParams(await readBody(req)).get('text') || '';
-    const out = chat.send(id, userId, text);
-    if (!out.ok) return send(res, 400, page("Couldn't send", esc(out.error)), 'text/html');
-    res.writeHead(303, { Location: `/chat/${id}?t=${encodeURIComponent(url.searchParams.get('t'))}` });
-    return res.end();
-  }
-  const thread = chat.read(id, userId);
-  if (!thread.ok) return send(res, 410, page('Chat closed', esc(thread.error)), 'text/html');
-  const rows = thread.messages.map(m => `<p class="msg ${m.mine ? 'me' : 'them'}"><span>${esc(m.text)}</span></p>`).join('');
-  const chatForm = thread.ended ? '<p class="muted">This chat was ended.</p>' :
-    `<form method="post"><textarea name="text" maxlength="${chat.TEXT_MAX}" required rows="3"></textarea><button>Send</button></form>`;
-  return send(res, 200, theme.page('Chat with ' + thread.with,
-    `<style>.msg{margin:.4rem 0}.msg span{display:inline-block;padding:.55rem .85rem;border-radius:1.1rem;max-width:80%;white-space:pre-wrap}` +
-    `.me{text-align:right}.me span{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff}.them span{background:var(--alt);border:1px solid var(--line)}` +
-    `form{margin-top:12px}button{margin-top:8px}</style>` +
-    `<h1>You and ${esc(thread.with)}</h1>` + (rows || '<p class="muted">Say hi. No contact details are shared until you choose to.</p>') + chatForm +
-    `<p class="note">Messages are deleted after ${chat.RETENTION_DAYS} days. Nobody at PsycheAI reads them unless one of you reports the other.</p>`), 'text/html');
+// What a card link shows: only their own Psyche Card now (pair release 61: the old Psyche Pair's match cards, intros
+// and chat pages went with its connector tools).
+function cardContext(viewerId, otherId, now = Date.now(), kind, key) {
+  if (kind !== 'psyche' || viewerId !== otherId || !store.getUser(viewerId)) return null;
+  const card = psyche.card(viewerId, now, key);
+  return card ? { stage: 'psyche', card: { ...card, stage: 'psyche', characterName: card.character, character: [card.character, card.mbti].filter(Boolean).join(' · ') || null, characterWhy: card.why } } : null;
 }
 
 // Rendered card images, briefly, so a chat showing a card twice draws it once.
@@ -261,7 +216,7 @@ const imageCache = new Map();
 
 async function handleCardImage(res, token) {
   const p = links.verify(token);
-  const ctx = p && weekly.cardContext(p.v, p.o, Date.now(), p.k, p.c);
+  const ctx = p && cardContext(p.v, p.o, Date.now(), p.k, p.c);
   if (!ctx) return send(res, 404, { error: 'Not available' });
   const key = token + '|' + JSON.stringify(ctx.card);
   const hit = imageCache.get(key);
@@ -275,29 +230,12 @@ async function handleCardImage(res, token) {
   return res.end(png);
 }
 
-const CARD_ACTIONS = {
-  pick: (p, ctx) => (ctx.stage === 'drop' ? weekly.pick(p.v, p.o) : null),
-  yes: (p, ctx) => (ctx.stage === 'picked' ? weekly.respond(p.v, ctx.introId, true) : null),
-  no: (p, ctx) => (ctx.stage === 'picked' ? weekly.respond(p.v, ctx.introId, false) : null),
-  share: (p, ctx) => (ctx.stage === 'mutual' ? weekly.shareInstagram(p.v, ctx.introId, true) : null),
-  unshare: (p, ctx) => (ctx.stage === 'mutual' ? weekly.shareInstagram(p.v, ctx.introId, false) : null),
-};
-
 async function handleCardPage(req, res, token, action) {
   const p = links.verify(token);
-  const ctx = p && weekly.cardContext(p.v, p.o, Date.now(), p.k, p.c);
+  const ctx = p && cardContext(p.v, p.o, Date.now(), p.k, p.c);
   if (!ctx) return send(res, 404, pages.gonePage(), 'text/html');
   notify.seen(p.v);
-  if (req.method === 'POST') {
-    const run = CARD_ACTIONS[action];
-    const out = run && run(p, ctx);
-    if (!out) return send(res, 400, pages.gonePage(), 'text/html');
-    if (!out.ok) return send(res, 400, pages.shell('Not done', `<h1>Not done</h1><p>${esc(out.error)}</p><p><a href="/m/${encodeURIComponent(token)}">Back</a></p>`), 'text/html');
-    res.writeHead(303, { Location: '/m/' + token });
-    return res.end();
-  }
-  if (action) return send(res, 405, { error: 'POST only' });
-  if (ctx.stage === 'declined') return send(res, 404, pages.gonePage(), 'text/html');
+  if (req.method === 'POST' || action) return send(res, 404, pages.gonePage(), 'text/html');
   return send(res, 200, pages.cardPage(ctx, token), 'text/html');
 }
 
@@ -332,7 +270,7 @@ async function route(req, res) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer' });
       return res.end(usage.page());
     }
-    if (url.pathname === '/health') return send(res, 200, { ok: true, commit: String(process.env.RENDER_GIT_COMMIT || '').slice(0, 7) || null, pairWaitlist: require('./lib/waitlist').counts(), readTimings: require('./lib/timing').latest() });
+    if (url.pathname === '/health') return send(res, 200, { ok: true, commit: String(process.env.RENDER_GIT_COMMIT || '').slice(0, 7) || null, readTimings: require('./lib/timing').latest() });
     // 9 Dec 2026 (asked by Jared): the Psyche Party reel, on the party's start screen. Ranges, so phones can play it.
     const reel = req.method === 'GET' && REEL[url.pathname];
     if (reel) {
@@ -441,28 +379,6 @@ async function route(req, res) {
     }
     // An old Psyche link (/s/<id>): the old Sync has closed (README "The old Sync removed").
     if (/^\/s\/[\w.-]+$/.test(url.pathname) && req.method === 'GET') return send(res, 410, page('This Sync has closed', 'Ask your friend for a new Psyche Sync invite.'), 'text/html');
-    // One of their Instagram photos, offered in the form, fetched for the form's own page.
-    const igPath = /^\/pair\/form\/([\w.-]+)\/ig\/(\d{1,2})\.jpg$/.exec(url.pathname);
-    if (igPath && req.method === 'GET') {
-      const img = await pairform.igPhoto(igPath[1], igPath[2]);
-      if (!img) return send(res, 404, { error: 'Not available' });
-      res.writeHead(200, { 'Content-Type': img.type, 'Cache-Control': 'private, max-age=600', 'Content-Length': img.buf.length });
-      return res.end(img.buf);
-    }
-    const formPath = /^\/pair\/form\/([\w.-]+)$/.exec(url.pathname);
-    if (formPath && req.method === 'GET') return sendResult(res, pairform.show(formPath[1]));
-    // Three photos ride on this form, each at most photos.MAX_BYTES as base64.
-    if (formPath && req.method === 'POST') return sendResult(res, await pairform.submit(formPath[1], await readParams(req, 2.5 * 1024 * 1024)));
-    // A photo, only for someone the card is for (the same signed link as the card).
-    const photoPath = /^\/photo\/([\w.-]+)\/([0-2])\.jpg$/.exec(url.pathname);
-    if (photoPath && req.method === 'GET') {
-      const p = links.verify(photoPath[1]);
-      const ctx = p && p.k !== 'psyche' && p.k !== 'sync' && weekly.cardContext(p.v, p.o, Date.now(), p.k);
-      const buf = ctx ? await photos.get(p.o, photoPath[2]) : null;
-      if (!buf) return send(res, 404, { error: 'Not available' });
-      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=300', 'Content-Length': buf.length });
-      return res.end(buf);
-    }
     const plusPath = /^\/plus\/([\w.-]+?)(?:\/(month|year|manage))?$/.exec(url.pathname);
     if (plusPath && req.method === 'GET' && !plusPath[2]) return sendResult(res, plus.show(plusPath[1]));
     if (plusPath && req.method === 'POST' && plusPath[2]) return sendResult(res, await plus.act(plusPath[1], plusPath[2]));
@@ -673,10 +589,6 @@ async function route(req, res) {
       if (req.method !== 'POST') return send(res, 405, { error: 'POST only' });
       return await handleMcp(req, res);
     }
-    const intro = /^\/intro\/([\w-]+)$/.exec(url.pathname);
-    if (intro && req.method === 'GET') return handleIntroLink(res, intro[1], url);
-    const chatPath = /^\/chat\/([\w-]+)$/.exec(url.pathname);
-    if (chatPath && (req.method === 'GET' || req.method === 'POST')) return await handleChat(req, res, chatPath[1], url);
     if (DEV && url.pathname === '/dev/signup' && req.method === 'POST') {
       const body = (await readJson(req)) || {};
       const { user, token } = store.createUser({ email: String(body.email || ''), platform: body.platform === 'chatgpt' ? 'chatgpt' : 'muse' });
@@ -727,13 +639,12 @@ async function main() {
     require('./lib/quiz').sweep();
     require('./lib/party').sweep();
     require('./lib/syncroom').sweep();
-    require('./lib/waitlist').announce();
     // Psyche Pair's weekly drop (lib/pairdrop.js runWeek): made once a week for everyone who shared, before the digest.
     const pairWeek = require('./lib/pairweb').enabled() ? require('./lib/pairdrop').runWeek().catch(err => console.error('[pair] weekly drop failed:', err.message)) : Promise.resolve();
-    pairWeek.then(() => notify.digest(Date.now(), { hasNewDrop: weekly.hasNewDrop }));
+    pairWeek.then(() => notify.digest(Date.now()));
   }, 60 * 60 * 1000).unref();
 }
 
 if (require.main === module) main().catch(err => { console.error(err); process.exit(1); });
 
-module.exports = { createServer, clientIp, fromCloudflare };
+module.exports = { createServer, clientIp, fromCloudflare, cardContext };

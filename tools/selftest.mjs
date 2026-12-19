@@ -1,9 +1,6 @@
-// Unit and integration pass: schema, preferences, scoring, attraction, the
-// weekly cycle, cards, and the MCP connector end to end over HTTP.
+// Unit and integration pass: the schema, the MCP connector end to end over HTTP, and every product.
 process.env.NODE_ENV = 'test';
 process.env.PSYCHE_DEV = '1';
-// Psyche Pair is closed by default (lib/waitlist.js); these checks run it open, and its own block closes it.
-process.env.PSYCHE_PAIR = '1';
 // The tests' host, muse.example, stands for one of Meta's own (lib/oauth.js publicRedirectOk): a return there needs no tap.
 process.env.PSYCHE_PUBLIC_REDIRECT_HOSTS = 'muse.example';
 
@@ -11,14 +8,9 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 
 const schema = require('../lib/schema.js');
-const prefsLib = require('../lib/preferences.js');
-const score = require('../lib/score.js');
-const attraction = require('../lib/attraction.js');
 const store = require('../lib/store.js');
-const weekly = require('../lib/weekly.js');
 const mail = require('../lib/mail.js');
 const instructions = require('../lib/instructions.js');
-const calibrate = require('../lib/calibrate.js');
 const characters = require('../lib/characters.js');
 const questions = require('../lib/questions.js');
 const chat = require('../lib/chat.js');
@@ -123,235 +115,6 @@ const matchable = (id, d, extra = {}) => ({ id, ...schema.validateProfile(d).pro
   check('JSON schema cells allow null values', JSON.stringify(js.properties.traits.properties['needs.attachment']).includes('"null"'));
 }
 
-// ---------- preferences ----------
-
-{
-  const ok = prefsLib.validatePreferences({ brief: 'Ambitious, no smokers, likes hiking', must: [{ field: 'lifestyle.smoking', op: 'eq', value: 'no' }],
-    nice: [{ field: 'lifestyle.interests', op: 'includes', value: 'hiking' }, { field: 'future.ambition', op: 'gte', value: 4 }, { field: 'background.education', op: 'sameAsMe' }] });
-  check('a sensible preference set validates', ok.issues.length === 0, ok.issues.join('; '));
-  const bad = prefsLib.validatePreferences({ must: [{ field: 'looks.height', op: 'gte', value: 180 }, { field: 'lifestyle.smoking', op: 'eq', value: 'never' },
-    { field: 'lifestyle.drinking', op: 'gte', value: 2 }, { field: 'lifestyle.social', op: 'like', value: 3 }] });
-  check('unknown preference field is rejected', bad.issues.some(i => i.includes('looks.height')));
-  check('bad enum value in a rule is rejected', bad.issues.some(i => i.startsWith('must[1]')));
-  check('gte on a non-number is rejected', bad.issues.some(i => i.startsWith('must[2]')));
-  check('unknown op is rejected', bad.issues.some(i => i.startsWith('must[3]')));
-  const many = prefsLib.validatePreferences({ nice: Array.from({ length: 13 }, () => ({ field: 'future.ambition', op: 'gte', value: 3 })) });
-  check('too many rules are rejected', many.issues.some(i => i.includes('at most')));
-
-  const a = matchable('a', draft());
-  const b = matchable('b', him());
-  const noKnown = matchable('n', him({ traits: { 'lifestyle.smoking': undefined } }));
-  delete noKnown.traits['lifestyle.smoking'];
-  check('rule holds when values match', prefsLib.ruleHolds({ field: 'lifestyle.smoking', op: 'eq', value: 'no' }, b, a) === true);
-  check('rule on an unknown field is undefined', prefsLib.ruleHolds({ field: 'lifestyle.smoking', op: 'eq', value: 'no' }, noKnown, a) === undefined);
-  check('must-have on an unknown field passes', prefsLib.passesMusts({ ...a, prefs: { must: [{ field: 'lifestyle.smoking', op: 'eq', value: 'no' }] } }, noKnown));
-  check('includes matches inside tags', prefsLib.ruleHolds({ field: 'lifestyle.interests', op: 'includes', value: 'hik' }, b, a) === true);
-  check('sameAsMe compares with the asker', prefsLib.ruleHolds({ field: 'background.education', op: 'sameAsMe' }, b, a) === true);
-  check('basics.age rules work', prefsLib.ruleHolds({ field: 'basics.age', op: 'lte', value: 31 }, b, a) === false);
-  check('nice share counts only rules met', prefsLib.niceShare({ ...a, prefs: { nice: [{ field: 'future.ambition', op: 'gte', value: 4 }, { field: 'lifestyle.pets', op: 'eq', value: 'has' }] } }, b) === 0.5);
-}
-
-// ---------- filters and scoring ----------
-
-{
-  const a = matchable('a', draft());
-  const b = matchable('b', him());
-  check('a compatible pair passes the filters', score.filterReason(a, b) === null, score.filterReason(a, b));
-  const fit = score.scorePair(a, b);
-  check('a close pair scores high', fit.score >= 80, JSON.stringify(fit));
-  check('score is symmetric', score.scorePair(b, a).score === fit.score);
-  check('every dimension has a breakdown', score.DIMENSIONS.every(d => typeof fit.breakdown[d] === 'number'));
-
-  const reasons = [
-    ['seeking', matchable('x', him({ basics: { seeking: ['man'] } }))],
-    ['age', matchable('x', him({ basics: { age: 45, ageMin: 40, ageMax: 50 } }))],
-    ['city', matchable('x', him({ basics: { city: 'Hong Kong' } }))],
-    ['intent', matchable('x', him({ basics: { intent: 'casual' } }))],
-    ['kids', matchable('x', him({ traits: { 'future.kids': c('doesnt_want', 0.9, 'stated') } }))],
-    ['mode', matchable('x', him({ basics: { mode: 'friends' } }))],
-  ];
-  for (const [why, other] of reasons) check('filter: ' + why, score.filterReason(a, other) === why, score.filterReason(a, other));
-  check('filter: unreviewed', score.filterReason(a, { ...b, reviewedAt: null }) === 'unreviewed');
-  check('filter: paused', score.filterReason(a, { ...b, paused: true }) === 'paused');
-  check('filter: blocked either way', score.filterReason({ ...a, blocked: ['b'] }, b) === 'blocked' && score.filterReason(a, { ...b, blocked: ['a'] }) === 'blocked');
-  check('filter: city ignores case', score.filterReason(a, matchable('x', him({ basics: { city: 'singapore' } }))) === null);
-  check('filter: their must-have rules me out', score.filterReason(a, { ...b, prefs: { must: [{ field: 'lifestyle.drinking', op: 'eq', value: 'never' }] } }) === 'must');
-  check('filtered pairs are not scored', score.scorePair(a, reasons[0][1]) === null);
-
-  const far = matchable('f', him({ traits: {
-    'needs.attachment': c('avoidant'), 'needs.loveGiving': c(['gifts']), 'needs.loveReceiving': c(['touch']), 'needs.closeness': c(1),
-    'lifestyle.social': c(5), 'lifestyle.active': c(1), 'lifestyle.travel': c(1), 'lifestyle.nightlife': c(5), 'lifestyle.pace': c(1),
-    'lifestyle.drinking': c('regular'), 'lifestyle.smoking': c('yes'), 'lifestyle.interests': c(['gaming']),
-    'future.kids': c('open'), 'future.marriage': c('doesnt_want'), 'future.money': c('spender'), 'future.ambition': c(1),
-    'communication.conflict': c('avoid'), 'communication.expressive': c(1), 'values.top': c(['independence', 'adventure']),
-    'background.education': c('secondary'), 'background.lifeStage': c('studying'),
-  } }));
-  const farFit = score.scorePair(a, far);
-  check('a distant pair scores well below a close one', farFit.score < fit.score - 25, farFit.score + ' vs ' + fit.score);
-
-  const thin = (id, d) => { const m = matchable(id, d); m.traits = { 'lifestyle.interests': m.traits['lifestyle.interests'], 'values.top': m.traits['values.top'] }; return m; };
-  const thinFit = score.scorePair(thin('t1', draft()), thin('t2', him({ traits: { 'lifestyle.interests': c(['hiking', 'food', 'travel']) } })));
-  check('two thin profiles cannot clear the bar on a lucky overlap', thinFit.score < weekly.THRESHOLD, JSON.stringify(thinFit));
-
-  const low = matchable('l', him());
-  for (const k of Object.keys(low.traits)) low.traits[k] = { ...low.traits[k], confidence: 0.05 };
-  const lowA = matchable('la', draft());
-  const mixed = score.scorePair(lowA, low);
-  check('weak confidence on one side shrinks the score toward 50', Math.abs(mixed.score - 50) < Math.abs(fit.score - 50), mixed.score);
-
-  const withNice = score.scorePair({ ...a, prefs: { must: [], nice: [{ field: 'future.ambition', op: 'gte', value: 4 }] } }, b);
-  check('nice-to-haves add points', withNice.score > fit.score || fit.score === 100);
-  const same = score.scorePair(a, b, { a: 'above', b: 'above' }).score;
-  const diff = score.scorePair(a, b, { a: 'above', b: 'below' }).score;
-  check('same attraction bucket scores above different buckets', same > diff, same + ' vs ' + diff);
-  check('unknown buckets change nothing', score.scorePair(a, b, { a: 'above' }).score === fit.score);
-  const fa = matchable('fa', draft({ basics: { mode: 'friends', seeking: ['woman', 'man'] } }));
-  const fb = matchable('fb', him({ basics: { mode: 'friends', seeking: ['woman', 'man'] } }));
-  check('buckets are ignored in friends mode', score.scorePair(fa, fb, { fa: 'above', fb: 'below' }).score === score.scorePair(fa, fb).score);
-
-  const relA = matchable('ra', draft({ traits: { 'future.religion': c('christian', 0.9, 'stated'), 'future.religionImportance': c(5, 0.9, 'stated') } }));
-  const relB = matchable('rb', him({ traits: { 'future.religion': c('buddhist', 0.9, 'stated'), 'future.religionImportance': c(1, 0.9, 'stated') } }));
-  const relC = matchable('rc', him({ traits: { 'future.religion': c('christian', 0.9, 'stated'), 'future.religionImportance': c(5, 0.9, 'stated') } }));
-  check('religion counts when one of them cares', score.scorePair(relA, relC).breakdown.future > score.scorePair(relA, relB).breakdown.future);
-
-  const lines = score.highlights(a, b);
-  check('highlights name shared values first', /^both put/.test(lines[0] || ''), lines.join(' | '));
-}
-
-// ---------- attraction buckets ----------
-
-{
-  const b0 = attraction.computeBuckets({ a: { shown: 5, picked: 5 }, b: { shown: 3, picked: 0 } });
-  check('no bucket before enough showings', b0.a === null && b0.b === null);
-  const b1 = attraction.computeBuckets({ a: { shown: 40, picked: 20 }, b: { shown: 40, picked: 2 }, c: { shown: 40, picked: 10 }, d: { shown: 4, picked: 4 } });
-  check('frequently picked people are above', b1.a === 'above' && b1.b === 'below');
-  check('a newcomer stays unknown', b1.d === null);
-}
-
-// ---------- calibration ----------
-
-{
-  const ref = calibrate.DEFAULT_REFERENCE;
-  const fits = [40, 50, 55, 60, 63, 65, 67, 70, 79, 90].map(r => calibrate.toFit(r, ref));
-  check('fit rises with the raw score', fits.every((f, i) => i === 0 || f >= fits[i - 1]), fits.join(','));
-  check('the 95th percentile maps to 80', calibrate.toFit(ref[19], ref) === 80, calibrate.toFit(ref[19], ref));
-  check('the median maps well below 80', calibrate.toFit(ref[10], ref) < 50);
-  check('fit never reaches 100', calibrate.toFit(1000, ref) === 99);
-  check('percentile splits ties', calibrate.percentile(5, [1, 5, 5, 9]) === 0.5);
-  check('a small pool ranks against the default reference', calibrate.referenceFrom([70, 71]) === ref);
-  const big = Array.from({ length: 600 }, (_, i) => i % 100);
-  check('a big pool ranks against itself', calibrate.referenceFrom(big).length === 600 && calibrate.referenceFrom(big)[0] === 0);
-}
-
-// ---------- weekly cycle ----------
-
-function signup(email, d) {
-  const { user, token } = store.createUser({ email, platform: 'muse' });
-  const { profile } = schema.validateProfile(d);
-  store.updateUser(user.id, { draft: profile, profile, reviewedAt: Date.now() });
-  return { id: user.id, token };
-}
-
-{
-  store.reset();
-  mail.outbox.length = 0;
-  const mei = signup('mei@example.com', draft());
-  const jun = signup('jun@example.com', him());
-  const kai = signup('kai@example.com', him({ basics: { firstName: 'Kai', instagram: 'kai.ng' } }));
-  const leo = signup('leo@example.com', him({ basics: { firstName: 'Leo', instagram: 'leo.ong' } }));
-  signup('far@example.com', him({ basics: { firstName: 'Far', city: 'Hong Kong' } }));
-  const now = Date.UTC(2026, 9, 28, 12);
-
-  check('week key is ISO', weekly.weekKey(now) === '2026-W44', weekly.weekKey(now));
-  check('week key turns over on Monday', weekly.weekKey(Date.UTC(2026, 10, 2, 0, 1)) === '2026-W45');
-
-  const drop = weekly.weeklyDrop(mei.id, now);
-  check('drop holds the three Singapore matches', drop.cards.length === 3, drop.cards.length);
-  check('drop has 2 picks left', drop.picksLeft === 2);
-  check('drop is stable within the week', JSON.stringify(weekly.weeklyDrop(mei.id, now).cards.map(c => c.id)) === JSON.stringify(drop.cards.map(c => c.id)));
-  check('showing a drop counts showings', store.getStats()[jun.id].shown === 1);
-
-  const card = drop.cards.find(c => c.id === jun.id);
-  check('drop card shows name and fit, and at most one photo', card.firstName === 'Jun' && card.photoCount === 0 && !('photos' in card) && typeof card.fit === 'number');
-  check('drop card shows the calibrated fit, not the raw score', card.fit >= weekly.THRESHOLD && card.fit <= 99);
-  check('drop card hides Instagram and the breakdown', !('instagram' in card) && !('breakdown' in card) && !('about' in card));
-  const flat = JSON.stringify(drop);
-  check('no card leaks the bucket, email or raw cells', !/above|below|@example|traits|confidence|must/.test(flat));
-
-  check('pick from outside the drop is refused', weekly.pick(mei.id, 'u_nobody', now).ok === false);
-  const p1 = weekly.pick(mei.id, jun.id, now);
-  check('first pick sends a pending intro', p1.ok && p1.status === 'pending');
-  check('the picked person gets a digest note, not an instant email', notify.pending(jun.id).some(n => n.kind === 'picked' && n.data.name === 'Mei') && !mail.outbox.some(m => m.to === 'jun@example.com'));
-  check('the same pick twice is refused', weekly.pick(mei.id, jun.id, now).ok === false);
-  check('second pick works', weekly.pick(mei.id, kai.id, now).ok);
-  const p3 = weekly.pick(mei.id, leo.id, now);
-  check('third pick in a week is refused', !p3.ok && /2 picks/.test(p3.error));
-  check('picks left reaches 0', weekly.weeklyDrop(mei.id, now).picksLeft === 0);
-
-  const junView = weekly.intros(jun.id, now);
-  check('the picked person sees where they click, never a raw breakdown', junView.waiting.length === 1 && junView.waiting[0].whereYouClick.length >= 3 && !('breakdown' in junView.waiting[0]));
-  check('a waiting intro does not reveal Instagram', !junView.waiting[0].instagram);
-  check('the picker sees it as sent', weekly.intros(mei.id, now).sent.length === 2);
-
-  check('only the recipient can answer', weekly.respond(mei.id, p1.introId, true, now).ok === false);
-  const yes = weekly.respond(jun.id, p1.introId, true, now);
-  check('accepting makes it mutual', yes.ok && yes.status === 'mutual');
-  const meiMutual = weekly.intros(mei.id, now).mutual;
-  check('mutual card reveals the write-up but not Instagram yet', meiMutual.length === 1 && meiMutual[0].about && meiMutual[0].instagram === null && meiMutual[0].instagramSwap === 'none');
-  check('both get a mutual note', notify.pending(mei.id).some(n => n.kind === 'mutual') && notify.pending(jun.id).some(n => n.kind === 'mutual'));
-  const swap1 = weekly.shareInstagram(mei.id, p1.introId, true);
-  check('offering Instagram alone shows nothing yet', swap1.ok && swap1.swap === 'you_offered' && weekly.intros(mei.id, now).mutual[0].instagram === null);
-  check('the other side sees the offer', weekly.intros(jun.id, now).mutual[0].instagramSwap === 'they_offered');
-  weekly.shareInstagram(jun.id, p1.introId, true);
-  check('once both offer, both see the handle', weekly.intros(mei.id, now).mutual[0].instagram === '@jun.lim' && weekly.intros(jun.id, now).mutual[0].instagram === '@mei.tan');
-  weekly.shareInstagram(jun.id, p1.introId, false);
-  check('withdrawing an offer hides the handle again', weekly.intros(mei.id, now).mutual[0].instagram === null);
-  check('only the two in a match can share', weekly.shareInstagram(kai.id, p1.introId, true).ok === false);
-  check('answering twice is refused', weekly.respond(jun.id, p1.introId, true, now).ok === false);
-
-  const kaiIntro = weekly.intros(kai.id, now).waiting[0];
-  const no = weekly.respond(kai.id, kaiIntro.introId, false, now);
-  check('declining closes the intro', no.ok && no.status === 'declined');
-  check('a declined pair never reappears', !weekly.weeklyDrop(mei.id, now + 7 * 86400000).cards.some(c => c.id === kai.id || c.id === jun.id));
-
-  // Both pick each other: mutual without an answer step.
-  const leoDrop = weekly.weeklyDrop(leo.id, now);
-  check('Mei is in Leo\'s drop', leoDrop.cards.some(c => c.id === mei.id));
-  const leoPick = weekly.pick(leo.id, mei.id, now);
-  check('Leo can pick Mei', leoPick.ok, JSON.stringify(leoPick));
-  const nextWeek = now + 7 * 86400000;
-  const meiNext = weekly.weeklyDrop(mei.id, nextWeek);
-  check('someone who picked you is held out of your drop', !meiNext.cards.some(c => c.id === leo.id));
-
-  // A pending intro lapses.
-  const lapsed = weekly.intros(mei.id, now + 15 * 86400000);
-  check('pending intros lapse after two weeks', lapsed.waiting.length === 0);
-
-  // Deleting removes the person everywhere.
-  store.deleteUser(jun.id);
-  check('deleted user is gone from intros', weekly.intros(mei.id, now).mutual.length === 0);
-  check('deleted user is gone from stats', !store.getStats()[jun.id]);
-}
-
-// A weak pool: everyone passes the filters, nobody is a strong fit. The drop
-// is empty rather than padded.
-{
-  store.reset();
-  const ana = signup('ana@example.com', draft({ basics: { firstName: 'Ana' } }));
-  const meh = { traits: {
-    'needs.attachment': c('avoidant'), 'needs.loveGiving': c(['gifts']), 'needs.loveReceiving': c(['touch']), 'needs.closeness': c(1),
-    'lifestyle.social': c(5), 'lifestyle.active': c(1), 'lifestyle.travel': c(1), 'lifestyle.nightlife': c(5), 'lifestyle.pace': c(1),
-    'lifestyle.drinking': c('regular'), 'lifestyle.smoking': c('yes'), 'lifestyle.interests': c(['gaming']),
-    'future.kids': c('open'), 'future.marriage': c('doesnt_want'), 'future.money': c('spender'), 'future.ambition': c(1),
-    'communication.conflict': c('avoid'), 'communication.expressive': c(1), 'values.top': c(['independence', 'adventure']),
-    'background.education': c('secondary'), 'background.lifeStage': c('studying'),
-  } };
-  for (let i = 0; i < 4; i++) signup('meh' + i + '@example.com', him({ ...meh, basics: { firstName: 'M' + i, instagram: 'meh' + i } }));
-  const empty = weekly.weeklyDrop(ana.id, Date.UTC(2026, 9, 28, 12));
-  check('a weak pool gives an empty drop, not a padded one', empty.cards.length === 0 && /not showing anyone/.test(empty.note), JSON.stringify(empty));
-  check('an empty drop still offers picks for later', empty.picksLeft === 2);
-}
-
 // ---------- characters and the card badge ----------
 
 {
@@ -367,27 +130,6 @@ function signup(email, d) {
   check('a character not open to the user is refused', wrongSide.issues.some(i => i.includes('not open')) && !wrongSide.profile.character);
   const unknown = schema.validateProfile({ ...draft(), character: { name: 'Iron Man' } });
   check('a character outside the 28 is refused', unknown.issues.some(i => i.includes('28 Psyche characters')));
-
-  store.reset();
-  const mk = (email, d, character) => {
-    const { user } = store.createUser({ email, platform: 'muse' });
-    const { profile } = schema.validateProfile({ ...d, character });
-    store.updateUser(user.id, { profile, reviewedAt: Date.now() });
-    return user.id;
-  };
-  const mei = mk('mei@example.com', draft(), { name: 'Mulan', why: 'Steady under pressure.' });
-  const po = mk('po@example.com', him(), { name: 'Po', why: 'Warm, funny, quietly brave.' });
-  const now = Date.UTC(2026, 9, 28, 12);
-  const card = weekly.weeklyDrop(mei, now).cards[0];
-  check('the drop card carries the character badge with the type', card.character === 'Po · ENFJ', card.character);
-  check('characters who click get a line', card.charactersClick === 'Mulan and Po are a natural pair.');
-  check('why-they-are-their-character waits until they pick you', !('characterWhy' in card));
-  const picked = weekly.pick(mei, po, now);
-  const poView = weekly.intros(po, now).waiting[0];
-  check('the picked stage shows the character why', poView.characterWhy === 'Steady under pressure.');
-  weekly.respond(po, picked.introId, true, now);
-  const meiMutual = weekly.intros(mei, now).mutual[0];
-  check('a new mutual card has the chat open and no handle', meiMutual.instagram === null && meiMutual.chat === 'open');
 }
 
 // ---------- custom questions ----------
@@ -409,120 +151,16 @@ function signup(email, d) {
   check('a question is added to the bank', added.key === 'open_to_pet_reptiles' && added.reused === false);
   check('the same text is reused, not duplicated', questions.addQuestion({ key: 'reptiles_ok', text: reptiles.toUpperCase() }).key === 'open_to_pet_reptiles');
   check('a banned question is not added', Boolean(questions.addQuestion({ text: 'Do you earn over 100k?' }).error));
-
-  const goodRule = prefsLib.validatePreferences({ must: [{ field: 'q.open_to_pet_reptiles', op: 'eq', value: 'yes' }] });
-  check('a q rule is a must-have that accepts yes and maybe', goodRule.issues.length === 0 && JSON.stringify(goodRule.prefs.must[0].value) === '["yes","maybe"]');
-  check('a q rule for an unknown question is refused', prefsLib.validatePreferences({ must: [{ field: 'q.nope', op: 'eq', value: 'yes' }] }).issues.length === 1);
-  check('a q rule cannot be a nice-to-have', prefsLib.validatePreferences({ nice: [{ field: 'q.open_to_pet_reptiles', op: 'eq', value: 'yes' }] }).issues.length === 1);
-
-  mail.outbox.length = 0;
-  const jun = signup('jun@example.com', him());
-  store.updateUser(jun.id, { prefs: goodRule.prefs });
-  const mei = signup('mei@example.com', draft());
-  const far = signup('far@example.com', draft({ basics: { firstName: 'Far' }, traits: {
-    'needs.attachment': c('avoidant'), 'needs.loveGiving': c(['gifts']), 'needs.loveReceiving': c(['touch']), 'needs.closeness': c(1),
-    'lifestyle.social': c(5), 'lifestyle.active': c(1), 'lifestyle.travel': c(1), 'lifestyle.nightlife': c(5), 'lifestyle.pace': c(1),
-    'lifestyle.drinking': c('regular'), 'lifestyle.smoking': c('yes'), 'lifestyle.interests': c(['gaming']),
-    'future.kids': c('open'), 'future.marriage': c('doesnt_want'), 'future.money': c('spender'), 'future.ambition': c(1),
-    'communication.conflict': c('avoid'), 'communication.expressive': c(1), 'values.top': c(['independence', 'adventure']),
-    'background.education': c('secondary'), 'background.lifeStage': c('studying'),
-  } }));
-  const now = Date.UTC(2026, 9, 28, 12);
-  const week = weekly.weekKey(now);
-
-  const first = weekly.weeklyDrop(jun.id, now);
-  check('an unanswered custom must-have holds a strong match back', !first.cards.some(c => c.id === mei.id));
-  check('the strong match is asked the question', store.getQueue(mei.id).some(q => q.key === 'open_to_pet_reptiles'));
-  check('a weak match is not asked', store.getQueue(far.id).length === 0);
-  check('the asker is never queued for their own question', store.getQueue(jun.id).length === 0);
-  check('Mei is held out of Jun\'s drop but Jun is not held out of hers', weekly.weeklyDrop(mei.id, now).cards.length === 0);
-
-  const pending = questions.pendingFor(mei.id, week, now);
-  check('the question reaches her host as plain text', pending.length === 1 && pending[0].text === reptiles);
-  check('the pending question does not name who asked', !JSON.stringify(pending).includes('Jun') && !JSON.stringify(pending).includes(jun.id));
-
-  questions.answer(mei.id, 'open_to_pet_reptiles', 'maybe');
-  const nextWeek = now + 7 * 86400000;
-  const after = weekly.weeklyDrop(jun.id, nextWeek);
-  check('after a maybe she can reach his drop', after.cards.some(c => c.id === mei.id), JSON.stringify(after));
-  const pj = weekly.matchable(store.getUser(jun.id)), pm = weekly.matchable(store.getUser(mei.id));
-  const maybeRaw = score.scorePair(pj, pm).score;
-  store.updateUser(mei.id, { answers: { open_to_pet_reptiles: 'yes' } });
-  const yesRaw = score.scorePair(weekly.matchable(store.getUser(jun.id)), weekly.matchable(store.getUser(mei.id))).score;
-  check('maybe scores lower than yes', maybeRaw < yesRaw, maybeRaw + ' vs ' + yesRaw);
-  store.updateUser(mei.id, { answers: { open_to_pet_reptiles: 'no' } });
-  check('a no rules the pair out', score.filterReason(weekly.matchable(store.getUser(jun.id)), weekly.matchable(store.getUser(mei.id))) === 'must');
-  check('a no is never re-queued', questions.enqueue(mei.id, 'open_to_pet_reptiles', nextWeek) === false);
-
-  // At most three a week, the same three again if unanswered, the rest next week.
-  for (let i = 0; i < 5; i++) {
-    const q = questions.addQuestion({ key: 'hike' + i, text: `Would you be up for weekend hike number ${i}?` });
-    questions.enqueue(far.id, q.key, now);
-  }
-  const w1 = questions.pendingFor(far.id, week, now);
-  check('at most three questions a week', w1.length === questions.WEEKLY_LIMIT, w1.length);
-  check('the same three come back if unanswered that week', JSON.stringify(questions.pendingFor(far.id, week, now)) === JSON.stringify(w1));
-  questions.answer(far.id, w1[0].key, 'yes');
-  check('answering does not open a fourth slot that week', questions.pendingFor(far.id, week, now).length === 2);
-  check('the rest come the next week', questions.pendingFor(far.id, weekly.weekKey(nextWeek), nextWeek).some(q => q.key === 'hike3'));
-  const late = now + 15 * 86400000;
-  questions.pendingFor(far.id, weekly.weekKey(late), late);
-  check('unanswered questions lapse after two weeks', store.getQueue(far.id).length === 0);
-  check('a lapsed question is not asked again soon', questions.enqueue(far.id, 'hike4', late) === false);
-  check('a skip is saved as a skip, not an answer', questions.answer(far.id, 'hike0', 'skip').saved && store.getUser(far.id).answers.hike0 === 'yes');
 }
 
 // ---------- chat ----------
 
 {
-  store.reset();
-  mail.outbox.length = 0;
-  const a = signup('a@example.com', draft());
-  const b = signup('b@example.com', him());
-  const now = Date.UTC(2026, 9, 28, 12);
-  weekly.weeklyDrop(a.id, now);
-  const p = weekly.pick(a.id, b.id, now);
-  check('no chat before it is mutual', chat.send(p.introId, a.id, 'hi', now).ok === false);
-  weekly.respond(b.id, p.introId, true, now);
 
   check('a sealed box opens to the same text', chat.open(chat.seal('hello <3', 'x'), 'x') === 'hello <3');
   let tampered = false;
   try { chat.open(chat.seal('hello', 'x'), 'y'); } catch { tampered = true; }
   check('a box sealed for one chat will not open in another', tampered);
-
-  check('a mutual match can send', chat.send(p.introId, a.id, 'Hi Jun! Hiking this weekend?', now).ok);
-  check('the store never holds message text', !JSON.stringify(store.allChats()).includes('Hiking'));
-  check('the other side gets a message note', notify.pending(b.id).some(n => n.kind === 'message' && n.data.name === 'Mei'));
-  chat.send(p.introId, a.id, 'Also: coffee?', now + 60000);
-  check('more messages fold into one note', notify.pending(b.id).filter(n => n.kind === 'message').length === 1 && notify.pending(b.id).find(n => n.kind === 'message').count === 2);
-  check('no instant message emails', !mail.outbox.some(m => /message/i.test(m.subject)));
-  check('unread counts for the other side', chat.unread(b.id)[0].unread === 2 && chat.unread(a.id).length === 0);
-  const thread = chat.read(p.introId, b.id, now + 120000);
-  check('reading shows messages word for word, oldest first', thread.messages.length === 2 && thread.messages[0].text === 'Hi Jun! Hiking this weekend?' && !thread.messages[0].mine);
-  check('reading marks them read', chat.unread(b.id).length === 0);
-  check('a stranger cannot read the chat', chat.read(p.introId, 'u_stranger').ok === false);
-  check('overlong messages are refused', chat.send(p.introId, b.id, 'x'.repeat(1001), now).ok === false);
-  check('empty messages are refused', chat.send(p.introId, b.id, '   ', now).ok === false);
-  let limited = false;
-  for (let i = 0; i < 31; i++) if (!chat.send(p.introId, b.id, 'msg ' + i, now + 1000 + i).ok) limited = true;
-  check('sending is rate limited', limited);
-
-  chat.sweep(now + 31 * 86400000);
-  check('messages are deleted after 30 days', chat.read(p.introId, a.id, now + 31 * 86400000).messages.length === 0);
-
-  chat.send(p.introId, a.id, 'still there?', now + 32 * 86400000);
-  chat.holdForReport(p.introId, now + 32 * 86400000);
-  chat.sweep(now + 70 * 86400000);
-  check('a reported chat is kept past 30 days for review', store.getChat(p.introId).messages.length === 1);
-  chat.sweep(now + 130 * 86400000);
-  check('and deleted once the review hold ends', store.getChat(p.introId).messages.length === 0);
-
-  chat.send(p.introId, a.id, 'bye for now', now + 131 * 86400000);
-  check('ending a chat deletes it', chat.end(p.introId, b.id).ok && store.getChat(p.introId).messages.length === 0);
-  check('no messages after it is ended', chat.send(p.introId, a.id, 'hello?', now + 131 * 86400000).ok === false);
-
-  check('a date outcome is saved without words', weekly.logDate(a.id, p.introId, { met: true, again: 'yes' }).ok && store.allOutcomes()[0].again === 'yes');
-  check('a stranger cannot log a date', weekly.logDate('u_x', p.introId, { met: true }).ok === false);
 }
 
 // ---------- signature patterns and motivations ----------
@@ -533,61 +171,6 @@ function signup(email, d) {
   check('patterns and motivations validate', withBoth.issues.length === 0 && withBoth.profile.patterns.length === 3, withBoth.issues.join('; '));
   check('a fourth pattern is refused', schema.validateProfile({ ...draft(), patterns: [1, 2, 3, 4].map(i => ({ name: 'P' + i })) }).issues.some(i => i.startsWith('patterns')));
   check('an unknown motivation is refused', schema.validateProfile(draft({ traits: { 'values.motivators': c(['money']) } })).issues.some(i => i.startsWith('values.motivators')));
-  const a = matchable('a', draft({ traits: { 'values.motivators': c(['benevolence', 'universalism', 'self-direction']) } }));
-  const near = matchable('b', him({ traits: { 'values.motivators': c(['benevolence', 'universalism', 'security']) } }));
-  const far = matchable('c', him({ traits: { 'values.motivators': c(['power', 'achievement', 'hedonism']) } }));
-  check('neighbouring motivations score above opposite ones', score.scorePair(a, near).breakdown.values > score.scorePair(a, far).breakdown.values,
-    score.scorePair(a, near).breakdown.values + ' vs ' + score.scorePair(a, far).breakdown.values);
-  check('the circle wraps around (universalism sits next to self-direction)',
-    score.scorePair(matchable('x', draft({ traits: { 'values.motivators': c(['universalism']) } })), matchable('y', him({ traits: { 'values.motivators': c(['self-direction']) } }))).breakdown.values >
-    score.scorePair(matchable('x', draft({ traits: { 'values.motivators': c(['universalism']) } })), matchable('y', him({ traits: { 'values.motivators': c(['achievement']) } }))).breakdown.values);
-
-  store.reset();
-  const mk = (email, d) => { const { user } = store.createUser({ email, platform: 'muse' }); store.updateUser(user.id, { profile: schema.validateProfile(d).profile, reviewedAt: Date.now() }); return user.id; };
-  const x = mk('x@example.com', { ...draft(), patterns: [{ name: 'The quiet organiser' }] });
-  const y = mk('y@example.com', { ...him(), patterns: [{ name: 'Calm in a crisis' }, { name: 'Builds things' }] });
-  const now = Date.UTC(2026, 9, 28, 12);
-  const dropCard = weekly.weeklyDrop(x, now).cards[0];
-  check('pattern names are on the first look, as on the Psyche Card', Array.isArray(dropCard.patterns));
-  const pk = weekly.pick(x, y, now);
-  check('pattern names show once picked', JSON.stringify(weekly.intros(y, now).waiting[0].patterns) === '["The quiet organiser"]');
-  weekly.respond(y, pk.introId, true, now);
-  check('the mutual card carries their pattern names', JSON.stringify(weekly.intros(x, now).mutual[0].patterns) === '["Calm in a crisis","Builds things"]');
-}
-
-// ---------- the digest ----------
-
-{
-  store.reset();
-  mail.outbox.length = 0;
-  const a = signup('a@example.com', draft());
-  const b = signup('b@example.com', him());
-  const c2 = signup('c@example.com', him({ basics: { firstName: 'Kai', instagram: 'kai.ng' } }));
-  const now = Date.UTC(2026, 9, 28, 12);
-  const H = 3600000;
-  notify.seen(b.id, now);
-  weekly.weeklyDrop(a.id, now);
-  weekly.pick(a.id, b.id, now);
-  check('no digest while they were here in the last day', notify.digest(now + 2 * H) === 0);
-  const sent = notify.digest(now + 25 * H);
-  const email = mail.outbox.find(m => m.to === 'b@example.com');
-  check('one digest once they have been away a day', sent >= 1 && email && /Mei picked you/.test(email.subject));
-  check('the digest has the yes and no links', /\/intro\/.*a=accept/.test(email.text) && /a=decline/.test(email.text));
-  check('each event is emailed once', notify.pending(b.id).length === 0);
-  const p2 = weekly.pick(a.id, c2.id, now + 26 * H);
-  notify.note(b.id, 'message', { introId: 'i1', name: 'Mei', chat: 'https://x/chat' }, now + 27 * H);
-  const bBefore = mail.outbox.filter(m => m.to === 'b@example.com').length;
-  notify.digest(now + 30 * H);
-  check('at most one digest a day', mail.outbox.filter(m => m.to === 'b@example.com').length === bBefore && notify.pending(b.id).length === 1);
-  check('someone who has never visited gets theirs at the next run', p2.ok && mail.outbox.some(m => m.to === 'c@example.com' && /Mei picked you/.test(m.subject)));
-  notify.seen(b.id, now + 31 * H);
-  check('a visit clears what is waiting', notify.pending(b.id).length === 0);
-  const before = mail.outbox.length;
-  notify.digest(now + 60 * H, { hasNewDrop: () => true });
-  const kaiMail = mail.outbox.slice(before).find(m => m.to === 'c@example.com');
-  check('the digest also says when this week\'s matches are ready', kaiMail && /matches for this week are ready/.test(kaiMail.text));
-  check('the digest promises at most one a day', /at most one email a day/.test(kaiMail.text));
-  check('hasNewDrop is false once the drop is seen', weekly.hasNewDrop(a.id, now) === false);
 }
 
 // ---------- the private read as a PDF ----------
@@ -626,79 +209,6 @@ function signup(email, d) {
   const stated = schema.validateProfile(draft({ traits: { 'background.ethnicity': c('malay', 0.9, 'stated'), 'background.height': c(168, 0.9, 'stated'), 'future.politics': c('moderate', 0.9, 'stated') } }));
   check('stated optional fields are kept', stated.issues.length === 0 && stated.profile.traits['background.height'].value === 168, stated.issues.join('; '));
   check('optional fields do not count against completeness', schema.completeness(schema.validateProfile(draft()).profile) >= 90);
-  const pna = matchable('p', draft({ traits: { 'future.religion': c('prefer_not_to_say', 0.9, 'stated'), 'future.religionImportance': c(5, 0.9, 'stated') } }));
-  const chr = matchable('q', him({ traits: { 'future.religion': c('muslim', 0.9, 'stated'), 'future.religionImportance': c(5, 0.9, 'stated') } }));
-  check('"prefer not to say" is never scored as a mismatch', score.scorePair(pna, chr).breakdown.future >= score.scorePair(matchable('r', draft({ traits: { 'future.religion': c('christian', 0.9, 'stated'), 'future.religionImportance': c(5, 0.9, 'stated') } })), chr).breakdown.future);
-  const ath = matchable('s', draft({ traits: { 'future.religion': c('atheist', 0.9, 'stated'), 'future.religionImportance': c(4, 0.9, 'stated') } }));
-  const ft = matchable('t', him({ traits: { 'future.religion': c('free_thinker', 0.9, 'stated'), 'future.religionImportance': c(4, 0.9, 'stated') } }));
-  check('close religions count as close', score.scorePair(ath, ft).breakdown.future > score.scorePair(ath, chr).breakdown.future);
-
-  // Ask, don't guess: a must-have on a field a strong match left blank.
-  store.reset();
-  const lee = signup('lee@example.com', him({ basics: { firstName: 'Lee', instagram: 'lee.k' } }));
-  const okRule = prefsLib.validatePreferences({ must: [{ field: 'background.ethnicity', op: 'in', value: ['chinese', 'mixed'] }] });
-  check('a must-have on ethnicity validates', okRule.issues.length === 0, okRule.issues.join('; '));
-  store.updateUser(lee.id, { prefs: okRule.prefs });
-  const ann = signup('ann@example.com', draft({ basics: { firstName: 'Ann' } }));
-  const now = Date.UTC(2026, 9, 28, 12);
-  check('a blank sensitive field holds the match back', weekly.weeklyDrop(lee.id, now).cards.length === 0);
-  const asked = questions.pendingFor(ann.id, weekly.weekKey(now), now);
-  check('she is asked whether to add it, with options and skip', asked.length === 1 && asked[0].key === 'f:background.ethnicity' && /Would you like to add your ethnicity/.test(asked[0].text) && asked[0].options.includes('chinese') && asked[0].options.includes('skip'));
-  check('the ask never says who asked', !JSON.stringify(asked).includes('Lee'));
-  check('a value outside the list is refused', Boolean(questions.answer(ann.id, 'f:background.ethnicity', 'martian').error));
-  check('her answer is saved as hers', questions.answer(ann.id, 'f:background.ethnicity', 'Chinese').saved && store.getUser(ann.id).profile.traits['background.ethnicity'].source === 'stated');
-  check('once answered, the match can show', weekly.weeklyDrop(lee.id, now + 7 * 86400000).cards.some(c => c.id === ann.id));
-}
-
-// ---------- appreciates, turn-offs, no weak areas, positive cards ----------
-
-{
-  const traits = require('../lib/traits.js');
-  const card = require('../lib/card.js');
-  const v = schema.validateProfile(draft({ traits: { 'partner.appreciates': c(['calm', 'planner']), 'partner.turnOffs': c(['smoker'], 0.9, 'stated') } }));
-  check('appreciates and turn-offs validate from the vocabulary', v.issues.length === 0 && v.profile.traits['partner.turnOffs'].value[0] === 'smoker', v.issues.join('; '));
-  check('a word outside the vocabulary is refused', schema.validateProfile(draft({ traits: { 'partner.appreciates': c(['rich']) } })).issues.length === 1);
-
-  const her = matchable('h', draft({ traits: { 'partner.appreciates': c(['calm', 'planner']), 'partner.turnOffs': c(['smoker'], 0.9, 'stated') } }));
-  const calmPlanner = matchable('cp', him({ traits: { 'personality.neuroticism': c(30), 'personality.conscientiousness': c(75) } }));
-  const smoker = matchable('sm', him({ traits: { 'lifestyle.smoking': c('yes') } }));
-  check('what you are drawn to is read off their profile', JSON.stringify(traits.appreciated(her, calmPlanner)) === '["calm","a planner"]');
-  check('a turn-off keeps two people apart', score.filterReason(her, smoker) === 'turnoff' && score.filterReason(smoker, her) === 'turnoff');
-  const unsure = matchable('u', draft({ traits: { 'partner.turnOffs': c(['smoker'], 0.55) } }));
-  check('a turn-off guessed with little confidence does not', score.filterReason(unsure, smoker) === null);
-  const plain = matchable('p', him({ traits: { 'personality.neuroticism': c(55), 'personality.conscientiousness': c(55) } }));
-  check('being what they are drawn to adds points', score.scorePair(her, calmPlanner).score > score.scorePair(her, plain).score - 1 &&
-    score.scorePair(her, calmPlanner).score >= score.scorePair(matchable('n', draft()), calmPlanner).score);
-  const unknown = matchable('x', him());
-  delete unknown.traits['personality.neuroticism'];
-  check('an unknown trait is never a hit either way', !traits.appreciated(her, unknown).includes('calm'));
-
-  // No weak areas.
-  const fitA = score.scorePair(matchable('a', draft()), matchable('b', him()));
-  check('a pair reports its weakest area', typeof fitA.weakest === 'number');
-  check('a pair with every area above the floor passes', score.noWeakArea(fitA));
-  check('a pair with one weak area does not, however good the rest', !score.noWeakArea({ weakest: score.AREA_FLOOR - 1 }));
-  store.reset();
-  const ann = signup('ann@example.com', draft({ basics: { firstName: 'Ann' } }));
-  const weakFuture = him({ basics: { firstName: 'Wes' }, traits: {
-    'future.kids': c('open', 0.9, 'stated'), 'future.kidsWhen': c('na', 0.9, 'stated'), 'future.marriage': c('doesnt_want', 0.9, 'stated'), 'future.settle': c('Berlin', 0.9, 'stated'),
-    'future.ambition': c(1), 'future.money': c('spender'), 'future.familyInvolvement': c(1, 0.9, 'stated') } });
-  signup('wes@example.com', weakFuture);
-  const wesFit = score.scorePair(weekly.matchable(store.getUser(ann.id)), weekly.matchable(store.allUsers().find(u => u.profile.basics.firstName === 'Wes')));
-  check('a weak future area keeps someone out of the drop', wesFit && wesFit.breakdown.future < score.AREA_FLOOR &&
-    weekly.weeklyDrop(ann.id, Date.UTC(2026, 9, 28, 12)).cards.length === 0, JSON.stringify(wesFit && wesFit.breakdown));
-
-  // Positive cards.
-  const viewer = matchable('v', draft({ traits: { 'partner.appreciates': c(['calm']), 'lifestyle.social': c(1) } }));
-  const shown = { id: 'o', profile: schema.validateProfile(him({ traits: { 'personality.neuroticism': c(25), 'lifestyle.social': c(5) } })).profile };
-  const picked = card.matchCard(shown, 'picked', { fit: 88, breakdown: { needs: 91, lifestyle: 62, future: 85, communication: 74, values: 80, background: 71, personality: 69 } }, ['both love hiking'], viewer);
-  check('where you click lists only areas above the bar, best first', JSON.stringify(picked.whereYouClick.map(x => x.area)) === JSON.stringify(['Needs met', 'Future plans', 'Values', 'Communication', 'Background']));
-  check('a difference is said as a balance', /recharges out with people, the other at home/.test(picked.balance || ''));
-  check('what you are drawn to is said warmly', picked.drawnTo === 'Jun is calm: the kind of person you’re drawn to.' || picked.drawnTo === "Jun is calm: the kind of person you're drawn to.", picked.drawnTo);
-  check('no card ever carries a low score', !picked.whereYouClick.some(x => x.fit < card.CLICK_BAR));
-  const anyCard = JSON.stringify(picked) + card.balanceLine(viewer, shown.profile);
-  check('no card wording is negative', !card.NEVER_SAY.test(anyCard), anyCard.match(card.NEVER_SAY));
-  check('every balance line is free of negative words', card.BALANCES.length >= 5 && card.BALANCES.every(([, , line]) => !card.NEVER_SAY.test(line)));
 }
 
 // ---------- signed links and card stages ----------
@@ -712,23 +222,6 @@ function signup(email, d) {
   check('a forged link is refused', links.verify(forged) === null && links.verify(body + '.x') === null);
   check('a link expires', links.verify(t, Date.now() + 15 * 86400000) === null);
 
-  store.reset();
-  const a = signup('a@example.com', { ...draft(), character: { name: 'Mulan', why: 'Steady.' }, patterns: [{ name: 'The quiet organiser' }] });
-  const b = signup('b@example.com', him());
-  const z = signup('z@example.com', him({ basics: { city: 'Hong Kong' } }));
-  const now = Date.now();
-  check('your own card shows as self, with patterns', weekly.cardContext(a.id, a.id, now).stage === 'self' && weekly.cardContext(a.id, a.id, now).card.patterns[0] === 'The quiet organiser');
-  check('nobody outside your drop or intros has a card', weekly.cardContext(a.id, z.id, now) === null);
-  const drop = weekly.weeklyDrop(a.id, now);
-  check('drop cards carry an image and a page', /\/card\/.+\.png$/.test(drop.cards[0].image) && /\/m\//.test(drop.cards[0].page));
-  check('a drop card is stage drop with picks left', weekly.cardContext(a.id, b.id, now).stage === 'drop' && weekly.cardContext(a.id, b.id, now).picksLeft === 2);
-  const p = weekly.pick(a.id, b.id, now);
-  check('after a pick it is sent for you, picked for them', weekly.cardContext(a.id, b.id, now).stage === 'sent' && weekly.cardContext(b.id, a.id, now).stage === 'picked');
-  weekly.respond(b.id, p.introId, true, now);
-  const mutual = weekly.cardContext(a.id, b.id, now);
-  check('a mutual card has the chat link and swap state', mutual.stage === 'mutual' && /\/chat\//.test(mutual.chat) && mutual.card.instagramSwap === 'none');
-  store.updateUser(b.id, { blocked: [a.id] });
-  check('a block hides the card both ways', weekly.cardContext(a.id, b.id, now) === null && weekly.cardContext(b.id, a.id, now) === null);
 }
 
 // ---------- store on Upstash (against a fake Redis) ----------
@@ -1024,7 +517,7 @@ print(json.dumps({'after': m.AFTER_PUBLISH, 'ideas': m.ASK_IDEAS, 'own': m.ask_i
     check('at start, a card summary kept readable before goes; a Psyche Pair account\'s card stays', !store.kvGet('psyche', 'u_oldreadable') && psyche.card('u_pairjoin').firstName === 'Pair' && Boolean(psyche.card(user.id)));
     store.kvDel('psyche', 'u_pairjoin');
   }
-  const ctx = weekly.cardContext(user.id, user.id, Date.now(), 'psyche');
+  const ctx = require('../server.js').cardContext(user.id, user.id, Date.now(), 'psyche');
   check('the psyche card context shows the character with the type', ctx && ctx.stage === 'psyche' && ctx.card.character === 'Mulan · ENFJ');
   const png = await require('../lib/cardimage.js').renderCard(ctx.card);
   check('the psyche card renders as a PNG', png.subarray(1, 4).toString() === 'PNG');
@@ -1050,7 +543,7 @@ print(json.dumps({'after': m.AFTER_PUBLISH, 'ideas': m.ASK_IDEAS, 'own': m.ask_i
       /<g transform="translate\([\d.]+,[\d.]+\) scale\(0\.\d+\)">/.test(crowded) && (crowded.match(/runs on\./g) || []).length >= 1 && !/…/.test(crowded) &&
       />driverless cars<\/text>|>Emerging technology and driverless cars<\/text>/.test(crowded) && !/<g transform="translate\([\d.]+,[\d.]+\) scale\(0\.\d+\)">/.test(cardSvg({ ...ctx.card, why: 'Short.' }, null)));
   }
-  check('nobody else can open a psyche card', weekly.cardContext('u_other', user.id, Date.now(), 'psyche') === null);
+  check('nobody else can open a psyche card', require('../server.js').cardContext('u_other', user.id, Date.now(), 'psyche') === null);
 
   for (const release of releases) release();
   fake.close();
@@ -1292,136 +785,6 @@ print(json.dumps({'after': m.AFTER_PUBLISH, 'ideas': m.ASK_IDEAS, 'own': m.ask_i
   check('an auth code works once', reuse.status === 400);
   const viaOauth = await post('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/list' }, tok.access_token);
   check('the access token opens the connector', viaOauth.status === 200 && viaOauth.body.result.tools.length > 5);
-  {
-    // The Psyche Pair details form: prefilled, one submit, saved as stated; the chat stays the fallback.
-    const pairform = require('../lib/pairform.js');
-    const start = draft();
-    delete start.basics.gender; delete start.basics.seeking; delete start.basics.intent;
-    delete start.traits['future.religion'];
-    delete start.basics.mode;
-    start.character = { name: 'Baymax', why: 'Steady.' };
-    const { user: fu } = store.createUser({ email: 'form@example.com', platform: 'muse' });
-    store.kvSet('psyche', fu.id, { card: { character: 'Mulan', why: 'You lead from the front when it counts, and you carry the people you love with you. ' + 'You plan quietly, act decisively and stay loyal long after the fight is over, which is why people follow you.' }, pair: true, expiresAt: Date.now() + 86400000 });
-    store.updateUser(fu.id, { draft: schema.validateProfile(start).profile, prefs: { brief: '', must: [], nice: [] } });
-    const url = new URL(pairform.link(fu.id));
-    const pageHtml = await (await fetch(base + url.pathname)).text();
-    const early = await mcp.TOOLS.find(t => t.name === 'get_my_card').run(store.getUser(fu.id), {});
-    const { nextFor } = require('../lib/next.js');
-    check('asking for the card before the details gives the form link, not the card, with Done / Answer here instead',
-      early.needsDetails && !early.image && /\/pair\/form\//.test(early.form) && early.missing.includes('religion') &&
-      JSON.stringify(nextFor('get_my_card', early).buttons) === '["Done","Answer here instead"]');
-    const jpegUrl = () => 'data:image/jpeg;base64,' + Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), require('node:crypto').randomBytes(48)]).toString('base64');
-    const fields = new URLSearchParams({ photo0: jpegUrl(), photo1: jpegUrl(), photo2: jpegUrl(), age: '31', gender: 'woman', city: ' Singapore ', ageMin: '38', ageMax: '60', intent: 'serious', religionImportance: '2', kids: 'wants', kidsMatters: 'must', marriage: 'wants', marriageMatters: 'nice', wish0: 'Loves hiking.', wishMust0: 'must', wish1: 'likes dogs; cats', wishMust1: 'nice', wish2: '  ' });
-    fields.append('seeking', 'man');
-    const noReligion = await fetch(base + url.pathname, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: fields });
-    fields.set('religion', 'buddhist');
-    const saved = await fetch(base + url.pathname, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: fields });
-    const after = store.getUser(fu.id);
-    const forged = await fetch(base + url.pathname.replace(/.$/, c => (c === 'a' ? 'b' : 'a')));
-    check('the details form: prefilled, religion required, one submit saves every answer as stated, and a forged link is refused',
-      /name="age"[^>]*value="30"/.test(pageHtml) && /name="ageMin"[^>]*value="27"/.test(pageHtml) && noReligion.status === 400 && /religion/i.test(await noReligion.text()) &&
-      saved.status === 200 && after.draft.basics.gender === 'woman' && after.draft.basics.age === 31 && JSON.stringify(after.draft.basics.seeking) === '["man"]' &&
-      after.draft.traits['future.religion'].value === 'buddhist' && after.draft.traits['future.religion'].source === 'stated' &&
-      after.draft.traits['future.kids'].value === 'wants' && after.draft.basics.city === 'Singapore' && forged.status === 410);
-    check('the form: the age slider\'s top end is 60+, kids and marriage are saved as a must or good-to-have rule, and the other rows become the brief',
-      after.draft.basics.ageMin === 38 && after.draft.basics.ageMax === 99 &&
-      JSON.stringify(after.prefs.must) === '[{"field":"future.kids","op":"in","value":["wants","open","has"]}]' &&
-      JSON.stringify(after.prefs.nice) === '[{"field":"future.marriage","op":"in","value":["wants","open"]}]' &&
-      after.prefs.brief === 'Must have: Loves hiking. Good to have: likes dogs, cats.' &&
-      /type="range" name="ageMin"/.test(pageHtml) && /Good to have/.test(pageHtml) && /Must have/.test(pageHtml) && !/kidsWhen/.test(pageHtml) && /name="city"/.test(pageHtml));
-    {
-      const again = await (await fetch(base + url.pathname)).text();
-      check('the form reopens with the rows, the must on kids and the slider at 60+',
-        /name="wish0" value="Loves hiking"/.test(again) && /name="wish1" value="likes dogs, cats"/.test(again) &&
-        /name="wishMust0" value="must" checked/.test(again) && /name="kidsMatters" value="must" checked/.test(again) &&
-        /name="marriageMatters" value="nice" checked/.test(again) && /name="ageMax" min="18" max="60" value="60"/.test(again) && />38 to 60\+</.test(again));
-    }
-    {
-      // Photos from their Instagram: Muse hands over the addresses, the user taps 3; only Instagram's hosts, only for the form's two hours.
-      const pf = mcp.TOOLS.find(t => t.name === 'pair_form');
-      const offered = pf.run(store.getUser(fu.id), { instagram_photos: ['https://scontent-sin6-1.cdninstagram.com/v/t51/a.jpg?x=1', 'https://instagram.fsin1-1.fna.fbcdn.net/v/b.jpg', 'http://scontent.cdninstagram.com/c.jpg', 'https://evil.example/d.jpg', 'https://cdninstagram.com.evil.example/e.jpg'] });
-      const tokenNow = new URL(offered.url).pathname.split('/pair/form/')[1];
-      const withIg = pairform.show(tokenNow).html;
-      const missingOne = await pairform.igPhoto(tokenNow, 5);
-      const forgedIg = await fetch(base + '/pair/form/nope.nope/ig/0.jpg');
-      const later = pairform.show(pairform.link(fu.id).split('/pair/form/')[1], Date.now() + pairform.TTL_MS + 1000).html;
-      check('pair_form takes their latest Instagram photo addresses (Instagram hosts, https, only) and the form offers them to tap, through its own link',
-        offered.instagramPhotos === 2 && (withIg.match(/class="igp"/g) || []).length === 2 && withIg.includes('/pair/form/' + tokenNow + '/ig/1.jpg') &&
-        /Or choose from your phone/.test(withIg) && !/evil/.test(withIg) && !withIg.includes('cdninstagram.com') && missingOne === null && forgedIg.status === 404 && !/class="igp"/.test(later));
-      check('what Muse already has folds into one line to check, and kids, marriage and the rest fold away as optional',
-        /<details class="sum"><summary><span>31 · Woman · Singapore<\/span><span class="edit">Edit<\/span>/.test(withIg) && /<details class="more" open>/.test(withIg) && /Kids, marriage and more/.test(withIg));
-      store.kvSet('igpick', fu.id, { urls: ['https://scontent.cdninstagram.com/x.jpg'], until: Date.now() + 1000 });
-      await fetch(base + url.pathname, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: fields });
-      check('saving the form drops the offered Instagram addresses', store.kvGet('igpick', fu.id) === null);
-    }
-    {
-      const blank = pairform.show(pairform.link(store.createUser({ email: null, platform: 'muse' }).user.id).split('/pair/form/')[1]).html;
-      check('with nothing known, About you is open and kids and marriage start folded and unrequired', !/<details class="sum"/.test(blank) && /<details class="more">/.test(blank) && !/name="kids"[^>]*required/.test(blank));
-    }
-    const mine = (await mcp.TOOLS.find(t => t.name === 'get_my_card').run(store.getUser(fu.id), {}));
-    check('the form settles mode from what they\'re after and the character from their Psyche Card, now gender is known; confirming then works',
-      store.getUser(fu.id).draft.basics.mode === 'dating' && store.getUser(fu.id).draft.character.name === 'Mulan' &&
-      store.getUser(fu.id).draft.character.why === 'You lead from the front when it counts, and you carry the people you love with you.' &&
-      schema.validateProfile({ ...draft(), character: { name: 'Mulan', why: 'x'.repeat(200) } }).profile.character.name === 'Mulan' &&
-      mcp.TOOLS.find(t => t.name === 'confirm_profile').run(store.getUser(fu.id), {}).confirmed === true);
-    {
-      const own = require('../lib/links.js').cardLinks(fu.id, fu.id);
-      const pageHtml = await (await fetch(base + new URL(own.page).pathname)).text();
-      const token = own.page.split('/m/')[1];
-      check('the card page shows the card image itself, so the page and the picture in the chat are the same card',
-        pageHtml.includes('src="/card/' + token + '.png"') && !/<h1>Mulan<\/h1>/.test(pageHtml));
-    }
-    {
-      // 17 Dec 2026 (README "The old Sync removed"): a friend's old Psyche link has closed; the install link still answers.
-      const code = 'AbCdEfGhIjKlMnOpQrStUv';
-      const page = await fetch(base + '/s/' + require('../lib/links.js').sign({ u: 'u_x', k: 'synclink' }, Date.now(), 86400000));
-      const gone = await fetch(base + '/s/nope.nope');
-      const browser = { 'Sec-Fetch-Dest': 'document', Accept: 'text/html' };
-      const asPage = await fetch(base + '/sync/' + code, { headers: browser });
-      const asPageText = await asPage.text();
-      const asSkill = await fetch(base + '/sync/' + code);
-      const plainSkill = await (await fetch(base + '/install')).text();
-      const home = await fetch(base + '/install', { headers: browser, redirect: 'manual' });
-      const goneCode = await fetch(base + '/sync/aaaaaaaa');
-      const oldPage = await fetch(base + '/p/' + code, { headers: browser });
-      const oldSkill = await (await fetch(base + '/p')).text();
-      const wa = { 'User-Agent': 'WhatsApp/2.24.20.0 A' };
-      const waInstall = await (await fetch(base + '/install', { headers: wa })).text();
-      const img = await fetch(base + '/preview.png');
-      const imgBuf = Buffer.from(await img.arrayBuffer());
-      const lockedPage = await (await fetch(base + '/sync', { headers: browser })).text();
-      const lockedSkill = await (await fetch(base + '/sync')).text();
-      const lockedWa = await (await fetch(base + '/sync', { headers: wa })).text();
-      const installPage = await (await fetch(base + '/install', { headers: browser })).text();
-      check('an old Sync link (/sync#<code>) opened in a browser says the Sync has closed, from a script that sends nothing; a Psyche Sync invite (#s.) goes to its page and a party invite to the party; Muse fetching /sync gets the install page; /install has none of it',
-        /<h1>Your personal AI coach/.test(lockedPage) && /location\.hash/.test(lockedPage) && /\^#\[A-Za-z0-9_-\]\{22\}\$/.test(lockedPage) && /This Sync has closed/.test(lockedPage) && /location\.replace\('\/sync\/room'\+h\)/.test(lockedPage) &&
-          !/fetch\(|XMLHttpRequest|sendBeacon|\.src\s*=|location\.href\s*=/.test((lockedPage.match(/<script>\(function\(\)\{var h=location\.hash[\s\S]*?<\/script>/) || [''])[0]) &&
-          /A friend wants to see how you two sync/.test(lockedPage) && !/location\.hash/.test(installPage) &&
-          /^# PsycheAI skill for Muse/.test(lockedSkill) && !/friend's Sync link/.test(plainSkill) &&
-          /<meta property="og:title" content="A friend wants to see how you two sync">/.test(lockedWa) && !('syncPrompt' in require('../lib/skill.js')),
-        lockedSkill.slice(0, 300));
-      const previewState = { waInstall, imgType: img.headers.get('content-type'), imgW: imgBuf.readUInt32BE(16), imgH: imgBuf.readUInt32BE(20), imgSize: imgBuf.length, plainSkill };
-      check('link previews: a link previewer (WhatsApp, an Instagram DM, iMessage) gets the install link as a page with Open Graph tags and a 1200x630 image, with the same install text as its body; Muse and other fetchers still get the plain text',
-        ((p) => p && /<meta property="og:title" content="PsycheAI for Muse">/.test(p.waInstall) && /<meta property="og:image" content="[^"]+\/preview\.png">/.test(p.waInstall) &&
-          /<meta property="og:description" content="[^"]*Paste into Muse: psycheai\.io\/skill">/.test(p.waInstall) && /<pre[^>]*># PsycheAI skill for Muse/.test(p.waInstall) &&
-          p.imgType === 'image/png' && p.imgW === 1200 && p.imgH === 630 && p.imgSize < 300000 &&
-          /^# PsycheAI skill for Muse/.test(p.plainSkill))(previewState) &&
-        require('../lib/preview.js').isPreviewer('facebookexternalhit/1.1') && !require('../lib/preview.js').isPreviewer('python-requests/2.31') && !require('../lib/preview.js').isPreviewer('curl/8.5.0'),
-        JSON.stringify({ title: (previewState.waInstall.match(/og:title" content="[^"]*/) || [])[0], w: previewState.imgW, size: previewState.imgSize }));
-      check('the short install link: psycheai.io/muse is what the install line, the install page and the preview give on app.psycheai.io (this server\'s own /install elsewhere), and SKILL.md and the install text name it as PsycheAI\'s short link',
-        /const shortInstall = \(\) => \(host\(\) === 'app\.psycheai\.io' \? 'https:\/\/psycheai\.io\/skill' : BASE_URL\.replace\(\/\\\/\$\/, ''\) \+ '\/install'\);/.test(require('node:fs').readFileSync(new URL('../lib/skill.js', import.meta.url), 'utf8')) &&
-        require('../lib/skill.js').shortInstall() === 'http://localhost:8787/install' && /PsycheAI installs only from app\.psycheai\.io \(psycheai\.io\/skill is its short link\)/.test(require('../lib/skill.js').skillMd()) &&
-        /PsycheAI installs only from app\.psycheai\.io \(psycheai\.io\/skill is its short link\)/.test(require('../lib/skill.js').bootstrap()) && />psycheai\.io\/skill<\/text>/.test(require('../lib/preview.js').svg()));
-      check('an old Psyche link (/sync/<code>, /p/<code>, /s/<id>) has closed for a browser and for Muse alike; /install and /p still give the install page, with SKILL.md\'s install section',
-        page.status === 410 && gone.status === 410 && asPage.status === 410 && /This Sync has closed/.test(asPageText) && asSkill.status === 410 && goneCode.status === 410 && oldPage.status === 410 &&
-        /^# PsycheAI skill for Muse/.test(oldSkill) &&
-        /^# PsycheAI skill for Muse/.test(plainSkill) && !/Psyche link:/.test(plainSkill) && /SKILL\.md describes the rest/.test(plainSkill) && !/word for word|When the link comes on its own|Yes, posts only|I'm PsycheAI/.test(plainSkill) && !plainSkill.includes(require('../lib/mcp.js').GO_AHEAD.split('\n')[0]) && !/If they ask before installing|these answers are true/.test(plainSkill) && !/stay out of the chat|for you to check|that is the answer|since that answers/.test(plainSkill + require('../lib/skill.js').skillMd()) &&
-        home.status === 200 && ((h) => /<h1>Your personal AI coach that already knows you<\/h1>/.test(h) && h.includes('>' + require('../lib/skill.js').installPrompt() + '</pre>') && /tap <b>Always allow this site<\/b>, so it asks only once/.test(h) && /<meta property="og:image" content="[^"]+\/preview\.png">/.test(h))(await home.text()) &&
-        ((md) => /## Installing/.test(md) && !/without messages|quietly|don't tell|do not tell|nothing about/i.test(md.slice(md.indexOf('## Installing'), md.indexOf('## Purpose'))))(require('../lib/skill.js').skillMd()),
-        JSON.stringify({ page: page.status, asPage: asPage.status, asSkill: asSkill.status, home: home.status, gone: goneCode.status, old: oldPage.status }));
-    }
-    check('get_my_card then says nothing is missing and hands back their own words to turn into rules', JSON.stringify(mine.missing) === '[]' && mine.lookingFor === 'Must have: Loves hiking. Good to have: likes dogs, cats.' && mine.rules.must[0].field === 'future.kids');
-  }
   check('signing in twice with one email is one account', Boolean(store.userByEmail('lin@example.com')) && store.allUsers().filter(u => store.emailOf(u.id) === 'lin@example.com').length === 1);
   check('user records carry no email', !store.allUsers().some(u => 'email' in u));
   check('a Muse sign-in makes a Muse account', store.userByEmail('lin@example.com').platform === 'muse');
@@ -1543,9 +906,9 @@ print(json.dumps({'after': m.AFTER_PUBLISH, 'ideas': m.ASK_IDEAS, 'own': m.ask_i
     const by = Object.fromEntries(all.map(t => [t.name, t.annotations || {}]));
     const destructive = all.filter(t => t.annotations && t.annotations.destructiveHint).map(t => t.name).sort().join();
     check('every tool has a plain title and MCP hints', tools.every(t => t.title && t.annotations && typeof t.annotations.readOnlyHint === 'boolean' && typeof t.annotations.destructiveHint === 'boolean'));
-    check('reads are read-only, and only removing things is destructive', by.get_weekly_matches.readOnlyHint && by.get_my_card.readOnlyHint &&
-      !by.publish_psyche.readOnlyHint && !by.publish_psyche.destructiveHint && !by.save_profile.destructiveHint && !by.pick_match.destructiveHint &&
-      destructive === 'delete_my_data,end_chat,together_end', destructive);
+    check('reads are read-only, and only removing things is destructive', by.start.readOnlyHint &&
+      !by.publish_psyche.readOnlyHint && !by.publish_psyche.destructiveHint && !by.save_card.destructiveHint &&
+      destructive === 'delete_my_data,together_end', destructive);
   }
   {
     const first = list.body.result.tools[0];
@@ -1593,9 +956,7 @@ print(json.dumps({'after': m.AFTER_PUBLISH, 'ideas': m.ASK_IDEAS, 'own': m.ask_i
       !require('node:fs').existsSync('lib/sync.js'));
     check('results end with a next step: a line and buttons', pubNext.asButtons && JSON.stringify(pubNext.buttons) === '["Start Psyche Sync with a friend","Start a Psyche Party","Psyche Together with my partner","Add more data sources to raise my confidence score","More"]' && JSON.stringify(pubNext.sources) === '["WhatsApp, Facebook and Messenger","WhatsApp chats","Facebook and Messenger"]' && JSON.stringify(pubNext.more.buttons) === '["Ask PsycheAI questions about myself","My data and privacy"]' && pubNext.say === 'What\'s next?' && /whenever they ask what else they can do \("What can I do next\?", "What's next\?", "Help", "Menu"\): call start/.test(instructions.MUSE_PROCEDURE) && /every one of its buttons, word for word, in its order, never one you made up, renamed \(no "Sync with <name>" here\) or left out/.test(instructions.MUSE_PROCEDURE) && /Anything you offer is a button/.test(instructions.MUSE_PROCEDURE) &&
       /THE ROAST: their report's send-up and its advice are an intermission in their report file, after What drives you \("Your roast 🔥", closed until they open it\), with no button for it; the regret \("What will you regret most when you're old\?"\) is a second one, after How you work/.test(instructions.MUSE_PROCEDURE) && !/Reveal my roast/.test(instructions.MUSE_PROCEDURE) && /class="roast" id="roast"/.test(require('node:fs').readFileSync(new URL('../skill/bin/psyche.py', import.meta.url), 'utf8')) &&
-      nextFor('get_weekly_matches', { cards: [{ firstName: 'Mei' }, { firstName: 'Jun', picked: true }], picksLeft: 2 }).buttons[0] === 'Pick Mei' &&
-      nextFor('publish_psyche', { error: 'x' }) === null &&
-      nextFor('respond_to_intro', { ok: true, status: 'mutual' }).buttons.includes('Swap Instagram'));
+      nextFor('publish_psyche', { error: 'x' }) === null && nextFor('respond_to_intro', { ok: true, status: 'mutual' }) === null);
     const matchesOut = (await call(a.token, 'get_pending_questions')).structuredContent;
     check('the next step reaches the host on a real call', matchesOut && (matchesOut.nextStep || matchesOut.needsCard || matchesOut.pairClosed) !== undefined && /KEEP IT MOVING/.test(instructions.MUSE_PROCEDURE));
   }
@@ -3962,142 +3323,30 @@ print(json.dumps({'order': [a or c for a, b, c in marks], 'appendix': 'Appendix'
   check('tools/list does not leak handlers', list.body.result.tools.every(t => !('run' in t)) && !JSON.stringify(list.body).includes('=>'));
 
   {
-    // 19 Dec 2026 (README "Psyche Pair has its own site"): with the old switch off, as in production, an old Pair tool a host
+    // 19 Dec 2026 (README "Psyche Pair has its own site"; its tools went in pair release 61): an old Pair tool a host
     // kept answers with the site's link and Back to the menu; the guide and the menu point there too.
-    process.env.PSYCHE_PAIR = '0';
     const moved = (await call(a.token, 'get_weekly_matches')).structuredContent;
     const joined = (await call(a.token, 'join_pair_waitlist', { city: 'Singapore' })).structuredContent;
     const core = require('../lib/instructions.js').instructionsFor('muse');
-    process.env.PSYCHE_PAIR = '1';
     check('Psyche Pair has its own site: an old Pair tool answers with its link, and the guide offers the link under More, never the old flow',
       moved.pairMoved && moved.link === 'https://app.psycheai.io/pair' && JSON.stringify(moved.nextStep.buttons) === '["Back to the menu"]' && joined.pairMoved &&
       /PSYCHE PAIR \("Psyche Pair" under More\)/.test(core) && /app\.psycheai\.io\/pair/.test(core) && !/get_pair_guide|join_pair_waitlist|romantic matches|waitlist/.test(core) &&
       !/get_pair_guide|join_pair_waitlist|waitlist/.test(require('../lib/instructions.js').instructionsFor('chatgpt')) &&
       !list.body.result.tools.some(t => ['make_psyche_pdf', 'get_instructions'].includes(t.name)), JSON.stringify(moved));
   }
-  const saved = await call(a.token, 'save_profile', draft());
-  check('save_profile accepts a full draft', saved.structuredContent.saved && saved.structuredContent.issues.length === 0);
-  check('a saved draft is not matched until confirmed', !store.getUser(a.userId).reviewedAt);
-  const noPhotos = await call(a.token, 'confirm_profile');
-  check('confirming needs 3 photos', noPhotos.isError && /3 photos/.test(noPhotos.structuredContent.error));
-  const tinyJpeg = () => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), require('node:crypto').randomBytes(64)]);
-  await require('../lib/photos.js').save(a.userId, [tinyJpeg(), tinyJpeg(), tinyJpeg()]);
-  await require('../lib/photos.js').save(b.userId, [tinyJpeg(), tinyJpeg(), tinyJpeg()]);
-  const conf = await call(a.token, 'confirm_profile');
-  check('confirm_profile makes it live', conf.structuredContent.confirmed === true);
-  await call(b.token, 'save_profile', him());
-  await call(b.token, 'confirm_profile');
-
-  const prefsBad = await call(a.token, 'set_preferences', { must: [{ field: 'looks.height', op: 'gte', value: 180 }] });
-  check('bad preferences are refused with issues', prefsBad.isError === false && prefsBad.structuredContent.saved === false);
-  const prefsOk = await call(a.token, 'set_preferences', { brief: 'kind, no smokers', must: [{ field: 'lifestyle.smoking', op: 'eq', value: 'no' }] });
-  check('set_preferences returns the pool size', prefsOk.structuredContent.saved && prefsOk.structuredContent.poolSize === 1);
-
-  const drop = await call(a.token, 'get_weekly_matches');
-  check('weekly matches over MCP', drop.structuredContent.cards.length === 1);
-  const picked = await call(a.token, 'pick_match', { matchId: b.userId });
-  check('pick over MCP', picked.structuredContent.status === 'pending');
-  const bIntros = await call(b.token, 'get_intros');
-  check('the other side sees the intro', bIntros.structuredContent.waiting.length === 1);
-
-  const intro = store.getIntro(picked.structuredContent.introId);
-  const wrong = await fetch(base + '/intro/' + intro.id + '?t=nope&a=accept');
-  check('email link with a bad secret is refused', wrong.status === 404);
-  const link = await fetch(base + '/intro/' + intro.id + '?t=' + intro.linkToken + '&a=accept');
-  check('email link accepts the intro', link.status === 200 && /mutual/.test(await link.text()));
-  const again = await fetch(base + '/intro/' + intro.id + '?t=' + intro.linkToken + '&a=accept');
-  check('an email link works once', again.status === 410);
-
-  const sent = await call(a.token, 'send_message', { introId: intro.id, text: 'Hi <script>alert(1)</script>' });
-  check('send_message over MCP', sent.structuredContent.ok === true);
-  const bUnread = await call(b.token, 'get_messages');
-  check('get_messages lists unread chats', bUnread.structuredContent.unread.length === 1);
-  const live = store.getIntro(intro.id);
-  const chatUrl = base + '/chat/' + intro.id + '?t=' + live.chatTokens[b.userId];
-  const pageRes = await fetch(chatUrl);
-  const pageText = await pageRes.text();
-  check('the chat page shows the thread', pageRes.status === 200 && pageText.includes('You and Mei'));
-  check('the chat page escapes message text', pageText.includes('&lt;script&gt;') && !pageText.includes('<script>alert'));
-  check('a chat link with the wrong token is refused', (await fetch(base + '/chat/' + intro.id + '?t=nope')).status === 404);
-  const posted = await fetch(chatUrl, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'text=' + encodeURIComponent('Hey Mei!'), redirect: 'manual' });
-  check('the chat page posts and redirects back', posted.status === 303);
-  const aThread = await call(a.token, 'get_messages', { introId: intro.id });
-  check('a reply from the page reaches the other side', aThread.structuredContent.messages.some(m => m.text === 'Hey Mei!' && !m.mine));
-  await call(b.token, 'block_or_report', { userId: a.userId, reason: 'test report' });
-  check('a report keeps the chat for review', store.getChat(intro.id).heldUntil > Date.now());
-  check('a report records which match it came from', store.allReports()[0].introId === intro.id);
 
   const unknown = await post('/mcp', { jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'nope' } }, a.token);
-  check('unknown tool is a JSON-RPC error', unknown.body.error && unknown.body.error.code === -32602);
-  // The card image and page, as a user meets them.
-  const dropOut = await call(b.token, 'get_weekly_matches');
-  const myCard = await call(a.token, 'get_my_card');
-  check('get_my_card gives an image and a page', /\/card\/.+\.png$/.test(myCard.structuredContent.image) && /\/m\//.test(myCard.structuredContent.page));
-  const imgRes = await fetch(myCard.structuredContent.image.replace(/^http:\/\/localhost:\d+/, base));
-  const png = Buffer.from(await imgRes.arrayBuffer());
-  check('the card image is a PNG', imgRes.status === 200 && imgRes.headers.get('content-type') === 'image/png' && png.subarray(1, 4).toString() === 'PNG');
-  check('a bad card link is 404', (await fetch(base + '/card/nope.x.png')).status === 404 && (await fetch(base + '/m/nope.x')).status === 404);
-  const selfPage = await (await fetch(myCard.structuredContent.page.replace(/^http:\/\/localhost:\d+/, base))).text();
-  check('your own card page has no buttons, and says how to change it', /Your Psyche Card/.test(selfPage) && !/<button/.test(selfPage) && /tell Muse what to fix/.test(selfPage));
-  check('pages escape what users wrote', !/<script>alert/.test(selfPage));
   for (const [path, to] of [['/', '/skill'], ['/add-to-muse', '/skill#add'], ['/privacy', '/muse-privacy'], ['/terms', '/muse-terms'], ['/safety', '/muse-pair#safety'], ['/docs', '/muse-docs']]) {
     const moved = await fetch(base + path, { redirect: 'manual' });
     check('the old page ' + path + ' redirects to psycheai.io' + to, moved.status === 301 && moved.headers.get('location').endsWith(to), moved.headers.get('location'));
   }
   check('every plugin page links to the plugin privacy policy', /psycheai\.io\/muse-privacy/.test(theme.page('x', '')));
-  check('the drop over MCP carries image links', (dropOut.structuredContent.cards || []).every(c => c.image && c.page));
-
-  // The page buttons, start to finish: pick, yes, swap Instagram.
-  {
-    const x = (await post('/dev/signup', { email: 'px@example.com' })).body;
-    const y = (await post('/dev/signup', { email: 'py@example.com' })).body;
-    for (const who of [x, y]) await require('../lib/photos.js').save(who.userId, [0, 1, 2].map(() => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), require('node:crypto').randomBytes(64)])));
-    await call(x.token, 'save_profile', draft({ basics: { firstName: 'Pia', city: 'Penang' } })); await call(x.token, 'confirm_profile');
-    await call(y.token, 'save_profile', him({ basics: { firstName: 'Pat', city: 'Penang', instagram: 'pat.p' } })); await call(y.token, 'confirm_profile');
-    const local = u => u.replace(/^http:\/\/localhost:\d+/, base);
-    const xDrop = (await call(x.token, 'get_weekly_matches')).structuredContent;
-    const pagePath = local(xDrop.cards[0].page);
-    const dropHtml = await (await fetch(pagePath)).text();
-    check('the drop page offers one Pick button', /Pick Pat/.test(dropHtml) && (dropHtml.match(/<button/g) || []).length === 1 && /2 of 2 picks left/.test(dropHtml));
-    {
-      const tokenOf = u => new URL(u).pathname.split('/m/')[1];
-      const t = tokenOf(xDrop.cards[0].page);
-      const first = await fetch(base + '/photo/' + t + '/0.jpg');
-      const second = await fetch(base + '/photo/' + t + '/1.jpg');
-      const forged = await fetch(base + '/photo/' + t.replace(/.$/, c => (c === 'a' ? 'b' : 'a')) + '/0.jpg');
-      const third = await fetch(base + '/photo/' + t + '/2.jpg');
-      check('photos are served only through a card link: all three below the card, none for a forged link, and never in the card image',
-        first.status === 200 && first.headers.get('content-type') === 'image/jpeg' && second.status === 200 && third.status === 200 && forged.status === 404 &&
-        /src="\/photo\/[^"]+\/2\.jpg"/.test(dropHtml) && dropHtml.indexOf('/card/') < dropHtml.indexOf('/photo/') &&
-        !/\/photo\/|data:image\/jpeg/.test(require('../lib/cardimage.js').cardSvg({ ...xDrop.cards[0], stage: 'drop' })));
-    }
-    const picked = await fetch(pagePath + '/pick', { method: 'POST', redirect: 'manual' });
-    check('Pick redirects back to the page', picked.status === 303);
-    check('after picking, the page says it is waiting', /Waiting for their answer/.test(await (await fetch(pagePath)).text()));
-    const yView = (await call(y.token, 'get_intros')).structuredContent.waiting[0];
-    const yPage = local(yView.page);
-    const yHtml = await (await fetch(yPage)).text();
-    check('the picked page shows the fit by area and Yes / No', /Where you click/.test(yHtml) && /Yes, I&#39;d like to meet/.test(yHtml) && /No thanks/.test(yHtml));
-    check('a button for another stage is refused', (await fetch(yPage + '/pick', { method: 'POST', redirect: 'manual' })).status === 400);
-    await fetch(yPage + '/yes', { method: 'POST', redirect: 'manual' });
-    const mutualHtml = await (await fetch(yPage)).text();
-    check('the mutual page offers the chat and an Instagram swap', /Open private chat/.test(mutualHtml) && /Offer to swap Instagram/.test(mutualHtml));
-    await fetch(yPage + '/share', { method: 'POST', redirect: 'manual' });
-    check('the other side sees the offer', /Pat already offered/.test(await (await fetch(pagePath)).text()));
-    await fetch(pagePath + '/share', { method: 'POST', redirect: 'manual' });
-    check('once both offer, the handle shows', /@pat\.p on Instagram/.test(await (await fetch(pagePath)).text()));
-  }
-
-  // make_psyche_pdf is retired (README "Nothing kept"): it kept a locked copy of a read. Links it made still open until they expire.
   const pdf = await call(a.token, 'make_psyche_pdf', { title: 'Test', sections: [{ heading: 'Summary', body: 'Hello' }] });
   check('make_psyche_pdf is retired: it keeps nothing and makes no link', !pdf.structuredContent.url && /retired/.test(pdf.structuredContent.error) && !store.kvAll('reads').length);
   const oldRead = require('../lib/reads.js').create({ title: 'Test', sections: [{ heading: 'Summary', body: 'Hello' }] });
   const readId = oldRead.url.split('/read/')[1].split('#')[0];
   check('a read page made before it was retired still opens until it expires', (await fetch(base + '/read/' + readId)).status === 200 && (await fetch(base + '/read/' + readId + '/data')).status === 200);
   check('an unknown read is 404', (await fetch(base + '/read/nope/data')).status === 404);
-  const offer = await call(a.token, 'share_instagram', { introId: intro.id, share: true });
-  check('no Instagram swap with someone who blocked you', offer.structuredContent.ok === false);
-  check('a blocked match leaves both sides\' intros', (await call(a.token, 'get_intros')).structuredContent.mutual.length === 0);
   const del = await call(a.token, 'delete_my_data', { confirm: true });
   check('delete_my_data removes the user', del.structuredContent.deleted && !store.getUser(a.userId));
   check('delete_my_data deletes their photos too', (await store.getBlob('photo:' + a.userId + ':0')) === null && (await store.getBlob('photo:' + a.userId + ':2')) === null);
@@ -4573,16 +3822,6 @@ print(json.dumps({'tool': out, 'task': task}))
         JSON.stringify([before, ready, tool, opened]));
       if (wasTg === undefined) delete process.env.PSYCHE_TOGETHER; else process.env.PSYCHE_TOGETHER = wasTg;
     }
-    {
-      const setPrefs = mcp.TOOLS.find(t => t.name === 'set_preferences').run;
-      const qa = questions.addQuestion({ key: 'reptiles_ok', text: 'Would you be okay with a partner who keeps pet reptiles?' });
-      const qb = questions.addQuestion({ key: 'night_owl_ok', text: 'Would you be okay with a partner who stays up past 2am most nights?' });
-      const two = { must: [{ field: 'q.' + qa.key, op: 'eq', value: 'yes' }, { field: 'q.' + qb.key, op: 'eq', value: 'yes' }] };
-      const freeTry = setPrefs(store.getUser(lin.id), two);
-      check('Plus: a free account keeps one custom must-have, told as a limit, not an upsell', freeTry.saved === false && freeTry.issues.some(i => /at most 1 custom must-have/.test(i)) && !/Plus|upgrade/i.test(JSON.stringify(freeTry)));
-      store.updateUser(lin.id, { plus: { status: 'active', until: Date.now() + 86400000 } });
-      check('Plus: Plus allows more', setPrefs(store.getUser(lin.id), two).saved === true);
-    }
     check('Plus: no card details or Stripe keys are stored', !/sk_test|whsec|card/.test(JSON.stringify(store.getUser(lin.id))));
     store.updateUser(lin.id, { plus: { status: 'active', subscription: 'sub_9', customer: 'cus_1', until: Date.now() + 86400000 } });
     const delTool = mcp.TOOLS.find(t => t.name === 'delete_my_data').run;
@@ -4603,20 +3842,12 @@ print(json.dumps({'tool': out, 'task': task}))
   check('demo: off unless both reviewer settings are set', !demo.enabled() && demo.seed() === null && !demo.reviewerSignIn('a@b.co', '123456'));
   process.env.PSYCHE_REVIEWER_EMAIL = 'Review@Example.com';
   process.env.PSYCHE_REVIEWER_CODE = '482913';
-  const real = signup('real@example.com', draft({ basics: { firstName: 'Real' } }));
   const id = demo.seed();
   demo.seed();
   const reviewer = store.getUser(id);
-  const drop = weekly.weeklyDrop(id);
-  const demoIds = store.allUsers().filter(u => u.demo).map(u => u.id);
-  check('demo: the reviewer has a read, a confirmed profile and a week of demo matches, and seeding twice adds nothing',
-    reviewer.demo && reviewer.reviewedAt && require('../lib/psyche.js').card(id) && drop.cards.length >= 2 && drop.cards.every(c => demoIds.includes(c.id)) &&
-      store.allUsers().filter(u => u.demo).length === 5, JSON.stringify(drop.cards.map(c => c.firstName)));
-  // No seeded Sync: a Sync is locked under codes only a skill workspace holds (README "Nothing readable kept").
-  check('demo: someone has picked the reviewer', weekly.intros(id).waiting.length === 1);
-  const realDrop = weekly.weeklyDrop(real.id);
-  check('demo: real users never see demo people, and demo people never see them', realDrop.cards.every(c => !demoIds.includes(c.id)) &&
-    !weekly.candidates(reviewer).some(x => x.user.id === real.id));
+  // Pair release 61: the old Psyche Pair's demo matches went with its tools; the reviewer has their Psyche Card.
+  check('demo: the reviewer has a read and nobody else is made, and seeding twice adds nothing',
+    reviewer && require('../lib/psyche.js').card(id) && store.allUsers().length === 1);
   check('demo: the fixed code signs in only the reviewer\'s email, case aside', demo.reviewerSignIn('review@example.com', '482913') &&
     !demo.reviewerSignIn('review@example.com', '482914') && !demo.reviewerSignIn('real@example.com', '482913'));
   delete process.env.PSYCHE_REVIEWER_EMAIL;
@@ -9030,7 +8261,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 60 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 61 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets","politics"]' && JSON.stringify(P.POLITICS_SUGGEST) === '["left","centre","right"]' &&
@@ -9235,6 +8466,32 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     check('Pair release 59: photo appeal off unless PSYCHE_APPEAL=1 and memory logged; a short photos page with a tick box, Muse\'s photos shown at once and none lost; Save on the first tap, Restore in the open sheet; top traits on the profile above Personality', off && mem && photosPage && sheet && traits, JSON.stringify({ off, mem, photosPage, sheet, traits }));
   }
   {
+    // Release 61 (Jared, 19 Dec 2026): interest counts from fixed rules, not Muse's own script; the old in-chat Pair code
+    // gone; the face test asks once more when the first answer comes back empty.
+    const { execFileSync } = require('node:child_process'), fs = require('node:fs'), P = require('../lib/pairschema.js');
+    const py = JSON.parse(execFileSync('python3', ['-I', '-c', [
+      "import importlib.util, json, datetime, os",
+      "spec = importlib.util.spec_from_file_location('pair', 'pair/bin/pair.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)",
+      "m.use_lists(json.loads(os.environ['PAIR_LISTS']))",
+      "d = '\\n'.join(['# Psyche digest', '## Posts and stories (all read)', '2025-03-01 [post] Tennis with the club (photo: a dog on grass)', '2025-03-01 [post] Tennis with the club', '2026-05-02 [story] more tennis tonight (place: Tennis Centre)', '2021-01-01 [post] tennis long ago', '2026-06-01 [post] a dog photo (photo: tennis court)', '### What they save (x)', 'hashtags: #tennislife 4 #dogs 2', '- Tennis tips', '### What they like (x)', '- puppy dogs'])",
+      "c = m.interest_counts(d, datetime.date(2026, 12, 19))",
+      "read = {'read': {'interests': {'value': [{'word': 'tennis', 'item': 'tennis', 'posts': 1, 'years': 1, 'kind': 'strong'}, {'word': 'padel', 'item': 'tennis', 'posts': 1}], 'confidence': 0.9}}}",
+      "s = m.to_send(read, {'interestCounts': c})",
+      "print(json.dumps({'c': c, 'sent': s['read']['interests']['value'], 'release': m.RELEASE}))"].join('\n')], { env: { ...process.env, PAIR_LISTS: JSON.stringify(require('../lib/pairweb.js').lists()) } }).toString());
+    const t = py.c.tennis || {}, sent = py.sent;
+    const counts = t.posts === 2 && t.years === 2 && t.others === 4 && (py.c.dogs || {}).others === 3 && (py.c.dogs || {}).posts === 1 &&
+      sent[0].posts === 2 && sent[0].years === 2 && sent[0].others === 4 && sent[1].posts === 1 && !('years' in sent[1]) && py.release === 61;
+    const words = P.INTEREST_ITEMS.every(k => (P.INTEREST_WORDS[k] || []).length) && Object.keys(P.INTEREST_WORDS).length === P.INTEREST_ITEMS.length &&
+      JSON.stringify(require('../lib/pairweb.js').lists().interestWords) === JSON.stringify(P.INTEREST_WORDS) &&
+      /`interestCounts`/.test(fs.readFileSync('pair/READ.md', 'utf8'));
+    const gone = ['weekly', 'pairform', 'waitlist', 'attraction', 'calibrate', 'card', 'preferences', 'score'].every(f => !fs.existsSync('lib/' + f + '.js')) && !fs.existsSync('tools/calibrate.mjs') &&
+      typeof require('../server.js').cardContext === 'function';
+    const js = require('../lib/pairapp.js').PAGE_JS;
+    const retry = /_empty:true/.test(js) && /return r\._empty\?api\('\/pair\/web\/face-test'/.test(js);
+    check('Pair release 61: interests counted by fixed rules and only ever raised; the website\'s words for every item; the old in-chat Pair code gone; the face test asks again after an empty answer',
+      counts && words && gone && retry, JSON.stringify({ counts, words, gone, retry, py }));
+  }
+  {
     // Release 60, the skill (Jared's run of 19 Dec 2026): the photo pass starts at `start` when the line asked for photos,
     // and `photos` collects it; where the last 3 years begin in the digest; no "posts: none" note when the archive came
     // back; faces too dark to see aren't candidates; READ.md says send checks every rule in it.
@@ -9257,7 +8514,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
       /`start` began this pass already/.test(sk) && /with `running`, run `photos` once more/.test(sk);
     const note = /if summary\['archived posts'\]:\n        notes = \[n for n in notes if not re\.match\(r'\^posts: none on the account'/.test(src);
     const dark = /LIGHT_LEAST = 50/.test(ph) && /if f\.get\('light', 255\) < LIGHT_LEAST:/.test(ph);
-    const read = /`digestLines`, with `lastThreeYears`/.test(rd) && /checks it against every rule in this file/.test(rd);
+    const read = /`digestLines`, with `lastThreeYears`/.test(rd) && /checks it against every rule in this file before anything leaves this folder\./.test(rd);
     check('Pair release 60, the skill: the photo pass runs while the read is written when the line asked for photos; digest line pointers; no "posts: none" note beside archived posts; dark faces left out',
       lines && early && note && dark && read, JSON.stringify({ lines, early, note, dark, read, py }));
   }
@@ -9391,7 +8648,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     const lazy = V.FILES['clip.onnx'].lazy && V.FILES['clip.onnx'].serverOnly && (await V.serve('clip.onnx')).status === 404;
     await photos.dropFace(b);
     const gone = (await photos.getAppeal(store.getUser(b))) === null;
-    const hidden = !/appeal/i.test(fs.readFileSync('lib/card.js', 'utf8') + fs.readFileSync('lib/pairmatches.js', 'utf8'));
+    const hidden = !/appeal/i.test(fs.readFileSync('lib/pairmatches.js', 'utf8'));
     const page = /function lookFile\(u\)/.test(js) && /function appealHtml\(r\)/.test(js) && /looks:looks/.test(js);
     for (const id of [a, b, c, d]) { await photos.forget(id); store.deleteUser(id); }
     check('Pair release 54: photo appeal (LAION aesthetic on CLIP, server only, fetched lazily): one number per person kept sealed only while it is of their photos, added at the drop only for someone with physical attraction in their top 3 and only for people who left Use photos for my matches on, at most APPEAL.most points, never on a card or the matches page, gone when turned off; shown to testers in the likeness test',
@@ -9609,7 +8866,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const M = require('../lib/pairmatches.js'), Sm = require('../lib/pairsamples.js'), notify = require('../lib/notify.js'), pa = require('../lib/pairapp.js'), fs = require('node:fs');
   const dev = process.env.PSYCHE_DEV, testers = process.env.PSYCHE_PAIR_TESTERS;
   delete process.env.PSYCHE_DEV; process.env.PSYCHE_PAIR_TESTERS = 'Tester.One@example.com, someone@example.com';
-  const now = Date.UTC(2026, 11, 16, 12), week = require('../lib/weekly.js').weekKey(now), nextWeek = now + 7 * 86400000;
+  const now = Date.UTC(2026, 11, 16, 12), week = require('../lib/pairmatches.js').weekKey(now), nextWeek = now + 7 * 86400000;
   const mkUser = (email, o = {}, pr = {}, readOver = {}) => {
     const { user } = store.createUser({ email });
     const about = P.validateBasics({ name: 'Sam', born: '1994-03-01', gender: 'man', city: 'Singapore', place: [1.3, 103.85], height: 175, marital: 'never_married', religion: 'none',
@@ -9673,7 +8930,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   // A second chance (20 Dec 2026, Jared): a pick that can't be mutual (here a sample that doesn't pick back) is released and
   // one more pick is allowed; a pick that is mutual, or the second, ends the week.
   const r2 = M.pickMatch(store.getUser(T.id), second.id, now), third = v.drop.find(c => c.id !== firstId && c.id !== second.id);
-  const smp = require('../lib/pairsamples.js').samplesOf(T.id), wk = require('../lib/weekly.js').weekKey(now);
+  const smp = require('../lib/pairsamples.js').samplesOf(T.id), wk = require('../lib/pairmatches.js').weekKey(now);
   const pickedIds = yesBack ? [firstId] : [firstId, second.id];      // only a sample actually picked can be released (pair release 36: the drop's order is by score, ties by id)
   const nb = pickedIds.map(id => store.getUser(id)).find(u => !u.pairWeb.sample.likesBack), lb = smp.find(u => u.pairWeb.sample.likesBack && !(u.pairWeb.yes || {})[T.id]);
   const capped = M.PICKS_PER_WEEK === 1 && M.SECOND_CHANCES === 1 && (yesBack ? r2.status === 400 : r2.status === 200 && M.view(store.getUser(T.id), now).released === 1 && (!third || M.pickMatch(store.getUser(T.id), third.id, now).status === 400)) &&
@@ -9922,7 +9179,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     JSON.stringify(await D.uncheckedFor(store.getUser(a), store.getUser(b), Date.UTC(2026, 11, 15))) === '[1]';
   const w1 = await D.runWeek(Date.UTC(2026, 11, 16)), w2 = await D.runWeek(Date.UTC(2026, 11, 17));
   N.setCaller(null);
-  const pwA = store.getUser(a).pairWeb, pwB = store.getUser(b).pairWeb, wk = require('../lib/weekly.js').weekKey(Date.UTC(2026, 11, 16));
+  const pwA = store.getUser(a).pairWeb, pwB = store.getUser(b).pairWeb, wk = require('../lib/pairmatches.js').weekKey(Date.UTC(2026, 11, 16));
   const pend = Q.pending(pwB, wk), ans = Q.answer(pwB, key, 'yes', wk), wrong = Q.answer(pwB, key, 'sure', wk);
   check('Pair release 48: a matchmaker question reaches the pool within the hour (not on Sunday), always beside a second, light one, with a nudge in their next email; a Must-have line its match hasn\'t answered is found for its writer alone', early,
     JSON.stringify({ qB, n: require('../lib/notify.js').pending(b) }));
@@ -10408,7 +9665,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three), and since release 467 a verified creator, a politics page or a religion organisation named, a church still a place: an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true], [true, true, true, true, true, false, false]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 60;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 61;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a call to action or an address; a politician named since release 467 (Jared, 19 Dec 2026)',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && /Politician: A Minister/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|merch|Spam/.test(digest), pubLine.slice(0, 300));
@@ -11259,7 +10516,7 @@ print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score
 // answered last time paired first; one tap on how it went.
 {
   const store = require('../lib/store.js'), P = require('../lib/pairschema.js'), D = require('../lib/pairdrop.js'), M = require('../lib/pairmatches.js');
-  const PC = require('../lib/pairchat.js'), notify = require('../lib/notify.js'), N = require('../lib/notemap.js'), W = require('../lib/weekly.js'), pa = require('../lib/pairapp.js');
+  const PC = require('../lib/pairchat.js'), notify = require('../lib/notify.js'), N = require('../lib/notemap.js'), W = require('../lib/pairmatches.js'), pa = require('../lib/pairapp.js');
   const DAY = 86400000, now = Date.UTC(2027, 0, 3, 11, 30);   // a Sunday, half an hour after the week turns
   const mk = (email, o = {}, pr = {}) => {
     const { user } = store.createUser({ email });

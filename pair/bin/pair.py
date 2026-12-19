@@ -35,7 +35,7 @@ import urllib.parse
 import urllib.request
 from datetime import date
 
-RELEASE = 60
+RELEASE = 61
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
@@ -61,16 +61,23 @@ LISTS = {'motivations': 'MOTIVATIONS', 'interests': 'INTEREST_ITEMS', 'care': 'C
 MOTIVATIONS, INTEREST_ITEMS, CARE, TRAITS, CHARACTERS, CHAR_WOMEN, CHAR_MEN, DOES, QUALIFICATIONS, LANGUAGES = [], [], [], [], [], [], [], [], [], []
 
 
+INTEREST_WORDS = {}      # the website's words for each interest (pair release 61), sent with the lists
+
+
 def use_lists(lists):
     """The website's lists, as /pair/web/key gave them: each a list of strings, or left empty."""
     lists = lists if isinstance(lists, dict) else {}
     for k, name in LISTS.items():
         v = lists.get(k)
         globals()[name] = [x for x in v if isinstance(x, str)] if isinstance(v, list) else []
+    w = lists.get('interestWords')
+    INTEREST_WORDS.clear()
+    INTEREST_WORDS.update({k: [x.lower() for x in v if isinstance(x, str) and x.strip()] for k, v in (w if isinstance(w, dict) else {}).items()
+                           if isinstance(v, list) and k in INTEREST_ITEMS})
 
 
 def lists_now():
-    return {k: globals()[name] for k, name in LISTS.items()}
+    return dict({k: globals()[name] for k, name in LISTS.items()}, interestWords=dict(INTEREST_WORDS))
 
 
 MBTI_PAIRS = {'ei': ['E', 'I'], 'ns': ['N', 'S'], 'tf': ['T', 'F'], 'jp': ['J', 'P']}
@@ -515,6 +522,15 @@ def to_send(read, task):
     fields = confident({k: dict(v) for k, v in (read.get('read') or {}).items() if k in READ_FIELDS and v is not None})
     if 'mbti' in fields and isinstance(fields['mbti'].get('value'), dict):
         fields['mbti']['value'] = {k: {x: g[x] for x in ('letter', 'strength', 'reading') if x in g} for k, g in fields['mbti']['value'].items() if isinstance(g, dict)}
+    # Each interest named by its list item counts at least what the fixed rules counted (pair release 61): only ever raised.
+    counted = (task or {}).get('interestCounts') or {}
+    if isinstance((fields.get('interests') or {}).get('value'), list):
+        for x in fields['interests']['value']:
+            c = counted.get(x.get('item')) if isinstance(x, dict) and isinstance(x.get('word'), str) and isinstance(x.get('item'), str) and x['word'].strip().lower() == x['item'].lower() else None
+            if isinstance(c, dict):
+                for f in ('posts', 'years', 'others'):
+                    if isinstance(c.get(f), int):
+                        x[f] = max(c[f], x[f] if isinstance(x.get(f), int) else 0)
     if 'care' in fields:
         fields['care']['giving'] = [{x: g[x] for x in ('language', 'line') if x in g} for g in fields['care']['giving']]
     keep = lambda c: {k: c[k] for k in ('value', 'counts', 'confidence', 'source', 'lines', 'giving') if k in c}
@@ -659,6 +675,70 @@ def places_by_month(digest, today=None):
     return sorted(out, key=lambda r: r['when'])
 
 
+def _part(digest, head):
+    """The lines under one heading of the digest, up to the next heading of any level."""
+    out, on = [], False
+    for ln in digest.split('\n'):
+        if ln.startswith('#'):
+            on = ln.lstrip('# ').startswith(head)
+            continue
+        if on:
+            out.append(ln)
+    return out
+
+
+def interest_counts(digest, today=None):
+    """How many of their own posts and stories from the last 3 years name each interest in their own words, in how many
+    of those years, and how many of what they save and like are about it (pair release 61, Jared: in his run of 19 Dec
+    2026 Muse counted with a script of its own, swollen by Instagram's photo descriptions). Fixed rules, the website's
+    words (INTEREST_WORDS): a word or phrase, whole, an s or es after it allowed; photo descriptions, places, handles and
+    names left out; the same words on the same day once. What they save and like: the lines shown, or the hashtags
+    counted, whichever is more."""
+    today = today or date.today()
+    since = '%04d-01' % (today.year - 2)
+    pats = {k: re.compile(r'(?<![a-z0-9])(?:%s)(?:e?s)?(?![a-z0-9])' % '|'.join(re.escape(w) for w in sorted(v, key=len, reverse=True)))
+            for k, v in INTEREST_WORDS.items() if v}
+    own, seen = {}, set()
+    for ln in _part(digest, 'Posts and stories'):
+        m = re.match(r'^(\d{4})-(\d{2})-(\d{2})[^\[]*\[[a-z ]+\]\s*(.*)$', ln)
+        if not m or '%s-%s' % (m.group(1), m.group(2)) < since:
+            continue
+        text = re.sub(r'\s*\(photo:.*$', '', m.group(4))
+        text = re.sub(r'\(place: [^)]*\)|\[(handle|name|you)\]', ' ', text).lower().strip()
+        key = (m.group(1) + m.group(2) + m.group(3), text)
+        if not text or key in seen:
+            continue
+        seen.add(key)
+        for k, p in pats.items():
+            if p.search(text):
+                o = own.setdefault(k, {'posts': 0, 'years': set()})
+                o['posts'] += 1
+                o['years'].add(m.group(1))
+    others = {}
+    for head in ('What they save', 'What they like'):
+        lines, tags = _part(digest, head), {}
+        for ln in lines:
+            if ln.startswith('hashtags:'):
+                for t, n in re.findall(r'#(\w+) (\d+)', ln):
+                    for k, v in INTEREST_WORDS.items():
+                        if any(t.lower().startswith(w.replace(' ', '').replace('-', '')) for w in v):
+                            tags[k] = tags.get(k, 0) + int(n)
+        shown = {}
+        for ln in lines:
+            if ln.startswith('- '):
+                for k, p in pats.items():
+                    if p.search(ln[2:].lower()):
+                        shown[k] = shown.get(k, 0) + 1
+        for k in set(tags) | set(shown):
+            others[k] = others.get(k, 0) + max(tags.get(k, 0), shown.get(k, 0))
+    got = {}
+    for k in INTEREST_ITEMS:
+        o = own.get(k)
+        if o or others.get(k):
+            got[k] = {'posts': o['posts'] if o else 0, 'years': len(o['years']) if o else 0, 'others': others.get(k, 0)}
+    return got
+
+
 def digest_lines(digest, today=None):
     """Where each part of the digest starts, and where the last 3 years begin in their posts and stories, by line (pair
     release 60: Jared's run of 19 Dec 2026 spent a step finding where 2024 began in a 641-line digest)."""
@@ -737,7 +817,8 @@ def start(line, account=None):
     _keep(TASK, {'about': 'Their Instagram, read for Psyche Pair: digest/digest.md holds it; these are their standout moments, for the lines about them, and the Psyche report\'s MBTI rubric.',
                  'today': today.isoformat(), 'standoutsSince': since,
                  'standouts': moments, 'places': places_by_month(digest, today), 'summary': summary,
-                 'digestLines': digest_lines(digest, today), 'lists': lists_now(), 'mbtiRubric': RUBRIC})
+                 'digestLines': digest_lines(digest, today), 'interestCounts': interest_counts(digest, today),
+                 'lists': lists_now(), 'mbtiRubric': RUBRIC})
     # Their line asked for their photos too (they said Pick my photos): the photo pass starts now, on its own, while the read
     # is written, and `photos` collects its result (pair release 60: it took 2½ minutes after the read in Jared's run).
     if (_load(LINK_FILE) or {}).get('photos'):
