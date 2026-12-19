@@ -9063,7 +9063,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 36 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 37 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets"]' && /Fill in, even as a guess: religion/.test(readMd);
@@ -9075,7 +9075,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const answers = JSON.stringify(b.languages) === '["English","Malay"]' && JSON.stringify(w1.prefs.partnerValues) === '["kindness","ambition","humour"]' && JSON.stringify(w1.prefs.note) === '["I\'m divorced, so someone who\'s fine with that.","Close to my family"]' && !('mustInto' in w1.prefs) && P.INTERESTS_MAX === 30 &&
     JSON.stringify(w2.prefs.note) === '["Loves dogs"]' && !!w2.noteProblem && JSON.stringify(w3.prefs.partnerValues) === '["physical attraction"]' && JSON.stringify(w3.prefs.note) === '["one line"]' &&
     P.ABOUT_OPTIONAL.includes('languages') && !P.ABOUT_OPTIONAL.includes('politics') && P.validateBasics({ politics: 'left' }).basics.politics === undefined && S2;
-  const page = P.VISIBILITY.motivations === 'show' && /DEFAULT=L\.visibility/.test(app) && /Motivations and priorities/.test(app) && !/What drives me|A life well lived/.test(app) && /After a busy week, what recharges you\?/.test(app) && /Anything else your matchmaker should know\?/.test(app) &&
+  const page = P.VISIBILITY.motivations === 'show' && /DEFAULT=L\.visibility/.test(app) && /Motivations and priorities/.test(app) && !/What drives me|A life well lived/.test(app) && /After a busy week, what recharges you\?/.test(app) && /Anything else you want in a partner that isn\\\\'t covered above\?/.test(app) &&
     /Private: never on your profile, in an introduction or shown to anyone/.test(app) && /One per line/.test(app) && !/q\('Politics'/.test(app) && !/I need my partner to be into|mustInto/.test(app) && !/same things/.test(app) && /Google\\\\'s Gemini/.test(app) && /function suggest\(x\)/.test(app) && /From your Instagram/.test(app);
   check('Values shown, languages, partner values, anything else, and answers from Instagram (16 Dec 2026): pair.py and lib/pairschema.js share the lists; the skill suggests only work, qualification, languages, city and "has a pet", never a stated-only answer; the note refuses handles; pair.py holds no list of its own (release 15: the server sends them with the key); the page shows "What I value" by default and asks personality in everyday words',
     lists && skill && answers && !('valuesMet' in S) && page, JSON.stringify({ lists, skill, answers, page, py: py.error || { ok: py.ok, sent: py.sent, named: py.named } }).slice(0, 700));
@@ -9151,6 +9151,17 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     got.auth === 'Bearer tok-1' && !got.apiKeyThere && got.t2 === 'https://aiplatform.googleapis.com/v1/projects/test-proj/locations/global/publishers/google/models/gemini-3.8-flash:generateContent' &&
     /generativelanguage\.googleapis\.com/.test(got.t3 || '') && got.t3key === 'api-key-x' && !/console\.|log\(/.test(fs.readFileSync('lib/notemap.js', 'utf8'));
   {
+    // Release 37 (Jared, 19 Dec 2026: "is there a need for a dealbreaker section? and "nice to have" section… Anything else
+    // you want in a partner that is not mentioned above?"): one list, Any or a lock per topic, the note last; their own
+    // marriage and kids plans and their star sign in About you.
+    const js = require('../lib/pairapp.js').PAGE_JS;
+    const order = ['Who</h2>', "agesQ(put)+", 'Must match</h2>', "ql('Pets'", "ql('Height'", 'What you value most</h2>', 'Anything else</h2>', "Anything else you want in a partner that isn\\'t covered above?"].map(x => js.indexOf(x));
+    check('Pair release 37: Preferences is one list (Who, Must match with Any or a lock per topic, what you value most, then their own words), with marriage and kids plans and the star sign in About you',
+      order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])) && /\['family','religion','drinking','smoking'\]\.map\(function\(k\)\{return ql\(MUSTROW\[k\],!!must\[k\],chips\(\[\['any','Any'\],\['same',SAMEW\[k\]\]\]/.test(js) &&
+      /S\.prefs\.must\[k\]=v==='same'/.test(js) && js.indexOf('familyQ()+') < js.indexOf('function stepWant') && js.indexOf("q('Star sign'") < js.indexOf('function stepWant') && !/panel"><h2>(Dealbreakers|Nice to have)/.test(js),
+      JSON.stringify(order));
+  }
+  {
     // Release 36 (Jared, 18 Dec 2026: "just do B"): a picked answer is pale green with a green outline and a tick; the
     // three-way bars show white on a tint with no tick.
     const pg = require('../lib/pairapp.js').page();
@@ -9201,7 +9212,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const page = /'Not sure'/.test(js) && /\['all','All'\]/.test(js) && /function bornPicker/.test(js) && /'MMM'|>MMM</.test(js) && /function copyLine/.test(js) && !/nextStep\(\);toast\('Copied/.test(js) &&
     /fn:nextStep,hint:/.test(js) && /id="doesother"/.test(js) && /class="dual/.test(js) && /'Any age'/.test(js) && /VALUES_START=\['kindness','honesty','humour'\]/.test(js) &&
     /function noteHint/.test(js) && !/Like: I/.test(js) && !/divorced, so someone/.test(js) && /Matters least</.test(js) && /: how you show it/.test(js) &&
-    js.indexOf("agesQ(put)+") > js.indexOf("<h2>Dealbreakers</h2>") && js.indexOf("agesQ(put)+") < js.indexOf("<h2>Nice to have</h2>") && !/Already set for you/.test(js);
+    js.indexOf("agesQ(put)+") > js.indexOf('Who</h2>') && js.indexOf("agesQ(put)+") < js.indexOf('Must match</h2>') && !/Already set for you/.test(js);
   check('Jared\'s walk-through (16 Dec 2026): Pair mail from pair@ with replies to admin@; Copy doesn\'t move on; DD / MMM / YYYY; Other opens its own words (no handle or address); qualification and marital status asked; All and Not sure; the note\'s example from their read, never "I\'m divorced"; ages and distance in Dealbreakers, any age allowed; three values suggested, clearing kept; headings that stand alone, old ones still read; What I value with a line each and the lowest; activity and travel Private, care Visible',
     sender && about && vis && heads && page, JSON.stringify({ sender, about, vis, heads, page, from: m && m.from }));
 }
@@ -9575,7 +9586,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const voided = !pa.userOf(cookie, now) && /Max-Age=0/.test(out.cookie);
   const html = pa.page();
   const clean = !/<script[^>]+src|https?:\/\/(?!www\.w3)/i.test(html) && !/\bPlus\b|price|\$\d|\bupgrade/i.test(html) &&
-    /Visible/.test(html) && /Private/.test(html) && /Must match me on/.test(html) && /<h2>Dealbreakers<\/h2>/.test(html) && /<h2>Nice to have<\/h2>/.test(html) && /never rule anyone out/.test(html) && !/wantMore/.test(html) && /What your matches see/.test(html) && /Don't use/.test(html) && !/Match only/.test(html) && /class="stepper"/.test(html);      // 17 Dec 2026: one row of steps in place of "Step n of 5"
+    /Visible/.test(html) && /Private/.test(html) && !/Must match me on|<h2>Dealbreakers<\/h2>|<h2>Nice to have<\/h2>/.test(html) && /Must match<\/h2>/.test(html) && /Any means it doesn\\'t matter/.test(html) && !/wantMore/.test(html) && /What your matches see/.test(html) && /Don't use/.test(html) && !/Match only/.test(html) && /class="stepper"/.test(html);      // 17 Dec 2026: one row of steps in place of "Step n of 5"
   // About you and who you want as filters
   const P0 = { seeking: ['woman'], intent: 'serious' }, Q0 = { seeking: ['man'], intent: 'serious' };
   const mk = (ab, pr) => ({ read: {}, share: { pets: 'match' }, facts: [], about: P.validateBasics(ab, now).basics, prefs: P.validatePrefs(pr, P.ageOf(ab.born, now)).prefs });
@@ -9649,8 +9660,8 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const langs = P.topLanguages('SG').join() === 'English,Mandarin,Malay,Tamil,Hokkien' && P.topLanguages('MY', ['Korean'])[0] === 'Korean' && P.topLanguages('MY', ['Korean']).length === 5 &&
     P.topLanguages(null).length === 5 && P.topLanguages('XX').every(l => P.LANGUAGES.includes(l)) && places.countryOf('kuala lumpur') === 'MY' && places.countryOf('Nowhere') === null &&
     /function langQ\(\)/.test(js) && /More languages/.test(js) && /S\.langTop=m\.langTop/.test(js);
-  const steps = /\{id:'you',t:'You',/.test(js) && /\{id:'want',t:'Preferences',/.test(js) && !/\{id:'life'/.test(js) && !/function stepLife/.test(js) && /familyQ\(\)\+wantPanels\(shared\(\)\)/.test(js) &&
-    /S\.about\.marriage!==undefined&&S\.about\.kids!==undefined/.test(js) && /q\('Marriage',chips\(W\.marriage/.test(js) && /q\('Kids',chips\(W\.kids/.test(js);
+  const steps = /\{id:'you',t:'You',/.test(js) && /\{id:'want',t:'Preferences',/.test(js) && !/\{id:'life'/.test(js) && !/function stepLife/.test(js) && /'Preferences'\+'<\/h1>'\+wantPanels\(shared\(\)\)/.test(js) && /set\('smoking'\)\)\)\+\n   familyQ\(\)\+/.test(js) &&
+    /'smoking','marriage','kids','does','qualification'\]\.every/.test(js) && /S\.prefs\.intent&&S\.prefs\.pets\}\}/.test(js) && /q\('Marriage',chips\(W\.marriage/.test(js) && /q\('Kids',chips\(W\.kids/.test(js);
   const pc = js.slice(js.indexOf('function profileCard('), js.indexOf('function pillsHtml('));
   // 17 Dec 2026 (asked by Jared): the photos one carousel at the top; their character first (pair release 22, in place of
   // the line and About me), then the basics, what you share, interests and the rest.
@@ -9974,7 +9985,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three): an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 36;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 37;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a politician, a call to action or an address',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|Minister|merch|Spam/.test(digest), pubLine.slice(0, 300));
@@ -10782,7 +10793,7 @@ print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score
   const page = /function patsHtml\(l\)/.test(js) && /readVis\('patterns',true\)/.test(js) && /readVis\('character',true\)/.test(js) && /o\.vis\.unscored\?sw\('Show on my profile'/.test(js) && /out\.patterns=r\.patterns/.test(js);
   const signs = ['2000-01-19', '2000-01-20', '2000-03-21', '2000-12-22', '2000-07-23'].map(P.starSign).join() === 'Capricorn,Aquarius,Aries,Capricorn,Leo' &&
     P.validatePrefs({ stars: true }).prefs.stars === true && P.validatePrefs({ stars: 'yes' }).prefs.stars === undefined &&
-    /q\('Star signs'/.test(js) && /if\(c\.sign&&SIGNE\[c\.sign\]\)/.test(js) && /sign: prof\.prefs && prof\.prefs\.stars \? P\.starSign\(a\.born\) : null/.test(fsP.readFileSync('lib/pairmatches.js', 'utf8'));
+    /q\('Star sign',chips\(\[\['yes','Show mine'\]/.test(js) && !/q\('Star signs'/.test(js) && /if\(c\.sign&&SIGNE\[c\.sign\]\)/.test(js) && /sign: prof\.prefs && prof\.prefs\.stars \? P\.starSign\(a\.born\) : null/.test(fsP.readFileSync('lib/pairmatches.js', 'utf8'));
   const front = /frontHtml\('',back\)/.test(js) && /<link rel="icon" type="image\/svg\+xml" href="data:image\/svg\+xml,[^"]*%231e4d3a/.test(pg);
   check('Pair release 32 (18 Dec 2026): two signature patterns from the Pair skill, "The" and a noun with one line, shown with one switch and never scored; a star sign only for someone who said star signs matter; the front page has one Go to my matches; the tab icon is the pine mark',
     pats && skill && page && signs && front, JSON.stringify({ pats, skill, page, signs, front }));
