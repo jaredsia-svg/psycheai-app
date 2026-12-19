@@ -9063,7 +9063,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 48 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 49 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets"]' && /Fill in, even as a guess: religion/.test(readMd);
@@ -9216,13 +9216,13 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   }
   {
     // Release 48 (Jared, 19 Dec 2026: "show the questions only and if they choose to opt out then its ok to proceed"):
-    // while questions wait, Your Match is only the questions, each with Rather not say, and Not now goes on to the match;
+    // while questions wait, Your Match is only the questions, each with Skip, and Not now goes on to the match;
     // a Must-have its match hasn't answered shows on the match card for its writer alone.
     const pa = require('../lib/pairapp.js'), js = pa.PAGE_JS, fs = require('node:fs'), mt = fs.readFileSync('lib/pairmatches.js', 'utf8');
-    const ok = /if\(askFirst\(\)\)return askView\(\);/.test(js) && /\['skip','Rather not say'\]/.test(js) && /Not now, show my match/.test(js) && /function uncheckedHtml\(c\)/.test(js) &&
+    const ok = /if\(askFirst\(\)\)return askView\(\);/.test(js) && /\['skip','Skip'\]/.test(js) && /Not now, show my match/.test(js) && /function uncheckedHtml\(c\)/.test(js) &&
       /Only you see this: we couldn/.test(js) && /questions: pairQ\.pending\(pw, matches\.pairWeek\(now\)\)/.test(fs.readFileSync('lib/pairapp.js', 'utf8')) &&
       /const note = \(pairOf\(user\)\.prefs \|\| \{\}\)\.note \|\| \[\];/.test(mt) && /function introCard\(user, it, now = Date\.now\(\)\)/.test(mt);
-    check('Pair release 48: questions first on Your Match (each with Rather not say, Not now goes on to the match), and a private note when a Must-have went unanswered by the match of the week', ok);
+    check('Pair release 48: questions first on Your Match (each with Skip, Not now goes on to the match), and a private note when a Must-have went unanswered by the match of the week', ok);
   }
   {
     // Release 47 (Jared, 19 Dec 2026): why the two of them stays on a match's profile, above Signature patterns, after the
@@ -9709,12 +9709,12 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
       { line: 2, kind: 'ask', niche: 'specific', about: 'no regular church', question: { text: 'Do you go to church every week?' }, fits: 'no' }] }));
     const pw = (await N.readNote(['Must be Republican and conservative', 'Christian but not at church every week'])).wishes;
     N.setCaller(null);
-    // Pair release 48: Rather not say counts as not answered; for a Must-have, everyone who answered and fits comes first.
+    // Pair release 48: Skip counts as not answered; for a Must-have, everyone who answered and fits comes first.
     const mw = [{ line: 1, kind: 'ask', niche: 'rare', about: 'open to a divorcee', question: key, fits: 'yes', must: true }];
     const c2 = cands.map(c => c.id === 'c30' ? { ...c, answers: { [key]: 'yes' } } : c.id === 'c01' ? { ...c, answers: { [key]: 'skip' } } : c);
     const tier = (await D.dropFor(me, c2, { wishes: mw, judge: async () => ({}), n: 40 })).picks.map(x => x.id);
     const pq = { ask: { queue: [key, 'f_morning'], answers: {}, answered: {} } };
-    check('Pair release 48: for a Must-have line, people who answered and fit come before anyone who hasn\'t (Rather not say included), who stays in; Rather not say is an answer; a light question never shows alone',
+    check('Pair release 48: for a Must-have line, people who answered and fit come before anyone who hasn\'t (Skip included), who stays in; Skip is an answer; a light question never shows alone',
       tier.slice(0, 2).sort().join() === 'c25,c30' && tier.includes('c01') && !tier.includes('c03') && Q.ANSWERS.includes('skip') &&
       Q.pending(pq, 'w').length === 2 && Q.pending({ ask: { ...pq.ask, answers: { [key]: 'skip' } } }, 'w').length === 0 && !!Q.answer(pq, key, 'skip', 'w'), JSON.stringify(tier.slice(0, 4)));
     check('Pair release 46: an answer counts by which one fits the line (a yes to "every week" leaves them out of a Must-have wanting not every week; a no moves them up), and a wish about political views is asked as a question, never guessed',
@@ -10222,7 +10222,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three): an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 48;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 49;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a politician, a call to action or an address',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|Minister|merch|Spam/.test(digest), pubLine.slice(0, 300));
