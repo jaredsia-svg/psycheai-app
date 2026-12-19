@@ -8261,7 +8261,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 61 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 62 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets","politics"]' && JSON.stringify(P.POLITICS_SUGGEST) === '["left","centre","right"]' &&
@@ -8462,8 +8462,28 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     const mem = typeof require('../lib/memlog.js').note === 'function' && /\{ once: true \}/.test(require('node:fs').readFileSync('lib/facematch.js', 'utf8')) && /let session = null;/.test(require('node:fs').readFileSync('lib/facematch-worker.mjs', 'utf8'));
     const photosPage = /class="tickr"/.test(js) && !/PHOTO_LINE|This phone checks a photo you choose/.test(js) && /S\.incoming=add\.map/.test(js) && /if\(failed\.length\)\{S\.musePics=failed\.concat/.test(js) && /if\(!S\.adding\)\{clearTimeout\(S\.fsT\)/.test(js);
     const sheet = !/Your match sees this/.test(js) && /function closeSheet\(\)\{var ae=document\.activeElement/.test(js) && /closest\('\.sbtn \[data-a\]'\)\)e\.preventDefault\(\)/.test(js) && /S\.sheet=o\.k;S\.snap=S\.snap\|\|\{\};S\.snap\.own=/.test(js) && !/ask\('Restore Muse/.test(js);
-    const traits = P.VISIBILITY.traits === 'show' && P.HIDDEN.length === 0 && P.REMOVE_ONLY.includes('traits') && /each\('traits',function\(o\)\{return traitsHtml\(o\.traits\)\}\)\+each\('mbti'/.test(js) && /traitsHtml\(\(s\.traits\|\|\[\]\)\.map\(tw\)\)\+mbtiHtml/.test(js) && /function traitsShown\(\)/.test(src) && /traitsShown\(\)/.test(require('node:fs').readFileSync('server.js', 'utf8'));
+    const traits = P.VISIBILITY.traits === 'show' && P.HIDDEN.length === 0 && P.REMOVE_ONLY.includes('traits') && /persHtml\(\[each\('traits',function\(o\)\{return traitsHtml\(o\.traits\)\}\),each\('mbti'/.test(js) && /persHtml\(\[traitsHtml\(\(s\.traits\|\|\[\]\)\.map\(tw\)\),mbtiHtml/.test(js) && /function traitsShown\(\)/.test(src) && /traitsShown\(\)/.test(require('node:fs').readFileSync('server.js', 'utf8'));
     check('Pair release 59: photo appeal off unless PSYCHE_APPEAL=1 and memory logged; a short photos page with a tick box, Muse\'s photos shown at once and none lost; Save on the first tap, Restore in the open sheet; top traits on the profile above Personality', off && mem && photosPage && sheet && traits, JSON.stringify({ off, mem, photosPage, sheet, traits }));
+  }
+  {
+    // Release 62 (Jared, 19 Dec 2026): "integrate top traits and MBTI together with the signature patterns to be in one
+    // combined section. if not high enough confidence for one part, then no need to show that." A pattern goes only with 3
+    // separate posts behind it; the page draws Personality from whichever parts arrived, and none without any.
+    const { execFileSync } = require('node:child_process'), fs = require('node:fs');
+    const py = JSON.parse(execFileSync('python3', ['-I', '-c', [
+      "import importlib.util, json",
+      "spec = importlib.util.spec_from_file_location('pair', 'pair/bin/pair.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)",
+      "ev = lambda n: [{'when': '2026-0%d' % (i + 1), 'note': 'a run with friends'} for i in range(n)]",
+      "read = {'read': {}, 'patterns': [{'name': 'The weekend planner', 'line': 'Plans every Saturday.', 'evidence': ev(3)}, {'name': 'The open door', 'line': 'Hosts often.', 'evidence': ev(2)}]}",
+      "few = {'read': {}, 'patterns': [{'name': 'The open door', 'line': 'Hosts often.', 'evidence': ev(1)}]}",
+      "print(json.dumps({'sent': m.to_send(read, {}).get('patterns'), 'none': 'patterns' in m.to_send(few, {}), 'release': m.RELEASE}))"].join('\n')]).toString());
+    const sent = JSON.stringify(py.sent) === JSON.stringify([{ name: 'The weekend planner', line: 'Plans every Saturday.' }]) && py.none === false && py.release === 62 &&
+      /patterns\[%d\]\.evidence must list/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && /`send` shows a pattern only with 3 or more\./.test(fs.readFileSync('pair/READ.md', 'utf8'));
+    const js = require('../lib/pairapp.js').PAGE_JS, f = new Function('esc', 'tw', js.slice(js.indexOf('function persHtml('), js.indexOf('\n', js.indexOf('function persHtml('))) + ';return persHtml')(x => x);
+    const page = f(['', '']) === '' && /<h4>Personality<\/h4>a<\/div>$/.test(f(['a', ''])) && (js.match(/<h4>Personality<\/h4>/g) || []).length === 1 &&
+      !/<h4>Top traits<\/h4>|<h4>Signature patterns<\/h4>/.test(js) && /each\('character',function\(o\)\{return charHtml\(o\.ch\)\}\),pills:pills/.test(js);
+    check('Pair release 62: top traits, MBTI and signature patterns in one Personality section, each part only when it arrived; a pattern needs 3 posts behind it',
+      sent && page, JSON.stringify({ sent, page, py }));
   }
   {
     // Release 61 (Jared, 19 Dec 2026): interest counts from fixed rules, not Muse's own script; the old in-chat Pair code
@@ -8480,7 +8500,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
       "print(json.dumps({'c': c, 'sent': s['read']['interests']['value'], 'release': m.RELEASE}))"].join('\n')], { env: { ...process.env, PAIR_LISTS: JSON.stringify(require('../lib/pairweb.js').lists()) } }).toString());
     const t = py.c.tennis || {}, sent = py.sent;
     const counts = t.posts === 2 && t.years === 2 && t.others === 4 && (py.c.dogs || {}).others === 3 && (py.c.dogs || {}).posts === 1 &&
-      sent[0].posts === 2 && sent[0].years === 2 && sent[0].others === 4 && sent[1].posts === 1 && !('years' in sent[1]) && py.release === 61;
+      sent[0].posts === 2 && sent[0].years === 2 && sent[0].others === 4 && sent[1].posts === 1 && !('years' in sent[1]) && py.release >= 61;
     const words = P.INTEREST_ITEMS.every(k => (P.INTEREST_WORDS[k] || []).length) && Object.keys(P.INTEREST_WORDS).length === P.INTEREST_ITEMS.length &&
       JSON.stringify(require('../lib/pairweb.js').lists().interestWords) === JSON.stringify(P.INTEREST_WORDS) &&
       /`interestCounts`/.test(fs.readFileSync('pair/READ.md', 'utf8'));
@@ -8669,7 +8689,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     // Release 47 (Jared, 19 Dec 2026): why the two of them stays on a match's profile, above Signature patterns, after the
     // chat opens and after the week turns; the phone's Back moves through the site and asks before leaving it.
     const fs = require('node:fs'), js = require('../lib/pairapp.js').PAGE_JS, dr = fs.readFileSync('lib/pairdrop.js', 'utf8'), mt = fs.readFileSync('lib/pairmatches.js', 'utf8');
-    const ok = /charHtml\(s\.character\)\+\(c\.why\?'<div class="sec mwy"><h4>Why you two<\/h4>/.test(js) && /\+patsHtml\(s\.patterns\)/.test(js) &&
+    const ok = /charHtml\(s\.character\)\+\(c\.why\?'<div class="sec mwy"><h4>Why you two<\/h4>/.test(js) && /mbtiHtml\(s\.mbtiLetters,s\.mbti\),patsHtml\(s\.patterns\)\]\)/.test(js) &&
       /whys = motw && intro\.why \?/.test(dr) && /\.slice\(-20\)/.test(dr) && /chat: pairchat\.status\(user, u\.id\), why: whyOf\(pw, u\.id\)/.test(mt) &&
       /history\.pushState\(st,''\)/.test(js) && /window\.addEventListener\('popstate'/.test(js) && /ask\('Leave Psyche Pair\?'/.test(js) && /function navGuard\(\)/.test(js) &&
       /function done\(problems\)\{acts=\{\};S\.step=-1;if\(problems\)S\.problems=problems;track\(\);/.test(js) && /S\.step=-2;track\(\);/.test(js);
@@ -9665,7 +9685,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three), and since release 467 a verified creator, a politics page or a religion organisation named, a church still a place: an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true], [true, true, true, true, true, false, false]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 61;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 62;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a call to action or an address; a politician named since release 467 (Jared, 19 Dec 2026)',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && /Politician: A Minister/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|merch|Spam/.test(digest), pubLine.slice(0, 300));

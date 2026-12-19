@@ -35,7 +35,7 @@ import urllib.parse
 import urllib.request
 from datetime import date
 
-RELEASE = 61
+RELEASE = 62
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
@@ -443,6 +443,9 @@ def problems(read, who=None):
                 continue
             text_ok('patterns[%d].name' % j, n)
             line_ok('patterns[%d].line' % j, x.get('line'), PATTERN_LINE_MAX)
+            # The posts behind each pattern (pair release 62): counted, and shown only with EVIDENCE_MIN.
+            if not notes_shape(x.get('evidence')):
+                found.append('patterns[%d].evidence must list the separate posts or stories that show it, each {"when": "YYYY-MM", "note": %d characters at most} (as many as there are, even fewer than %d).' % (j, NOTE_MAX, EVIDENCE_MIN))
     ans = read.get('answers')
     if ans is not None:
         if not isinstance(ans, dict):
@@ -534,10 +537,13 @@ def to_send(read, task):
     if 'care' in fields:
         fields['care']['giving'] = [{x: g[x] for x in ('language', 'line') if x in g} for g in fields['care']['giving']]
     keep = lambda c: {k: c[k] for k in ('value', 'counts', 'confidence', 'source', 'lines', 'giving') if k in c}
+    # A signature pattern goes only with EVIDENCE_MIN separate posts behind it (pair release 62, Jared: "if not high
+    # enough confidence for one part, then no need to show that"); its evidence stays here.
+    pats = [{'name': ' '.join(x['name'].split()), 'line': ' '.join(x['line'].split())} for x in read.get('patterns') or []
+            if isinstance(x, dict) and notes_count(x.get('evidence')) >= EVIDENCE_MIN] if isinstance(read.get('patterns'), list) else []
     return {'kind': 'psyche-pair-read', 'release': RELEASE, 'read': {k: keep(v) for k, v in fields.items()},
             'character': [{'name': x['name'], 'why': ' '.join(x['why'].split())} for x in read.get('character') or []],
-            **({'patterns': [{'name': ' '.join(x['name'].split()), 'line': ' '.join(x['line'].split())} for x in read['patterns']]}
-               if isinstance(read.get('patterns'), list) and read['patterns'] else {}),
+            **({'patterns': pats} if pats else {}),
             **({'answers': {k: (v.strip() if isinstance(v, str) else v) for k, v in read['answers'].items() if k in ANSWERS}}
                if isinstance(read.get('answers'), dict) and read['answers'] else {}),
             'summary': (task or {}).get('summary') or {}}

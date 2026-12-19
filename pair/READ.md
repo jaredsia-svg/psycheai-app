@@ -40,6 +40,7 @@ Everything you write below is shown on their profile, so write it the way the Ps
 `patterns` is 2 `{"name", "line"}`, strongest first: the habits of mind and action that run through what they do, found the way the Psyche report finds its signature patterns (each one shows up in at least three different parts of their life: how they spend weekends, what they make, how they treat friends, what they keep coming back to). Written for someone deciding whether to meet them: what it is like to spend time with them, warm and specific, never advice, a weakness or something to work on.
 - name: "The" and a noun, 40 characters at most, like "The weekend planner", "The open door" or "The quiet finisher"; never a verb phrase or a sentence, never about romance or dating.
 - line: one sentence (160 characters at most) on how it shows up day to day, with a count or a span where the posts give one: "Turns a free Saturday into a plan, and has kept a Sunday run going since 2023."
+- evidence: the separate posts or stories that show it, each `{"when": "YYYY-MM", "note": "…"}` as for motivations, as many as there are. `send` shows a pattern only with 3 or more.
 - Not the same thing as their character's why or a top interest's line.
 
 ## Answers to suggest
@@ -58,7 +59,7 @@ Write `work/pair-read.json`:
 {"read": {"motivations": {"value": […], "lines": {…}, "evidence": {…}}, "mbti": {"value": {"ei": {"ledger": […], "letter": "…", "strength": "…", "reading": "…"}, …}},
           "interests": {…}, "care": {"giving": […]}, "traits": {…}},
  "character": [{"name": "…", "why": "…"}, {"name": "…", "why": "…"}],
- "patterns": [{"name": "…", "line": "…"}, {"name": "…", "line": "…"}],
+ "patterns": [{"name": "…", "line": "…", "evidence": […]}, {"name": "…", "line": "…", "evidence": […]}],
  "answers": {"does": "…", "languages": ["…"], "city": "…"}}
 ```
 
