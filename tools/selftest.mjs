@@ -9030,7 +9030,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 56 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 57 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets","politics"]' && JSON.stringify(P.POLITICS_SUGGEST) === '["left","centre","right"]' &&
@@ -9221,6 +9221,16 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
       kept && two && stale && onlyOn && notValued && marks && prefs && gone && page && avg && test, JSON.stringify({ kept, two, stale, onlyOn, notValued, marks, prefs, gone, page, al, sent, avg, test }));
   }
   {
+    // Release 57 (Jared, 19 Dec 2026): no bottom sign-up box on the front page; the line for Muse shown, not folded, with
+    // fewer words; Marriage drawn like Kids; How far starts at Anywhere in my city.
+    const pa = require('../lib/pairapp.js'), js = pa.PAGE_JS, P = require('../lib/pairschema.js');
+    const front = /function frontHtml/.test(js) && !/Ready to meet your match of the week\?/.test(js) && !/class="end"/.test(js.slice(js.indexOf('function frontHtml'), js.indexOf('function signin')));
+    const line = /<code id="line" class="mline">/.test(js) && !/See what you\\'re pasting|class="seel"/.test(js) && !/5 to 10 minutes\. It arrives/.test(js) && /'It arrives by itself\.'/.test(js);
+    const seg = /String\(o\[1\]\)\.length<=16/.test(js) && 'I want to marry'.length <= 16;
+    const far = P.validatePrefs({ seeking: ['man'], intent: 'serious', pets: 'open' }, 30, { fill: true }).prefs.distance === 0 && /S\.prefs\.distance=0;/.test(js);
+    check('Pair release 57: no repeated sign-up box, the Muse line shown with fewer words, Marriage like Kids, How far starts at Anywhere in my city', front && line && seg && far, JSON.stringify({ front, line, seg, far }));
+  }
+  {
     // Release 56 (Jared, 19 Dec 2026): "if we make an edit, and we want to restore back to muse response, is that possible?";
     // "all the "use for matching" buttons should be hidden. we should not disclose our matching algorithm"; "pressing enter
     // should enter the interest".
@@ -9273,7 +9283,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     const dropsLow = !low.read.motivations && !!low.read.care && P.SHOW_MIN === 0.7 && P.VISIBILITY.mbti === 'show';
     const flag = P.validatePairProfile({ character: [{ name: 'Moana', why: 'Sets off first.', mine: true }, { name: 'Simba', why: 'Brings everyone.', mine: 'yes' }], patterns: [{ name: 'The Planner', line: 'Plans the trip.', mine: true }] }).profile;
     const mineFlag = flag.character[0].mine === true && !('mine' in flag.character[1]) && flag.patterns[0].mine === true;
-    const page = /'Copy for Muse'/.test(js) && /Muse picks my photos too/.test(js) && /var MSTEPS=\['Copy','Paste into Muse','Muse reads','Done'\]/.test(js) && /<details class="seel">/.test(js) &&
+    const page = /'Copy for Muse'/.test(js) && /Muse picks my photos too/.test(js) && /var MSTEPS=\['Copy','Paste into Muse','Muse reads','Done'\]/.test(js) && /<code id="line" class="mline">/.test(js) &&
       !/Your line works for 30 days/.test(js) && /function answersQ\(\)/.test(js) && /Your quick answers/.test(js) && /function originOf\(o\)/.test(js) && /Blue: from your Instagram<\/span><span class="o-you">Coral: your own input/.test(js) && !/'Yours':'From Instagram'/.test(js) &&
       /ch\.mine=true/.test(js) && /x\.mine=true/.test(js);
     const py = fs.readFileSync('pair/bin/pair.py', 'utf8'), rd = fs.readFileSync('pair/READ.md', 'utf8');
@@ -9694,7 +9704,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const ab = { name: 'Sam', born: '1994-03-01', gender: 'man', city: 'Kuala Lumpur', height: 175, marital: 'never_married', religion: 'none', family: 'both', drinking: 'sometimes', smoking: 'no', does: 'tech', qualification: 'bachelor' };
   const mk = (o, pr = {}) => ({ read: {}, share: {}, facts: [], about: P.validateBasics({ ...ab, ...o }, now).basics, prefs: P.validatePrefs({ intent: 'serious', ...pr }, 32).prefs });
   const A = mk({ place: [3.14, 101.69] }, { seeking: ['woman'], distance: 25 });
-  const B = (o, pr = {}) => mk({ name: 'Mia', gender: 'woman', ...o }, { seeking: ['man'], ...pr });
+  const B = (o, pr = {}) => mk({ name: 'Mia', gender: 'woman', ...o }, { seeking: ['man'], distance: 25, ...pr });
   const far = PS.ruledOut(A, B({ city: 'Petaling Jaya', place: [3.11, 101.61] })) === null && PS.ruledOut(A, B({ city: 'Ipoh', place: [4.6, 101.08] })) === 'distance' &&
     P.validatePrefs({ distance: 5 }, 32).prefs.distance === 25 && !P.DISTANCES.includes(10) && P.DISTANCES.includes(200) && PS.ruledOut(A, B({ city: 'Petaling Jaya' })) === 'city' &&
     PS.ruledOut(A, B({ city: 'Kuala Lumpur' })) === null && PS.ruledOut(A, B({ city: 'Petaling Jaya', place: [3.11, 101.61] }, { distance: 0 })) === 'city' &&
@@ -9877,7 +9887,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const age = P.ageOf('1996-03-02', now);
   const want = (await pa.route('/pair/web/prefs', 'POST', { prefs: { seeking: ['woman'], intent: 'serious', pets: 'have' } }, ctx, now)).body;
   // Only who and what they're looking for are asked; the rest are defaults, and every dealbreaker starts as Nice.
-  const defaults = want.missing.length === 0 && JSON.stringify(want.prefs.ages) === JSON.stringify([age - 10, age + 2]) && want.prefs.distance === 25 &&
+  const defaults = want.missing.length === 0 && JSON.stringify(want.prefs.ages) === JSON.stringify([age - 10, age + 2]) && want.prefs.distance === 0 &&
     Object.entries(want.prefs.must).every(([k, v]) => v === (k === 'family')) && want.prefs.pets === 'have' &&
     P.validatePrefs({ seeking: ['woman'], intent: 'open' }, 30).missing.join() === 'pets';
   const noPhotos = (await pa.route('/pair/web/share', 'POST', {}, ctx, now)).status === 400;
@@ -10323,7 +10333,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three), and since release 467 a verified creator, a politics page or a religion organisation named, a church still a place: an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true], [true, true, true, true, true, false, false]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 56;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 57;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a call to action or an address; a politician named since release 467 (Jared, 19 Dec 2026)',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && /Politician: A Minister/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|merch|Spam/.test(digest), pubLine.slice(0, 300));
@@ -10392,7 +10402,7 @@ print(json.dumps({'ok': m.picks_problems({'picks': [{'n': 1}, {'n': 2, 'crop': [
   const fr = pg.slice(pg.indexOf('function frame('), pg.indexOf('function nextStep('));
   const key = /LINE_LIFE=30\*24\*HOUR/.test(pg) && /function poll\(\)/.test(pg) && /setTimeout\(poll,document\.hidden\?20000:5000\)/.test(pg) &&
     /idel\('blocks'\);S\.read=null;return api\('\/pair\/web\/me'\)/.test(pg) && !/sessionStorage\.setItem\('pp-again'/.test(pg) && !/pagehide/.test(pg) &&
-    /return k&&Date\.now\(\)-Math\.max\(k\.at,k\.used\|\|0\)<LINE_LIFE\?k:newKey\(\)/.test(pg) && /Nothing yet\. Paste it into Muse again/.test(pg);
+    /return k&&Date\.now\(\)-Math\.max\(k\.at,k\.used\|\|0\)<LINE_LIFE\?k:newKey\(\)/.test(pg) && /Nothing yet\. Send it again/.test(pg);
   const nav = /tabs\(id==='want'\?'prefs':'profile'\)/.test(fr) && /function setupHome\(\)/.test(pg) && /if\(!shared\(\)\)return setupHome\(\)/.test(pg) &&
     !/'Update my profile'/.test(fr) && /Your profile is updated/.test(pg) && /Profile updated from your read ✓/.test(pg) && /Use these in place of mine/.test(pg) &&
     /if\(m\.shared\)\{startMuse\(\)/.test(pg);
