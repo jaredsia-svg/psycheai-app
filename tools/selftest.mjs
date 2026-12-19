@@ -9076,7 +9076,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 55 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 56 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets","politics"]' && JSON.stringify(P.POLITICS_SUGGEST) === '["left","centre","right"]' &&
@@ -9265,6 +9265,43 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     for (const id of [a, b, c, d]) { await photos.forget(id); store.deleteUser(id); }
     check('Pair release 52 and 53: Use photos for my matches (on unless turned off, on the photos page, no note): the face photo\'s and head-to-feet photo\'s face crops kept only while they are of their photos, compared in memory at the drop only with people who left it on, every pair averaged, a small reorder (more for someone who values physical attraction, never a rule), gone when turned off; a likeness test for testers only',
       kept && two && stale && onlyOn && notValued && marks && prefs && gone && page && avg && test, JSON.stringify({ kept, two, stale, onlyOn, notValued, marks, prefs, gone, page, al, sent, avg, test }));
+  }
+  {
+    // Release 56 (Jared, 19 Dec 2026): "if we make an edit, and we want to restore back to muse response, is that possible?";
+    // "all the "use for matching" buttons should be hidden. we should not disclose our matching algorithm"; "pressing enter
+    // should enter the interest".
+    const pa = require('../lib/pairapp.js'), js = pa.PAGE_JS, P = require('../lib/pairschema.js'), now = Date.now();
+    process.env.PSYCHE_PAIR_WEB = '1';
+    const { user } = store.createUser({ email: 'restore.me@example.com' });
+    const cookie = pa.cookieFor(user, now).split(';')[0], r = (path, body, t = now) => pa.route(path, 'POST', body, { cookie }, t);
+    const M = P.MOTIVATIONS;
+    const read = { read: { motivations: { value: M, confidence: 0.9 }, interests: { value: [{ word: 'tennis', item: 'tennis', posts: 12, years: 3 }, { word: 'ramen', item: null, posts: 2, years: 1 }], confidence: 0.9 } },
+      character: [{ name: 'Moana', why: 'Sets off before anyone else.' }, { name: 'Simba', why: 'Brings everyone along.' }] };
+    const prof = P.validatePairProfile({ ...read, share: { motivations: 'show', interests: 'show', character: 'show' } }).profile;
+    const basics = P.validateBasics({ name: 'Rae', born: '1994-03-01', gender: 'woman', city: 'Singapore', height: 165, marital: 'never_married', religion: 'agnostic', family: 'both', drinking: 'sometimes', smoking: 'no', does: 'tech', qualification: 'bachelor' }, now).basics;
+    const prefs = P.validatePrefs({ seeking: ['man'], intent: 'serious', partnerValues: ['kindness'], pets: 'open', height: { rule: 'any' } }, 32).prefs;
+    Object.assign(prof, { about: basics, aboutShare: { ...P.ABOUT_SHARE }, prefs });
+    store.updateUser(user.id, { photos: { count: 3, at: now, checked: { face: 0, full: 1 } }, pairWeb: { basics, prefs, profile: prof, sharedAt: now - 1000 } });
+    await r('/pair/web/read-in', read, now + 10);
+    const mine = async () => (await pa.route('/pair/web/mine', 'GET', {}, { cookie }, now + 50)).body;
+    const m0 = await mine(), none = Array.isArray(m0.restorable) && m0.restorable.length === 0;
+    // Their own change: one interest removed, a new one added, and the character's line rewritten.
+    const own = JSON.parse(JSON.stringify(m0.own));
+    own.read.interests = { ...own.read.interests, value: [own.read.interests.value[0], { word: 'pottery', item: null }], source: 'stated', confidence: 1 };
+    own.character[0] = { ...own.character[0], why: 'Always the first one out the door.', mine: true };
+    const ed = await r('/pair/web/edit', { read: own.read, character: own.character, share: own.share, aboutShare: own.aboutShare || {} }, now + 20), saved = ed.status === 200;
+    const m1 = await mine(), can = saved && ['interests', 'character'].every(k => m1.restorable.includes(k)) && !m1.restorable.includes('motivations');
+    const back = (await r('/pair/web/restore', { k: 'interests' }, now + 30)).status === 200;
+    const p2 = store.getUser(user.id).pairWeb.profile;
+    const dbg = JSON.stringify([p2.read.interests, p2.character]); const restored = back && p2.read.interests.value.map(x => x.word).join() === 'tennis,ramen' && p2.read.interests.source === 'read' && p2.character[0].why === 'Always the first one out the door.';
+    const m2 = await mine(), after = !m2.restorable.includes('interests') && m2.restorable.includes('character');
+    const refused = (await r('/pair/web/restore', { k: 'motivations' }, now + 40)).status === 400 && (await r('/pair/web/restore', { k: 'nope' }, now + 40)).status === 400;
+    const page = !/sw\('Use for matching'/.test(js) && !/These help find your match/.test(js) && !/Matched on how you act/.test(js) && /Only you see this\./.test(js) &&
+      /function restoreMuse\(o\)/.test(js) && /Restore Muse\\'s version/.test(js) && /data-enter="'\+addI\+'"/.test(js) && /t\.dataset\.enter/.test(js);
+    delete process.env.PSYCHE_PAIR_WEB;
+    store.deleteUser(user.id);
+    check('Pair release 56: Muse\'s latest version of each part is kept so Restore Muse\'s version brings back one they changed (and only one they changed); the sheet has only Show on my profile, never a matching switch; Enter adds an interest',
+      none && can && restored && after && refused && page, JSON.stringify({ none, can, restored, after, refused, page, r1: m1.restorable, r2: m2.restorable, dbg, ed: ed.body }));
   }
   {
     // Release 55 (Jared, 19 Dec 2026): "Do a simpler muse page"; "Can change answer anytime"; "Mbti show by default. But …
@@ -10332,7 +10369,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three), and since release 467 a verified creator, a politics page or a religion organisation named, a church still a place: an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true], [true, true, true, true, true, false, false]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 55;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 56;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a call to action or an address; a politician named since release 467 (Jared, 19 Dec 2026)',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && /Politician: A Minister/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|merch|Spam/.test(digest), pubLine.slice(0, 300));
@@ -10465,7 +10502,7 @@ print(json.dumps({'ok': m.picks_problems({'picks': [{'n': 1}, {'n': 2, 'crop': [
     /ans\('about\.drinking',W\.drinking\)/.test(pg) && /o\.choose\?chips\(o\.choose\.opts/.test(pg) && /function cancelSheet\(\)/.test(pg) && />Cancel<\/button>/.test(pg) && /if\(sn\.about&&JSON\.stringify\(S\.about\)!==sn\.about\)saveAbout\(true\)/.test(pg) &&
     /<h4>Love languages<\/h4>/.test(pg) && /Words of affirmation/.test(pg) && /function mbtiHtml\(letters,type\)/.test(pg) && /You both rank <b>/.test(pg) &&
     /✎ Edit/.test(pg) && /api\('\/pair\/web\/edit',bodyOf\(o,o\.share,o\.aboutShare\|\|\{\}\)\)/.test(pg) && /function closeSheet\(\)/.test(pg) && /function holdToEdit\(el\)/.test(pg) &&
-    /if\(S\.step===-2\)return myProfile\(true\)/.test(pg) && !/Things about|About me|In a few words|factsHtml|bioHtml/.test(pg) && /Show on my profile/.test(pg) && /Use for matching/.test(pg);
+    /if\(S\.step===-2\)return myProfile\(true\)/.test(pg) && !/Things about|About me|In a few words|factsHtml|bioHtml/.test(pg) && /Show on my profile/.test(pg) && !/sw\('Use for matching'/.test(pg);
   let parses = true; try { new Function(pa.page().match(/<script>([\s\S]*?)<\/script>/)[1]); } catch (e) { parses = String(e); }
   check('Pair\'s page script parses (17 Dec 2026: a stray quote once stopped the whole page)', parses === true, String(parses));
   check('The profile\'s body and editing it part by part (pair release 22): character, top interests with a line, values and beliefs, a life well lived, love languages and personality on the card, an Edit on each section; after Share, Profile edits the stored profile in place (hidden traits kept and never sent to the page, strong marks, activity and travel values and the first Share\'s time kept), each line checked again and a bad one left out; a match sees the character open to their stated gender',
@@ -11154,7 +11191,7 @@ print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score
   const mb = js.slice(js.indexOf('function mbtiHtml('), js.indexOf('\n', js.indexOf('function mbtiHtml(') + 200));
   const mbti = /class="mbg"/.test(js) && !/x\.reading/.test(js.slice(js.indexOf('function mbtiHtml('), js.indexOf('function mbtiHtml(') + 600));
   const groups = /var PGN=\['Background','Beliefs & plans','Lifestyle'\]/.test(js) && /P_\('🕊️ '\+relWord\(a\.religion\),1\)/.test(js);
-  const sheet = /Show on my profile/.test(js) && /Use for matching/.test(js) && /role="switch"/.test(js) && /class="sc5"/.test(js) && !/Each letter weighed the way/.test(js) && !/<h4>Who sees it<\/h4>/.test(js);
+  const sheet = /Show on my profile/.test(js) && !/sw\('Use for matching'/.test(js) && /role="switch"/.test(js) && /class="sc5"/.test(js) && !/Each letter weighed the way/.test(js) && !/<h4>Who sees it<\/h4>/.test(js);
   const front = /Muse writes your profile from your Instagram/.test(js) && /Your profile, written for you/.test(js);
   check('Pair release 31 (20 Dec 2026): a phrase beside each motivation; personality as letters and weighting; the basics in three groups; a sheet with two switches and five-point scales; the front page says Muse writes 90% and picks the photos',
     means && mbti && groups && sheet && front, JSON.stringify({ means, mbti, groups, sheet, front }));
@@ -11169,7 +11206,7 @@ print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score
     !P.visible({ ...v.profile, share: { patterns: 'off' } }).patterns && P.WRITTEN.includes('patterns') && !/patterns/.test(fsP.readFileSync('lib/pairscore.js', 'utf8'));
   const py = fsP.readFileSync('pair/bin/pair.py', 'utf8'), rd = fsP.readFileSync('pair/READ.md', 'utf8');
   const skill = /'patterns', 'answers'/.test(py) && /PATTERNS_MAX, PATTERN_NAME_MAX, PATTERN_LINE_MAX = 2, 40, 160/.test(py) && /## Signature patterns/.test(rd) && /never advice, a weakness or something to work on/.test(rd);
-  const page = /function patsHtml\(l\)/.test(js) && /readVis\('patterns',true\)/.test(js) && /readVis\('character',true\)/.test(js) && /o\.vis\.unscored\?sw\('Show on my profile'/.test(js) && /out\.patterns=r\.patterns/.test(js);
+  const page = /function patsHtml\(l\)/.test(js) && /readVis\('patterns',true\)/.test(js) && /readVis\('character',true\)/.test(js) && /o\.vis\.unscored\?'off':'match'/.test(js) && /out\.patterns=r\.patterns/.test(js);
   const signs = ['2000-01-19', '2000-01-20', '2000-03-21', '2000-12-22', '2000-07-23'].map(P.starSign).join() === 'Capricorn,Aquarius,Aries,Capricorn,Leo' &&
     P.validatePrefs({ stars: true }).prefs.stars === true && P.validatePrefs({ stars: 'yes' }).prefs.stars === undefined &&
     /q\('Star sign',chips\(\[\['yes','Show mine'\]/.test(js) && !/q\('Star signs'/.test(js) && /if\(c\.sign&&SIGNE\[c\.sign\]\)/.test(js) && /sign: prof\.prefs && prof\.prefs\.stars \? P\.starSign\(a\.born\) : null/.test(fsP.readFileSync('lib/pairmatches.js', 'utf8'));
