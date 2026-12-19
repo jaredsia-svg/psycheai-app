@@ -9063,7 +9063,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 38 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 39 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets"]' && /Fill in, even as a guess: religion/.test(readMd);
@@ -9171,35 +9171,58 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     const notYet = !pw().sharedAt;
     const jpeg = 'data:image/jpeg;base64,' + Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString('base64');
     await r('/pair/web/photos', { photos: [jpeg, jpeg, jpeg], checked: { face: 0, full: 1 } });
-    const live = notYet && !!pw().sharedAt && pw().readAt === pw().reads[0].at && pw().profile.read.motivations.value[0] === M1[0] &&
+    const firstAt = pw().readAt;
+    const live = notYet && !!pw().sharedAt && firstAt === now && !(pw().reads || []).length && pw().profile.read.motivations.value[0] === M1[0] &&
       pw().profile.read.interests.value[0].strength === 'strong'; // the mark counted from the read survives going live
     // They edit their interests themselves: a later read leaves them as they are and changes the rest, saying what changed.
     const own = (await pa.route('/pair/web/mine', 'GET', {}, ctx, now)).body.own;
     own.read.interests.value[0].detail = 'Plays most weekends.'; own.read.interests.source = 'stated';
     await r('/pair/web/edit', { read: own.read, share: own.share, aboutShare: own.aboutShare, character: own.character });
     const second = (await r('/pair/web/read-in', read2, now + 1000)).body, p2 = pw().profile, ch = second.changed || [];
-    const applied = second.live && p2.read.motivations.value[0] === M2[0] && p2.read.interests.value[0].word === 'tennis' && pw().mine.includes('interests') &&
+    const applied = second.live && p2.read.motivations.value[0] === M2[0] && p2.read.interests.value[0].word === 'tennis' && pw().mine.includes('interests') && !(pw().reads || []).length &&
       ch.some(c => c.k === 'motivations' && c.before && c.after) && ch.some(c => c.k === 'care' && c.added.join() === 'gifts' && c.removed.join() === 'time together') && !ch.some(c => c.k === 'interests');
     const meNow = (await pa.route('/pair/web/me', 'GET', {}, ctx, now + 2000)).body;
-    const told = meNow.lastChange && meNow.lastChange.changed.length === ch.length && meNow.canUndo === true && meNow.reads.length === 2 && meNow.readAt === now + 1000;
-    // Undo puts the profile back; Restore brings back any kept read, with Undo again.
-    const undone = (await r('/pair/web/read-undo', {})).status === 200 && pw().profile.read.motivations.value[0] === M1[0] && pw().readAt === pw().reads[1].at && (await r('/pair/web/read-undo', {})).status === 400;
-    const restored = (await r('/pair/web/read-restore', { at: now + 1000 }, now + 3000)).body;
-    const back = restored.ok && pw().profile.read.motivations.value[0] === M2[0] && pw().lastChange.restored === true && (await r('/pair/web/read-restore', { at: 1 })).status === 400;
-    // Only the last 3 are kept.
-    for (let i = 0; i < 3; i++) await r('/pair/web/read-in', read1, now + 5000 + i);
-    const kept = pw().reads.length === pa.READS_KEEP && pa.READS_KEEP === 3;
+    const told = meNow.lastChange && meNow.lastChange.changed.length === ch.length && meNow.canUndo === true && !('reads' in meNow) && meNow.readIn === true && meNow.readAt === now + 1000;
+    // Undo puts the previous version back, once (release 39: no list of past reads, nothing to restore).
+    const undone = (await r('/pair/web/read-undo', {})).status === 200 && pw().profile.read.motivations.value[0] === M1[0] && pw().readAt === firstAt && !pw().undo &&
+      (await r('/pair/web/read-undo', {})).status === 400 && !pa.handles('/pair/web/read-restore') && !('restoreRead' in pa);
+    // A part turned off is deleted from the version Undo would bring back too.
+    await r('/pair/web/read-in', read2, now + 3000);
+    const had = !!pw().undo.read.care;
+    const own2 = (await pa.route('/pair/web/mine', 'GET', {}, ctx, now)).body.own;
+    await r('/pair/web/edit', { read: own2.read, share: { ...own2.share, care: 'off' }, aboutShare: own2.aboutShare, character: own2.character });
+    const offGone = had && !pw().undo.read.care && !pw().profile.read.care && pw().undo.off.includes('care');
+    await r('/pair/web/read-undo', {});
+    const back = offGone && !pw().profile.read.care;
+    // The version Undo needs goes after two weeks, even if they never come back (the weekly run).
+    await r('/pair/web/read-in', read1, now + 4000);
+    const before = !!pw().undo;
+    pa.expireUndo(store.getUser(uid), now + 4000 + pa.CHANGE_SHOWN - 1);
+    const stays = !!pw().undo;
+    pa.expireUndo(store.getUser(uid), now + 4000 + pa.CHANGE_SHOWN + 1);
+    const kept = before && stays && !pw().undo && !pw().lastChange && pw().readAt === now + 4000 &&
+      /app\.expireUndo\(u, now\)/.test(fs.readFileSync('lib/pairdrop.js', 'utf8'));
     // Pause: in nobody's pool; back on, back in.
     await r('/pair/web/pause', { paused: true });
     const outOfPool = !M.poolFor({ id: 'someone', pairWeb: {} }, [store.getUser(uid)]).length;
     await r('/pair/web/pause', { paused: false });
     const inPool = M.poolFor({ id: 'someone', pairWeb: {} }, [store.getUser(uid)]).length === 1;
     const js = pa.PAGE_JS;
-    const page = !/function stepReview|function doShare|Share my profile|'review'/.test(js) && /api\('\/pair\/web\/read-in'/.test(js) && /function changeHtml\(\)/.test(js) && /function readsHtml\(\)/.test(js) && /role="switch"/.test(js) && /label:'Finish'/.test(js);
-    check('Pair release 38: a read goes to their account as soon as their browser opens it; the first goes live by itself once About you, Preferences and photos are done (no Share); a later one updates the profile at once, keeping what they changed themselves, and says what changed with Undo; the last 3 reads are kept and any can be restored; Pause takes them out of every pool',
+    const page = !/function stepReview|function doShare|Share my profile|'review'/.test(js) && /api\('\/pair\/web\/read-in'/.test(js) && /function changeHtml\(\)/.test(js) && !/function readsHtml|read-restore|Your Muse reads/.test(js) && /role="switch"/.test(js) && /label:'Finish'/.test(js);
+    check('Pair release 38: a read goes to their account as soon as their browser opens it; the first goes live by itself once About you, Preferences and photos are done (no Share); a later one updates the profile at once, keeping what they changed themselves, and says what changed with Undo; only the previous version is kept, for one Undo, for two weeks, and never a part they turned off (release 39); Pause takes them out of every pool',
       waits && live && applied && told && undone && back && kept && outOfPool && inPool && page, JSON.stringify({ waits, live, applied, told, undone, back, kept, outOfPool, inPool, page, ch }).slice(0, 900));
     delete process.env.PSYCHE_PAIR_WEB;
     store.deleteUser(uid);      // out of every later test's pool
+  }
+  {
+    // Release 39 (Jared, 19 Dec 2026: "check throughout that the design for choosing multiple options for a question and a
+    // select only one question is made clear to be different"): round marks for one, square for many, a hint on each,
+    // and What you value most as numbered tiles with a count.
+    const pa = require('../lib/pairapp.js'), js = pa.PAGE_JS, pg = pa.page();
+    const ok = /'Pick one'/.test(js) && /'Pick any'/.test(js) && /'Pick up to '\+o\.max/.test(js) && /role="radio" aria-checked/.test(js) && /aria-pressed/.test(js) &&
+      /function valueTiles\(p,put\)/.test(js) && /valueTiles\(p,put\)\+/.test(js) && !/q\('Pick up to 3, most important first',chips/.test(js) &&
+      /\.seg\.segm button::before\{border-radius:4px\}/.test(pg) && /\.vtiles button\.on::after\{content:attr\(data-n\)/.test(pg) && /\{max:2,hint:'Pick up to 2, your main one first'\}/.test(js);
+    check('Pair release 39: pick-one and pick-many questions look different (round and square marks, a hint on each), and What you value most is numbered tiles with a count', ok);
   }
   {
     // Release 37 (Jared, 19 Dec 2026: "is there a need for a dealbreaker section? and "nice to have" section… Anything else
@@ -9217,7 +9240,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     // three-way bars show white on a tint with no tick.
     const pg = require('../lib/pairapp.js').page();
     check('Pair release 36: picked answers are soft green with a tick, the bars white on a tint, never solid pine',
-      /\.seg button\.on\{background:var\(--pinet\);border-color:var\(--pine2\)/.test(pg) && /\.seg:not\(\.segc\) button\.on::before\{content:'\\2713/.test(pg) &&
+      /\.seg button\.on\{background:var\(--pinet\);border-color:var\(--pine2\)/.test(pg) && /\.seg\.segm button\.on::before\{content:'\\2713/.test(pg) &&
       /\.seg\.segc button\.on\{background:#fff/.test(pg) && !/\.seg button\.on,\.chip\.on\{background:var\(--pine\)/.test(pg), '');
   }
   {
@@ -10036,7 +10059,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three): an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 38;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 39;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a politician, a call to action or an address',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|Minister|merch|Spam/.test(digest), pubLine.slice(0, 300));
@@ -10165,7 +10188,7 @@ print(json.dumps({'ok': m.picks_problems({'picks': [{'n': 1}, {'n': 2, 'crop': [
     // 18 Dec 2026 (Jared): Motivations and priorities in the report's names, the top 3 then Matters least then the rest
     // to move up or down; traits remove-only; wishes in order; answers with a few choices changed in their sheet; Cancel.
     /<h4>Motivations and priorities<\/h4>/.test(pg) && /function lifeHtml\(top,lows\)/.test(pg) && /mlab=function\(x\)\{return MOTL\[x\]/.test(pg) && /<h4>Your top 3<\/h4>/.test(pg) && /title="Move down"/.test(pg) &&
-    /Remove any that isn\\'t you/.test(pg) && !/tv\.push\(v\)/.test(pg) && /Tap one to take it off first/.test(pg) && /your first counts most/.test(pg) &&
+    /Remove any that isn\\'t you/.test(pg) && !/tv\.push\(v\)/.test(pg) && /Tap one to take it off first/.test(pg) && /Your first counts most/.test(pg) &&
     /ans\('about\.drinking',W\.drinking\)/.test(pg) && /o\.choose\?chips\(o\.choose\.opts/.test(pg) && /function cancelSheet\(\)/.test(pg) && />Cancel<\/button>/.test(pg) && /if\(sn\.about&&JSON\.stringify\(S\.about\)!==sn\.about\)saveAbout\(true\)/.test(pg) &&
     /<h4>Love languages<\/h4>/.test(pg) && /Words of affirmation/.test(pg) && /function mbtiHtml\(letters,type\)/.test(pg) && /You both rank <b>/.test(pg) &&
     /✎ Edit/.test(pg) && /api\('\/pair\/web\/edit',bodyOf\(o,o\.share,o\.aboutShare\|\|\{\}\)\)/.test(pg) && /function closeSheet\(\)/.test(pg) && /As a match sees it/.test(pg) &&

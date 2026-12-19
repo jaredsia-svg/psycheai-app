@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-psycheai-app (app.psycheai.io): PsycheAI's Muse connector and skill, Sync, and Psyche Pair, an MCP connector for Meta Muse (and later ChatGPT) that matches people on a structured profile the host fills from the user's own Instagram and a short chat. The user finishes the profile's steps; it then goes live by itself, a new read applies itself with Undo, the last 3 reads are kept on the account (de-identified, encrypted at rest with the store), and Pause matching takes them out of drops. Weekly drops show matches above a threshold, each person gets one match of the week, introduced both ways, and a reply to the other's opening line (or a mutual pick) opens a sealed chat on the matches page (no handle is shared unless they choose to).
+psycheai-app (app.psycheai.io): PsycheAI's Muse connector and skill, Sync, and Psyche Pair, an MCP connector for Meta Muse (and later ChatGPT) that matches people on a structured profile the host fills from the user's own Instagram and a short chat. The user finishes the profile's steps; it then goes live by itself, a new read applies itself with one Undo (only the previous version is kept, for 14 days, never a part set to Don't use), and Pause matching takes them out of drops. Weekly drops show matches above a threshold, each person gets one match of the week, introduced both ways, and a reply to the other's opening line (or a mutual pick) opens a sealed chat on the matches page (no handle is shared unless they choose to).
 
 ## Commands
 
