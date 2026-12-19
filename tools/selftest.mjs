@@ -9063,7 +9063,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 41 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 42 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets"]' && /Fill in, even as a guess: religion/.test(readMd);
@@ -9215,6 +9215,14 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     store.deleteUser(uid);      // out of every later test's pool
   }
   {
+    // Release 42 (Jared, 19 Dec 2026): pets in Preferences only open or rather not (their own pet in About you); the
+    // ages range only; How far from 25 km; each "anything else" line Must-have or Prefer.
+    const js = require('../lib/pairapp.js').PAGE_JS;
+    const ok = /var PETS=\[\['open','Open to pets'\],\['no','Rather not'\]\];/.test(js) && /q\('Do you have a pet\?'/.test(js) && !/'I have one'/.test(js) &&
+      !/'Any age'/.test(js) && /function nmark\(m\)/.test(js) && /S\.prefs\.noteMust=must/.test(js) && /Must-have/.test(js) && /\.nm\.must\{/.test(require('../lib/pairapp.js').page());
+    check('Pair release 42: Preferences asks only whether a partner may have pets (their own pet in About you), shows the ages range only, starts How far at 25 km, and lets each "anything else" line be Must-have or Prefer', ok);
+  }
+  {
     // Release 41 (Jared, 19 Dec 2026): the reading card only while Muse is reading (30 minutes at most) and with a ×;
     // What you value most as three slots where no tap is refused; a reply never undoes a tap made after its request;
     // "Do you have kids already?" its own question; no "Suggested from your age".
@@ -9280,7 +9288,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     const js = require('../lib/pairapp.js').PAGE_JS;
     // Release 41 (Jared: "Do we need "WHO" and "MUST MATCH"? … Shift Height to below age … Same as me … on the left"):
     // no headings, Height after Ages, the four rows Same as me first.
-    const order = ["q('I want to meet'", "agesQ(put)+", "ql('Height'", "q('How far'", '<div class="mrows">', "ql('Pets'", 'valueTiles(p,put)+', "q('Anything else you want in a partner?'"].map(x => js.indexOf(x));
+    const order = ["q('I want to meet'", "agesQ(put)+", "ql('Height'", "q('How far'", '<div class="mrows">', "ql('A partner with pets'", 'valueTiles(p,put)+', "q('Anything else you want in a partner?'"].map(x => js.indexOf(x));
     check('Pair release 37: Preferences is one list (Who, Must match with Any or a lock per topic, what you value most, then their own words), with marriage and kids plans and the star sign in About you',
       order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])) && /chips\(\[\['same',SAMEW\[k\]\],\['any','Any'\]\]/.test(js) && !/<h2 class="grp">/.test(js) &&
       /S\.prefs\.must\[k\]=v==='same'/.test(js) && js.indexOf('familyQ()+') < js.indexOf('function stepWant') && js.indexOf("q('Star sign'") < js.indexOf('function stepWant') && !/panel"><h2>(Dealbreakers|Nice to have)/.test(js),
@@ -9335,7 +9343,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const heads = !('PROMPTS' in P) && !('PROMPT_WAS' in P) && !/Things about me/.test(require('node:fs').readFileSync('pair/READ.md', 'utf8'));
   const js = pa.PAGE_JS;
   const page = /'Not sure'/.test(js) && /\['all','All'\]/.test(js) && /function bornPicker/.test(js) && /'MMM'|>MMM</.test(js) && /function copyLine/.test(js) && !/nextStep\(\);toast\('Copied/.test(js) &&
-    /fn:nextStep,hint:/.test(js) && /id="doesother"/.test(js) && /class="dual/.test(js) && /'Any age'/.test(js) && /VALUES_START=\['kindness','honesty','humour'\]/.test(js) &&
+    /fn:nextStep,hint:/.test(js) && /id="doesother"/.test(js) && /class="dual/.test(js) && !/'Any age'/.test(js) && /VALUES_START=\['kindness','honesty','humour'\]/.test(js) &&
     /function noteHint/.test(js) && !/Like: I/.test(js) && !/divorced, so someone/.test(js) && /Matters least</.test(js) && /: how you show it/.test(js) &&
     js.indexOf("agesQ(put)+") > js.indexOf("q('Looking for'") && js.indexOf("agesQ(put)+") < js.indexOf('<div class="mrows">') && !/Already set for you/.test(js);
   check('Jared\'s walk-through (16 Dec 2026): Pair mail from pair@ with replies to admin@; Copy doesn\'t move on; DD / MMM / YYYY; Other opens its own words (no handle or address); qualification and marital status asked; All and Not sure; the note\'s example from their read, never "I\'m divorced"; ages and distance in Dealbreakers, any age allowed; three values suggested, clearing kept; headings that stand alone, old ones still read; What I value with a line each and the lowest; activity and travel Private, care Visible',
@@ -9524,7 +9532,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const A = mk({ place: [3.14, 101.69] }, { seeking: ['woman'], distance: 25 });
   const B = (o, pr = {}) => mk({ name: 'Mia', gender: 'woman', ...o }, { seeking: ['man'], ...pr });
   const far = PS.ruledOut(A, B({ city: 'Petaling Jaya', place: [3.11, 101.61] })) === null && PS.ruledOut(A, B({ city: 'Ipoh', place: [4.6, 101.08] })) === 'distance' &&
-    PS.ruledOut(A, B({ city: 'Kuala Lumpur', place: [3.2, 101.7] }, { distance: 5 })) === 'distance' && PS.ruledOut(A, B({ city: 'Petaling Jaya' })) === 'city' &&
+    P.validatePrefs({ distance: 5 }, 32).prefs.distance === 25 && !P.DISTANCES.includes(10) && P.DISTANCES.includes(200) && PS.ruledOut(A, B({ city: 'Petaling Jaya' })) === 'city' &&
     PS.ruledOut(A, B({ city: 'Kuala Lumpur' })) === null && PS.ruledOut(A, B({ city: 'Petaling Jaya', place: [3.11, 101.61] }, { distance: 0 })) === 'city' &&
     !/place|101\.6/.test(JSON.stringify(pd.summary(A))) && !('place' in P.visible({ ...A, read: {}, share: {} }));
   // The page: Use my location only on their tap, rounded before it's sent; typing another city drops the position.
@@ -9617,6 +9625,14 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     !JSON.stringify(seen).includes('Berlin') && sm.age > 18 && !('name' in sm) && !('born' in sm) && r.picks[0].score === S.scorePair(me, cands[24].profile).score &&
     JSON.stringify(plain.picks.map(x => x.id)) === JSON.stringify(S.drop(me, cands.map(c => [c.id, c.profile])).map(x => x.id)) &&
     r.asks.length === 1 && r.asks[0].key === key && !r.asks[0].ids.includes('c25') && !r.asks[0].ids.includes('c03') && r.asks[0].ids.length === 28;
+  // Must-have lines (pair release 42): a no to its question, or a summary that clearly shows the opposite, leaves them
+  // out; Prefer only moves people. noteMust follows the note's lines as they're kept.
+  const judge2 = async (ws, people) => Object.fromEntries(people.map(([id], i) => [id, ws.map(() => (i === 0 ? -1 : 0))]));
+  const mustAll = (await D.dropFor(me, cands, { wishes: wishes.map(w => ({ ...w, must: true })), judge: judge2, n: 40 })).picks.map(x => x.id);
+  const preferAll = (await D.dropFor(me, cands, { wishes, judge: judge2, n: 40 })).picks.map(x => x.id);
+  const vp = P.validatePrefs({ note: ['Kind', '@handle', 'Kind', 'Loves dogs'], noteMust: [0, 3] }, 32).prefs;
+  const must = !mustAll.includes('c03') && !mustAll.includes('c01') && mustAll.includes('c25') && preferAll.includes('c03') && preferAll.includes('c01') &&
+    JSON.stringify(vp.note) === '["Kind","Loves dogs"]' && JSON.stringify(vp.noteMust) === '[0,1]' && !('noteMust' in P.validatePrefs({ note: ['Kind'] }, 32).prefs);
   // A week: the note read once (its hash kept, never the note), questions queued for the pool, answered on the website.
   const mk = (words, note) => { const { user } = store.createUser({ platform: 'web' });
     store.updateUser(user.id, { pairWeb: { profile: prof(words), sharedAt: 1, prefs: note ? { note } : {} } }); return user.id; };
@@ -9636,7 +9652,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const app = require('node:fs').readFileSync('lib/pairapp.js', 'utf8');
   const page = /A few quick questions/.test(app) && /No one sees them/.test(app) && !/someone asked|a match asked/i.test(app) && /'\/pair\/web\/answer': answerQuestion/.test(app);
   check('The matchmaker (16 Dec 2026): the note becomes wishes; a wish no profile shows becomes an open yes / maybe / no question (Pair\'s banned topics; reused when it means the same; never attributed); the pool widens with the most niche wish; marks and answers only reorder people above the floor; Gemini sees no name, birthday or fact text; a week runs once',
-    rules && read && drop && week && page, JSON.stringify({ rules, read, drop, week, page, wishes, picks: r.picks, asks: r.asks.map(x => [x.key, x.ids.length]), w1, w2, calls, valueWishes, pend }).slice(0, 900));
+    rules && read && drop && must && week && page, JSON.stringify({ rules, read, drop, must, mustAll, week, page, wishes, picks: r.picks, asks: r.asks.map(x => [x.key, x.ids.length]), w1, w2, calls, valueWishes, pend }).slice(0, 900));
 }
 
 {
@@ -9741,7 +9757,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const ages = v('man') === '20,32' && v('woman') === '28,40' && v('nonbinary') === '25,35' && v(undefined) === '25,35' && v('man', 19) === '18,21' &&
     v('woman', 55) === '53,99' && v('man', 70) === '60,99' && v('man', 30, [25, 60]) === '25,99' && v('man', 30, [25, 75]) === '25,99' && v('man', 30, [18, 99]) === '18,99' &&
     v('man', 30, [65, 70]) === '60,99' && P.AGE_TOP === 60;
-  const bar = /var AGE_TOP=60;/.test(js) && /man:\[-10,2\],woman:\[-2,10\]/.test(js) && /'pp-ages'/.test(js) && /class="dual'\+\(any\?' off':''\)/.test(js) && /dis=any\?' disabled':''/.test(js) &&
+  const bar = /var AGE_TOP=60;/.test(js) && /man:\[-10,2\],woman:\[-2,10\]/.test(js) && !/'pp-ages'|'Any age'/.test(js) && /class="dual"/.test(js) &&
     /AGE_TOP\+'\+'/.test(js) && !/max="99"/.test(js);
   // 17 Dec 2026 (asked by Jared: "navigation through the app now is very bad"): a row of steps while signing up, then three
   // tabs (Matches, Profile, Preferences) in place of the links, "See all my details" and "Who you want to meet" twice.
@@ -10110,7 +10126,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three): an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 41;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 42;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a politician, a call to action or an address',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|Minister|merch|Spam/.test(digest), pubLine.slice(0, 300));
