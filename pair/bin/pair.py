@@ -13,10 +13,10 @@ the server can open what is sent.
   python3 bin/pair.py send [@work/pair-read.json]
         checks the read, locks it with their browser's key and puts it on their page; the digest and the read stay here
   python3 bin/pair.py photos
-        only after they tap Pick my photos: finds them in their own posts and stories from the last 3 years with
+        only after they tap or write Pick my photos (their line can say it): finds them in their own posts and stories from the last 3 years with
         bin/photos.py and writes numbered contact sheets in work/photos for Muse to look at
   python3 bin/pair.py photos-send [@work/pair-photos.json]
-        only after they tap Pick my photos: locks the photos Muse picked with their browser's key and puts them on their page
+        only after they tap or write Pick my photos (their line can say it): locks the photos Muse picked with their browser's key and puts them on their page
   python3 bin/pair.py version
 
 Standard-library Python. The lock is RSA-OAEP with SHA-256 (RFC 8017), done here with pow() and hashlib, in blocks,
@@ -35,7 +35,7 @@ import urllib.parse
 import urllib.request
 from datetime import date
 
-RELEASE = 45
+RELEASE = 46
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
@@ -44,7 +44,9 @@ TASK = os.path.join(WORK, 'pair-task.json')
 WHO = os.path.join(WORK, 'pair-who.json')             # their name and handle, kept here only, to check nothing names them
 READ = os.path.join(WORK, 'pair-read.json')
 DIGEST_DIR = os.path.join(HERE, 'digest')
-LINK = re.compile(r'(https?://[^/\s#]+)/pair/skill#([A-Za-z0-9_-]{22})\.([A-Za-z0-9_-]{22})')
+# A link ending .p comes from a line that also asks for their photos (pair release 46, asked by Jared: their read and
+# their photos in one go, from the one line they paste).
+LINK = re.compile(r'(https?://[^/\s#]+)/pair/skill#([A-Za-z0-9_-]{22})\.([A-Za-z0-9_-]{22})(\.p\b)?')
 MIN_BITS = 3072
 # The line may name psycheai.io (its server passes /pair on to app.psycheai.io) or app.psycheai.io; the script talks only to BASE.
 _BASE_HOST = urllib.parse.urlsplit(BASE).netloc
@@ -603,7 +605,7 @@ def start(line, account=None):
         use_lists(lists)
         global RUBRIC
         RUBRIC = rubric
-        _keep(LINK_FILE, {'code': code, 'publicKey': b64e(spki), 'fp': m.group(3), 'lists': lists_now(), 'rubric': rubric})
+        _keep(LINK_FILE, {'code': code, 'publicKey': b64e(spki), 'fp': m.group(3), 'lists': lists_now(), 'rubric': rubric, 'photos': bool(m.group(4))})
     elif not _load(LINK_FILE):
         return out({'error': "There's no Psyche Pair line here yet. Copy the line from your Psyche Pair page on the website."})
     psyche = reader()
@@ -682,8 +684,11 @@ def send(arg=None):
     # Sent. The digest and the read stay in their own folder until their next read replaces them (asked by Jared, 15 Dec
     # 2026: "no need to delete straight away"), so they can look at what the read came from. The line's code and key stay
     # until photos are sent or the next read (16 Dec 2026, asked by Jared: Muse picks photos only after they tap).
-    return out({'ok': True, 'sent': len(blocks), 'say': 'Done. Your read is on your Psyche Pair page, locked so only your browser can open it. Nothing is shared until you choose.',
-                'question': PHOTOS_ASK, 'buttons': PHOTOS_BUTTONS})
+    said = 'Done. Your read is on your Psyche Pair page, locked so only your browser can open it. Nothing is shared until you choose.'
+    # Their line asked for their photos too: they already said Pick my photos, so there is nothing to ask.
+    if link.get('photos'):
+        return out({'ok': True, 'sent': len(blocks), 'say': said, 'photosAsked': True})
+    return out({'ok': True, 'sent': len(blocks), 'say': said, 'question': PHOTOS_ASK, 'buttons': PHOTOS_BUTTONS})
 
 
 # ---------- photos, only after they tap Pick my photos (16 Dec 2026, asked by Jared) ----------
