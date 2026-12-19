@@ -1565,7 +1565,7 @@ print(json.dumps({'after': m.AFTER_PUBLISH, 'ideas': m.ASK_IDEAS, 'own': m.ask_i
       !JSON.stringify(back.options).includes('Deep Psyche') && JSON.stringify(back.options.find(o => o.id === 'more').buttons.filter(b => !/^Psyche Pair|matches|My Syncs/.test(b))) === '["Ask PsycheAI questions about myself","My data and privacy"]' && !mcp.startMenu({ id: 'u_back_sk', via: 'skill', profile: {} }).returning.options.find(o => o.id === 'more').buttons.some(b => /Sync/.test(b)) && JSON.stringify(back.options.find(o => o.id === 'source').sources) === '["WhatsApp, Facebook and Messenger","WhatsApp chats","Facebook and Messenger"]' &&
       JSON.stringify(back.options.find(o => o.id === 'source').whatsapp.buttons) === '["I\'ve shared my chats","Not now"]' &&
       /ADDING A SOURCE \("Add WhatsApp or Facebook"\): with the PsycheAI skill, run python3 bin\/psyche\.py tap "Add more data sources to raise my confidence score" first and show its result, its news first; without the skill, answer at once\. Either way: "Which would you like to add\?" with the buttons "WhatsApp, Facebook and Messenger", "WhatsApp chats", "Facebook and Messenger" and "Back to the menu"/.test(instructions.MUSE_PROCEDURE) && /ALL THREE \("WhatsApp, Facebook and Messenger"\): the WhatsApp steps first/.test(instructions.MUSE_PROCEDURE) && /Then ONE fresh Psyche from the digest and everything in sources\/, written once with all of it, never once per source\./.test(instructions.MUSE_PROCEDURE) && /run python3 bin\/psyche\.py collect-facebook --me "<their full name>": it reads/.test(instructions.MUSE_PROCEDURE) && !/Facebook posts only/.test(instructions.MUSE_PROCEDURE) && /Never read Facebook or Messenger yourself, and never read Muse's own Messenger side chat/.test(instructions.MUSE_PROCEDURE) && /with no count of messages/.test(instructions.MUSE_PROCEDURE) && /FACEBOOK \("Facebook and Messenger", or "add my Facebook"\):/.test(instructions.MUSE_PROCEDURE) && /Without the skill, read their own Facebook posts through Muse's Facebook connection the same way, never Messenger/.test(instructions.MUSE_PROCEDURE) &&
-      /MY DATA AND PRIVACY/.test(instructions.MUSE_PROCEDURE) && /"Your Instagram is read right here in your Muse account: nothing to export or upload\."/.test(instructions.MUSE_PROCEDURE) && /None of your posts, messages or report go to PsycheAI; only if you start or join a Psyche Sync, your questions and your card's few lines, motivation scores and daily rhythm \(when in the day you post and message\) are shared, locked so only you and that friend can read them\."/.test(instructions.MUSE_PROCEDURE) && !/PsycheAI received only your finished Psyche/.test(instructions.MUSE_PROCEDURE) && /"Yes, delete everything"/.test(instructions.MUSE_PROCEDURE) &&
+      /MY DATA AND PRIVACY/.test(instructions.MUSE_PROCEDURE) && /"Your Instagram is read right here in your Muse account: nothing to export or upload\."/.test(instructions.MUSE_PROCEDURE) && /None of your posts, messages or report go to PsycheAI; only if you start or join a Psyche Sync, your questions and your card's few lines with your interests, motivation scores and daily rhythm \(when in the day you post and message\) are shared, locked so only the friends you Sync with can read them\."/.test(instructions.MUSE_PROCEDURE) && !/PsycheAI received only your finished Psyche/.test(instructions.MUSE_PROCEDURE) && /"Yes, delete everything"/.test(instructions.MUSE_PROCEDURE) &&
       /de-identified here, in your own Muse workspace, before it's read/.test(mcp.WHATSAPP_HOW) && /Your chats, and the report written from them, never go to PsycheAI\./.test(mcp.WHATSAPP_HOW) && !/only the report written from them/.test(mcp.WHATSAPP_HOW) && /Export chat, Without media/.test(mcp.WHATSAPP_HOW) &&
       /WHATSAPP \("WhatsApp chats", "add my WhatsApp chats"/.test(instructions.MUSE_PROCEDURE) && !/"Deep Psyche\. DMs included"/.test(instructions.MUSE_PROCEDURE) && /Never read a WhatsApp export yourself/.test(instructions.MUSE_PROCEDURE) &&
       /read only the file it wrote \(sources\/whatsapp\.txt\), never the export/.test(instructions.MUSE_PROCEDURE) && /never a message that just ends/.test(instructions.MUSE_PROCEDURE) &&
@@ -10760,6 +10760,34 @@ print(json.dumps({'first': first, 'second': second, 'again': again, 'failed': fa
     JSON.stringify(g.pop) === '[null,true,10]' && JSON.stringify(g.sync) === '[{"name":"Mei","psyche":true},false,3,true]' &&
       JSON.stringify(g.host) === '[{"name":"Mei","psyche":true},false]' && JSON.stringify(g.guest) === '{"name":"Jeff"}',
     JSON.stringify(g));
+}
+
+// 19 Dec 2026 (README "The friend's last message, by where the quizzes are"): the friend's last message says where the two
+// quizzes are; My Syncs says what the starter's own invite shares; the page never waits on the other side for a quiz not yet written.
+{
+  let v = null, err = '';
+  try {
+    v = JSON.parse(require('node:child_process').execFileSync('python3', ['-c', `
+import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location('m', sys.argv[1]); m = importlib.util.module_from_spec(spec); sys.argv = ['x']; spec.loader.exec_module(m)
+calls = []
+m.post = lambda path, body, *a, **k: (calls.append(path) or (200, {'pair': {'answeredA': True, 'answeredB': False}}))
+x = {'id': 'ab' * 32, 'i': 0, 'P': 'p' * 22}
+say = lambda fast, took: m.sync2_saved_say('Jared', 'L', '', fast, took)
+book = m.sync_book_html([], None, ('lead', 'https://x/sync#s.' + 'a' * 22, 'LINE'), [])
+print(json.dumps({'answered': list(m.sync2_answered(x)), 'calls': calls, 'none': say(False, (False, False)), 'took': say(False, (True, False)), 'both': say(False, (True, True)),
+  'fastNone': say(True, (False, False)), 'fastTook': say(True, (True, False)), 'book': book}))`, 'skill/bin/psyche.py'], { env: { ...process.env, PSYCHEAI_BASE: 'http://127.0.0.1:9' } }).toString());
+  } catch (e) { err = String(e.stderr || e.message).slice(-600); }
+  const js = require('../lib/syncpage.js').JS;
+  check('The friend\'s last message, by where the quizzes are (19 Dec 2026): not taken yet asks them to take it; taken says it waits on the starter; both taken says it\'s in My Syncs; the fast track leads with the card and report; My Syncs under their own invite says what it shares (never the joining line); the page waits for their own pop quiz from Muse before waiting on the other side',
+    v && JSON.stringify(v.answered) === '[true,false]' && /^\/sync\/room\/data\//.test(v.calls[0]) &&
+      /^Your Sync with Jared appears in My Syncs once you've both taken the quiz\. Take Jared's quiz/.test(v.none) &&
+      /^You've taken Jared's quiz\. Your Sync with Jared appears in My Syncs once Jared has taken yours: \[Open your Sync page\]\(L\)$/.test(v.took) &&
+      /^You've both taken the quiz, so your Sync with Jared is ready in My Syncs\./.test(v.both) &&
+      /^Your Psyche Card and Report are ready\. Take Jared's quiz/.test(v.fastNone) && /^Your Psyche Card and Report are ready\. You've taken Jared's quiz\./.test(v.fastTook) &&
+      v.book.includes('Friends you send this invite to can open them.') && !v.book.includes('your own Sync page opens with the same questions') &&
+      js.includes("myPicks&&!mine?'Waiting for your pop quiz from Muse'"),
+    err || JSON.stringify(v).slice(0, 900));
 }
 
 // Psyche Sync, stage 3 (README "Psyche Sync: the friend's side"): both make a full Psyche. The friend's line from the

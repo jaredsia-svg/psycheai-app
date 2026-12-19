@@ -98,7 +98,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 465
+RELEASE = 466
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -1526,7 +1526,7 @@ def sync_book_html(entries, own=None, invite=None, going=None):
                 '<div class="inv"><code>%s</code><button type="button" data-copy="%s">Copy</button></div><p class="soft">%s</p></section>'
                 % ('another friend' if n else 'a friend', 'Copy this and send it to friends. They open it to join, take your quiz, and Muse writes theirs.'
                    if len(invite) > 2 else 'Copy this and send it to a friend. They paste it into their Muse app.', _e(line), _e(line),
-                   _e(SYNC2_SHARES % 'your friend') if len(invite) > 2 else _e(SYNC_SHARES)))
+                   _e(SYNC2_MINE_SHARES) if len(invite) > 2 else _e(SYNC_SHARES)))
     mecard = '<img id="mecard" alt="" hidden src="%s">' % _img_src(own) if own else ''
     viewer = '<div class="viewer" id="viewer" role="dialog" aria-label="Psyche Card" hidden><img alt=""><span>Tap to close</span></div>'
     return ('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
@@ -8064,8 +8064,8 @@ SOURCE_LABELS = ('Add more data sources to raise my confidence score', 'Add What
 SOURCE_CHOICES = ['WhatsApp, Facebook and Messenger', 'WhatsApp chats', 'Facebook and Messenger', 'Back to the menu']          # release 216: "Facebook posts only" went
 DATA_HERE = 'Your Instagram is read right here in your Muse account: nothing to export or upload.'
 DATA_SENT = ('Your report and Psyche Card are made right here in Muse. None of your posts, messages or report go to PsycheAI; only if you '
-             'Sync, your card\'s few lines, motivation scores and daily rhythm (when in the day you post and message) are shared, locked '
-             'under your Sync link. A quiz you make shares its questions, your answers, your first name and your card with '
+             'start or join a Psyche Sync, your questions and your card\'s few lines with your interests, motivation scores and daily rhythm '
+             '(when in the day you post and message) are shared, locked so only the friends you Sync with can read them. A quiz you make shares its questions, your answers, your first name and your card with '
              'friends who have its link, locked so PsycheAI can\'t read them; a Psyche Party shares your quiz questions, first name and '
             'character with that party\'s players, locked the same way.')
 
@@ -13214,6 +13214,9 @@ SYNC2_JOIN = re.compile(r'/sync/?#s\.([A-Za-z0-9_-]{22})\.f(\d{1,2})\.([A-Za-z0-
 SYNC2_SHARES = ('To make it, your Psyche Card with your interests, and 10 questions about you, written from your Instagram, go to %s\'s Sync page, '
                 'locked so only you two can open them, and your own Sync page opens with the same questions, for friends you invite. '
                 'Your report and your messages never leave Muse.')
+# 19 Dec 2026: under their own invite in My Syncs, what their invite shares (SYNC2_SHARES is what joining someone else's shares).
+SYNC2_MINE_SHARES = ('Your Psyche Card with your interests and your 10 questions are on your Sync page, locked so PsycheAI can\'t read them. '
+                     'Friends you send this invite to can open them. Your report and your messages never leave Muse.')
 SYNC2_GO_SAY = ('You\'re in %s\'s Psyche Sync. I\'m writing 10 questions about you for %s now, and then your Sync. '
                 'Meanwhile, take %s\'s quiz on your Sync page: [Open your Sync page](%s)')
 # 18 Dec 2026 (asked by Jared, README "A friend's own Sync, at once"): the friend's page link, and their own Sync next,
@@ -13224,9 +13227,36 @@ SYNC2_OWN_LINE = '\n\nYour own Psyche Sync is open too, with the same questions:
 SYNC2_READ_MUSE = ('Your Sync with %s appears in My Syncs once you\'ve both taken the quiz. Take %s\'s quiz on your Sync page: [Open your Sync page](%s)%s')
 SYNC2_FAST_MUSE = ('Your Psyche Card and Report are ready. Take %s\'s quiz on your Sync page: [Open your Sync page](%s)\n\n'
                    'Your Sync with %s appears in My Syncs once you\'ve both taken the quiz.%s')
+# 19 Dec 2026 (README "The friend's last message, by where the quizzes are"): the page asks them to take the quiz while
+# Muse works, so the last message says where things stand rather than asking again.
+SYNC2_READ_TOOK = ('You\'ve taken %s\'s quiz. Your Sync with %s appears in My Syncs once %s has taken yours: [Open your Sync page](%s)%s')
+SYNC2_READ_BOTH = ('You\'ve both taken the quiz, so your Sync with %s is ready in My Syncs. Your scores are on your Sync page: [Open your Sync page](%s)%s')
+SYNC2_FAST_LEAD = 'Your Psyche Card and Report are ready. '
 SYNC2_FAST_SAY = ('Your Psyche Card and Report are ready, and so is your Sync with %s, on your Sync page: [Open your Sync page](%s)%s')
 SYNC2_OWN_SAY = ('Psyche Sync is open, with the 10 questions you just wrote. Copy the invite on your page and send it to any friends you like, '
                  'up to 20 this week. %s stays in My Syncs.')
+
+
+def sync2_answered(x):
+    """A friend's Sync, from the page: (they've taken the starter's quiz, the starter has taken theirs); (False, False) when it can't say."""
+    try:
+        status, got = post('/sync/room/data/' + x['id'], {'i': x['i'], 'w': _sync2_proof('sync2-write', x['P'])})
+    except Exception:
+        return False, False
+    pr = got.get('pair') if status < 300 and isinstance(got, dict) and isinstance(got.get('pair'), dict) else {}
+    return bool(pr.get('answeredA')), bool(pr.get('answeredB'))
+
+
+def sync2_saved_say(name, link, own_line, fast, took):
+    """The friend's last message for a Sync written since 19 Dec 2026, by where the two quizzes are (took: sync2_answered)."""
+    mine, theirs = took
+    if mine and theirs:
+        say = SYNC2_READ_BOTH % (name, link, own_line)
+    elif mine:
+        say = SYNC2_READ_TOOK % (name, name, name, link, own_line)
+    else:
+        return SYNC2_FAST_MUSE % (name, link, name, own_line) if fast else SYNC2_READ_MUSE % (name, name, link, own_line)
+    return SYNC2_FAST_LEAD + say if fast else say
 
 
 def sync2_friend_link(x):
@@ -13413,14 +13443,15 @@ def sync2_save_read(sid, answer):
     held = x.get('held') if isinstance(x.get('held'), dict) else None
     _sync2_save(dict({k: v for k, v in x.items() if k != 'held'}, read=True, **({'D': deep.hex()} if deep else {})))
     own_line = SYNC2_OWN_LINE if '.m.' in sync2_friend_link(x) else ''
+    took = sync2_answered(x) if deep else (False, False)
     for f in (SYNC_ANSWER, SYNC_TASK_FILE):
         if os.path.exists(f):
             os.remove(f)
     if held:      # README "A Sync link, fast-tracked": the one message, with their card and report
-        say = (SYNC2_FAST_MUSE % (a['name'], sync2_friend_link(x), a['name'], own_line) if deep else SYNC2_FAST_SAY % (a['name'], sync2_friend_link(x), own_line)) + ''.join('\n\n' + held[k] for k in ('thinLine',) if held.get(k))
+        say = (sync2_saved_say(a['name'], sync2_friend_link(x), own_line, True, took) if deep else SYNC2_FAST_SAY % (a['name'], sync2_friend_link(x), own_line)) + ''.join('\n\n' + held[k] for k in ('thinLine',) if held.get(k))
         return dict({'saved': True, 'syncPage': True, 'name': a['name'], 'say': say, 'buttons': list(AFTER_PUBLISH['buttons']), 'asButtons': True},
                     **{k: held['files'][k] for k in ('card', 'report') if k in (held.get('files') or {})}, **({'readLine': held['readLine']} if held.get('readLine') else {}))
-    return {'saved': True, 'syncPage': True, 'name': a['name'], 'say': (SYNC2_READ_MUSE if deep else SYNC2_READ_SAY) % (a['name'], a['name'], sync2_friend_link(x), own_line),
+    return {'saved': True, 'syncPage': True, 'name': a['name'], 'say': sync2_saved_say(a['name'], sync2_friend_link(x), own_line, False, took) if deep else SYNC2_READ_SAY % (a['name'], a['name'], sync2_friend_link(x), own_line),
             'buttons': SYNC2_BACK, 'asButtons': True}
 
 
@@ -13429,7 +13460,7 @@ def sync2_save_read(sid, answer):
 # (or the morning check runs), each Psyche Sync this workspace has keys for is fetched from its page (/sync/room/take),
 # opened here and kept as any Sync is (syncs.json, "s2.<id>.<i>"), with the quiz: both scores and each miss with its
 # answer's fact, the other side pending until both are done. Once a copy with both answers is kept, the next fetch says
-# so (kept), and the server lets the locked contents go when both Muses have one (or 30 days after both finished).
+# so (kept). The locked contents stay on the page until either removes it, or a year after either last opened it.
 
 def _sync2_score(quiz, picks):
     """How someone did on a quiz: {score, misses: [{q, said, right, f}]}, or None before they've answered it."""
