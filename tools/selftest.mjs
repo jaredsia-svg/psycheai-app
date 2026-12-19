@@ -9063,7 +9063,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 43 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 44 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets"]' && /Fill in, even as a guess: religion/.test(readMd);
@@ -9215,6 +9215,15 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     store.deleteUser(uid);      // out of every later test's pool
   }
   {
+    // Release 44 (Jared, 19 Dec 2026: "every word or section or icon needs a strong reason and purpose to be there").
+    const pa = require('../lib/pairapp.js'), js = pa.PAGE_JS, pg = pa.page();
+    const ok = !/class="nm'\+\(m\?/.test(js) && /class="nmk'/.test(js) && /\.nmk\.must\{/.test(pg) && !/\n\.nm\{/.test(pg) &&
+      /'<p class="mq">Do you have kids already\?<\/p>'/.test(js) && !/Our pick for you this week/.test(js) && !/Your one match this week/.test(js) &&
+      !/Tap one to use it/.test(js) && !/esc\(INTENTW\[c\.intent\]\|\|''\):''\)\+'<\/small>'\+\s*\(s\.character/.test(js) && /class="stt rchat'/.test(js) &&
+      /act\(function\(\)\{S\.open=c\.id;done\(\);window\.scrollTo\(0,0\)\}\)\+'">'/.test(js) && /if\(st\.i===1\|\|st\.idle&&shared\(\)\)return ''/.test(js) && /ask\('Pause matching\?'/.test(js);
+    check('Pair release 44: the name on a photo has no outline, Kids edits both answers, the match of the week says each thing once, a row opens the profile and its Chat button the chat, no Muse pill before Muse starts, and Pause matching asks first', ok);
+  }
+  {
     // Release 43 (Jared, 19 Dec 2026: "the website now has a lag when clicking buttons or changing pages … make it very
     // snappy"): a tab or step change saves only what changed, Matches and Profile show what was last loaded at once
     // and refresh behind it, and a reply never pulls them back to a page they have left.
@@ -9229,7 +9238,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     // ages range only; How far from 25 km; each "anything else" line Must-have or Prefer.
     const js = require('../lib/pairapp.js').PAGE_JS;
     const ok = /var PETS=\[\['open','Open to pets'\],\['no','Rather not'\]\];/.test(js) && /q\('Do you have a pet\?'/.test(js) && !/'I have one'/.test(js) &&
-      !/'Any age'/.test(js) && /function nmark\(m\)/.test(js) && /S\.prefs\.noteMust=must/.test(js) && /Must-have/.test(js) && /\.nm\.must\{/.test(require('../lib/pairapp.js').page());
+      !/'Any age'/.test(js) && /function nmark\(m\)/.test(js) && /S\.prefs\.noteMust=must/.test(js) && /Must-have/.test(js) && /\.nmk\.must\{/.test(require('../lib/pairapp.js').page());
     check('Pair release 42: Preferences asks only whether a partner may have pets (their own pet in About you), shows the ages range only, starts How far at 25 km, and lets each "anything else" line be Must-have or Prefer', ok);
   }
   {
@@ -9478,7 +9487,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const repeat = nw.made >= 2 && nDrop.ids.every(id => !tDrop.ids.includes(id));
   // The page and the server: the matches page, Be patient, the tester panel, the hourly schedule.
   const js = pa.PAGE_JS, srv = fs.readFileSync('server.js', 'utf8');
-  const page = /function matchCard/.test(js) && /New matches come once a week/.test(js) && /function testerHtml/.test(js) && /We block them too, and our team takes a look/.test(js) && !/\bconfirm\(/.test(js) && /function ask\(/.test(js) && /\/pair\/web\/mphoto\//.test(js) &&
+  const page = /function matchCard/.test(js) && /Your next match comes on Sunday evening/.test(js) && /function testerHtml/.test(js) && /We block them too, and our team takes a look/.test(js) && !/\bconfirm\(/.test(js) && /function ask\(/.test(js) && /\/pair\/web\/mphoto\//.test(js) &&
     /require\('\.\/lib\/pairdrop'\)\.runWeek\(\)/.test(srv) && /pairDrop/.test(fs.readFileSync('lib/notify.js', 'utf8'));
   // Clearing removes every sample and its traces; deleting the tester removes their samples too.
   const removed = Sm.clear(T.id) === Sm.COUNT && Sm.samplesOf(T.id).length === 0 && store.getUser(T.id).pairWeb.drop.ids.every(id => store.getUser(id));
@@ -9771,7 +9780,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     /AGE_TOP\+'\+'/.test(js) && !/max="99"/.test(js);
   // 17 Dec 2026 (asked by Jared: "navigation through the app now is very bad"): a row of steps while signing up, then three
   // tabs (Matches, Profile, Preferences) in place of the links, "See all my details" and "Who you want to meet" twice.
-  const nav = /function reach\(j\)/.test(js) && /class="stepper"/.test(js) && /function tabs\(on\)/.test(js) && /\['matches','Matches'/.test(js) && /\['profile','Profile'/.test(js) && /\['prefs','Preferences'/.test(js) &&
+  const nav = /function reach\(j\)/.test(js) && /class="stepper"/.test(js) && /function tabs\(on\)/.test(js) && /\['matches','Your Match'/.test(js) && /\['profile','Profile'/.test(js) && /\['prefs','Preferences'/.test(js) &&
     !/id="wantd"|function prefsEditor/.test(js) && !/>Edit photos<|'Edit photos'|'Edit your answers'|>Edit who you want</.test(js) && /✎ Photos/.test(js) && /class="hed nmed"/.test(js) && /‹ Profile/.test(js) &&
     /function flush\(\)/.test(js) && /function myProfile\(keep\)/.test(js) && /api\('\/pair\/web\/mine'\)/.test(js) && /if\(c\.self\|\|inChat\)return h\+'<\/div>'/.test(js);
   check('Pair\'s ages bar starts from their age and stated gender (a man 10 younger to 2 older, a woman 2 younger to 10 older), runs 18 to 60+, greys out on Any age and keeps the range; every step can be reached again, and My profile shows all their details (16 Dec 2026)',
@@ -10136,7 +10145,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three): an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 43;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 44;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a politician, a call to action or an address',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|Minister|merch|Spam/.test(digest), pubLine.slice(0, 300));
@@ -10862,7 +10871,7 @@ print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score
   // write into Muse when the Pick my photos button is out of sight.
   const P = require('../lib/pairschema.js'), pa = require('../lib/pairapp.js'), D = require('../lib/pairdrop.js'), fs = require('node:fs');
   const js = pa.PAGE_JS, pg = pa.page(), sk = fs.readFileSync('pair/SKILL.md', 'utf8');
-  const front = /Meet someone who fits the life you actually live/.test(js) && /How it works/.test(js) && /Private by design/.test(js) && /Never your messages/.test(js) &&
+  const front = /Say goodbye to dating fatigue/.test(js) && /How it works/.test(js) && /Private by design/.test(js) && /Never your messages/.test(js) &&
     !/\$\d|price|Plus\b|upgrade/i.test(js.slice(js.indexOf('function signin('), js.indexOf('function code('))) && !/<script src=|<link [^>]*href="https?:/.test(pg);
   const split = JSON.stringify(P.validateBasics({ family: 'marriage' }).basics) === '{"marriage":"yes","kids":"no"}' && JSON.stringify(P.validateBasics({ family: 'open', kids: 'yes' }).basics) === '{"marriage":"open","kids":"yes"}' &&
     JSON.stringify(P.aboutOf({ about: { family: 'neither' }, aboutShare: { family: 'match' } })) === '{"about":{"marriage":"no","kids":"no"},"aboutShare":{"marriage":"match","kids":"match"}}' &&
@@ -10874,7 +10883,7 @@ print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score
   const mot = /Schwartz\\'s theory of human values/.test(js) && /<small>of 10<\/small>/.test(js) && /class=\"mlow\"/.test(js) && /Matters least/.test(js);
   const pills = js.indexOf("mine('about.marital'") < js.indexOf("mine('qualification'") && js.indexOf("mine('qualification'") < js.indexOf("mine('work'") && js.indexOf("mine('work'") < js.indexOf("mine('about.languages'") &&
     js.indexOf("mine('about.languages'") < js.indexOf("mine('about.religion'") && js.indexOf("mine('about.religion'") < js.indexOf("mine('about.height'") && js.indexOf("mine('about.height'") < js.indexOf("mine('about.marriage'") &&
-    js.indexOf("mine('about.marriage'") < js.indexOf("mine('about.kids'") && js.indexOf("mine('about.kids'") < js.indexOf("mine('about.drinking'");
+    js.indexOf("mine('about.marriage'") < js.indexOf("{k:'about.kids'") && js.indexOf("{k:'about.kids'") < js.indexOf("mine('about.drinking'");
   const ints = /function iword\(i\)/.test(js) && /var IEMO=/.test(js) && /var GKEYS=Object\.keys\(L\.groups\)/.test(js) && /class=\"igr\"/.test(js) && !/\.ints span\.g3/.test(pg);
   // Release 28 (19 Dec 2026, Jared): pine stays the brand, with berry and coral for what is warm; a top interest shows its
   // theme as the heading (the word in its line), as the report names an interest.
@@ -10912,7 +10921,7 @@ print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score
   const lows = JSON.stringify(vis.motivationsLow) === '["fairness and the wider world","tradition"]' && /\(s\.motivationsLow\|\|/.test(js) && /low:m\.slice\(-2\)\.map\(function\(x\)\{return \[mlab\(x\),mmean\(x\)\]\}\)/.test(js);
   const calm = /GNAME=\{sport:'Sport'/.test(js) && !/\.g[0-9]\{|span\.g[0-9]/.test(pg) && !/#c2416a|--berry\)/.test(pg.slice(pg.indexOf("Psyche Pair's design system"))) && /Psyche Pair's design system/.test(pg);
   const again = /function readingHtml\(\)/.test(js) && /function arrived\(r\)/.test(js) && /x\.fresh=true/.test(js) && /function changeHtml\(\)/.test(js);
-  const logo = /function about\(\)/.test(js) && /function frontHtml\(top,end\)/.test(js) && /'Go to my matches':'Carry on setting up'/.test(js) && /S\.step===-3/.test(js);
+  const logo = /function about\(\)/.test(js) && /function frontHtml\(top,end\)/.test(js) && /'Go to my match':'Carry on setting up'/.test(js) && /S\.step===-3/.test(js);
   const seg = /segc" style="--n:'\+opts\.length/.test(js);
   check('Pair release 30 (20 Dec 2026): the chat sends on Enter (Shift+Enter for a new line), shows a message at once, gets new ones the moment they land (the server holds the ask, lib/pairchat.js waitFor), opens their profile from their photo and has no attachments; the two lowest motivations by name; interests under their category in one calm style; reading again shows a bar and an arrival card, and marks what changed; the logo opens the front page; 2 or 3 short answers are a segmented control',
     enter && noFiles && live === true && quick === true && lows && calm && again && logo && seg, JSON.stringify({ enter, noFiles, live, quick, lows, calm, again, logo, seg }));
@@ -10927,7 +10936,7 @@ print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score
   const mbti = /class="mbg"/.test(js) && !/x\.reading/.test(js.slice(js.indexOf('function mbtiHtml('), js.indexOf('function mbtiHtml(') + 600));
   const groups = /var PGN=\['Background','Beliefs & plans','Lifestyle'\]/.test(js) && /P_\('🕊️ '\+relWord\(a\.religion\),1\)/.test(js);
   const sheet = /Show on my profile/.test(js) && /Use for matching/.test(js) && /role="switch"/.test(js) && /class="sc5"/.test(js) && !/Each letter weighed the way/.test(js) && !/<h4>Who sees it<\/h4>/.test(js);
-  const front = /Muse writes 90% of your profile for you/.test(js) && /Your profile, 90% done by Muse/.test(js);
+  const front = /Muse writes your profile from your Instagram/.test(js) && /Your profile, written for you/.test(js);
   check('Pair release 31 (20 Dec 2026): a phrase beside each motivation; personality as letters and weighting; the basics in three groups; a sheet with two switches and five-point scales; the front page says Muse writes 90% and picks the photos',
     means && mbti && groups && sheet && front, JSON.stringify({ means, mbti, groups, sheet, front }));
 }
@@ -11027,8 +11036,8 @@ print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score
   const fb = M.view(g(A.id), nx).feedback === pw(A.id).past.week && M.feedback(g(A.id), 'good', nx).body.ok && !M.view(g(A.id), nx).feedback && M.feedback(g(A.id), 'meh', nx).status === 400;
   // The page: the introduction, openers, the reply, the clock, Not for me without a reason, the reveal, the feedback.
   const js = pa.PAGE_JS;
-  const page = /Our pick for you this week/.test(js) && /function helloHtml\(c\)/.test(js) && /Tap one to use it, or write your own/.test(js) && /Reply and start chatting/.test(js) &&
-    /left to say hi/.test(js) && /your next match comes on Sunday\. Nobody is told why/.test(js) && /Your one match this week\. If you pass, your next comes on Sunday\./.test(js) && /This week\\'s match has ended/.test(js) && /\.motw\.rev\{animation:reveal/.test(pa.page()) && /How was last week\\'s match\?/.test(js) && /No match of the week this time/.test(js) &&
+  const page = /left to say hi/.test(js) && /function helloHtml\(c\)/.test(js) && /Tap an idea above, or write your own/.test(js) && /Reply and start chatting/.test(js) &&
+    /Say goodbye to dating fatigue/.test(js) && /your next match comes on Sunday\. Nobody is told why/.test(js) && /Your next match comes on Sunday evening\./.test(js) && /\.motw\.rev\{animation:reveal/.test(pa.page()) && /How was last week\\'s match\?/.test(js) && /No match of the week this time/.test(js) &&
     pa.handles('/pair/web/hello') && pa.handles('/pair/web/feedback') && /M\.remind\(now\)/.test(require('node:fs').readFileSync('lib/pairdrop.js', 'utf8'));
   for (const u of [A, B, C, E, F, G, H, I, J]) store.deleteUser(u.id);
   check('The match of the week (18 Dec 2026): one introduction paired both ways from the week that turns on Sunday at 7pm Singapore time; why and openers from what each shows (no name, birthday or city; a line about looks or with a handle dropped; code writes them when Gemini can\'t); saying hi is the pick, the other sees it, the reply opens the chat; 3 days and a day-2 reminder; it ends for both on no reply or Not for me, with the backups and the second chance; people who answered paired first; one tap on how it went',
