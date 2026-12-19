@@ -9063,7 +9063,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 53 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 54 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets","politics"]' && JSON.stringify(P.POLITICS_SUGGEST) === '["left","centre","right"]' &&
@@ -9247,11 +9247,41 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     await photos.dropFace(a);
     const gone = !photos.faceCurrent(store.getUser(a)) && (await photos.getFace(store.getUser(a))) === null;
     const page = /q\('Use photos for my matches',chips\(\[\['yes','On'\],\['no','Off'\]\]/.test(js) && !/Never shown to anyone and never rated/.test(js) && !/similar look|look alike|looks like you/i.test(js) &&
-      /api\('\/pair\/web\/face',\{crops:cs\}\)/.test(js) && /function faceTestHtml\(\)/.test(js) && /Photo likeness test/.test(js) &&
+      /api\('\/pair\/web\/face',\{crops:cs,looks:looks\}\)/.test(js) && /function faceTestHtml\(\)/.test(js) && /Photo likeness and appeal test/.test(js) &&
       /function faceSync\(\)/.test(js) && /'\/pair\/web\/face': saveFace/.test(fs.readFileSync('lib/pairapp.js', 'utf8'));
     for (const id of [a, b, c, d]) { await photos.forget(id); store.deleteUser(id); }
     check('Pair release 52 and 53: Use photos for my matches (on unless turned off, on the photos page, no note): the face photo\'s and head-to-feet photo\'s face crops kept only while they are of their photos, compared in memory at the drop only with people who left it on, every pair averaged, a small reorder (more for someone who values physical attraction, never a rule), gone when turned off; a likeness test for testers only',
       kept && two && stale && onlyOn && notValued && marks && prefs && gone && page && avg && test, JSON.stringify({ kept, two, stale, onlyOn, notValued, marks, prefs, gone, page, al, sent, avg, test }));
+  }
+  {
+    // Release 54 (Jared, 19 Dec 2026: "Find a decent attractiveness analyser to incorporate. If user chooses physical
+    // attraction as top 3, then use it"): LAION's aesthetic score of their two photos, one number kept sealed only while it
+    // is of their photos, added at the drop only for someone who values physical attraction, only for people who left Use
+    // photos for my matches on; never on a card or the matches page; CLIP fetched lazily to disk, never served to a phone.
+    const photos = require('../lib/photos.js'), D = require('../lib/pairdrop.js'), fm = require('../lib/facematch.js'), V = require('../lib/vision.js');
+    const pa = require('../lib/pairapp.js'), js = pa.PAGE_JS, fs = require('node:fs');
+    const jp = () => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), require('node:crypto').randomBytes(64)]);
+    const mk = (email, prefs) => { const { user } = store.createUser({ email, platform: 'muse' }); store.updateUser(user.id, { pairWeb: { prefs } }); return user.id; };
+    const a = mk('appeal.a@example.com', { partnerValues: ['physical attraction'] }), b = mk('appeal.b@example.com', {}), c = mk('appeal.c@example.com', { usePhotos: false }), d = mk('appeal.d@example.com', {});
+    for (const id of [a, b, c, d]) { await photos.save(id, [jp(), jp(), jp()]); await photos.putAppeal(id, 6.5, store.getUser(id).photos.at); }
+    await photos.add(d, jp(), { one: true, face: false, full: false }, Date.now() + 5);
+    const kept = (await photos.getAppeal(store.getUser(b))) === 6.5 && (await photos.getAppeal(store.getUser(d))) === null;
+    const al = await D.alikeFor(store.getUser(a), [b, c, d], async () => []);
+    const valued = Object.keys(al).length === 1 && Math.abs(al[b] - D.appealMark(6.5)) < 1e-9 && al[b] > 0;      // no face crops here: appeal alone
+    const nv = await D.alikeFor(store.getUser(b), [a, d], async () => []);
+    const notValued = Object.keys(nv).length === 0;
+    const marks = D.appealMark(D.APPEAL.low) === 0 && D.appealMark(D.APPEAL.high) === D.APPEAL.most && D.appealMark(10) === D.APPEAL.most && D.appealMark(NaN) === 0 && D.APPEAL.most <= D.LOOK.valued;
+    const img = fm.lookImage(Buffer.alloc(fm.LOOK_BYTES, 7).toString('base64')) && !fm.lookImage(Buffer.alloc(10).toString('base64')) &&
+      JSON.stringify(await fm.appeal([Buffer.alloc(fm.LOOK_BYTES), Buffer.alloc(5)], async l => l.map(() => 5))) === '[5]';
+    const head = JSON.parse(fs.readFileSync('lib/appeal.json', 'utf8')), headOk = head.w.length === 512 && Number.isFinite(head.b);
+    const lazy = V.FILES['clip.onnx'].lazy && V.FILES['clip.onnx'].serverOnly && (await V.serve('clip.onnx')).status === 404;
+    await photos.dropFace(b);
+    const gone = (await photos.getAppeal(store.getUser(b))) === null;
+    const hidden = !/appeal/i.test(fs.readFileSync('lib/card.js', 'utf8') + fs.readFileSync('lib/pairmatches.js', 'utf8'));
+    const page = /function lookFile\(u\)/.test(js) && /function appealHtml\(r\)/.test(js) && /looks:looks/.test(js);
+    for (const id of [a, b, c, d]) { await photos.forget(id); store.deleteUser(id); }
+    check('Pair release 54: photo appeal (LAION aesthetic on CLIP, server only, fetched lazily): one number per person kept sealed only while it is of their photos, added at the drop only for someone with physical attraction in their top 3 and only for people who left Use photos for my matches on, at most APPEAL.most points, never on a card or the matches page, gone when turned off; shown to testers in the likeness test',
+      kept && valued && notValued && marks && img && headOk && lazy && gone && hidden && page, JSON.stringify({ kept, valued, notValued, marks, img, headOk, lazy, gone, hidden, page, al }));
   }
   {
     // Release 48 (Jared, 19 Dec 2026), a popout since release 50 ("can we show it as a popout instead within the Match tab?"):
@@ -9650,7 +9680,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const wrongVersion = (await pa.route('/pair/web/vision/0.0.1/vision.mjs', 'GET', {}, {}, now)).status === 404 && (await V.serve('nope.js')).status === 404;
   const tar = (() => { const h = Buffer.alloc(512); h.write('package/a.txt', 0); h.write('0000005\0', 124); h.write('0', 156); const d = Buffer.alloc(512); d.write('hello'); return Buffer.concat([h, d, Buffer.alloc(1024)]); })();
   const vision = wrongVersion && V.untar(tar).get('package/a.txt').toString() === 'hello' && Object.values(V.FILES).every(f => /^[0-9a-f]{64}$/.test(f.sha256)) &&
-    Object.values(V.FILES).every(f => !f.url || /^https:\/\/(storage\.googleapis\.com\/mediapipe-models|media\.githubusercontent\.com\/media\/opencv\/opencv_zoo\/main\/models)\//.test(f.url)) &&
+    Object.values(V.FILES).every(f => !f.url || /^https:\/\/(storage\.googleapis\.com\/mediapipe-models|media\.githubusercontent\.com\/media\/opencv\/opencv_zoo\/main\/models|huggingface\.co\/Xenova\/clip-vit-base-patch32\/resolve\/[0-9a-f]{40})\//.test(f.url)) &&
     /'wasm-unsafe-eval'/.test(fs.readFileSync('server.js', 'utf8')) && /vision'\)\.warm\(\)/.test(fs.readFileSync('server.js', 'utf8'));
   const store = require('../lib/store.js');
   const u = store.createUser({ email: 'photo.check@example.com' }).user, cookie = pa.cookieFor(u, now), ctx = { cookie };
@@ -10263,7 +10293,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three), and since release 467 a verified creator, a politics page or a religion organisation named, a church still a place: an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true], [true, true, true, true, true, false, false]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 53;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 54;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a call to action or an address; a politician named since release 467 (Jared, 19 Dec 2026)',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && /Politician: A Minister/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|merch|Spam/.test(digest), pubLine.slice(0, 300));
