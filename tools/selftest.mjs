@@ -9063,7 +9063,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 39 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 40 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets"]' && /Fill in, even as a guess: religion/.test(readMd);
@@ -9213,6 +9213,35 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
       waits && live && applied && told && undone && back && kept && outOfPool && inPool && page, JSON.stringify({ waits, live, applied, told, undone, back, kept, outOfPool, inPool, page, ch }).slice(0, 900));
     delete process.env.PSYCHE_PAIR_WEB;
     store.deleteUser(uid);      // out of every later test's pool
+  }
+  {
+    // Release 40 (Jared, 19 Dec 2026: "yes, add the new device sign-in alert").
+    const pa = require('../lib/pairapp.js'), mail = require('../lib/mail.js');
+    process.env.PSYCHE_PAIR_WEB = '1';
+    const now = Date.now(), ua = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0 Mobile/15E148 Safari/604.1';
+    const signIn = async (dev, t) => {
+      const sent = (await pa.route('/pair/web/signin', 'POST', { email: 'pair.r40@example.com' }, {}, t)).body;
+      const code = /code is (\d{6})/.exec(mail.outbox[mail.outbox.length - 1].text)[1];
+      const before = mail.outbox.length;
+      const out = await pa.route('/pair/web/verify', 'POST', { id: sent.id, code }, { cookie: dev ? 'pp_dev=' + dev : '', userAgent: ua }, t);
+      return { out, mails: mail.outbox.slice(before), dev: /pp_dev=([A-Za-z0-9_-]{24});/.exec(out.devCookie || '')[1] };
+    };
+    const a = await signIn(null, now);                        // their first sign-in: nothing sent
+    const b = await signIn(a.dev, now + 1000);                // the same browser again: nothing sent, same device
+    const c = await signIn(null, now + 2000);                 // a new browser: one email, at once
+    const d = await signIn(c.dev, now + 3000);                // that browser again: nothing
+    const uid = pa.userOf(a.out.cookie.split(';')[0], now + 3000).id, pw = store.getUser(uid).pairWeb, m = c.mails[0] || {};
+    const ok = !a.mails.length && !b.mails.length && b.dev === a.dev && c.mails.length === 1 && !d.mails.length && c.dev !== a.dev &&
+      m.subject === 'New sign-in to Psyche Pair' && /Chrome on iPhone/.test(m.text) && /Sign out of every device/.test(m.text) && !/\d+\.\d+\.\d+\.\d+/.test(m.text) && !m.text.includes(c.dev) &&
+      pw.devices.length === 2 && pw.devices.every(x => /^[A-Za-z0-9_-]{32}$/.test(x.h) && !JSON.stringify(x).includes(a.dev) && !JSON.stringify(x).includes(c.dev)) &&
+      /Max-Age=34560000; Path=\/pair; HttpOnly; Secure; SameSite=Lax/.test(c.out.devCookie) && !JSON.stringify(store.getUser(uid)).includes('iPhone') &&
+      pa.deviceName('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 Edg/131.0') === 'Edge on Windows' &&
+      /userAgent: req\.headers\['user-agent'\]/.test(fs.readFileSync('server.js', 'utf8')) && /out\.devCookie \? \[out\.cookie, out\.devCookie\]/.test(fs.readFileSync('server.js', 'utf8')) &&
+      />Sign out of every device</.test(pa.PAGE_JS);
+    check('Pair release 40: a sign-in on a browser the account hasn\'t used before emails them at once (browser, system and time only); their first sign-in and a known browser send nothing; devices kept only as hashes', ok,
+      JSON.stringify({ a: a.mails.length, b: b.mails.length, c: c.mails.length, d: d.mails.length, m: m.text }).slice(0, 600));
+    delete process.env.PSYCHE_PAIR_WEB;
+    store.deleteUser(uid);
   }
   {
     // Release 39 (Jared, 19 Dec 2026: "check throughout that the design for choosing multiple options for a question and a
@@ -10059,7 +10088,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three): an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 39;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 40;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a politician, a call to action or an address',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|Minister|merch|Spam/.test(digest), pubLine.slice(0, 300));
