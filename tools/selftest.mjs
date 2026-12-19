@@ -9030,7 +9030,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 58 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 59 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets","politics"]' && JSON.stringify(P.POLITICS_SUGGEST) === '["left","centre","right"]' &&
@@ -9213,12 +9213,26 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     const prefs = P.validatePrefs({ usePhotos: false }, 30).prefs.usePhotos === false && P.validatePrefs({ usePhotos: true }, 30).prefs.usePhotos === undefined;
     await photos.dropFace(a);
     const gone = !photos.faceCurrent(store.getUser(a)) && (await photos.getFace(store.getUser(a))) === null;
-    const page = /q\('Use photos for my matches',chips\(\[\['yes','On'\],\['no','Off'\]\]/.test(js) && !/Never shown to anyone and never rated/.test(js) && !/similar look|look alike|looks like you/i.test(js) &&
+    const page = /class="tickr"/.test(js) && /<\/i>Use photos for my matches<\/button>/.test(js) && !/Never shown to anyone and never rated/.test(js) && !/similar look|look alike|looks like you/i.test(js) &&
       /api\('\/pair\/web\/face',\{crops:cs,looks:looks\}\)/.test(js) && /function faceTestHtml\(\)/.test(js) && /Photo likeness and appeal test/.test(js) &&
       /function faceSync\(\)/.test(js) && /'\/pair\/web\/face': saveFace/.test(fs.readFileSync('lib/pairapp.js', 'utf8'));
     for (const id of [a, b, c, d]) { await photos.forget(id); store.deleteUser(id); }
     check('Pair release 52 and 53: Use photos for my matches (on unless turned off, on the photos page, no note): the face photo\'s and head-to-feet photo\'s face crops kept only while they are of their photos, compared in memory at the drop only with people who left it on, every pair averaged, a small reorder (more for someone who values physical attraction, never a rule), gone when turned off; a likeness test for testers only',
       kept && two && stale && onlyOn && notValued && marks && prefs && gone && page && avg && test, JSON.stringify({ kept, two, stale, onlyOn, notValued, marks, prefs, gone, page, al, sent, avg, test }));
+  }
+  {
+    // Release 59 (Jared, 19 Dec 2026): the server ran out of 512 MB (photo appeal's CLIP alone needs about 390 MB); a
+    // shorter photos page with a tick box; Muse's photos shown at once; Save on the first tap; Restore keeps the sheet
+    // open; no "Your match sees this."; top traits on the profile above Personality.
+    const pa = require('../lib/pairapp.js'), js = pa.PAGE_JS, P = require('../lib/pairschema.js'), fm = require('../lib/facematch.js'), src = require('node:fs').readFileSync('lib/pairapp.js', 'utf8');
+    const was = process.env.PSYCHE_APPEAL; delete process.env.PSYCHE_APPEAL;
+    const off = !fm.appealOn() && JSON.stringify(await fm.appeal([Buffer.alloc(fm.LOOK_BYTES)])) === '[]' && /PSYCHE_APPEAL/.test(require('node:fs').readFileSync('render.yaml', 'utf8'));
+    if (was !== undefined) process.env.PSYCHE_APPEAL = was;
+    const mem = typeof require('../lib/memlog.js').note === 'function' && /\{ once: true \}/.test(require('node:fs').readFileSync('lib/facematch.js', 'utf8')) && /let session = null;/.test(require('node:fs').readFileSync('lib/facematch-worker.mjs', 'utf8'));
+    const photosPage = /class="tickr"/.test(js) && !/PHOTO_LINE|This phone checks a photo you choose/.test(js) && /S\.incoming=add\.map/.test(js) && /if\(failed\.length\)\{S\.musePics=failed\.concat/.test(js) && /if\(!S\.adding\)\{clearTimeout\(S\.fsT\)/.test(js);
+    const sheet = !/Your match sees this/.test(js) && /function closeSheet\(\)\{var ae=document\.activeElement/.test(js) && /closest\('\.sbtn \[data-a\]'\)\)e\.preventDefault\(\)/.test(js) && /S\.sheet=o\.k;S\.snap=S\.snap\|\|\{\};S\.snap\.own=/.test(js) && !/ask\('Restore Muse/.test(js);
+    const traits = P.VISIBILITY.traits === 'show' && P.HIDDEN.length === 0 && P.REMOVE_ONLY.includes('traits') && /each\('traits',function\(o\)\{return traitsHtml\(o\.traits\)\}\)\+each\('mbti'/.test(js) && /traitsHtml\(\(s\.traits\|\|\[\]\)\.map\(tw\)\)\+mbtiHtml/.test(js) && /function traitsShown\(\)/.test(src) && /traitsShown\(\)/.test(require('node:fs').readFileSync('server.js', 'utf8'));
+    check('Pair release 59: photo appeal off unless PSYCHE_APPEAL=1 and memory logged; a short photos page with a tick box, Muse\'s photos shown at once and none lost; Save on the first tap, Restore in the open sheet; top traits on the profile above Personality', off && mem && photosPage && sheet && traits, JSON.stringify({ off, mem, photosPage, sheet, traits }));
   }
   {
     // Release 58 (Jared, 19 Dec 2026): "after i click "Finish" on the photo page (when muse hasnt retrieved my photos), i get
@@ -9685,8 +9699,8 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   // loyalty and authenticity included ("just try to read them by Muse").
   const sent = P.validatePairProfile({ read: { traits: { value: ['honesty'], confidence: 0.7 } }, share: { traits: 'show' } }).profile;
   const schema = JSON.stringify(read(['humour', 'honesty', 'loyalty', 'kindness']).value) === '["humour","honesty","loyalty"]' && JSON.stringify(read(['empathy', 'generosity', 'authenticity']).value) === '["kindness","honesty"]' &&
-    read(['physical attraction']) === undefined && !P.TRAITS.includes('physical attraction') && P.READ_FIELDS.includes('traits') && P.VISIBILITY.traits === 'match' &&
-    sent.share.traits === 'match' && P.visible({ read: { traits: { value: ['humour'] } }, share: { traits: 'show' }, facts: [] }).traits === undefined &&
+    read(['physical attraction']) === undefined && !P.TRAITS.includes('physical attraction') && P.READ_FIELDS.includes('traits') && P.VISIBILITY.traits === 'show' && !!sent.share.traits &&
+    JSON.stringify(P.visible({ read: { traits: { value: ['humour'] } }, share: { traits: 'show' }, facts: [] }).traits) === '["humour"]' &&
     JSON.stringify(require('../lib/pairweb.js').lists().traits) === JSON.stringify(P.TRAITS_READ);
   const prof = (traits, values) => ({ read: traits ? { traits: { value: traits, confidence: 0.7 } } : {}, prefs: { partnerValues: values }, facts: [] });
   const w = S.wanted(prof(['humour', 'kindness'], ['ambition']), prof(['ambition', 'adventurous'], ['humour', 'kindness', 'honesty']));
@@ -9770,7 +9784,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const logic = need([{ face: true }, { full: true }, {}]).length === 0 && need([{ face: true, full: true }]).join() === '2 more photos' &&
     need([]).join('|') === 'a clear photo of your face|one of you head to feet|1 more photo' && whole(body) === true && whole(cut) === false;
   delete globalThis.L;
-  const words = (js.match(/var VIS=/g) || []).length === 1 && /never judges how anyone looks/.test(js) && !/nothing reads or judges them/.test(js) && /head to feet/.test(js) && /photo-add',\{photo:url,mark:\{one:true,face:!!mark\.face,full:!!mark\.full\}/.test(js) && /categoryAllowlist:\['person'\]/.test(js) &&
+  const words = (js.match(/var VIS=/g) || []).length === 1 && !/nothing reads or judges them/.test(js) && /head to feet/.test(js) && /photo-add',\{photo:url,mark:\{one:true,face:!!mark\.face,full:!!mark\.full\}/.test(js) && /categoryAllowlist:\['person'\]/.test(js) &&
     /The photo check/.test(fs.readFileSync('CLAUDE.md', 'utf8'));
   check('Location and the photo check (16 Dec 2026): a rounded position names a city from our own list and measures How far, never shown or sent to Gemini; the photo check runs on the phone, finds one clear face and one whole body, judges nothing, and Share needs it',
     places && far && page && located && vision && unchecked && ok && logic && words && oneByOne, JSON.stringify({ places, far, page, located, loc, vision, unchecked, ok, logic, words, oneByOne, crowd, capped, rm, kl }));
@@ -9937,7 +9951,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   // My profile: all of it, the card as a pick sees it and what is Private; hidden traits never, even to them.
   const mine = await pa.route('/pair/web/mine', 'GET', {}, ctx, now), mineOut = await pa.route('/pair/web/mine', 'GET', {}, {}, now);
   const mineOk = mine.status === 200 && mine.body.card.self === true && mine.body.card.name === 'Sam' && mine.body.card.shown.interests.length === 1 &&
-    Array.isArray(mine.body.private.read.motivations) && !/traits/.test(JSON.stringify(mine.body)) && mineOut.status === 401 && pa.handles('/pair/web/mine');
+    Array.isArray(mine.body.private.read.motivations) && mineOut.status === 401 && pa.handles('/pair/web/mine');
   const follows = follows0 && edited && mineOk;
   const me = (await pa.route('/pair/web/me', 'GET', {}, ctx, now)).body;
   // Google or Apple: a one-time handoff back to /pair, where the cookie is set
@@ -10353,7 +10367,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three), and since release 467 a verified creator, a politics page or a religion organisation named, a church still a place: an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true], [true, true, true, true, true, false, false]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 58;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 59;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a call to action or an address; a politician named since release 467 (Jared, 19 Dec 2026)',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && /Politician: A Minister/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|merch|Spam/.test(digest), pubLine.slice(0, 300));
@@ -10408,7 +10422,7 @@ print(json.dumps({'ok': m.picks_problems({'picks': [{'n': 1}, {'n': 2, 'crop': [
   process.env.PSYCHE_PAIR_WEB = prev;
   const server = a && half && badIv && badOf && b && !inStore && got.ready === true && got.photos.length === 2 && twice && late && pw.bodyLimit('/pair/web/sealed-photo') === 600 * 1024;
   const pg = require('../lib/pairapp').PAGE_JS;
-  const page = /function pollPhotos\(\)/.test(pg) && /name:'AES-GCM',iv:unb64\(p\.iv\)/.test(pg) && /function autoAdd\(pics\)/.test(pg) && /return autoAdd\(pics\)/.test(pg) && /More from Muse/.test(pg) && /In Muse, tap Pick my photos/.test(pg);
+  const page = /function pollPhotos\(\)/.test(pg) && /name:'AES-GCM',iv:unb64\(p\.iv\)/.test(pg) && /function autoAdd\(pics\)/.test(pg) && /return autoAdd\(pics\)/.test(pg) && /More from Muse/.test(pg) && /Let Muse pick my photos/.test(pg);
   check('Photos Muse picks (16 Dec 2026, asked by Jared): only after they tap Pick my photos (each SKILL.md line that runs it says so); their face numbers never written or sent, the downloads deleted, models pinned; chosen by clarity, edits remove only words; 3 to 6 picks checked; the server holds each locked photo in memory only, hands them over once, all together, for the line\'s hour; the page opens them and adds them as they arrive, with Muse\'s marks, for them to remove any (17 Dec 2026)',
     guarded && neverKept && pinned && ask && unit && server && page, JSON.stringify({ guarded, neverKept, pinned, ask, v, server: { a, half, badIv, badOf, b, inStore, twice, late }, page }).slice(0, 700));
 }
@@ -10453,7 +10467,7 @@ print(json.dumps({'ok': m.picks_problems({'picks': [{'n': 1}, {'n': 2, 'crop': [
   const cookie = pa.cookieFor(store.getUser(user.id), now).split(';')[0];
   const own = JSON.parse(JSON.stringify((await pa.route('/pair/web/mine', 'GET', {}, { cookie }, now)).body.own || null));
   // Their own top traits come back to them alone (18 Dec 2026), in today's words, under Private.
-  const mineOk = own && JSON.stringify(own.read.traits.value) === '["kindness","humour"]' && own.share.traits === 'match' && own.character.length === 2 && own.aboutShare.religion === 'match' && own.read.interests.value[0].strength === 'strong';
+  const mineOk = own && JSON.stringify(own.read.traits.value) === '["kindness","humour"]' && ['match', 'show'].includes(own.share.traits) && own.character.length === 2 && own.aboutShare.religion === 'match' && own.read.interests.value[0].strength === 'strong';
   // An edit as the page sends it: an interest's line changed, a motivation's line written, a love language added, a trait
   // removed and one added (only the removal is kept).
   own.read.traits.value = ['kindness', 'creative'];
@@ -10466,7 +10480,7 @@ print(json.dumps({'ok': m.picks_problems({'picks': [{'n': 1}, {'n': 2, 'crop': [
   const after = store.getUser(user.id).pairWeb, pr = after.profile;
   const saved = res.status === 200 && !res.body.problems.length && !('values' in pr) && pr.read.interests.value[0].detail.includes('coaches') && pr.read.interests.value[0].strength === 'strong' &&
     pr.read.motivations.lines.excitement && pr.read.care.value.join() === 'gifts,time together' && !pr.read.activity && !pr.read.travel &&
-    JSON.stringify(pr.read.traits.value) === '["kindness"]' && pr.share.traits === 'match' && after.sharedAt === now - 1000 && pr.aboutShare.religion === 'match' && pr.about.name === 'Ana';
+    JSON.stringify(pr.read.traits.value) === '["kindness"]' && pr.share.traits === own.share.traits && after.sharedAt === now - 1000 && pr.aboutShare.religion === 'match' && pr.about.name === 'Ana';
   const bad = await pa.route('/pair/web/edit', 'POST', { ...body, read: { ...body.read, motivations: { ...body.read.motivations, lines: { ...body.read.motivations.lines, freedom: 'I call my mum daily.' } } } }, { cookie }, now);
   const refused = bad.status === 200 && bad.body.problems.length > 0 && !(store.getUser(user.id).pairWeb.profile.read.motivations.lines || {}).freedom;
   // Every trait removed: none kept, and none can come back from the page.
@@ -10509,7 +10523,7 @@ print(json.dumps({'ok': m.picks_problems({'picks': [{'n': 1}, {'n': 2, 'crop': [
   const offPhone = (await V.serve('sface.onnx')).status === 404 && (await V.serve('ort.wasm.min.mjs')).status === 404 && !V.FILES['ort.mjs'] &&
     V.FILES['sface.onnx'].serverOnly === true && V.FILES['sface.onnx'].sha256 === '2b0e941e6f16cc048c20aee0c8e31f569118f65d702914540f7bfdc14048d78a' &&
     V.TARBALLS.ort.sha256 === 'bdccdb9fbb9ab537247c0c734e9b1d2b1b338b4f2a09faa58f0dc1cfa27c312c' && !/ort\.mjs|sface\.onnx/.test(pg);
-  const flow = /Wait for Muse to pick my photos/.test(pg) && /museWaiting\(\)\}\}/.test(pg) && /s photos are added when they arrive/.test(pg) && /iput\('museKeep'/.test(pg) &&
+  const flow = /Let Muse pick my photos/.test(pg) && /museWaiting\(\)\}\}/.test(pg) && /s photos are added here as they arrive/.test(pg) && /iput\('museKeep'/.test(pg) &&
     /t\.objectStore\('kv'\)\.put\(k,'museKeep'\)/.test(pg) && /function museState\(\)/.test(pg) && /!!a\.started!==!!S\.museStarted/.test(pg);
   check('Same person in every photo (17 Dec 2026, asked by Jared): small aligned face crops compared on the server (SFace, ONNX Runtime, pinned, never served to the phone) at 0.363 with their photos already added, answering only same or not, nothing kept; a face too small to tell is refused; Muse\'s picks are added as they arrive and the rest kept on this browser; where Muse is up to always shown; Share waits for photos',
     same && server && offPhone && flow, JSON.stringify({ same, server, offPhone, flow, bad: bad.status, lone: lone.body, many: many.status }));
@@ -11130,7 +11144,7 @@ print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score
   const pine = /--pine:#1e4d3a/.test(pg) && /\.btn\{background:var\(--pine\)/.test(pg) && /\.fitp,\.pc \.hero \.fitp\{background:var\(--coral\)/.test(pg) &&
     /esc\(i\.heading\|\|iword\(i\)\)/.test(js) && /Its theme, e\.g\. Racket sports/.test(js) && P.HEADING_MAX === 40;
   const profile = !/<h2>Who you want<\/h2>|Edit who you want/.test(js) && /frame\('<h1>'\+'Preferences'\+'<\/h1>'/.test(js) && /function holdToEdit\(el\)/.test(js);
-  const photoLine = /var PHOTO_LINE='Pick my photos for Psyche Pair'/.test(js) && /No Pick my photos button in Muse\? Paste this into Muse instead/.test(js) && sk.includes('"Pick my photos for Psyche Pair"');
+  const photoLine = !/PHOTO_LINE|No Pick my photos button in Muse/.test(js) && sk.includes('"Pick my photos for Psyche Pair"');      // the paste line went in pair release 59
   check('Pair release 27 (19 Dec 2026): a front page that says why; marriage and kids are two questions (old answers read as both); love languages are the top two ways of showing care; motivations show as the top 3 of Schwartz\'s 10 and the 10th; the basics lead the pills; interests capitalised with an emoji and a group colour; Profile has no Edit buttons and no Preferences; a line to write into Muse for photos',
     front && split && love && mot && pills && ints && pine && profile && photoLine, JSON.stringify({ front, split, love, mot, pills, ints, pine, profile, photoLine, care }));
 }

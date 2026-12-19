@@ -701,6 +701,8 @@ async function main() {
   // 17 Dec 2026 (README "The old Sync removed"): everything the old Sync kept, deleted on each start.
   for (const t of ['synccard', 'sync', 'synccode', 'synccodeof', 'synchandle', 'syncreq', 'syncwrite']) for (const [key] of store.kvAll(t)) store.kvDel(t, key);
   require('./lib/psyche').forgetUnlocked();
+  // Pair release 59: top traits were always Private before (never a choice), so each profile's go to Show, once.
+  require('./lib/pairapp').traitsShown();
   // A reviewer's demo world, only while PSYCHE_REVIEWER_* are set (lib/demo.js).
   const reviewer = require('./lib/demo').seed();
   if (reviewer) console.log('[demo] reviewer account ready');

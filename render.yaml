@@ -87,6 +87,10 @@ services:
       # (lib/waitlist.js, README "Pair behind a switch").
       - key: PSYCHE_PAIR
         sync: false
+      # 1 turns on Psyche Pair's photo appeal (lib/facematch.js). Off: its model needs about 390 MB on its own,
+      # too much beside the server on the 512 MB plan (pair release 59).
+      - key: PSYCHE_APPEAL
+        sync: false
       # Or city by city (README "Pair opens city by city"): a list of cities,
       # and/or how many waiting open a city on their own.
       - key: PSYCHE_PAIR_CITIES
