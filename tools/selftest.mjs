@@ -9063,7 +9063,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 45 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 47 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets"]' && /Fill in, even as a guess: religion/.test(readMd);
@@ -9213,6 +9213,30 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
       waits && live && applied && told && undone && back && kept && outOfPool && inPool && page, JSON.stringify({ waits, live, applied, told, undone, back, kept, outOfPool, inPool, page, ch }).slice(0, 900));
     delete process.env.PSYCHE_PAIR_WEB;
     store.deleteUser(uid);      // out of every later test's pool
+  }
+  {
+    // Release 47 (Jared, 19 Dec 2026): why the two of them stays on a match's profile, above Signature patterns, after the
+    // chat opens and after the week turns; the phone's Back moves through the site and asks before leaving it.
+    const fs = require('node:fs'), js = require('../lib/pairapp.js').PAGE_JS, dr = fs.readFileSync('lib/pairdrop.js', 'utf8'), mt = fs.readFileSync('lib/pairmatches.js', 'utf8');
+    const ok = /charHtml\(s\.character\)\+\(c\.why\?'<div class="sec mwy"><h4>Why you two<\/h4>/.test(js) && /\+patsHtml\(s\.patterns\)/.test(js) &&
+      /whys = motw && intro\.why \?/.test(dr) && /\.slice\(-20\)/.test(dr) && /chat: pairchat\.status\(user, u\.id\), why: whyOf\(pw, u\.id\)/.test(mt) &&
+      /history\.pushState\(st,''\)/.test(js) && /window\.addEventListener\('popstate'/.test(js) && /ask\('Leave Psyche Pair\?'/.test(js) && /function navGuard\(\)/.test(js) &&
+      /function done\(problems\)\{acts=\{\};S\.step=-1;if\(problems\)S\.problems=problems;track\(\);/.test(js) && /S\.step=-2;track\(\);/.test(js);
+    check('Pair release 47: why the two of them stays on their profile above Signature patterns once chatting, and Back goes to the page before, closes what is open first, and asks before leaving the site', ok);
+  }
+  {
+    // Release 46 (Jared, 19 Dec 2026: "can we just put it upfront if he wants photos to be included too … one-shot update
+    // profile + photos"): a switch on the Instagram screen, on by default; the line then asks Muse for the read and the
+    // photos, its link ends .p, and send asks nothing more.
+    const pa = require('../lib/pairapp.js'), js = pa.PAGE_JS, fs = require('node:fs');
+    const py = fs.readFileSync('pair/bin/pair.py', 'utf8'), sk = fs.readFileSync('pair/SKILL.md', 'utf8');
+    const { execFileSync } = require('node:child_process');
+    const re = execFileSync('python3', ['-c', "import re,sys;sys.path.insert(0,'pair/bin');src=open('pair/bin/pair.py').read();exec(src[src.index('LINK = '):src.index('\\n',src.index('LINK = '))]);a='x'*22;" +
+      "print(bool(LINK.search('https://app.psycheai.io/pair/skill#'+a+'.'+a+'.p').group(4)), bool(LINK.search('https://app.psycheai.io/pair/skill#'+a+'.'+a+'.').group(4)))"], { encoding: 'utf8' }).trim();
+    const ok = /function withPhotos\(\)/.test(js) && /read my Instagram for it and pick my photos: '\+location\.origin\+'\/pair\/skill#'\+k\.code\+'\.'\+k\.fp\+'\.p'/.test(js) &&
+      /Include new photos/.test(js) && re === 'True False' && /'photos': bool\(m\.group\(4\)\)/.test(py) && /if link\.get\('photos'\):\n\s+return out\(\{'ok': True, 'sent': len\(blocks\), 'say': said, 'photosAsked': True\}\)/.test(py) &&
+      sk.includes('`send`\'s result has `photosAsked`') && sk.includes('that line is their Pick my photos, so steps 4 to 8 follow in that same turn');
+    check('Pair release 46: one line reads their Instagram and picks their photos when Include new photos is on (the default); its link ends .p, send then asks nothing, and the skill runs the photo steps in that same turn', ok, re);
   }
   {
     // Release 45 (Jared, 19 Dec 2026): Profile opens as a match sees it, with a floating Edit (or hold the card); the
@@ -9664,6 +9688,22 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const vp = P.validatePrefs({ note: ['Kind', '@handle', 'Kind', 'Loves dogs'], noteMust: [0, 3] }, 32).prefs;
   const must = !mustAll.includes('c03') && !mustAll.includes('c01') && mustAll.includes('c25') && preferAll.includes('c03') && preferAll.includes('c01') &&
     JSON.stringify(vp.note) === '["Kind","Loves dogs"]' && JSON.stringify(vp.noteMust) === '[0,1]' && !('noteMust' in P.validatePrefs({ note: ['Kind'] }, 32).prefs);
+  // Pair release 46 (Jared, 19 Dec 2026): a question's answer counts by which one fits the line ("every week without
+  // fail" to "Do you go to church every week?" fails a line wanting someone who doesn't go regularly), and political
+  // views may be asked, only as a question each person answers for themselves.
+  {
+    const ask = [{ line: 1, kind: 'ask', niche: 'rare', about: 'not at church every week', question: key, fits: 'no', must: true }];
+    const ids = (await D.dropFor(me, cands, { wishes: ask, judge: async () => ({}), n: 40 })).picks.map(x => x.id);
+    const pref = (await D.dropFor(me, cands, { wishes: ask.map(w => ({ ...w, must: false })), judge: async () => ({}), n: 40 })).picks.map(x => x.id);
+    N.setCaller(async () => JSON.stringify({ suggest: [], wishes: [{ line: 1, kind: 'ask', niche: 'specific', about: 'conservative political views', question: { text: 'Are you politically conservative?' }, fits: 'yes' },
+      { line: 2, kind: 'ask', niche: 'specific', about: 'no regular church', question: { text: 'Do you go to church every week?' }, fits: 'no' }] }));
+    const pw = (await N.readNote(['Must be Republican and conservative', 'Christian but not at church every week'])).wishes;
+    N.setCaller(null);
+    check('Pair release 46: an answer counts by which one fits the line (a yes to "every week" leaves them out of a Must-have wanting not every week; a no moves them up), and a wish about political views is asked as a question, never guessed',
+      !ids.includes('c25') && ids.includes('c03') && ids.indexOf('c03') === 0 && pref.includes('c25') && pref[0] === 'c03' &&
+      pw.length === 2 && pw[0].fits === 'yes' && pw[1].fits === 'no' && Q.check('Are you politically conservative?') === null && !!Q.check('Have you ever been arrested?') &&
+      /never guess race, ethnicity, health, looks, political views/.test(require('node:fs').readFileSync('lib/notemap.js', 'utf8')), JSON.stringify({ ids: ids.slice(0, 3), pref: pref.slice(0, 3), pw }));
+  }
   // A week: the note read once (its hash kept, never the note), questions queued for the pool, answered on the website.
   const mk = (words, note) => { const { user } = store.createUser({ platform: 'web' });
     store.updateUser(user.id, { pairWeb: { profile: prof(words), sharedAt: 1, prefs: note ? { note } : {} } }); return user.id; };
@@ -10157,7 +10197,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three): an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 45;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 47;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a politician, a call to action or an address',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|Minister|merch|Spam/.test(digest), pubLine.slice(0, 300));
