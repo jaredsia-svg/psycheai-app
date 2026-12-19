@@ -9,7 +9,7 @@ The read is a dating profile's starting point, written from their own Instagram.
 Weigh the last 3 years most; use older content only where newer content shows nothing. What they save and like, and the kinds of page they follow, show interests, never who posted it or whom they follow. The comments they wrote are their own words, good for MBTI and love languages: never quoted and never who they wrote to. A post they're tagged in with other people counts toward the fields, never naming anyone in it.
 
 ## Never
-- Fill in, even as a guess: religion, which side of politics they're on, ethnicity, sexual orientation, gender, age, health, how much they drink, whether they smoke, or plans for kids or marriage. The website asks the ones it needs; which side of politics they're on is never collected.
+- Fill in, even as a guess: religion, ethnicity, sexual orientation, gender, age, health, how much they drink, whether they smoke, or plans for kids or marriage. The website asks the ones it needs. Which side of politics they lean to is only ever the `politics` answer below, a suggestion they confirm or change.
 - Write their name or handle, anyone else's name, or a caption, comment or message. Every word in the read is your own.
 - Judge anyone's face, body or looks, from a photo or its description.
 
@@ -49,6 +49,7 @@ Everything you write below is shown on their profile, so write it the way the Ps
 - `languages`: 1 to 5 languages they write in themselves (captions, stories, bio, their comments), on at least 3 posts each, from `lists.languages`. Only what they write, never from where they are or where they're from.
 - `city`: the city they live in, where most of their own posts from the last year are: a city, never a neighbourhood, street or place.
 - `pets`: "have" when a pet of their own appears in their posts or stories on at least 3 different days. Nothing else.
+- `politics`: "left", "centre" or "right", the way they lean, only where their own posts, stories and comments, or the politics pages they follow, clearly lean one way across at least 3 of them over more than a month. Never from their religion, ethnicity, where they live, their work or who their friends are, never from one news story they passed on. Leave it out when it is mixed, unclear or they post no views of their own. It fills nothing until they tap it on the website.
 
 ## The file
 Write `work/pair-read.json`:

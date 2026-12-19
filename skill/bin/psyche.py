@@ -98,7 +98,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 466
+RELEASE = 467
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -3398,8 +3398,8 @@ def what_lands(items, meta):
         out.append('who they follow (accounts that may be years old; pages are business and creator accounts): %d people, %d pages' % (fl.get('people') or 0, fl.get('pages') or 0) +
                    (' · pages by kind: ' + ' · '.join('%s %d' % (k, n) for k, n in kinds) if kinds else ''))
         named = fl.get('named') if isinstance(fl.get('named'), dict) else {}
-        if named:      # release 439: public pages by name, never a person or a place they go
-            out.append('public pages they follow (musicians, athletes, shows, media, brands and causes; never a person or a place they go): ' +
+        if named:      # release 439: public pages by name, never a person or a place they go (release 467: verified creators, politics and religion pages too)
+            out.append('public pages they follow (musicians, athletes, shows, media, brands, causes, verified public figures and creators, politics and religion pages; never a private person or a place they go): ' +
                        ' · '.join('%s: %s' % (k, ', '.join(v)) for k, v in sorted(named.items(), key=lambda kv: (-len(kv[1]), kv[0]))))
     # Release 288: who is in their own posts, counted from the answers the image tool gave (never a name).
     ppl = (meta.get('photos') or {}).get('people') if isinstance(meta.get('photos'), dict) else None
@@ -4306,6 +4306,14 @@ FOLLOWING_PAGES = 10      # release 288: pages of who they follow at most (about
 # friend's own account; 16 Dec 2026, asked by Jared: public figure, entrepreneur, video creator, chef, writer, author and
 # artist are kinds ordinary people pick for their own accounts, so they are counted, never named), never a place they go
 # (a bar, a gym, a school: it would locate them), never politics or religion (asked, never read).
+# Release 467 (19 Dec 2026, asked by Jared for all three products): a creator kind (CREATOR_KINDS) is named when Instagram
+# marks the account verified, so a friend's own account stays counted, never named; and politics and religion pages
+# (POLITICS_RELIGION_KINDS: politicians, parties, causes, religious organisations and leaders) are named too. A church,
+# mosque or temple is a place they go and stays out.
+CREATOR_KINDS = re.compile(r'^(public figure|entrepreneur|video creator|digital creator|chef|writer|author|artist|blogger|'
+                           r'personal blog|creator|gamer|photographer|journalist|news personality|motivational speaker)$', re.I)
+POLITICS_RELIGION_KINDS = re.compile(r'^(politician|political party|political organization|political candidate|government official|'
+                                     r'government organization|religious organization|religious leader|spiritual leader)$', re.I)
 PUBLIC_PAGE_KINDS = re.compile(r'^(musician/band|musician|band|singer|orchestra|athlete|sports team|sports league|amateur sports team|'
                                r'comedian|actor|entertainer|dancer|tv show|tv channel|tv network|movie|film|film director|media/news company|news & media website|'
                                r'newspaper|magazine|broadcasting & media production company|book|book series|video game|'
@@ -4319,7 +4327,9 @@ def public_page(u):
     """A followed page's (kind, name) when it is a public page by its category, else None."""
     kind = following_kind(u.get('category'))
     name = re.sub(r'\s+', ' ', str(u.get('full_name') or u.get('name') or '')).strip()
-    if not kind or not PUBLIC_PAGE_KINDS.match(kind) or not name or len(name) > 40 or TASTE_CTA.search(name) or re.search(r'@|\d{5,}', name):
+    verified = u.get('is_verified') is True or u.get('verified') is True
+    if not kind or not (PUBLIC_PAGE_KINDS.match(kind) or POLITICS_RELIGION_KINDS.match(kind) or (verified and CREATOR_KINDS.match(kind))) \
+            or not name or len(name) > 40 or TASTE_CTA.search(name) or re.search(r'@|\d{5,}', name):
         return None
     return kind, name
 
@@ -10721,12 +10731,12 @@ QUIZ_READS_HOW = ('Ask what most of %s\'s saved posts are about ("What are most 
 
 # 16 Dec 2026 (asked by Jared, README "Which page they follow"): one question on a public page they follow, from the
 # digest's "public pages they follow" line (release 439): an artist, athlete, team, show, film, book, game, brand or cause,
-# never a person, a place they go, politics or religion (none reach the line).
+# never a person, a place they go (release 467: a verified public figure, a politics or a religion page may be the answer).
 QUIZ_FOLLOWS_HOW = ('One question on a public page %s follows, from pages (each kind with its pages, as Instagram names them): '
                     '"Which tennis player does %s follow on Instagram?". The answer is one of those pages, named as pages names it; '
                     'the other three are real pages of the same kind (players for a player, bands for a band), just as well known, '
                     'and none of them in pages. pageKind gives the answer\'s kind as pages names it. The question asks which page, never '
-                    'what following it says about them or why, and never a person who isn\'t a public figure, a place, politics or religion.')
+                    'what following it says about them or why, never which side they take in politics or what they believe, and never a person who isn\'t a public figure or a place.')
 QUIZ_FOLLOWS_MOST = 12      # pages handed to the helper, across kinds
 
 

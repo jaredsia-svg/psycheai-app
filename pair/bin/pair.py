@@ -35,7 +35,7 @@ import urllib.parse
 import urllib.request
 from datetime import date
 
-RELEASE = 50
+RELEASE = 51
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
@@ -103,7 +103,8 @@ DETAIL_MAX, INTEREST_DETAILS, HEADING_MAX = 160, 4, 40
 MOTIVATION_LINE_MAX, TRAIT_EVIDENCE = 200, 3
 LINE_MAX, READING_MAX, NOTE_MAX = 160, 220, 120
 # Answers the website may fill in for them to confirm (16 Dec 2026, asked by Jared): only these, each from its list.
-ANSWERS = ('does', 'qualification', 'languages', 'city', 'pets')
+ANSWERS = ('does', 'qualification', 'languages', 'city', 'pets', 'politics')
+POLITICS_SUGGEST = ('left', 'centre', 'right')      # pair release 51: a suggestion they confirm, never filled without their tap
 PHOTOS_YEARS, PHOTOS_MOST = 3, 200      # 16 Dec 2026: every wordless photo of the last 3 years, newest first, up to 200
 STANDOUT_YEARS, STANDOUT_YEARS_BACK, COUNT_MONTHS = 5, 10, 36
 # 15 Dec 2026 (Jared's third read: 239 highlight items, 0 posts, and Party's quiz caps of 6 highlights and 4 posts left half
@@ -433,6 +434,8 @@ def problems(read, who=None):
             found.append('answers.does must be one of: %s.' % ', '.join(DOES))
         if 'qualification' in ans and ans['qualification'] not in QUALIFICATIONS:
             found.append('answers.qualification must be one of: %s.' % ', '.join(QUALIFICATIONS))
+        if 'politics' in ans and ans['politics'] not in POLITICS_SUGGEST:
+            found.append('answers.politics is one of: %s, or left out.' % ', '.join(POLITICS_SUGGEST))
         if 'pets' in ans and ans['pets'] != 'have':
             found.append('answers.pets is "have" or left out.')
         if 'languages' in ans:

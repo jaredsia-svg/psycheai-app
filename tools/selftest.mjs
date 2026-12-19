@@ -9063,10 +9063,11 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 50 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 51 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
-    /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets"]' && /Fill in, even as a guess: religion/.test(readMd);
+    /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets","politics"]' && JSON.stringify(P.POLITICS_SUGGEST) === '["left","centre","right"]' &&
+      /`politics`: "left", "centre" or "right"[^\n]*It fills nothing until they tap it on the website\./.test(readMd) && /Fill in, even as a guess: religion/.test(readMd);
   const b = P.validateBasics({ languages: ['English', 'Klingon', 'Malay', 'English'] }).basics;
   const w1 = P.validatePrefs({ partnerValues: ['kindness', 'looks', 'ambition', 'humour', 'honesty'], note: ["I'm divorced, so someone who's fine with that.", '', 'Close to my family'], mustInto: ['Tennis', 'klingon', 'musicals', 'golf', 'chess'] }, 30);
   const w2 = P.validatePrefs({ note: ['Message me on @someone', 'Loves dogs'] }, 30);
@@ -9074,9 +9075,9 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const S2 = { prefs: { sameInterests: true } }, sc = (sp, sc0) => ({ score: sc0, fit: sc0, spark: { points: sp }, below: [] });
   const answers = JSON.stringify(b.languages) === '["English","Malay"]' && JSON.stringify(w1.prefs.partnerValues) === '["kindness","ambition","humour"]' && JSON.stringify(w1.prefs.note) === '["I\'m divorced, so someone who\'s fine with that.","Close to my family"]' && !('mustInto' in w1.prefs) && P.INTERESTS_MAX === 30 &&
     JSON.stringify(w2.prefs.note) === '["Loves dogs"]' && !!w2.noteProblem && JSON.stringify(w3.prefs.partnerValues) === '["physical attraction"]' && JSON.stringify(w3.prefs.note) === '["one line"]' &&
-    P.ABOUT_OPTIONAL.includes('languages') && !P.ABOUT_OPTIONAL.includes('politics') && P.validateBasics({ politics: 'left' }).basics.politics === undefined && S2;
+    P.ABOUT_OPTIONAL.includes('languages') && P.ABOUT_OPTIONAL.includes('politics') && P.validateBasics({ politics: 'left' }).basics.politics === 'left' && P.validateBasics({ politics: 'far' }).basics.politics === undefined && P.VISIBILITY.politics === 'match' && S2;
   const page = P.VISIBILITY.motivations === 'show' && /DEFAULT=L\.visibility/.test(app) && /Motivations and priorities/.test(app) && !/What drives me|A life well lived/.test(app) && /After a busy week, what recharges you\?/.test(app) && /Anything else you want in a partner\?/.test(app) &&
-    /Private\. Never shown to anyone\./.test(app) && !/q\('Politics'/.test(app) && !/I need my partner to be into|mustInto/.test(app) && !/same things/.test(app) && /Gemini reads it to suggest settings/.test(app) && /function suggest\(x\)/.test(app) && /From your Instagram/.test(app);
+    /Private\. Never shown to anyone\./.test(app) && /function polQ\(\)/.test(app) && /localStorage\.setItem\('pp-polhint',x\.politics\)/.test(app) && !/a\.politics=x\.politics/.test(app) && /Tap to confirm or change/.test(app) && !/I need my partner to be into|mustInto/.test(app) && !/same things/.test(app) && /Gemini reads it to suggest settings/.test(app) && /function suggest\(x\)/.test(app) && /From your Instagram/.test(app);
   check('Values shown, languages, partner values, anything else, and answers from Instagram (16 Dec 2026): pair.py and lib/pairschema.js share the lists; the skill suggests only work, qualification, languages, city and "has a pet", never a stated-only answer; the note refuses handles; pair.py holds no list of its own (release 15: the server sends them with the key); the page shows "What I value" by default and asks personality in everyday words',
     lists && skill && answers && !('valuesMet' in S) && page, JSON.stringify({ lists, skill, answers, page, py: py.error || { ok: py.ok, sent: py.sent, named: py.named } }).slice(0, 700));
 }
@@ -10212,6 +10213,7 @@ ids_ = [p_ for p_, _ in rec_]
 pool_ = [len(rec_), ids_[0], 'p1' in ids_, 'old' in ids_, len(set(ids_)) == len(ids_), all(rec_[k][1] >= rec_[k + 1][1] for k in range(len(rec_) - 1))]
 cats_ = ['Entrepreneur', 'Public figure', 'Artist', 'Video creator', 'Chef', 'Writer', 'Author', 'Musician/band', 'Athlete']
 kinds_ = [[bool(ps.following_kind(c_)), ps.public_page({'category': c_, 'full_name': 'Sam Tan'}) is not None] for c_ in cats_]
+kinds_ += [[ps.public_page({'category': c_, 'full_name': 'Sam Tan', 'is_verified': True}) is not None for c_ in ['Public figure', 'Chef', 'Politician', 'Political party', 'Religious organization', 'Church', 'Restaurant']]]
 print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': kinds_, 'photos': [ps.photo_target(5000), ps.photo_target(90000)], 'places': m.places_by_month(dg, date(2026, 12, 16))}))
 `, tmp, path_.join(tmp, 'fake.md')], { env, timeout: 60000 }).toString());
   } catch (e) { st = { error: String(e.message).slice(0, 300) }; }
@@ -10221,12 +10223,12 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
   const fifth = st && JSON.stringify(st.photos) === '[200,200]' && JSON.stringify(st.pool) === '[200,"p0",false,false,true,true]' && JSON.stringify(st.places) === '[{"when":"2026-08","place":"Ah Chong Beach"},{"when":"2026-09","place":"Cloud 39"}]';
   check('Pair, the fifth read (16 Dec 2026): every wordless or short-caption photo of the last 3 years described, newest first, up to 200, however much they wrote (the archive took his words past the scale, and none were), never one twice or one older; every place they tagged in the last 3 years by month, once each, for trips',
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
-  check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three): an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
-    st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 50;
+  check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three), and since release 467 a verified creator, a politics page or a religion organisation named, a church still a place: an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
+    st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true], [true, true, true, true, true, false, false]]), JSON.stringify(st && st.kinds));
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 51;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
-  check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a politician, a call to action or an address',
-    /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|Minister|merch|Spam/.test(digest), pubLine.slice(0, 300));
+  check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a call to action or an address; a politician named since release 467 (Jared, 19 Dec 2026)',
+    /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && /Politician: A Minister/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|merch|Spam/.test(digest), pubLine.slice(0, 300));
   check('Archived feed posts and Pair standouts (15 Dec 2026, one release): own-archive --type posts is read, 100 a page with --after, its posts marked and counted as archived posts (not as profile posts read); Pair\'s standouts keep more than 6 highlight items and never a post promoting something (a code, an app to try, feedback asked)',
     read && picks, JSON.stringify({ err: out && out.error, notes: out && out.notes, read, picks, st: st && (st.error || rows.map(r => r.kind + ' ' + r.text.slice(0, 30))), line: (digest.match(/^read: .*$/m) || [''])[0] }).slice(0, 900));
 }
