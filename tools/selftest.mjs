@@ -8261,7 +8261,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 62 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 63 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets","politics"]' && JSON.stringify(P.POLITICS_SUGGEST) === '["left","centre","right"]' &&
@@ -8414,56 +8414,55 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     store.deleteUser(uid);      // out of every later test's pool
   }
   {
-    // Release 52 (Jared, 19 Dec 2026: "People who look similar more likely to match, especially if physical attraction is
-    // important"; "can it be opt out on the photo selection page, and say "use photos for my matches""): the face crop of
-    // their first photo, kept sealed only while it is of the photos they have; at the drop, SFace cosines in memory, only
-    // for someone who values physical attraction, only between two who left it on, a small reorder and never a rule.
-    const photos = require('../lib/photos.js'), D = require('../lib/pairdrop.js'), fm = require('../lib/facematch.js');
-    const pa = require('../lib/pairapp.js'), js = pa.PAGE_JS, P = require('../lib/pairschema.js'), fs = require('node:fs');
-    const jp = () => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), require('node:crypto').randomBytes(64)]);
-    const crop = k => Buffer.alloc(fm.BYTES, k);
-    const mk = (email, prefs) => { const { user } = store.createUser({ email, platform: 'muse' }); store.updateUser(user.id, { pairWeb: { prefs } }); return user.id; };
-    const a = mk('look.a@example.com', { partnerValues: ['physical attraction'] }), b = mk('look.b@example.com', {}), c = mk('look.c@example.com', { usePhotos: false }), d = mk('look.d@example.com', {});
-    for (const id of [a, b, c, d]) { await photos.save(id, [jp(), jp(), jp()]); await photos.putFace(id, [crop(1), crop(2)]); }
-    const two = (await photos.getFace(store.getUser(a))).length === 2;
-    const kept = photos.faceCurrent(store.getUser(a)) && !!(await photos.getFace(store.getUser(a)));
-    await photos.add(d, jp(), { one: true, face: false, full: false }, Date.now() + 5);
-    const stale = !photos.faceCurrent(store.getUser(d)) && (await photos.getFace(store.getUser(d))) === null;
-    let sent = 0;
-    const run = async cs => { sent = cs.length; return cs.slice(1).map(() => 0.4); };
-    const al = await D.alikeFor(store.getUser(a), [b, c, d], run);
-    const onlyOn = sent === 3 && Object.keys(al).length === 1 && al[b] === D.LOOK.valued;          // c turned it off, d's photos changed; a values physical attraction
-    const nv = await D.alikeFor(store.getUser(b), [a, d], run);
-    const notValued = Object.keys(nv).length === 1 && nv[a] === D.LOOK.on && D.LOOK.on < D.LOOK.valued;   // release 53: b doesn't value it, so less, never none
-    // the reorder: at most LOOK_BONUS, nothing below the low end
-    const marks = D.lookMark(0.35) === D.LOOK_BONUS && D.lookMark(0.1) === 0 && D.lookMark(0.9) === D.LOOK_BONUS && D.lookMark(0.4, D.LOOK.on) === D.LOOK.on;
-    // Release 53: every crop of one against every crop of the other, averaged; the tester's test answers only testers.
-    const av = await fm.alike([crop(1), crop(2)], { x: [crop(3), crop(4)] }, async cs => cs.slice(1).map((_, i) => (cs[0][0] === 1 ? 0.1 : 0.3) + i * 0.1));
-    const avg = Math.abs(av.x - 0.25) < 1e-9 && (await fm.compare([crop(1)], [crop(3), crop(4)], async cs => cs.slice(1).map(() => 0.2))).pairs.length === 2;
-    const test = (await pa.route('/pair/web/face-test', 'POST', { a: [], b: [] }, {}, Date.now())).status !== 200;
-    const prefs = P.validatePrefs({ usePhotos: false }, 30).prefs.usePhotos === false && P.validatePrefs({ usePhotos: true }, 30).prefs.usePhotos === undefined;
-    await photos.dropFace(a);
-    const gone = !photos.faceCurrent(store.getUser(a)) && (await photos.getFace(store.getUser(a))) === null;
-    const page = /class="tickr"/.test(js) && /<\/i>Use photos for my matches<\/button>/.test(js) && !/Never shown to anyone and never rated/.test(js) && !/similar look|look alike|looks like you/i.test(js) &&
-      /api\('\/pair\/web\/face',\{crops:cs,looks:looks\}\)/.test(js) && /function faceTestHtml\(\)/.test(js) && /Photo likeness and appeal test/.test(js) &&
-      /function faceSync\(\)/.test(js) && /'\/pair\/web\/face': saveFace/.test(fs.readFileSync('lib/pairapp.js', 'utf8'));
-    for (const id of [a, b, c, d]) { await photos.forget(id); store.deleteUser(id); }
-    check('Pair release 52 and 53: Use photos for my matches (on unless turned off, on the photos page, no note): the face photo\'s and head-to-feet photo\'s face crops kept only while they are of their photos, compared in memory at the drop only with people who left it on, every pair averaged, a small reorder (more for someone who values physical attraction, never a rule), gone when turned off; a likeness test for testers only',
-      kept && two && stale && onlyOn && notValued && marks && prefs && gone && page && avg && test, JSON.stringify({ kept, two, stale, onlyOn, notValued, marks, prefs, gone, page, al, sent, avg, test }));
-  }
-  {
     // Release 59 (Jared, 19 Dec 2026): the server ran out of 512 MB (photo appeal's CLIP alone needs about 390 MB); a
     // shorter photos page with a tick box; Muse's photos shown at once; Save on the first tap; Restore keeps the sheet
     // open; no "Your match sees this."; top traits on the profile above Personality.
     const pa = require('../lib/pairapp.js'), js = pa.PAGE_JS, P = require('../lib/pairschema.js'), fm = require('../lib/facematch.js'), src = require('node:fs').readFileSync('lib/pairapp.js', 'utf8');
-    const was = process.env.PSYCHE_APPEAL; delete process.env.PSYCHE_APPEAL;
-    const off = !fm.appealOn() && JSON.stringify(await fm.appeal([Buffer.alloc(fm.LOOK_BYTES)])) === '[]' && /PSYCHE_APPEAL/.test(require('node:fs').readFileSync('render.yaml', 'utf8'));
-    if (was !== undefined) process.env.PSYCHE_APPEAL = was;
-    const mem = typeof require('../lib/memlog.js').note === 'function' && /\{ once: true \}/.test(require('node:fs').readFileSync('lib/facematch.js', 'utf8')) && /let session = null;/.test(require('node:fs').readFileSync('lib/facematch-worker.mjs', 'utf8'));
-    const photosPage = /class="tickr"/.test(js) && !/PHOTO_LINE|This phone checks a photo you choose/.test(js) && /S\.incoming=add\.map/.test(js) && /if\(failed\.length\)\{S\.musePics=failed\.concat/.test(js) && /if\(!S\.adding\)\{clearTimeout\(S\.fsT\)/.test(js);
+    // Photo appeal went in pair release 63.
+    const off = typeof fm.appeal !== 'function' && !/PSYCHE_APPEAL/.test(require('node:fs').readFileSync('render.yaml', 'utf8'));
+    const mem = typeof require('../lib/memlog.js').note === 'function' && /let session = null;/.test(require('node:fs').readFileSync('lib/facematch-worker.mjs', 'utf8'));
+    const photosPage = !/class="tickr"/.test(js) && !/PHOTO_LINE|This phone checks a photo you choose/.test(js) && /S\.incoming=add\.map/.test(js) && /if\(failed\.length\)\{S\.musePics=failed\.concat/.test(js);
     const sheet = !/Your match sees this/.test(js) && /function closeSheet\(\)\{var ae=document\.activeElement/.test(js) && /closest\('\.sbtn \[data-a\]'\)\)e\.preventDefault\(\)/.test(js) && /S\.sheet=o\.k;S\.snap=S\.snap\|\|\{\};S\.snap\.own=/.test(js) && !/ask\('Restore Muse/.test(js);
     const traits = P.VISIBILITY.traits === 'show' && P.HIDDEN.length === 0 && P.REMOVE_ONLY.includes('traits') && /persHtml\(\[each\('traits',function\(o\)\{return traitsHtml\(o\.traits\)\}\),each\('mbti'/.test(js) && /persHtml\(\[traitsHtml\(\(s\.traits\|\|\[\]\)\.map\(tw\)\),mbtiHtml/.test(js) && /function traitsShown\(\)/.test(src) && /traitsShown\(\)/.test(require('node:fs').readFileSync('server.js', 'utf8'));
     check('Pair release 59: photo appeal off unless PSYCHE_APPEAL=1 and memory logged; a short photos page with a tick box, Muse\'s photos shown at once and none lost; Save on the first tap, Restore in the open sheet; top traits on the profile above Personality', off && mem && photosPage && sheet && traits, JSON.stringify({ off, mem, photosPage, sheet, traits }));
+  }
+  {
+    // Release 63 (Jared, 19 Dec 2026): "remove "Use photos for my matches", the face test page, photo appeal. Keep the same
+    // person in every photo check"; "build 1 and 2": tips on their own photos, measured on their phone, and the best first.
+    const fs = require('node:fs'), photos = require('../lib/photos.js'), fm = require('../lib/facematch.js'), D = require('../lib/pairdrop.js'), pa = require('../lib/pairapp.js'), js = pa.PAGE_JS, P = require('../lib/pairschema.js');
+    const jp = () => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(200, 1)]);
+    const gone = !fs.existsSync('lib/appeal.json') && !('clip.onnx' in require('../lib/vision.js').FILES) && ['alike', 'compare', 'appeal', 'lookImage'].every(k => !(k in fm)) && typeof fm.same === 'function' &&
+      !('alikeFor' in D) && !('LOOK' in D) && !('APPEAL' in D) && ['putFace', 'getFace', 'putAppeal', 'getAppeal'].every(k => !(k in photos)) &&
+      !('usePhotos' in P.validatePrefs({ usePhotos: false }, 30).prefs) && !/Use photos for my matches|faceTestHtml|face-test|function faceSync|lookFile/.test(js) &&
+      !/face-test|'\/pair\/web\/face'|PSYCHE_APPEAL/.test(fs.readFileSync('lib/pairapp.js', 'utf8')) && !/PSYCHE_APPEAL|PSYCHE_PAIR_CITIES/.test(fs.readFileSync('render.yaml', 'utf8')) &&
+      /dropFaces\(\)/.test(fs.readFileSync('server.js', 'utf8'));
+    // What the old switch kept is deleted on start.
+    const { user: old } = store.createUser({ email: 'old.face@example.com' });
+    await photos.save(old.id, [jp(), jp(), jp()]);
+    await store.putBlob('face:' + old.id, Buffer.alloc(10)); await store.putBlob('appeal:' + old.id, Buffer.from('{}'));
+    store.updateUser(old.id, { photos: { ...store.getUser(old.id).photos, faceAt: 1 } });
+    const n = await photos.dropFaces();
+    const cleaned = n >= 1 && !(await store.getBlob('face:' + old.id)) && !(await store.getBlob('appeal:' + old.id)) && !store.getUser(old.id).photos.faceAt && photos.countOf(store.getUser(old.id)) === 3;
+    store.deleteUser(old.id);
+    // The best first: the clearest face photo, then the clearest head to feet; tips kept from a fixed list only.
+    const { user } = store.createUser({ email: 'tips@example.com' });
+    const a1 = await photos.add(user.id, jp(), { one: true, full: true });
+    const a2 = await photos.add(user.id, jp(), { one: true, face: true, fw: 0.4, tips: ['dark', 'pretty'] });
+    const a3 = await photos.add(user.id, jp(), { one: true, face: true, fw: 0.3, tips: [] });
+    const a4 = await photos.add(user.id, jp(), { one: true, full: true, tips: ['blurry'] });
+    const ordered = JSON.stringify(a2.from) === '[1,0]' && JSON.stringify(a3.from) === '[2,1,0]' && JSON.stringify(a4.from) === '[0,1,2,3]' &&
+      JSON.stringify(a4.marks) === JSON.stringify([{ one: true, face: true, full: false, fw: 0.3 }, { one: true, face: false, full: true }, { one: true, face: true, full: false, tips: ['dark'], fw: 0.4 }, { one: true, face: false, full: true, tips: ['blurry'] }]);
+    const r = await photos.remove(user.id, 0);
+    const afterRemove = JSON.stringify(r.marks.map(m => m.fw || (m.full ? 'full' : ''))) === '[0.4,"full","full"]' && JSON.stringify(r.from) === '[1,0,2]';
+    store.deleteUser(user.id);
+    const tips = JSON.stringify(photos.TIPS) === '["blurry","dark","small"]' &&
+      /function quality\(im\)/.test(js) && /SHARP_LEAST=60,LIGHT_LEAST=55,FACE_LEAST=0\.2/.test(js) && /tips:tipsOf\(q,mark\)/.test(js) && /S\.thumbs=reorder\(th,res\.from\)/.test(js) &&
+      /<em class="ptip">/.test(js) && /A photo with a tip may not show you at your best\. Tap × to swap it\./.test(js) && /from: out\.from/.test(fs.readFileSync('lib/pairapp.js', 'utf8'));
+    // The page's tip rule, run as written.
+    const tf = new Function(js.slice(js.indexOf('var TIP='), js.indexOf('return t}', js.indexOf('function tipsOf(')) + 9) + ';return tipsOf')();
+    const rule = JSON.stringify(tf({ sharp: 40, light: 30 }, { face: true, fw: 0.1 })) === '["blurry","dark","small"]' && JSON.stringify(tf({ sharp: 200, light: 120 }, { face: true, fw: 0.3 })) === '[]' && JSON.stringify(tf(null, {})) === '[]';
+    check('Pair release 63: Use photos for my matches, the face test and photo appeal gone, and what they kept deleted on start; the same-person check stays; tips on their own photos and the best first',
+      gone && cleaned && ordered && afterRemove && tips && rule, JSON.stringify({ gone, cleaned, ordered, afterRemove, tips, rule, a2: a2.from, a3: a3.from, a4: a4.from, m: a4.marks, r: r.marks, rf: r.from }));
   }
   {
     // Release 62 (Jared, 19 Dec 2026): "integrate top traits and MBTI together with the signature patterns to be in one
@@ -8477,7 +8476,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
       "read = {'read': {}, 'patterns': [{'name': 'The weekend planner', 'line': 'Plans every Saturday.', 'evidence': ev(3)}, {'name': 'The open door', 'line': 'Hosts often.', 'evidence': ev(2)}]}",
       "few = {'read': {}, 'patterns': [{'name': 'The open door', 'line': 'Hosts often.', 'evidence': ev(1)}]}",
       "print(json.dumps({'sent': m.to_send(read, {}).get('patterns'), 'none': 'patterns' in m.to_send(few, {}), 'release': m.RELEASE}))"].join('\n')]).toString());
-    const sent = JSON.stringify(py.sent) === JSON.stringify([{ name: 'The weekend planner', line: 'Plans every Saturday.' }]) && py.none === false && py.release === 62 &&
+    const sent = JSON.stringify(py.sent) === JSON.stringify([{ name: 'The weekend planner', line: 'Plans every Saturday.' }]) && py.none === false && py.release >= 62 &&
       /patterns\[%d\]\.evidence must list/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && /`send` shows a pattern only with 3 or more\./.test(fs.readFileSync('pair/READ.md', 'utf8'));
     const js = require('../lib/pairapp.js').PAGE_JS, f = new Function('esc', 'tw', js.slice(js.indexOf('function persHtml('), js.indexOf('\n', js.indexOf('function persHtml('))) + ';return persHtml')(x => x);
     const page = f(['', '']) === '' && /<h4>Personality<\/h4>a<\/div>$/.test(f(['a', ''])) && (js.match(/<h4>Personality<\/h4>/g) || []).length === 1 &&
@@ -8507,7 +8506,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     const gone = ['weekly', 'pairform', 'waitlist', 'attraction', 'calibrate', 'card', 'preferences', 'score'].every(f => !fs.existsSync('lib/' + f + '.js')) && !fs.existsSync('tools/calibrate.mjs') &&
       typeof require('../server.js').cardContext === 'function';
     const js = require('../lib/pairapp.js').PAGE_JS;
-    const retry = /_empty:true/.test(js) && /return r\._empty\?api\('\/pair\/web\/face-test'/.test(js);
+    const retry = /_empty:true/.test(js);      // the face test itself went in pair release 63
     check('Pair release 61: interests counted by fixed rules and only ever raised; the website\'s words for every item; the old in-chat Pair code gone; the face test asks again after an empty answer',
       counts && words && gone && retry, JSON.stringify({ counts, words, gone, retry, py }));
   }
@@ -8643,36 +8642,6 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
       /motivations show on their profile only when each of the top 3 has at least 3/.test(rd) && /a love language shows only with at least 3/.test(rd) && !/confidence 0\.5 \(a guess\)/.test(rd);
     check('Pair release 55: a simpler Muse page (one button, one switch, one line of progress); quick answers changeable any time on About you; MBTI shown by default; how sure each read field is counted from its evidence in Muse (MBTI 3 of 4 letters moderate or clear by ledger count, 3 posts for each top motivation and love language), too little is never sent, shown or matched on; edit mode marks what came from Instagram and what is theirs',
       anytime && dropsLow && mineFlag && page && muse, JSON.stringify({ anytime, dropsLow, mineFlag, page, muse, first, changed }));
-  }
-  {
-    // Release 54 (Jared, 19 Dec 2026: "Find a decent attractiveness analyser to incorporate. If user chooses physical
-    // attraction as top 3, then use it"): LAION's aesthetic score of their two photos, one number kept sealed only while it
-    // is of their photos, added at the drop only for someone who values physical attraction, only for people who left Use
-    // photos for my matches on; never on a card or the matches page; CLIP fetched lazily to disk, never served to a phone.
-    const photos = require('../lib/photos.js'), D = require('../lib/pairdrop.js'), fm = require('../lib/facematch.js'), V = require('../lib/vision.js');
-    const pa = require('../lib/pairapp.js'), js = pa.PAGE_JS, fs = require('node:fs');
-    const jp = () => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), require('node:crypto').randomBytes(64)]);
-    const mk = (email, prefs) => { const { user } = store.createUser({ email, platform: 'muse' }); store.updateUser(user.id, { pairWeb: { prefs } }); return user.id; };
-    const a = mk('appeal.a@example.com', { partnerValues: ['physical attraction'] }), b = mk('appeal.b@example.com', {}), c = mk('appeal.c@example.com', { usePhotos: false }), d = mk('appeal.d@example.com', {});
-    for (const id of [a, b, c, d]) { await photos.save(id, [jp(), jp(), jp()]); await photos.putAppeal(id, 6.5, store.getUser(id).photos.at); }
-    await photos.add(d, jp(), { one: true, face: false, full: false }, Date.now() + 5);
-    const kept = (await photos.getAppeal(store.getUser(b))) === 6.5 && (await photos.getAppeal(store.getUser(d))) === null;
-    const al = await D.alikeFor(store.getUser(a), [b, c, d], async () => []);
-    const valued = Object.keys(al).length === 1 && Math.abs(al[b] - D.appealMark(6.5)) < 1e-9 && al[b] > 0;      // no face crops here: appeal alone
-    const nv = await D.alikeFor(store.getUser(b), [a, d], async () => []);
-    const notValued = Object.keys(nv).length === 0;
-    const marks = D.appealMark(D.APPEAL.low) === 0 && D.appealMark(D.APPEAL.high) === D.APPEAL.most && D.appealMark(10) === D.APPEAL.most && D.appealMark(NaN) === 0 && D.APPEAL.most <= D.LOOK.valued;
-    const img = fm.lookImage(Buffer.alloc(fm.LOOK_BYTES, 7).toString('base64')) && !fm.lookImage(Buffer.alloc(10).toString('base64')) &&
-      JSON.stringify(await fm.appeal([Buffer.alloc(fm.LOOK_BYTES), Buffer.alloc(5)], async l => l.map(() => 5))) === '[5]';
-    const head = JSON.parse(fs.readFileSync('lib/appeal.json', 'utf8')), headOk = head.w.length === 512 && Number.isFinite(head.b);
-    const lazy = V.FILES['clip.onnx'].lazy && V.FILES['clip.onnx'].serverOnly && (await V.serve('clip.onnx')).status === 404;
-    await photos.dropFace(b);
-    const gone = (await photos.getAppeal(store.getUser(b))) === null;
-    const hidden = !/appeal/i.test(fs.readFileSync('lib/pairmatches.js', 'utf8'));
-    const page = /function lookFile\(u\)/.test(js) && /function appealHtml\(r\)/.test(js) && /looks:looks/.test(js);
-    for (const id of [a, b, c, d]) { await photos.forget(id); store.deleteUser(id); }
-    check('Pair release 54: photo appeal (LAION aesthetic on CLIP, server only, fetched lazily): one number per person kept sealed only while it is of their photos, added at the drop only for someone with physical attraction in their top 3 and only for people who left Use photos for my matches on, at most APPEAL.most points, never on a card or the matches page, gone when turned off; shown to testers in the likeness test',
-      kept && valued && notValued && marks && img && headOk && lazy && gone && hidden && page, JSON.stringify({ kept, valued, notValued, marks, img, headOk, lazy, gone, hidden, page, al }));
   }
   {
     // Release 48 (Jared, 19 Dec 2026), a popout since release 50 ("can we show it as a popout instead within the Match tab?"):
@@ -9092,7 +9061,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const capped = (await addP({ one: true })).status === 400 && photos.countOf(store.getUser(u2.id)) === photos.MAX;
   const rm = (await pa.route('/pair/web/photo-remove', 'POST', { n: 0 }, c2, now)).body;
   const oneByOne = crowd && !photos.checked({ photos: two }) && led.marks[0].face && led.marks[1].full && led.checked === true && photos.checked(three) &&
-    capped && rm.photos === 5 && rm.marks[0].full === true && pa.bodyLimit('/pair/web/photo-add') > 400 * 1024 * 4 / 3;
+    capped && rm.photos === 5 && rm.marks[0].face === true && rm.marks[1].full === true && pa.bodyLimit('/pair/web/photo-add') > 400 * 1024 * 4 / 3;
   delete process.env.PSYCHE_PAIR_WEB;
   const fn = name => { const rest = js.slice(js.indexOf('function ' + name + '(')); return new Function('return ' + rest.slice(0, rest.search(/\n(?:function |\/\/|var )/)))(); };
   const need = fn('photoNeed'), whole = fn('whole');
@@ -9102,7 +9071,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const logic = need([{ face: true }, { full: true }, {}]).length === 0 && need([{ face: true, full: true }]).join() === '2 more photos' &&
     need([]).join('|') === 'a clear photo of your face|one of you head to feet|1 more photo' && whole(body) === true && whole(cut) === false;
   delete globalThis.L;
-  const words = (js.match(/var VIS=/g) || []).length === 1 && !/nothing reads or judges them/.test(js) && /head to feet/.test(js) && /photo-add',\{photo:url,mark:\{one:true,face:!!mark\.face,full:!!mark\.full\}/.test(js) && /categoryAllowlist:\['person'\]/.test(js) &&
+  const words = (js.match(/var VIS=/g) || []).length === 1 && !/nothing reads or judges them/.test(js) && /head to feet/.test(js) && /photo-add',\{photo:url,mark:\{one:true,face:!!mark\.face,full:!!mark\.full,fw:mark\.fw\|\|0,tips:tipsOf\(q,mark\)\}/.test(js) && /categoryAllowlist:\['person'\]/.test(js) &&
     /The photo check/.test(fs.readFileSync('CLAUDE.md', 'utf8'));
   check('Location and the photo check (16 Dec 2026): a rounded position names a city from our own list and measures How far, never shown or sent to Gemini; the photo check runs on the phone, finds one clear face and one whole body, judges nothing, and Share needs it',
     places && far && page && located && vision && unchecked && ok && logic && words && oneByOne, JSON.stringify({ places, far, page, located, loc, vision, unchecked, ok, logic, words, oneByOne, crowd, capped, rm, kl }));
@@ -9685,7 +9654,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three), and since release 467 a verified creator, a politics page or a religion organisation named, a church still a place: an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true], [true, true, true, true, true, false, false]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 62;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 63;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a call to action or an address; a politician named since release 467 (Jared, 19 Dec 2026)',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && /Politician: A Minister/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|merch|Spam/.test(digest), pubLine.slice(0, 300));
@@ -9832,7 +9801,7 @@ print(json.dumps({'ok': m.picks_problems({'picks': [{'n': 1}, {'n': 2, 'crop': [
   const pg = require('../lib/pairapp').PAGE_JS, V = require('../lib/vision'), FM = require('../lib/facematch'), app = require('../lib/pairapp');
   const same = /var REF=\[\[38\.2946,51\.6963\]/.test(pg) && /function cropOf\(im,pts\)/.test(pg) && /api\('\/pair\/web\/same',\{face:crop,refs:S\.refCrops\.slice\(-6\)\}\)/.test(pg) &&
     /That doesn\\'t look like the same person as your other photos/.test(pg) && /too small or hidden in that photo to tell it\\'s you/.test(pg) &&
-    /api\('\/pair\/web\/photo-add',\{photo:url,mark:\{one:true,face:!!mark\.face,full:!!mark\.full\}\}\)/.test(pg);
+    /api\('\/pair\/web\/photo-add',\{photo:url,mark:\{one:true,face:!!mark\.face,full:!!mark\.full,fw:mark\.fw\|\|0,tips:tipsOf\(q,mark\)\}\}\)/.test(pg);
   const bad = await FM.same({ face: 'x', refs: [] }), lone = await FM.same({ face: Buffer.alloc(FM.BYTES).toString('base64'), refs: [] }),
     many = await FM.same({ face: Buffer.alloc(FM.BYTES).toString('base64'), refs: Array(7).fill(Buffer.alloc(FM.BYTES).toString('base64')) });
   const fmSrc = require('node:fs').readFileSync('lib/facematch.js', 'utf8') + require('node:fs').readFileSync('lib/facematch-worker.mjs', 'utf8');

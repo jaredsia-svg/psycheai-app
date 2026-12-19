@@ -615,6 +615,8 @@ async function main() {
   require('./lib/psyche').forgetUnlocked();
   // Pair release 59: top traits were always Private before (never a choice), so each profile's go to Show, once.
   require('./lib/pairapp').traitsShown();
+  // Pair release 63: Use photos for my matches and photo appeal went; any face crop or appeal score kept is deleted.
+  require('./lib/photos').dropFaces().then(n => n && console.log('[pair] face crops deleted:', n)).catch(e => console.error('[pair] faces', e.message));
   // A reviewer's demo world, only while PSYCHE_REVIEWER_* are set (lib/demo.js).
   const reviewer = require('./lib/demo').seed();
   if (reviewer) console.log('[demo] reviewer account ready');

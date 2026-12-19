@@ -83,20 +83,6 @@ services:
       # makes an invisible account (README "No sign-in to type").
       - key: PSYCHE_EMAIL_SIGNIN
         sync: false
-      # 1 opens Psyche Pair; unset, it's closed and the menu offers its waitlist
-      # (lib/waitlist.js, README "Pair behind a switch").
-      - key: PSYCHE_PAIR
-        sync: false
-      # 1 turns on Psyche Pair's photo appeal (lib/facematch.js). Off: its model needs about 390 MB on its own,
-      # too much beside the server on the 512 MB plan (pair release 59).
-      - key: PSYCHE_APPEAL
-        sync: false
-      # Or city by city (README "Pair opens city by city"): a list of cities,
-      # and/or how many waiting open a city on their own.
-      - key: PSYCHE_PAIR_CITIES
-        sync: false
-      - key: PSYCHE_PAIR_AUTO
-        sync: false
       # The reel shown while a card is written: an Instagram reel link on
       # @psycheai.io; unset, the one set in lib/mcp.js.
       - key: PSYCHE_REEL_URL
