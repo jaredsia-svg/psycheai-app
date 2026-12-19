@@ -9063,7 +9063,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 52 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 53 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets","politics"]' && JSON.stringify(P.POLITICS_SUGGEST) === '["left","centre","right"]' &&
@@ -9226,25 +9226,32 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     const crop = k => Buffer.alloc(fm.BYTES, k);
     const mk = (email, prefs) => { const { user } = store.createUser({ email, platform: 'muse' }); store.updateUser(user.id, { pairWeb: { prefs } }); return user.id; };
     const a = mk('look.a@example.com', { partnerValues: ['physical attraction'] }), b = mk('look.b@example.com', {}), c = mk('look.c@example.com', { usePhotos: false }), d = mk('look.d@example.com', {});
-    for (const id of [a, b, c, d]) { await photos.save(id, [jp(), jp(), jp()]); await photos.putFace(id, crop(id.length)); }
+    for (const id of [a, b, c, d]) { await photos.save(id, [jp(), jp(), jp()]); await photos.putFace(id, [crop(1), crop(2)]); }
+    const two = (await photos.getFace(store.getUser(a))).length === 2;
     const kept = photos.faceCurrent(store.getUser(a)) && !!(await photos.getFace(store.getUser(a)));
     await photos.add(d, jp(), { one: true, face: false, full: false }, Date.now() + 5);
     const stale = !photos.faceCurrent(store.getUser(d)) && (await photos.getFace(store.getUser(d))) === null;
     let sent = 0;
-    const run = async cs => { sent = cs.length; return cs.slice(1).map((_, i) => 0.3 - i * 0.2); };
+    const run = async cs => { sent = cs.length; return cs.slice(1).map(() => 0.4); };
     const al = await D.alikeFor(store.getUser(a), [b, c, d], run);
-    const onlyOn = sent === 2 && Object.keys(al).length === 1 && al[b] === 0.3;                  // c turned it off, d's photos changed
-    const notValued = Object.keys(await D.alikeFor(store.getUser(b), [a, d], run)).length === 0;   // b doesn't value physical attraction
+    const onlyOn = sent === 3 && Object.keys(al).length === 1 && al[b] === D.LOOK.valued;          // c turned it off, d's photos changed; a values physical attraction
+    const nv = await D.alikeFor(store.getUser(b), [a, d], run);
+    const notValued = Object.keys(nv).length === 1 && nv[a] === D.LOOK.on && D.LOOK.on < D.LOOK.valued;   // release 53: b doesn't value it, so less, never none
     // the reorder: at most LOOK_BONUS, nothing below the low end
-    const marks = D.lookMark(0.3) === D.LOOK_BONUS && D.lookMark(0) === 0 && D.lookMark(0.9) === D.LOOK_BONUS;
+    const marks = D.lookMark(0.35) === D.LOOK_BONUS && D.lookMark(0.1) === 0 && D.lookMark(0.9) === D.LOOK_BONUS && D.lookMark(0.4, D.LOOK.on) === D.LOOK.on;
+    // Release 53: every crop of one against every crop of the other, averaged; the tester's test answers only testers.
+    const av = await fm.alike([crop(1), crop(2)], { x: [crop(3), crop(4)] }, async cs => cs.slice(1).map((_, i) => (cs[0][0] === 1 ? 0.1 : 0.3) + i * 0.1));
+    const avg = Math.abs(av.x - 0.25) < 1e-9 && (await fm.compare([crop(1)], [crop(3), crop(4)], async cs => cs.slice(1).map(() => 0.2))).pairs.length === 2;
+    const test = (await pa.route('/pair/web/face-test', 'POST', { a: [], b: [] }, {}, Date.now())).status !== 200;
     const prefs = P.validatePrefs({ usePhotos: false }, 30).prefs.usePhotos === false && P.validatePrefs({ usePhotos: true }, 30).prefs.usePhotos === undefined;
     await photos.dropFace(a);
     const gone = !photos.faceCurrent(store.getUser(a)) && (await photos.getFace(store.getUser(a))) === null;
-    const page = /q\('Use photos for my matches',chips\(\[\['yes','On'\],\['no','Off'\]\]/.test(js) && /Never shown to anyone and never rated\./.test(js) && !/similar look|look alike|looks like you/i.test(js) &&
+    const page = /q\('Use photos for my matches',chips\(\[\['yes','On'\],\['no','Off'\]\]/.test(js) && !/Never shown to anyone and never rated/.test(js) && !/similar look|look alike|looks like you/i.test(js) &&
+      /api\('\/pair\/web\/face',\{crops:cs\}\)/.test(js) && /function faceTestHtml\(\)/.test(js) && /Photo likeness test/.test(js) &&
       /function faceSync\(\)/.test(js) && /'\/pair\/web\/face': saveFace/.test(fs.readFileSync('lib/pairapp.js', 'utf8'));
     for (const id of [a, b, c, d]) { await photos.forget(id); store.deleteUser(id); }
-    check('Pair release 52: Use photos for my matches (on unless turned off, on the photos page): the first photo\'s face crop kept only while it is of their photos, compared in memory at the drop only for someone who values physical attraction and only with people who left it on, a small reorder (never a rule), and gone when turned off',
-      kept && stale && onlyOn && notValued && marks && prefs && gone && page, JSON.stringify({ kept, stale, onlyOn, notValued, marks, prefs, gone, page, al, sent }));
+    check('Pair release 52 and 53: Use photos for my matches (on unless turned off, on the photos page, no note): the face photo\'s and head-to-feet photo\'s face crops kept only while they are of their photos, compared in memory at the drop only with people who left it on, every pair averaged, a small reorder (more for someone who values physical attraction, never a rule), gone when turned off; a likeness test for testers only',
+      kept && two && stale && onlyOn && notValued && marks && prefs && gone && page && avg && test, JSON.stringify({ kept, two, stale, onlyOn, notValued, marks, prefs, gone, page, al, sent, avg, test }));
   }
   {
     // Release 48 (Jared, 19 Dec 2026), a popout since release 50 ("can we show it as a popout instead within the Match tab?"):
@@ -9913,7 +9920,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const prof = (ints) => ({ read: { interests: { value: ints } }, facts: [], share: {} });
   const w = (word, strength) => (strength ? { word, item: null, strength } : { word, item: null });
   const sp = (x, y) => PS.spark(prof([w('tennis', x)]), prof([w('tennis', y)])).points;
-  const scores = sp('strong', 'strong') === 3 && sp('strong', undefined) === 3 && sp(undefined, undefined) === 2 && sp(undefined, 'light') === 2 && sp('light', 'light') === 2 && !('light' in PS.STRENGTH_WEIGHT) &&
+  const scores = sp('strong', 'strong') === 3 + PS.BOTH_STRONG && sp('strong', undefined) === 3 && sp(undefined, undefined) === 2 && sp(undefined, 'light') === 2 && sp('light', 'light') === 2 && !('light' in PS.STRENGTH_WEIGHT) &&
     PS.spark(prof([w('jazz'), w('tennis', 'strong')]), prof([w('jazz'), w('tennis', 'strong')])).words[0] === 'tennis' &&
     PS.spark(prof([w('tennis', 'strong')]), prof([w('tennis', 'strong')])).strong.join() === 'tennis' && PS.SPARK_MAX.words === 8;
   const page = /function intStrength\(i\)/.test(js) && /strong: P\.STRONG|"strong":\{"posts":6/.test(js) && /You both love /.test(js) && /\.ints span\.ist\{/.test(require('../lib/pairapp.js').page()) && /sortInts\(rest\)\.forEach/.test(js) && /by\[g\]\.map\(intHtml\)/.test(js) && !/\bilt\b|'light'/.test(js);
@@ -10256,7 +10263,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three), and since release 467 a verified creator, a politics page or a religion organisation named, a church still a place: an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true], [true, true, true, true, true, false, false]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 52;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 53;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a call to action or an address; a politician named since release 467 (Jared, 19 Dec 2026)',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && /Politician: A Minister/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|merch|Spam/.test(digest), pubLine.slice(0, 300));
