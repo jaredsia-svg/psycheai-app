@@ -98,7 +98,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 464
+RELEASE = 465
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -7521,6 +7521,52 @@ def e2e_open(box, key):
         return None
 
 
+_X_P = 2 ** 255 - 19
+_X_NINE = (9).to_bytes(32, 'little')
+
+
+def x25519(k, u=_X_NINE):
+    """X25519 (RFC 7748) in plain Python: with u left out, the public half of the private key k. A Psyche Sync's report is
+    locked with the key two Muses share this way (README "The Sync in Muse"), so the web page, and anyone with its link,
+    can't open it."""
+    k = bytearray(k[:32])
+    k[0] &= 248
+    k[31] &= 127
+    k[31] |= 64
+    k = int.from_bytes(bytes(k), 'little')
+    u = int.from_bytes(bytes(u[:32]), 'little') & ((1 << 255) - 1)
+    P_ = _X_P
+    x1, x2, z2, x3, z3, swap = u, 1, 0, u, 1, 0
+    for t_ in range(254, -1, -1):
+        kt = (k >> t_) & 1
+        swap ^= kt
+        if swap:
+            x2, x3, z2, z3 = x3, x2, z3, z2
+        swap = kt
+        a_ = (x2 + z2) % P_
+        aa = a_ * a_ % P_
+        b_ = (x2 - z2) % P_
+        bb = b_ * b_ % P_
+        e_ = (aa - bb) % P_
+        c_ = (x3 + z3) % P_
+        d_ = (x3 - z3) % P_
+        da, cb = d_ * a_ % P_, c_ * b_ % P_
+        x3, z3 = (da + cb) ** 2 % P_, x1 * (da - cb) ** 2 % P_
+        x2, z2 = aa * bb % P_, e_ * (aa + 121665 * e_) % P_
+    if swap:
+        x2, x3, z2, z3 = x3, x2, z3, z2
+    return (x2 * pow(z2, P_ - 2, P_) % P_).to_bytes(32, 'little')
+
+
+def sync2_deep_key(mine, theirs_pub):
+    """The key a Sync's report is locked with: from one Muse's private half and the other's public half (hex)."""
+    try:
+        shared = x25519(bytes.fromhex(mine), bytes.fromhex(theirs_pub))
+    except (ValueError, TypeError):
+        return None
+    return hashlib.sha256(b'psyche|sync2-deep|' + shared).digest()
+
+
 def e2e_codes():
     """The locked Syncs' codes kept here: [{code, own, at}], own for this person's own links."""
     kept = read_first([KEYS, KEYS_KEPT]) or {}
@@ -8422,19 +8468,17 @@ def sync2_pages():
 
 
 def my_syncs():
-    """My Syncs (README "The Sync lives on its page"): a link to each Psyche Sync's page, where all of it is."""
+    """My Syncs (README "The Sync in Muse"): each Psyche Sync's latest fetched and opened here, then every finished Sync
+    in one file, kept here, with those still in progress (and a link to each one's page, for the quiz) at the top."""
     sync2_take()
-    pages = sync2_pages()
+    book = build_book()
+    rows = sync2_rows()
     sync2_seen()      # stage 5: My Syncs shown, so its news has been seen
-    if not pages:
+    if not book:
         return {'say': 'No Syncs yet. Start one?', 'buttons': ['Start Psyche Sync with a friend', 'Back to the menu'], 'asButtons': True}
-    home_ = next((y for y in reversed(sync2_list()) if y.get('O') and y.get('role') != 'friend' and y.get('quiz')), None)
-    if home_:      # 18 Dec 2026 (asked by Jared: Muse sends them to the web page): their main page, with every Sync in its list
-        turn_ = any(tn_ for _, _, tn_ in pages)
-        say = 'Psyche Sync, with your invite and your Sync list: [Open Psyche Sync](%s)%s' % (sync2_link(home_), '\n\nSomeone\'s quiz is ready for you there.' if turn_ else '')
-        return {'count': len(pages), 'page': sync2_link(home_), 'say': say, 'buttons': ['Back to the menu'], 'asButtons': True}
-    say = 'Your Syncs, each on its own page:\n' + '\n'.join('• [%s](%s)%s' % (t_, l_, ' · your turn' if turn_ else '') for t_, l_, turn_ in pages[:12])
-    return {'count': len(pages), 'say': say, 'buttons': ['Start Psyche Sync with a friend', 'Back to the menu'], 'asButtons': True}
+    turn = sum(1 for r in rows if r[2] == 'turn')
+    say = 'Your Syncs.' + (' %d quiz%s waiting for you: tap it at the top.' % (turn, '' if turn == 1 else 'zes') if turn else '')
+    return {'book': book, 'count': len(rows), 'say': say, 'buttons': ['Back to the menu'], 'asButtons': True}
 
 
 def sync_card(answer, name):
@@ -13024,18 +13068,19 @@ def sync2_start():
 def _sync2_new():
     """A new Psyche Sync page of their own, open with 20 places for 7 days (not yet kept here): (x, None), or (None, why)."""
     I, O = _new_code(), _new_code()
+    K = os.urandom(32)      # README "The Sync in Muse": the private half stays here; each friend's Muse locks their report to its public half
     Ps = [_new_code() for _ in range(SYNC2_PLACES)]
     sid = _sync2_proof('sync2-invite', I)
     body = {'id': sid, 'owner': _sync2_hash(_sync2_proof('sync2-owner', O)),
             'tickets': [e2e_seal({'k': P}, e2e_key('sync2-ticket', I)) for P in Ps],
             'mine': [e2e_seal({'k': P}, e2e_key('sync2-mine', O)) for P in Ps],
             'writes': [_sync2_hash(_sync2_proof('sync2-write', P)) for P in Ps],
-            'card': e2e_seal(_my_sync_card(), e2e_key('sync2-card', I))}      # for each friend's Muse to write their Sync from
+            'card': e2e_seal(dict(_my_sync_card(), syncPub=x25519(K).hex()), e2e_key('sync2-card', I))}      # for each friend's Muse to write their Sync from, with the public half for its report
     status, got = post('/sync/room/new', body)
     if status >= 300 or not isinstance(got, dict) or not got.get('ok'):
         err = got.get('error') if isinstance(got, dict) else None
         return None, (err if isinstance(err, str) else 'Your Sync couldn\'t be opened just now. Try again in a minute.')
-    return {'I': I, 'O': O, 'P': Ps, 'id': sid, 'at': int(time.time()), 'until': int(got.get('until') or 0) // 1000, 'quiz': False}, None
+    return {'I': I, 'O': O, 'P': Ps, 'K': K.hex(), 'id': sid, 'at': int(time.time()), 'until': int(got.get('until') or 0) // 1000, 'quiz': False}, None
 
 
 def sync2_own_lock(x, qs):
@@ -13175,6 +13220,10 @@ SYNC2_GO_SAY = ('You\'re in %s\'s Psyche Sync. I\'m writing 10 questions about y
 # which reuses the 10 questions just written (sync2_own_questions), so it opens at once.
 SYNC2_READ_SAY = ('Your Sync with %s is on your Sync page, and %s sees it there too: [Open your Sync page](%s)%s')
 SYNC2_OWN_LINE = '\n\nYour own Psyche Sync is open too, with the same questions: invite friends from that page.'
+# 19 Dec 2026 (README "The Sync in Muse"): with the report locked to the two Muses, the page is for the quiz and the Sync is in My Syncs.
+SYNC2_READ_MUSE = ('Your Sync with %s appears in My Syncs once you\'ve both taken the quiz. Take %s\'s quiz on your Sync page: [Open your Sync page](%s)%s')
+SYNC2_FAST_MUSE = ('Your Psyche Card and Report are ready. Take %s\'s quiz on your Sync page: [Open your Sync page](%s)\n\n'
+                   'Your Sync with %s appears in My Syncs once you\'ve both taken the quiz.%s')
 SYNC2_FAST_SAY = ('Your Psyche Card and Report are ready, and so is your Sync with %s, on your Sync page: [Open your Sync page](%s)%s')
 SYNC2_OWN_SAY = ('Psyche Sync is open, with the 10 questions you just wrote. Copy the invite on your page and send it to any friends you like, '
                  'up to 20 this week. %s stays in My Syncs.')
@@ -13218,7 +13267,8 @@ def sync2_starter(x):
     card = e2e_open(got.get('card'), e2e_key('sync2-card', x['I']))
     if not isinstance(card, dict):
         return None
-    return {'card': card, 'name': first_of(clean_card(card)), 'open': bool(got.get('open'))}
+    pub = card.pop('syncPub', None)
+    return dict({'card': card, 'name': first_of(clean_card(card)), 'open': bool(got.get('open'))}, **({'pub': pub} if isinstance(pub, str) and re.fullmatch(r'[0-9a-f]{64}', pub) else {}))
 
 
 def sync2_preview(link):
@@ -13350,21 +13400,27 @@ def sync2_save_read(sid, answer):
     play = report.get('howToPartner') or {}      # written with this side as personA: the page's A is the starter
     report['howToPartner'] = {'forA': play.get('forB') or [], 'forB': play.get('forA') or [], 'together': play.get('together') or []}
     box = {'report': report, 'cards': {'a': them, 'b': me}, 'at': int(time.time() * 1000), 'click': sync2_click(them, me, report)}
-    status, got = post('/sync/room/put/' + x['id'], {'i': x['i'], 'w': _sync2_proof('sync2-write', x['P']), 'read': e2e_seal(box, e2e_key('sync2-read', x['P']))})
+    body = {'i': x['i'], 'w': _sync2_proof('sync2-write', x['P']), 'read': e2e_seal(box, e2e_key('sync2-read', x['P']))}
+    deep = None
+    if a.get('pub'):      # README "The Sync in Muse": the report goes locked so only the two Muses can open it; the page gets only that it's written
+        e_ = os.urandom(32)
+        deep = sync2_deep_key(e_.hex(), a['pub'])
+        body = dict(body, read=e2e_seal({'muse': True, 'at': box['at']}, e2e_key('sync2-read', x['P'])), deep=e2e_seal(box, deep), ek=x25519(e_).hex())
+    status, got = post('/sync/room/put/' + x['id'], body)
     if status >= 300 or not isinstance(got, dict) or not got.get('ok'):
         err = got.get('error') if isinstance(got, dict) else None
         return {'saved': False, 'problems': ['The Sync page didn\'t take the Sync: %s Try again in a minute.' % (err if isinstance(err, str) else 'PsycheAI is busy.')]}
     held = x.get('held') if isinstance(x.get('held'), dict) else None
-    _sync2_save(dict({k: v for k, v in x.items() if k != 'held'}, read=True))
+    _sync2_save(dict({k: v for k, v in x.items() if k != 'held'}, read=True, **({'D': deep.hex()} if deep else {})))
     own_line = SYNC2_OWN_LINE if '.m.' in sync2_friend_link(x) else ''
     for f in (SYNC_ANSWER, SYNC_TASK_FILE):
         if os.path.exists(f):
             os.remove(f)
     if held:      # README "A Sync link, fast-tracked": the one message, with their card and report
-        say = SYNC2_FAST_SAY % (a['name'], sync2_friend_link(x), own_line) + ''.join('\n\n' + held[k] for k in ('thinLine',) if held.get(k))
+        say = (SYNC2_FAST_MUSE % (a['name'], sync2_friend_link(x), a['name'], own_line) if deep else SYNC2_FAST_SAY % (a['name'], sync2_friend_link(x), own_line)) + ''.join('\n\n' + held[k] for k in ('thinLine',) if held.get(k))
         return dict({'saved': True, 'syncPage': True, 'name': a['name'], 'say': say, 'buttons': list(AFTER_PUBLISH['buttons']), 'asButtons': True},
                     **{k: held['files'][k] for k in ('card', 'report') if k in (held.get('files') or {})}, **({'readLine': held['readLine']} if held.get('readLine') else {}))
-    return {'saved': True, 'syncPage': True, 'name': a['name'], 'say': SYNC2_READ_SAY % (a['name'], a['name'], sync2_friend_link(x), own_line),
+    return {'saved': True, 'syncPage': True, 'name': a['name'], 'say': (SYNC2_READ_MUSE if deep else SYNC2_READ_SAY) % (a['name'], a['name'], sync2_friend_link(x), own_line),
             'buttons': SYNC2_BACK, 'asButtons': True}
 
 
@@ -13455,6 +13511,8 @@ def sync2_take():
                 _sync2_save(dict(x, final=True), move=False)
                 continue
             rd = e2e_open(pr.get('read'), e2e_key('sync2-read', x['P']))
+            if isinstance(rd, dict) and rd.get('muse'):      # README "The Sync in Muse": the report, opened only here
+                rd = e2e_open(pr.get('deep'), bytes.fromhex(x['D'])) if x.get('D') else None
             st = _sync2_state(bool(own), pr.get('answeredA'), pr.get('answeredB'), False)
             if x.get('st') != st:
                 x = dict(x, st=st)
@@ -13464,6 +13522,8 @@ def sync2_take():
                 continue
             mine = _sync2_score(own, pr.get('toA'))
             theirs = _sync2_score(e2e_open(pr.get('quiz'), e2e_key('sync2-pair-quiz', x['P'])), pr.get('toB'))
+            if mine is None or theirs is None:      # 19 Dec 2026 (Jared): the Sync is in Muse once both quizzes are done
+                continue
             changed = _sync2_keep(sid, rd, False, mine, theirs) or changed
             if mine is not None and theirs is not None and not x.get('kept'):
                 _sync2_save(dict(x, kept=True), move=False)
@@ -13481,6 +13541,9 @@ def sync2_take():
             if pr.get('closed') or not P:
                 continue
             rd = e2e_open(pr.get('read'), e2e_key('sync2-read', P))
+            if isinstance(rd, dict) and rd.get('muse'):      # README "The Sync in Muse": the report, opened only here
+                dk = sync2_deep_key(x['K'], pr.get('ek')) if x.get('K') and isinstance(pr.get('ek'), str) else None
+                rd = e2e_open(pr.get('deep'), dk) if dk else None
             bq = e2e_open(pr.get('quiz'), e2e_key('sync2-pair-quiz', P))
             name = (bq or {}).get('name') or _first(((rd or {}).get('cards') or {}).get('b')) if (bq or rd) else None
             rows[str(i)] = {'name': str(name or '')[:30] or None, 'st': _sync2_state(bool(bq), pr.get('answeredB'), pr.get('answeredA'), pr.get('coming'))}
@@ -13488,6 +13551,8 @@ def sync2_take():
                 continue
             mine = _sync2_score(bq, pr.get('toB'))
             theirs = _sync2_score(own, pr.get('toA'))
+            if mine is None or theirs is None:      # 19 Dec 2026 (Jared): the Sync is in Muse once both quizzes are done
+                continue
             changed = _sync2_keep(sid, rd, True, mine, theirs) or changed
             if mine is not None and theirs is not None:
                 kept.add(i)

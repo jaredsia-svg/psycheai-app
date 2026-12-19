@@ -10566,6 +10566,10 @@ else:
     b = JSON.parse((await run('python3', ['-c', py, 'skill/bin/psyche.py', 'friend', homeB, line], { env })).stdout);
     const d = await post('/sync/room/data/' + id, { f: seat, i: j.i });
     view = { quiz: await f.open(d.pair.quiz, await f.keyFor('sync2-pair-quiz', P)), read: await f.open(d.pair.read, await f.keyFor('sync2-read', P)), coming: d.pair.coming };
+    // README "The Sync in Muse": the report is locked to the two Muses; the page's data never carries it, and the page's own keys can't open it.
+    const tk = require('../lib/syncroom').take(id, { w: f.hex(await f.keyFor('sync2-write', P)), i: j.i });
+    Object.assign(view, { pageDeep: 'deep' in d.pair, deep: Boolean(tk.pair && tk.pair.deep && /^[0-9a-f]{64}$/.test(tk.pair.ek || '')),
+      deepByPage: (await f.open(tk.pair.deep, await f.keyFor('sync2-read', P))) || (await f.open(tk.pair.deep, await f.keyFor('sync2-pair-quiz', P))) || null });
     // Stage 4 (README "Psyche Sync: Muse's copy"): each Muse keeps the Sync in My Syncs, with the quiz.
     const take = async home => JSON.parse((await run('python3', ['-c', py, 'skill/bin/psyche.py', 'take', home], { env })).stdout);
     const O = a.page.split('.o.')[1], o = f.hex(await f.keyFor('sync2-owner', O));
@@ -10602,9 +10606,9 @@ else:
     const src = fs.readFileSync('skill/bin/psyche.py', 'utf8'), md = require('../lib/skill.js').skillMd();
     check('A Sync link, fast-tracked (18 Dec 2026): with the link pending from a first run, the first step says the Sync comes with the Psyche; show ready joins with no reuse choice and writes the 10 questions; save_sync is the one message, with the Sync page link, the card, the report and the menu, Sync first; the held files are not kept; My Syncs is a list of links to each Sync page, with no book; first-run adds what joining shares, only once they tap, and skips the thin-read stop; SKILL.md and the guide state the one message',
       F.fast === true && /then your Sync with Mei/.test(F.step) && F.go && F.go.write === 'quiz' && !(F.go.buttons || []).length && F.qs && F.qs.write === 'sync' &&
-        /^Your Psyche Card and Report are ready, and so is your Sync with Mei, on your Sync page: \[Open your Sync page\]\(http/.test(sv.say || '') && sv.card === '/c.png' && sv.report === '/r.pdf' && sv.readLine === 'RL' &&
+        /^Your Psyche Card and Report are ready\. Take Mei's quiz on your Sync page: \[Open your Sync page\]\(http/.test(sv.say || '') && /Your Sync with Mei appears in My Syncs once you've both taken the quiz\./.test(sv.say || '') && sv.card === '/c.png' && sv.report === '/r.pdf' && sv.readLine === 'RL' &&
         (sv.buttons || [])[0] === 'Start Psyche Sync with a friend' && F.held === false &&
-        F.syncs && /^Psyche Sync, with your invite and your Sync list: \[Open Psyche Sync\]\(http[^)]+#s\.[A-Za-z0-9_-]{22}\.o\.[A-Za-z0-9_-]{22}\)/.test(F.syncs.say || '') && JSON.stringify(F.syncs.buttons) === '["Back to the menu"]' && !F.syncs.book &&
+        F.syncs && /^Your Syncs\./.test(F.syncs.say || '') && JSON.stringify(F.syncs.buttons) === '["Back to the menu"]' && Boolean(F.syncs.book) &&
         /SYNC_READ_LINE % \(/.test(src) && /only once you tap a button below, your Psyche Card with your interests, and 10 questions '/.test(src) && /not \(sync_fast\(\) and not read_first\(\[REPORT, REPORT_KEPT\]\)\)/.test(src) &&
         /When show ready's result has `syncGo`/.test(md) && /that is the one message/.test(md) && /there is no first message, and save_sync's say, with their card and report, is the only one/.test(require('../lib/instructions.js').MUSE_PROCEDURE),
       err || JSON.stringify({ sv: Object.assign({}, sv, { say: undefined }), held: F.held, syncs: F.syncs }).slice(0, 1200));
@@ -10613,9 +10617,9 @@ else:
     a && b && view && b.preview.with === 'Mei' && /Psyche Sync/.test(b.preview.nextStep.say) && /10 questions about you/.test(b.preview.nextStep.say) && b.preview.nextStep.buttons[0] === 'Sync with Mei' &&
       b.go.via === 'sync-with' && b.go.syncPage && /^You're in Mei's Psyche Sync\./.test(b.go.say) && b.go.write === 'quiz' && !b.go.page &&
       b.qs.write === 'sync' && /^s2\.[0-9a-f]{64}\.\d+$/.test(b.qs.sync) && JSON.stringify(b.task) === '["Sam","Mei"]' &&
-      b.saved.saved && b.saved.syncPage && /^Your Sync with Mei is on your Sync page/.test(b.saved.say) && !b.saved.file && !b.saved.nextStep && b.again === true &&
+      b.saved.saved && b.saved.syncPage && /^Your Sync with Mei appears in My Syncs once you've both taken the quiz\. Take Mei's quiz on your Sync page: \[Open your Sync page\]\(http/.test(b.saved.say) && !b.saved.file && !b.saved.nextStep && b.again === true &&
       view.quiz.name === 'Sam' && view.quiz.questions.length === 10 && view.quiz.card.character === 'Simba' &&
-      view.read.report.summary === 'Two planners, one map.' && view.read.report.howToPartner.forA[0] === 'Mei tip 1' && view.read.report.howToPartner.forB[0] === 'Sam tip 1' && view.read.cards.a.firstName === 'Mei',
+      view.read.muse === true && !view.read.report && !view.read.cards && view.pageDeep === false && view.deep === true && view.deepByPage === null,
     err || JSON.stringify({ a, b, view }).slice(0, 900));
   {
     const z = stage5 || {}, m1 = (z.menuA || {}).m1 || {}, m2 = (z.menuA || {}).m2 || {}, more2 = (m2.options || []).find(o => o.id === 'more') || {};
@@ -10652,7 +10656,7 @@ print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score
   {
     const z = stage4 || {}, sam1 = z.b1 && z.b1.e, mei = z.a2 && z.a2.e, sam = z.b2 && z.b2.e;
     check('Psyche Sync stage 4: My Syncs keeps each Psyche Sync from its page in both Muses, with the quiz: before the other finishes, your score with theirs pending; once both are done, both scores (each side the right way round) and who knows who better, never the questions (asked by Jared, 17 Dec 2026), and each side\'s own advice as "For you"; the Sync score (both quiz scores and how much the Psyches overlap, worked out in code, with a warm name at every level) once both are done, pending before; past the page\'s 24 hours the locked copy waits for Muse, and goes once both Muses have kept it, the kept copy staying in My Syncs',
-      Boolean(sam1 && sam && mei) && sam1.quiz.mine.score === 8 && sam1.quiz.theirs === null && /Mei hasn&#x27;t taken your quiz yet\./.test(z.b1.book) && /How well you know each other/.test(z.b1.book) &&
+      Boolean(sam && mei) && !sam1 && Boolean(z.b1) && /Waiting for Mei to take your quiz\./.test(z.b1.book) && !/How well you know each other/.test(z.b1.book) &&      // 19 Dec 2026: in Muse once both are done
         mei.quiz.mine.score === 9 && mei.quiz.theirs.score === 8 && sam.quiz.mine.score === 8 && sam.quiz.theirs.score === 9 &&
         mei.quiz.theirs.misses.length === 2 && sam.quiz.theirs.misses.length === 1 && sam.quiz.mine.misses[0].f && sam.quiz.mine.misses[0].said &&
         /You know Sam better, by 1/.test(z.a2.book) && /Mei knows you better, by 1/.test(z.b2.book) && !/Write my Sync with/.test(z.a2.book) && /<b>9\/10<\/b><small>You on Sam<\/small><\/div><div><b>8\/10<\/b><small>Sam on you<\/small>/.test(z.a2.book) && !/What you got wrong|What Sam got wrong|qmiss/.test(z.a2.book) && /<li>Mei tip 1<\/li>/.test(z.a2.book) && !/You know you/.test(z.a2.book + z.b2.book) &&
@@ -10661,7 +10665,7 @@ print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score
         z.b3 && z.b3.e && z.b3.e.quiz.theirs.score === 9 && z.b3.x.final !== true &&      // 18 Dec 2026: the page stays, so the Sync isn't final
        
         mei.quiz.click === 0 && /Your Sync score<\/small><b>43%<\/b><span>Plenty to discover<\/span><p>Know each other 85% · In common 0%/.test(z.a2.book) &&
-        /Your Sync score<\/small><b>…<\/b><p>When you've both finished/.test(z.b1.book) && clickOk,
+        clickOk,
       err || JSON.stringify([sam1 && sam1.quiz, mei && mei.quiz, sam && sam.quiz, z.before && Object.keys(z.before), z.pageLater, z.after, z.b3 && z.b3.x, /Mei hasn&#x27;t taken your quiz yet/.test((z.b1||{}).book||''), /You know Sam better, by 1/.test((z.a2||{}).book||''), /Mei knows you better, by 1/.test((z.b2||{}).book||''), mei && mei.report.howToPartner.forA[0], sam && sam.report.howToPartner.forA[0], clickOk, mei && mei.quiz.click, ((z.a2||{}).book||'').split('class="qtotal')[1], ((z.b1||{}).book||'').split('class="qtotal')[1]]).slice(-1500));
   }
 }
