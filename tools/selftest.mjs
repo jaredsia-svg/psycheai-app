@@ -8985,7 +8985,7 @@ print(json.dumps({'blocks': m.lock(n, e, read), 'plain': read.decode(), 'fp': m.
   // the psyche report… give each user a character and a one liner to explain why"): pair.py checks every line, the
   // character covers both sides, the MBTI ledger is on the report's rubric and stays in Muse; the server checks again.
   const P = require('../lib/pairschema.js'), { execFileSync } = require('node:child_process'), fs = require('node:fs'), readMd = fs.readFileSync('pair/READ.md', 'utf8');
-  const good = {"read": {"motivations": {"value": ["freedom", "excitement", "enjoyment", "achievement", "influence", "security", "belonging and respect", "tradition", "caring for people close to me", "fairness and the wider world"], "lines": {"freedom": "Built a business of their own and books trips on a whim.", "excitement": "Tried bouldering, padel and night dives in a single year.", "enjoyment": "Plans whole weekends around a new restaurant.", "fairness and the wider world": "Rarely posts about causes; their focus stays close to home."}, "confidence": 0.7, "source": "from your trips and launches"}, "mbti": {"value": {"ei": {"ledger": [{"row": "solo-by-choice", "pointsTo": "I", "note": "Went to Osaka alone in 2025, by choice"}, {"row": "convenes-known-circle", "pointsTo": "E", "note": "Hosts monthly dinners"}], "letter": "I", "strength": "slight", "reading": "Leans I, slightly: solo trips by choice, but also hosts a monthly dinner."}, "ns": {"ledger": [{"row": "theorises", "pointsTo": "N", "note": "Captions link AI to psychology"}], "letter": "N", "strength": "moderate", "reading": "Their captions keep linking ideas across fields."}, "tf": {"ledger": [{"row": "public-verdict", "pointsTo": "T", "note": "Ranks restaurants bluntly"}], "letter": "T", "strength": "moderate", "reading": "Gives honest verdicts in public, even on friends' favourite spots."}, "jp": {"ledger": [{"row": "last-minute", "pointsTo": "P", "note": "Same-day trips"}], "letter": "P", "strength": "moderate", "reading": "Books trips the same week and keeps plans open."}}, "confidence": 0.7}, "activity": {"counts": {"kinds": {"tennis": 30}}, "confidence": 0.9}, "travel": {"trips": [{"when": "2026-03", "where": "Japan"}], "confidence": 0.9}, "interests": {"value": [{"word": "tennis", "item": "tennis", "from": "stories", "posts": 30, "years": 3, "detail": "Plays most weekends; 30 court days in three years.", "heading": "Racket sports"}, {"word": "ramen", "item": "food", "from": "posts", "posts": 4, "years": 2}], "confidence": 0.9}, "care": {"giving": [{"language": "time together", "line": "Hosts a dinner for friends most months."}, {"language": "words", "line": "Writes a long birthday note for each close friend."}], "confidence": 0.5}, "traits": {"value": ["ambition"], "evidence": {"ambition": [{"when": "2024-05", "note": "Launched their first app"}, {"when": "2025-02", "note": "Training block for a marathon"}, {"when": "2026-01", "note": "Started a part-time master's"}]}, "confidence": 0.7}}, "character": [{"name": "Hermione Granger", "why": "Reads everything, plans every trip to the hour."}, {"name": "Sherlock Holmes", "why": "Notices the detail others miss, and says so."}], "answers": {"city": "Singapore"}};
+  const good = {"read": {"motivations": {"value": ["freedom", "excitement", "enjoyment", "achievement", "influence", "security", "belonging and respect", "tradition", "caring for people close to me", "fairness and the wider world"], "lines": {"freedom": "Built a business of their own and books trips on a whim.", "excitement": "Tried bouldering, padel and night dives in a single year.", "enjoyment": "Plans whole weekends around a new restaurant.", "fairness and the wider world": "Rarely posts about causes; their focus stays close to home."}, "confidence": 0.7, "source": "from your trips and launches", "evidence": {"freedom": [{"when": "2024-02", "note": "Booked Bali the same week"}, {"when": "2025-01", "note": "Went freelance"}, {"when": "2025-09", "note": "Solo trip to Osaka"}], "excitement": [{"when": "2024-06", "note": "First night dive"}, {"when": "2025-03", "note": "Tried bouldering"}, {"when": "2025-11", "note": "Padel for the first time"}], "enjoyment": [{"when": "2024-04", "note": "Weekend built around a new restaurant"}, {"when": "2025-05", "note": "Food crawl in Penang"}, {"when": "2026-02", "note": "Omakase night"}]}}, "mbti": {"value": {"ei": {"ledger": [{"row": "solo-by-choice", "pointsTo": "I", "note": "Went to Osaka alone in 2025, by choice"}, {"row": "convenes-known-circle", "pointsTo": "E", "note": "Hosts monthly dinners"}], "letter": "I", "strength": "slight", "reading": "Leans I, slightly: solo trips by choice, but also hosts a monthly dinner."}, "ns": {"ledger": [{"row": "theorises", "pointsTo": "N", "note": "Captions link AI to psychology"}, {"row": "theorises", "pointsTo": "N", "note": "Writes threads on where cities are heading"}], "letter": "N", "strength": "moderate", "reading": "Their captions keep linking ideas across fields."}, "tf": {"ledger": [{"row": "public-verdict", "pointsTo": "T", "note": "Ranks restaurants bluntly"}, {"row": "public-verdict", "pointsTo": "T", "note": "Blunt film reviews in stories"}], "letter": "T", "strength": "moderate", "reading": "Gives honest verdicts in public, even on friends' favourite spots."}, "jp": {"ledger": [{"row": "last-minute", "pointsTo": "P", "note": "Same-day trips"}, {"row": "last-minute", "pointsTo": "P", "note": "Plans dinners an hour ahead"}], "letter": "P", "strength": "moderate", "reading": "Books trips the same week and keeps plans open."}}, "confidence": 0.7}, "activity": {"counts": {"kinds": {"tennis": 30}}, "confidence": 0.9}, "travel": {"trips": [{"when": "2026-03", "where": "Japan"}], "confidence": 0.9}, "interests": {"value": [{"word": "tennis", "item": "tennis", "from": "stories", "posts": 30, "years": 3, "detail": "Plays most weekends; 30 court days in three years.", "heading": "Racket sports"}, {"word": "ramen", "item": "food", "from": "posts", "posts": 4, "years": 2}], "confidence": 0.9}, "care": {"giving": [{"language": "time together", "line": "Hosts a dinner for friends most months.", "evidence": [{"when": "2025-01", "note": "January dinner at home"}, {"when": "2025-04", "note": "April dinner at home"}, {"when": "2025-08", "note": "August dinner at home"}]}, {"language": "words", "line": "Writes a long birthday note for each close friend.", "evidence": [{"when": "2024-03", "note": "Birthday note for a friend"}, {"when": "2025-06", "note": "Long note on a friend's birthday"}, {"when": "2026-01", "note": "Birthday tribute post"}]}], "confidence": 0.5}, "traits": {"value": ["ambition"], "evidence": {"ambition": [{"when": "2024-05", "note": "Launched their first app"}, {"when": "2025-02", "note": "Training block for a marathon"}, {"when": "2026-01", "note": "Started a part-time master's"}]}, "confidence": 0.7}}, "character": [{"name": "Hermione Granger", "why": "Reads everything, plans every trip to the hour."}, {"name": "Sherlock Holmes", "why": "Notices the detail others miss, and says so."}], "answers": {"city": "Singapore"}};
   delete good.read.activity; delete good.read.travel;      // pair release 36: no longer read
   let py = {};
   try {
@@ -9012,18 +9012,31 @@ out = {'ok': m.problems(g, {'name': 'Jared Sia'}), 'rows': m.rubric_rows(m.RUBRI
   'mum': bad(lambda r: r['read']['interests']['value'][0].__setitem__('detail', 'Plays with their mum most weekends.')),
   'values': bad(lambda r: r.__setitem__('values', [{'kind': 'value', 'name': 'Craft', 'detail': 'Does small things well.'}])),
   'nohead': bad(lambda r: r['read']['interests']['value'][0].pop('heading')),
-  'lowhead': bad(lambda r: r['read']['interests']['value'][0].__setitem__('heading', 'racket sports'))}
+  'lowhead': bad(lambda r: r['read']['interests']['value'][0].__setitem__('heading', 'racket sports')),
+  'nomotev': bad(lambda r: r['read']['motivations'].pop('evidence')),
+  'nocareev': bad(lambda r: r['read']['care']['giving'][1].pop('evidence'))}
 out['sent'] = m.to_send(g, {})
+def sent_with(fn):
+    r = copy.deepcopy(g); fn(r); return m.to_send(r, {})
+# Release 55: what too little evidence leaves out, counted in Muse.
+out['thinMot'] = 'motivations' in sent_with(lambda r: r['read']['motivations']['evidence']['enjoyment'].pop())['read']
+out['thinCare'] = [x['language'] for x in sent_with(lambda r: r['read']['care']['giving'][1]['evidence'].pop())['read']['care']['giving']]
+out['thinMbti'] = 'mbti' in sent_with(lambda r: r['read']['mbti']['value']['jp']['ledger'].pop())['read']
+out['capped'] = sent_with(lambda r: r['read']['mbti']['value']['ns'].__setitem__('strength', 'clear'))['read']['mbti']['value']['ns']['strength']
+out['contra'] = sent_with(lambda r: r['read']['mbti']['value']['tf']['ledger'].append({'row': 'public-verdict', 'pointsTo': 'F', 'note': 'Softens a review'}))['read'].get('mbti')
 print(json.dumps(out))
 `], { env: { ...process.env, GOOD: JSON.stringify(good) } }).toString());
   } catch (e) { py = { error: String(e).slice(0, 400) }; }
   const has = (k, rx) => (py[k] || []).some(x => rx.test(x));
   const checked = Array.isArray(py.ok) && !py.ok.length && has('first', /third person/) && has('she', /third person/) && has('side', /open to women and one open to men/) &&
-    has('notchar', /one of:/) && has('energy', /own-words/) && has('row', /ledger\[1\]/) && has('noledger', /ledger must list/) && has('lines', /top 3 and the lowest/) &&
+    has('notchar', /one of:/) && has('energy', /own-words/) && has('row', /ledger\[2\]/) && has('noledger', /ledger must list/) && has('lines', /top 3 and the lowest/) &&
     has('care', /receiving/) && has('facts', /"facts" is not part of the read/) && has('mum', /person in their life/) &&
     // 18 Dec 2026: values and beliefs gone (the motivation lines carry the evidence, 200 characters); a trait needs 3 posts.
     has('values', /"values" is not part of the read/) && has('nohead', /heading must name its theme/) && has('lowhead', /heading must name its theme/) && has('long', /lines\["freedom"\]/) && has('thin', /"ambition" needs .*at least 3 separate posts/) && has('noev', /"ambition" needs/) &&
-    py.rows && py.rows.ei.includes('own-words') && !py.rows.ei.includes('initiates') && py.rows.jp.includes('plans-ahead');
+    py.rows && py.rows.ei.includes('own-words') && !py.rows.ei.includes('initiates') && py.rows.jp.includes('plans-ahead') &&
+    // Release 55: confidence counted from the evidence, in Muse; a field with too little isn't sent.
+    has('nomotev', /motivations\.evidence must list/) && has('nocareev', /care\.giving\[1\]\.evidence/) && py.thinMot === false && JSON.stringify(py.thinCare) === '["time together"]' &&
+    py.thinMbti === false && py.capped === 'moderate' && py.contra == null && py.sent && py.sent.read.mbti && py.sent.read.mbti.confidence === 0.7 && py.sent.read.motivations.confidence === 0.7;
   const sent = py.sent || { read: {} }, mb = (sent.read.mbti || {}).value || {};
   const ledgerStays = !JSON.stringify(sent).includes('ledger') && !JSON.stringify(sent).includes('evidence') && !JSON.stringify(sent).includes('Launched their first app') && mb.ei && mb.ei.reading && sent.character.length === 2 && !('values' in sent) && !('facts' in sent) && !('line' in sent) && !('bio' in sent) &&
     sent.read.motivations.lines.freedom && sent.read.care.giving[0].line && sent.read.interests.value[0].detail && sent.read.interests.value[0].heading === 'Racket sports';
@@ -9040,7 +9053,7 @@ print(json.dumps(out))
   const words = /## How the profile is written/.test(readMd) && /third person/.test(readMd) && /## Character/.test(readMd) && !/## Values and beliefs|"values":/.test(readMd) && /excitement Stimulation/.test(readMd) && /Read behaviour, not aspiration/.test(readMd) && /at least 3 separate ones show it/.test(readMd) && /mbtiRubric/.test(readMd) &&
     !/Things about me|## About me|## In a few words/.test(readMd) && Object.values(P.MOTIVATION_LINES).every(x => !/\b(I|my|me)\b/.test(x.high + ' ' + x.low));
   check('How the profile is written (pair release 22, 17 Dec 2026): Things about me, the line and About me gone; character (2 or 3, both sides, shown by stated gender), top interests, values and beliefs, motivation and love-language lines, all third person; MBTI on the report\'s rubric with a ledger that never leaves Muse; the server checks every line again',
-    checked && ledgerStays && server && words, JSON.stringify({ checked, ledgerStays, server, words, err: py.error, ok: py.ok, probs: v.problems }).slice(0, 900));
+    checked && ledgerStays && server && words, JSON.stringify({ checked, ledgerStays, server, words, err: py.error, ok: py.ok, probs: v.problems, py5: [py.nomotev, py.nocareev, py.thinMot, py.thinCare, py.thinMbti, py.capped, py.contra, py.sent && py.sent.read.mbti && py.sent.read.mbti.confidence, py.sent && py.sent.read.motivations.confidence], energy: py.energy }).slice(0, 900));
 }
 
 {
@@ -9063,7 +9076,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 54 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 55 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets","politics"]' && JSON.stringify(P.POLITICS_SUGGEST) === '["left","centre","right"]' &&
@@ -9162,8 +9175,8 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     const ctx = { cookie: ((await pa.route('/pair/web/verify', 'POST', { id: sent.id, code }, {}, now)).cookie || '').split(';')[0] };
     const uid = pa.userOf(ctx.cookie, now).id, pw = () => store.getUser(uid).pairWeb;
     const M1 = P.MOTIVATIONS.slice(), M2 = P.MOTIVATIONS.slice().reverse();
-    const read1 = { read: { motivations: { value: M1, confidence: 0.8 }, interests: { value: [{ word: 'tennis', item: 'tennis', posts: 14, years: 3 }, { word: 'ramen', item: null }], confidence: 0.8 }, care: { giving: [{ language: 'time together', line: 'Hosts a dinner most months.' }], confidence: 0.5 } } };
-    const read2 = { read: { motivations: { value: M2, confidence: 0.8 }, interests: { value: [{ word: 'padel', item: null }], confidence: 0.8 }, care: { giving: [{ language: 'gifts', line: 'Brings something back from every trip.' }], confidence: 0.5 } } };
+    const read1 = { read: { motivations: { value: M1, confidence: 0.8 }, interests: { value: [{ word: 'tennis', item: 'tennis', posts: 14, years: 3 }, { word: 'ramen', item: null }], confidence: 0.8 }, care: { giving: [{ language: 'time together', line: 'Hosts a dinner most months.' }], confidence: 0.7 } } };
+    const read2 = { read: { motivations: { value: M2, confidence: 0.8 }, interests: { value: [{ word: 'padel', item: null }], confidence: 0.8 }, care: { giving: [{ language: 'gifts', line: 'Brings something back from every trip.' }], confidence: 0.7 } } };
     // The first read waits on their account until the rest is done, then goes live by itself.
     const first = (await r('/pair/web/read-in', read1)).body;
     const waits = first.ok && first.live === false && !pw().sharedAt && pw().reads.length === 1 && (await pa.route('/pair/web/me', 'GET', {}, ctx, now)).body.readIn === true;
@@ -9254,6 +9267,31 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
       kept && two && stale && onlyOn && notValued && marks && prefs && gone && page && avg && test, JSON.stringify({ kept, two, stale, onlyOn, notValued, marks, prefs, gone, page, al, sent, avg, test }));
   }
   {
+    // Release 55 (Jared, 19 Dec 2026): "Do a simpler muse page"; "Can change answer anytime"; "Mbti show by default. But …
+    // if the confidence score of the data is low, do not show them at all"; "demarcated … in a different color … which fields
+    // are generated by the Muse model from Instagram and which are inputted manually by the user".
+    const P = require('../lib/pairschema.js'), Q = require('../lib/pairquestions.js'), pa = require('../lib/pairapp.js'), js = pa.PAGE_JS, fs = require('node:fs');
+    const k = Q.add('Do you want to live abroad one day?'), week = '2027-W01';
+    let pw = { ask: Q.enqueue({}, k) };
+    const first = Q.answer(pw, k, 'yes', week);
+    pw = { ask: first };
+    const changed = Q.answer(pw, k, 'no', week), again = changed && Q.answer({ ask: changed }, k, 'maybe', week + 'x');
+    const anytime = !!first && changed && changed.answers[k] === 'no' && (changed.answered[week] || 0) === (first.answered[week] || 0) && again && again.answers[k] === 'maybe' &&
+      Q.answer(pw, k, 'nonsense', week) === null && Q.answered({ ask: again }).some(x => x.key === k && x.value === 'maybe' && x.text);
+    const low = P.validatePairProfile({ read: { motivations: { value: P.MOTIVATIONS, confidence: 0.5 }, care: { value: ['words'], confidence: 0.9 } }, share: {} }).profile;
+    const dropsLow = !low.read.motivations && !!low.read.care && P.SHOW_MIN === 0.7 && P.VISIBILITY.mbti === 'show';
+    const flag = P.validatePairProfile({ character: [{ name: 'Moana', why: 'Sets off first.', mine: true }, { name: 'Simba', why: 'Brings everyone.', mine: 'yes' }], patterns: [{ name: 'The Planner', line: 'Plans the trip.', mine: true }] }).profile;
+    const mineFlag = flag.character[0].mine === true && !('mine' in flag.character[1]) && flag.patterns[0].mine === true;
+    const page = /'Copy for Muse'/.test(js) && /Muse picks my photos too/.test(js) && /var MSTEPS=\['Copy','Paste into Muse','Muse reads','Done'\]/.test(js) && /<details class="seel">/.test(js) &&
+      !/Your line works for 30 days/.test(js) && /function answersQ\(\)/.test(js) && /Your quick answers/.test(js) && /function originOf\(o\)/.test(js) && /From your Instagram<\/span><span class="o-you">Your answers and changes/.test(js) &&
+      /ch\.mine=true/.test(js) && /x\.mine=true/.test(js);
+    const py = fs.readFileSync('pair/bin/pair.py', 'utf8'), rd = fs.readFileSync('pair/READ.md', 'utf8');
+    const muse = /EVIDENCE_MIN, MBTI_SURE, SHOW_MIN = 3, 3, 0\.7/.test(py) && /MBTI_NET = \{'moderate': 2, 'clear': 4\}/.test(py) && /def confident\(fields\)/.test(py) &&
+      /motivations show on their profile only when each of the top 3 has at least 3/.test(rd) && /a love language shows only with at least 3/.test(rd) && !/confidence 0\.5 \(a guess\)/.test(rd);
+    check('Pair release 55: a simpler Muse page (one button, one switch, one line of progress); quick answers changeable any time on About you; MBTI shown by default; how sure each read field is counted from its evidence in Muse (MBTI 3 of 4 letters moderate or clear by ledger count, 3 posts for each top motivation and love language), too little is never sent, shown or matched on; edit mode marks what came from Instagram and what is theirs',
+      anytime && dropsLow && mineFlag && page && muse, JSON.stringify({ anytime, dropsLow, mineFlag, page, muse, first, changed }));
+  }
+  {
     // Release 54 (Jared, 19 Dec 2026: "Find a decent attractiveness analyser to incorporate. If user chooses physical
     // attraction as top 3, then use it"): LAION's aesthetic score of their two photos, one number kept sealed only while it
     // is of their photos, added at the drop only for someone who values physical attraction, only for people who left Use
@@ -9314,7 +9352,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     const re = execFileSync('python3', ['-c', "import re,sys;sys.path.insert(0,'pair/bin');src=open('pair/bin/pair.py').read();exec(src[src.index('LINK = '):src.index('\\n',src.index('LINK = '))]);a='x'*22;" +
       "print(bool(LINK.search('https://app.psycheai.io/pair/skill#'+a+'.'+a+'.p').group(4)), bool(LINK.search('https://app.psycheai.io/pair/skill#'+a+'.'+a+'.').group(4)))"], { encoding: 'utf8' }).trim();
     const ok = /function withPhotos\(\)/.test(js) && /read my Instagram for it and pick my photos: '\+location\.origin\+'\/pair\/skill#'\+k\.code\+'\.'\+k\.fp\+'\.p'/.test(js) &&
-      /Include new photos/.test(js) && re === 'True False' && /'photos': bool\(m\.group\(4\)\)/.test(py) && /if link\.get\('photos'\):\n\s+return out\(\{'ok': True, 'sent': len\(blocks\), 'say': said, 'photosAsked': True\}\)/.test(py) &&
+      /Muse picks my photos too/.test(js) && re === 'True False' && /'photos': bool\(m\.group\(4\)\)/.test(py) && /if link\.get\('photos'\):\n\s+return out\(\{'ok': True, 'sent': len\(blocks\), 'say': said, 'photosAsked': True\}\)/.test(py) &&
       sk.includes('`send`\'s result has `photosAsked`') && sk.includes('that line is their Pick my photos, so steps 4 to 8 follow in that same turn');
     check('Pair release 46: one line reads their Instagram and picks their photos when Include new photos is on (the default); its link ends .p, send then asks nothing, and the skill runs the photo steps in that same turn', ok, re);
   }
@@ -9502,10 +9540,10 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
       family: 'both', drinking: 'sometimes', smoking: 'no', does: 'tech', qualification: 'bachelor', ...o }, now).basics;
     const prefs = P.validatePrefs({ seeking: ['woman'], intent: 'serious', partnerValues: ['kindness', 'humour'], note: ['Someone close to their family'], height: { rule: 'any' }, mustInto: ['tennis'], ...pr }, P.ageOf(about.born, now)).prefs;
     const { profile } = P.validatePairProfile({ read: {
-      motivations: { value: P.MOTIVATIONS, confidence: 0.8 }, mbti: { value: { ei: { letter: 'E', strength: 'clear' }, ns: { letter: 'N', strength: 'moderate' }, tf: { letter: 'T', strength: 'slight' }, jp: { letter: 'P', strength: 'clear' } }, confidence: 0.6 },
+      motivations: { value: P.MOTIVATIONS, confidence: 0.8 }, mbti: { value: { ei: { letter: 'E', strength: 'clear' }, ns: { letter: 'N', strength: 'moderate' }, tf: { letter: 'T', strength: 'slight' }, jp: { letter: 'P', strength: 'clear' } }, confidence: 0.7 },
       activity: { counts: { kinds: { tennis: 20, golf: 5 }, months: 36 }, confidence: 0.8 }, travel: { counts: { trips: { 2024: 3, 2025: 3, 2026: 3 } }, confidence: 0.8 },
       interests: { value: [{ word: 'tennis', item: 'tennis' }, { word: 'Formula 1', item: null }, ...P.INTEREST_ITEMS.slice(5, 15).map(i => ({ word: i, item: i }))], confidence: 0.8 },
-      care: { value: ['words'], confidence: 0.5 }, traits: { value: ['kindness', 'humour'], confidence: 0.7 }, ...readOver },
+      care: { value: ['words'], confidence: 0.7 }, traits: { value: ['kindness', 'humour'], confidence: 0.7 }, ...readOver },
       values: [{ kind: 'value', name: 'Curiosity', detail: 'Picks up a new sport most years.' }],
       share: { activity: 'match', travel: 'match', traits: 'match', values: 'show' } });
     profile.about = about; profile.aboutShare = { ...P.ABOUT_SHARE, religion: 'match' }; profile.prefs = prefs;
@@ -9727,7 +9765,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const N = require('../lib/notemap.js'), Q = require('../lib/pairquestions.js'), D = require('../lib/pairdrop.js');
   const M = ['excitement', 'freedom', 'enjoyment', 'fairness and the wider world', 'caring for people close to me', 'belonging and respect', 'achievement', 'influence', 'security', 'tradition'];
   const mbx = { ei: { letter: 'E', strength: 'moderate' }, ns: { letter: 'N', strength: 'clear' }, tf: { letter: 'T', strength: 'slight' }, jp: { letter: 'P', strength: 'moderate' } };
-  const prof = (words, more = {}) => ({ ...P.validatePairProfile({ read: { motivations: { value: M, confidence: 0.7 }, mbti: { value: mbx, confidence: 0.5 },
+  const prof = (words, more = {}) => ({ ...P.validatePairProfile({ read: { motivations: { value: M, confidence: 0.7 }, mbti: { value: mbx, confidence: 0.7 },
     activity: { counts: { kinds: { tennis: 20 }, months: 36 }, confidence: 0.9 }, travel: { counts: { trips: { 2024: 3, 2025: 3, 2026: 3 } }, confidence: 0.9 },
     interests: { value: words.map(w => ({ word: w })), confidence: 0.9 }, care: { value: ['words'], confidence: 0.7 } },
     facts: [{ fact: 'Ran the Berlin Marathon in 2024.', kind: 'fitness and sports', tags: [{ word: 'running', item: 'running' }] }] }).profile, ...more });
@@ -9854,7 +9892,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const noPhotos = (await pa.route('/pair/web/share', 'POST', {}, ctx, now)).status === 400;
   const jpeg = 'data:image/jpeg;base64,' + Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString('base64');
   const photosOk = (await pa.route('/pair/web/photos', 'POST', { photos: [jpeg, jpeg, jpeg], checked: { face: 0, full: 1 } }, ctx, now)).status === 200;
-  const read = { motivations: { value: P.MOTIVATIONS, confidence: 0.8, source: 'from your posts' }, care: { value: ['words'], confidence: 0.5 },
+  const read = { motivations: { value: P.MOTIVATIONS, confidence: 0.8, source: 'from your posts' }, care: { value: ['words'], confidence: 0.7 },
     activity: { counts: { kinds: { tennis: 9 }, months: 36 }, source: 'stated' }, interests: { value: [{ word: 'tennis', item: 'tennis' }], confidence: 0.9 } };
   const shared = await pa.route('/pair/web/share', 'POST', { read, stated: { pets: { have: 'dog', ok: 'no' } }, line: 'A builder who chases sunsets on court',
     share: { motivations: 'match', activity: 'show', interests: 'show', line: 'show', work: 'off', pets: 'show', care: 'off' }, aboutShare: { religion: 'show', family: 'off' } }, ctx, now);
@@ -10076,7 +10114,7 @@ print(json.dumps([ok(l) for l in ['The planner who gets everyone home', 'A night
   const mb = (s = 'moderate') => ({ ei: { letter: 'E', strength: s }, ns: { letter: 'N', strength: 'clear' }, tf: { letter: 'T', strength: 'slight' }, jp: { letter: 'P', strength: 'moderate' } });
   const jared = {
     read: {
-      motivations: { value: M, confidence: 0.7 }, mbti: { value: mb(), confidence: 0.5 },
+      motivations: { value: M, confidence: 0.7 }, mbti: { value: mb(), confidence: 0.7 },
       // Eval 4's counts (15 Dec 2026), canyoning in for the missed day: Jared's true values are activity 4 and travel 4.
       activity: { counts: { kinds: { tennis: 5, golf: 2, dancing: 2, canyoning: 1 }, months: 36 }, value: 1, confidence: 0.9 },
       travel: { counts: { trips: { 2024: 4, 2025: 6, 2026: 2 } }, confidence: 0.9 },
@@ -10160,12 +10198,13 @@ print(json.dumps([ok(l) for l in ['The planner who gets everyone home', 'A night
   const fakes = path_.join(path_.dirname(new URL(import.meta.url).pathname), 'fakeig');
   const env = { ...process.env, PSYCHEAI_HOME: path_.join(tmp, 'home'), PSYCHEAI_IG_CLI: path_.join(fakes, 'instagram-cli'), PSYCHEAI_IGM_CLI: path_.join(fakes, 'instagram-messages-cli'), FAKEIG_LOG: path_.join(tmp, 'calls.log') };
   const M = ['freedom', 'excitement', 'enjoyment', 'achievement', 'caring for people close to me', 'fairness and the wider world', 'belonging and respect', 'security', 'influence', 'tradition'];
-  const lg = (row, to) => [{ row, pointsTo: to, note: 'From their stories, most weeks' }];
-  const good = { read: { motivations: { value: M, confidence: 0.7, source: 'from your trail stories', lines: { freedom: 'Takes off for the hills most weekends.', excitement: 'Tried skiing, diving and canyoning in two years.', enjoyment: 'Plans trips around onsen.', tradition: 'Happy to do things a new way.' } },
+  const lg = (row, to) => [1, 2, 3, 4].map(i => ({ row, pointsTo: to, note: 'From their stories, week ' + i }));
+  const ev3 = what => ['2024-03', '2025-03', '2026-03'].map(when => ({ when, note: what + ' in ' + when }));
+  const good = { read: { motivations: { value: M, confidence: 0.7, source: 'from your trail stories', lines: { freedom: 'Takes off for the hills most weekends.', excitement: 'Tried skiing, diving and canyoning in two years.', enjoyment: 'Plans trips around onsen.', tradition: 'Happy to do things a new way.' }, evidence: { freedom: ev3('A hill weekend'), excitement: ev3('A first dive'), enjoyment: ev3('An onsen trip') } },
     mbti: { value: { ei: { ledger: lg('own-words', 'E'), letter: 'E', strength: 'moderate', reading: 'Calls themselves a people person, and starts most group trips.' }, ns: { ledger: lg('theorises', 'N'), letter: 'N', strength: 'slight', reading: 'A little of both.' },
-      tf: { ledger: lg('credit', 'F'), letter: 'F', strength: 'moderate', reading: 'Credits friends for who they are.' }, jp: { ledger: lg('last-minute', 'P'), letter: 'P', strength: 'clear', reading: 'Books trips the same week.' } }, confidence: 0.6 },
+      tf: { ledger: lg('credit', 'F'), letter: 'F', strength: 'moderate', reading: 'Credits friends for who they are.' }, jp: { ledger: lg('last-minute', 'P'), letter: 'P', strength: 'clear', reading: 'Books trips the same week.' } }, confidence: 0.7 },
     interests: { value: [{ word: 'onsen', item: null, from: 'posts', posts: 3, years: 2 }, { word: 'hiking', item: 'hiking', from: 'posts', posts: 8, years: 3, detail: 'Has hiked most months since 2023.', heading: 'The outdoors' }], confidence: 0.8 },
-    care: { giving: [{ language: 'time together', line: 'Plans the group trips.' }, { language: 'words', line: 'Writes a long note for every birthday.' }], confidence: 0.5 } },
+    care: { giving: [{ language: 'time together', line: 'Plans the group trips.', evidence: ev3('A group trip') }, { language: 'words', line: 'Writes a long note for every birthday.', evidence: ev3('A birthday note') }], confidence: 0.7 } },
     character: [{ name: 'Moana', why: 'Sets off for the horizon before anyone else.' }, { name: 'Simba', why: 'Brings the whole pride along.' }] };
   const bad = { read: { motivations: { value: M.slice(0, 9), confidence: 0.7 }, interests: { value: [{ word: 'Mei', item: null, from: 'posts', posts: 2, years: 1 }], confidence: 0.9 } },
     character: [{ name: 'Moana', why: 'She hikes.' }, { name: 'Simba', why: 'Climbed Kinabalu with their boyfriend in 2023.' }], name: 'x' };
@@ -10293,7 +10332,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three), and since release 467 a verified creator, a politics page or a religion organisation named, a church still a place: an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true], [true, true, true, true, true, false, false]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 54;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 55;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a call to action or an address; a politician named since release 467 (Jared, 19 Dec 2026)',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && /Politician: A Minister/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|merch|Spam/.test(digest), pubLine.slice(0, 300));
@@ -10362,7 +10401,7 @@ print(json.dumps({'ok': m.picks_problems({'picks': [{'n': 1}, {'n': 2, 'crop': [
   const fr = pg.slice(pg.indexOf('function frame('), pg.indexOf('function nextStep('));
   const key = /LINE_LIFE=30\*24\*HOUR/.test(pg) && /function poll\(\)/.test(pg) && /setTimeout\(poll,document\.hidden\?20000:5000\)/.test(pg) &&
     /idel\('blocks'\);S\.read=null;return api\('\/pair\/web\/me'\)/.test(pg) && !/sessionStorage\.setItem\('pp-again'/.test(pg) && !/pagehide/.test(pg) &&
-    /return k&&Date\.now\(\)-Math\.max\(k\.at,k\.used\|\|0\)<LINE_LIFE\?k:newKey\(\)/.test(pg) && /Nothing yet\. Paste the line into Muse again/.test(pg);
+    /return k&&Date\.now\(\)-Math\.max\(k\.at,k\.used\|\|0\)<LINE_LIFE\?k:newKey\(\)/.test(pg) && /Nothing yet\. Paste it into Muse again/.test(pg);
   const nav = /tabs\(id==='want'\?'prefs':'profile'\)/.test(fr) && /function setupHome\(\)/.test(pg) && /if\(!shared\(\)\)return setupHome\(\)/.test(pg) &&
     !/'Update my profile'/.test(fr) && /Your profile is updated/.test(pg) && /Profile updated from your read ✓/.test(pg) && /Use these in place of mine/.test(pg) &&
     /if\(m\.shared\)\{startMuse\(\)/.test(pg);
@@ -10384,7 +10423,7 @@ print(json.dumps({'ok': m.picks_problems({'picks': [{'n': 1}, {'n': 2, 'crop': [
     motivations: { value: P.MOTIVATIONS, confidence: 0.8, lines: { freedom: 'Works on their own terms.' } },
     activity: { counts: { kinds: { tennis: 30 }, months: 36 }, confidence: 0.8 }, travel: { counts: { trips: { 2024: 3, 2025: 3, 2026: 3 }, journeys: [{ when: '2026-03', where: 'Japan' }] }, confidence: 0.8 },
     interests: { value: [{ word: 'tennis', item: 'tennis', posts: 20, years: 3, detail: 'Plays most weekends.' }, { word: 'ramen', item: 'food', posts: 1, years: 1 }], confidence: 0.8 },
-    care: { giving: [{ language: 'gifts', line: 'Brings something back from every trip.' }], confidence: 0.5 }, traits: { value: ['kindness', 'humour'], confidence: 0.7 } },
+    care: { giving: [{ language: 'gifts', line: 'Brings something back from every trip.' }], confidence: 0.7 }, traits: { value: ['kindness', 'humour'], confidence: 0.7 } },
     character: [{ name: 'Sherlock Holmes', why: 'Notices what others miss.' }, { name: 'Hermione Granger', why: 'Reads up on everything first.' }], share: {} });
   profile.read.traits.value[0] = 'empathy';      // a word kept from before 18 Dec 2026, read as kindness
   profile.about = about; profile.aboutShare = { ...P.ABOUT_SHARE, religion: 'match' }; profile.prefs = prefs;
@@ -11058,7 +11097,7 @@ print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score
     P.familyClash({ marriage: 'yes', kids: 'open' }, { marriage: 'no', kids: 'open' }) && !P.familyClash({ marriage: 'yes', kids: 'open' }, { marriage: 'open', kids: 'no' }) && P.familyClash({ family: 'neither' }, { marriage: 'yes' }) &&
     P.ABOUT_REQUIRED.includes('marriage') && P.ABOUT_REQUIRED.includes('kids') && !P.ABOUT_KEYS.includes('family') &&
     JSON.stringify(D.summary({ about: { marriage: 'yes', kids: 'no', hasKids: true }, read: {} })).includes('"kids":"does not want kids, has kids"');
-  const care = P.validatePairProfile({ read: { care: { value: ['words', 'gifts', 'time together'], giving: [{ language: 'words', line: 'Writes every friend a long birthday note.' }], receiving: [{ language: 'gifts' }], confidence: 0.5 } } }).profile.read.care;
+  const care = P.validatePairProfile({ read: { care: { value: ['words', 'gifts', 'time together'], giving: [{ language: 'words', line: 'Writes every friend a long birthday note.' }], receiving: [{ language: 'gifts' }], confidence: 0.7 } } }).profile.read.care;
   const love = care && !('receiving' in care) && P.CARE_MAX === 2 && !/Feels cared for through|What makes you feel cared for/.test(js) && /Shows care through/.test(js);
   const mot = /Schwartz\\'s theory of human values/.test(js) && /<small>of 10<\/small>/.test(js) && /class=\"mlow\"/.test(js) && /Matters least/.test(js);
   const pills = js.indexOf("mine('about.marital'") < js.indexOf("mine('qualification'") && js.indexOf("mine('qualification'") < js.indexOf("mine('work'") && js.indexOf("mine('work'") < js.indexOf("mine('about.languages'") &&
@@ -11152,10 +11191,10 @@ print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score
       family: 'both', drinking: 'sometimes', smoking: 'no', does: 'tech', qualification: 'bachelor', ...o }, now).basics;
     const prefs = P.validatePrefs({ seeking: ['woman'], intent: 'serious', partnerValues: ['kindness', 'humour'], height: { rule: 'any' }, ...pr }, P.ageOf(about.born, now)).prefs;
     const { profile } = P.validatePairProfile({ read: {
-      motivations: { value: P.MOTIVATIONS, confidence: 0.8 }, mbti: { value: { ei: { letter: 'E', strength: 'clear' }, ns: { letter: 'N', strength: 'moderate' }, tf: { letter: 'T', strength: 'slight' }, jp: { letter: 'P', strength: 'clear' } }, confidence: 0.6 },
+      motivations: { value: P.MOTIVATIONS, confidence: 0.8 }, mbti: { value: { ei: { letter: 'E', strength: 'clear' }, ns: { letter: 'N', strength: 'moderate' }, tf: { letter: 'T', strength: 'slight' }, jp: { letter: 'P', strength: 'clear' } }, confidence: 0.7 },
       activity: { counts: { kinds: { tennis: 20 }, months: 36 }, confidence: 0.8 }, travel: { counts: { trips: { 2024: 3, 2025: 3, 2026: 3 } }, confidence: 0.8 },
       interests: { value: [{ word: 'tennis', item: 'tennis', heading: 'Racket sports', detail: 'Plays most weekends.' }, ...P.INTEREST_ITEMS.slice(5, 15).map(i => ({ word: i, item: i }))], confidence: 0.8 },
-      care: { value: ['words'], confidence: 0.5 }, traits: { value: ['kindness', 'humour'], confidence: 0.7 } },
+      care: { value: ['words'], confidence: 0.7 }, traits: { value: ['kindness', 'humour'], confidence: 0.7 } },
       share: { activity: 'match', travel: 'match', traits: 'match' } });
     profile.about = about; profile.aboutShare = { ...P.ABOUT_SHARE }; profile.prefs = prefs;
     store.updateUser(user.id, { photos: { count: 3, at: now, checked: { face: 0, full: 1 } }, pairWeb: { basics: about, prefs, profile, sharedAt: now - DAY } });

@@ -35,7 +35,7 @@ import urllib.parse
 import urllib.request
 from datetime import date
 
-RELEASE = 54
+RELEASE = 55
 BASE = os.environ.get('PSYCHE_BASE_URL', 'https://app.psycheai.io').rstrip('/')
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(HERE, 'work')
@@ -101,6 +101,11 @@ CHARACTER_PICKS, CHAR_WHY_MAX = (2, 3), 110
 PATTERNS_MAX, PATTERN_NAME_MAX, PATTERN_LINE_MAX = 2, 40, 160      # signature patterns (18 Dec 2026)
 DETAIL_MAX, INTEREST_DETAILS, HEADING_MAX = 160, 4, 40
 MOTIVATION_LINE_MAX, TRAIT_EVIDENCE = 200, 3
+# How sure a field must be to be sent (pair release 55): counted here. A top-3 motivation or a love language needs
+# EVIDENCE_MIN separate posts or stories; MBTI needs MBTI_SURE of its four letters moderate or clear, and a letter's
+# strength is its ledger's net count (MBTI_NET), never more than the read says.
+EVIDENCE_MIN, MBTI_SURE, SHOW_MIN = 3, 3, 0.7
+MBTI_NET = {'moderate': 2, 'clear': 4}
 LINE_MAX, READING_MAX, NOTE_MAX = 160, 220, 120
 # Answers the website may fill in for them to confirm (16 Dec 2026, asked by Jared): only these, each from its list.
 ANSWERS = ('does', 'qualification', 'languages', 'city', 'pets', 'politics')
@@ -278,9 +283,10 @@ def problems(read, who=None):
         if not isinstance(c, dict):
             found.append('read.%s must be an object.' % k)
             return None
+        # How sure each field is is counted here from its evidence (pair release 55), so the read no longer gives one.
         conf = c.get('confidence')
-        if not isinstance(conf, (int, float)) or not 0.3 <= conf <= 1:
-            found.append('read.%s.confidence must be 0.5, 0.7 or 0.9.' % k)
+        if conf is not None and (not isinstance(conf, (int, float)) or not 0.3 <= conf <= 1):
+            found.append('read.%s.confidence: leave it out; it is counted from the evidence.' % k)
         src = c.get('source')
         if src is not None:
             if not isinstance(src, str) or len(src) > SOURCE_MAX:
@@ -301,6 +307,10 @@ def problems(read, who=None):
                 found.append('read.motivations.lines must have a line for each of the top 3 and the lowest, by name: %s.' % ', '.join(want))
             for m, t in ls.items():
                 line_ok('read.motivations.lines["%s"]' % m, t, MOTIVATION_LINE_MAX)
+            # The posts behind each of the top 3 (pair release 55): counted, and shown only with EVIDENCE_MIN each.
+            ev = c.get('evidence')
+            if not isinstance(ev, dict) or sorted(ev) != sorted(v[:3]) or not all(notes_shape(ev[m]) for m in ev):
+                found.append('read.motivations.evidence must list, for each of the top 3 by name, the separate posts or stories that show it, each {"when": "YYYY-MM", "note": %d characters at most} (as many as there are, even fewer than %d).' % (NOTE_MAX, EVIDENCE_MIN))
     c = cell('mbti')
     if c is not None:
         v = c.get('value') if isinstance(c.get('value'), dict) else {}
@@ -380,6 +390,8 @@ def problems(read, who=None):
                 continue
             for j, x in enumerate(v):
                 line_ok('read.care.%s[%d].line' % (side, j), x.get('line'), LINE_MAX)
+                if not notes_shape(x.get('evidence')):
+                    found.append('read.care.%s[%d].evidence must list the separate posts or stories that show it, each {"when": "YYYY-MM", "note": %d characters at most} (as many as there are).' % (side, j, NOTE_MAX))
     c = cell('traits')
     if c is not None:
         v = c.get('value')
@@ -451,11 +463,60 @@ def problems(read, who=None):
     return found
 
 
+def notes_shape(notes):
+    """A list of {"when": "YYYY-MM", "note"}: the posts or stories behind a field, kept here and never sent."""
+    return isinstance(notes, list) and all(isinstance(x, dict) and isinstance(x.get('when'), str) and re.match(r'^\d{4}-\d\d', x['when'])
+                                           and isinstance(x.get('note'), str) and 0 < len(x['note']) <= NOTE_MAX for x in notes)
+
+
+def notes_count(notes):
+    """How many separate posts or stories: the same month and note count once."""
+    return len({(x['when'], x['note'].strip().lower()) for x in notes}) if notes_shape(notes) else 0
+
+
+def mbti_counted(g, letters):
+    """A letter's strength from its ledger (pair release 55): pieces pointing to it less those pointing to the other.
+    Never more than the read says."""
+    led = [x for x in g.get('ledger') or [] if isinstance(x, dict)]
+    other = letters[1] if g.get('letter') == letters[0] else letters[0]
+    net = sum(1 for x in led if x.get('pointsTo') == g.get('letter')) - sum(1 for x in led if x.get('pointsTo') == other)
+    counted = 'clear' if net >= MBTI_NET['clear'] else 'moderate' if net >= MBTI_NET['moderate'] else 'slight'
+    said = g.get('strength') if g.get('strength') in STRENGTHS else 'slight'
+    return STRENGTHS[min(STRENGTHS.index(said), STRENGTHS.index(counted))]
+
+
+def confident(fields):
+    """How sure each field is, counted from its evidence here, never the read's own guess (pair release 55, Jared: "if the
+    confidence score of the data is low, do not show them at all"). 0.9 clear, 0.7 enough, 0.5 too little: a field under
+    SHOW_MIN isn't sent, so it is neither shown nor matched on."""
+    out = {}
+    for k, c in fields.items():
+        c = dict(c)
+        if k == 'mbti' and isinstance(c.get('value'), dict):
+            c['value'] = {a: {**g, 'strength': mbti_counted(g, MBTI_PAIRS[a])} for a, g in c['value'].items() if a in MBTI_PAIRS and isinstance(g, dict)}
+            sure = sum(1 for g in c['value'].values() if g['strength'] != 'slight')
+            c['confidence'] = 0.9 if sure == 4 else 0.7 if sure >= MBTI_SURE else 0.5
+        elif k == 'motivations':
+            ev = c.get('evidence') if isinstance(c.get('evidence'), dict) else {}
+            n = [notes_count(ev.get(m)) for m in (c.get('value') or [])[:3]]
+            c['confidence'] = 0.9 if n and min(n) >= EVIDENCE_MIN + 2 else 0.7 if n and min(n) >= EVIDENCE_MIN else 0.5
+        elif k == 'care':
+            g = [x for x in c.get('giving') or [] if isinstance(x, dict) and notes_count(x.get('evidence')) >= EVIDENCE_MIN]
+            c['giving'] = g
+            c['confidence'] = 0.9 if g else 0.5
+        else:
+            c['confidence'] = 0.9      # interests are marked by their counts on the website; traits need TRAIT_EVIDENCE each
+        out[k] = c
+    return {k: c for k, c in out.items() if c['confidence'] >= SHOW_MIN}
+
+
 def to_send(read, task):
     """What is locked: the five fields with their lines, their character and signature patterns, and the suggested answers, nothing else The MBTI ledger stays here."""
-    fields = {k: dict(v) for k, v in (read.get('read') or {}).items() if k in READ_FIELDS and v is not None}
+    fields = confident({k: dict(v) for k, v in (read.get('read') or {}).items() if k in READ_FIELDS and v is not None})
     if 'mbti' in fields and isinstance(fields['mbti'].get('value'), dict):
         fields['mbti']['value'] = {k: {x: g[x] for x in ('letter', 'strength', 'reading') if x in g} for k, g in fields['mbti']['value'].items() if isinstance(g, dict)}
+    if 'care' in fields:
+        fields['care']['giving'] = [{x: g[x] for x in ('language', 'line') if x in g} for g in fields['care']['giving']]
     keep = lambda c: {k: c[k] for k in ('value', 'counts', 'confidence', 'source', 'lines', 'giving') if k in c}
     return {'kind': 'psyche-pair-read', 'release': RELEASE, 'read': {k: keep(v) for k, v in fields.items()},
             'character': [{'name': x['name'], 'why': ' '.join(x['why'].split())} for x in read.get('character') or []],
