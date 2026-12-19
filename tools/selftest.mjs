@@ -8261,7 +8261,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 63 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 64 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets","politics"]' && JSON.stringify(P.POLITICS_SUGGEST) === '["left","centre","right"]' &&
@@ -8425,6 +8425,29 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     const sheet = !/Your match sees this/.test(js) && /function closeSheet\(\)\{var ae=document\.activeElement/.test(js) && /closest\('\.sbtn \[data-a\]'\)\)e\.preventDefault\(\)/.test(js) && /S\.sheet=o\.k;S\.snap=S\.snap\|\|\{\};S\.snap\.own=/.test(js) && !/ask\('Restore Muse/.test(js);
     const traits = P.VISIBILITY.traits === 'show' && P.HIDDEN.length === 0 && P.REMOVE_ONLY.includes('traits') && /persHtml\(\[each\('traits',function\(o\)\{return traitsHtml\(o\.traits\)\}\),each\('mbti'/.test(js) && /persHtml\(\[traitsHtml\(\(s\.traits\|\|\[\]\)\.map\(tw\)\),mbtiHtml/.test(js) && /function traitsShown\(\)/.test(src) && /traitsShown\(\)/.test(require('node:fs').readFileSync('server.js', 'utf8'));
     check('Pair release 59: photo appeal off unless PSYCHE_APPEAL=1 and memory logged; a short photos page with a tick box, Muse\'s photos shown at once and none lost; Save on the first tap, Restore in the open sheet; top traits on the profile above Personality', off && mem && photosPage && sheet && traits, JSON.stringify({ off, mem, photosPage, sheet, traits }));
+  }
+  {
+    // Release 64 (Jared, 19 Dec 2026): "Gemini rating for photos. Just 3 hotness bands high, average, low. Maybe use the
+    // word appeal is better. Build smth for me to test." Testers only, three runs, nothing kept; matching doesn't use it.
+    const AB = require('../lib/appealband.js'), pa = require('../lib/pairapp.js'), js = pa.PAGE_JS, fs = require('node:fs'), now = Date.now();
+    const jpg = 'data:image/jpeg;base64,' + Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(100, 2)]).toString('base64');
+    let seen = null, n = 0;
+    AB.setCaller(async (prompt, images) => { seen = { prompt, images: images.length }; n++; return n === 2 ? '{"band": "average", "why": "Warm smile, soft light."}' : '```json\n{"band": "high", "why": "Clear, bright photos."}\n```'; });
+    const r = await AB.test({ photos: [jpg, jpg, jpg] });
+    const runs = r.status === 200 && r.body.runs.length === 3 && r.body.band === 'high' && r.body.steady === false && seen.images === 2 && r.body.runs[1].why === 'Warm smile, soft light.';
+    AB.setCaller(async () => '{"band": "9/10"}');
+    const bad = (await AB.test({ photos: [jpg] })).body.runs.every(x => x.error && !x.band) && (await AB.test({ photos: ['data:image/png;base64,AAAA'] })).status === 400;
+    AB.setCaller(null);
+    const prompt = /"high" \(about the top quarter\), "average" \(the middle half\) or "low"/.test(AB.PROMPT) && /Never let ethnicity, skin colour, age, disability or body size decide the band/.test(AB.PROMPT);
+    process.env.PSYCHE_PAIR_WEB = '1'; const devWas = process.env.PSYCHE_DEV; delete process.env.PSYCHE_DEV;
+    const { user } = store.createUser({ email: 'not.tester@example.com' });
+    const gate = (await pa.route('/pair/web/appeal-test', 'POST', { photos: [jpg] }, { cookie: pa.cookieFor(user, now).split(';')[0] }, now)).status === 403 && pa.bodyLimit('/pair/web/appeal-test') >= 1400 * 1024;
+    store.deleteUser(user.id); delete process.env.PSYCHE_PAIR_WEB; if (devWas !== undefined) process.env.PSYCHE_DEV = devWas;
+    const page = /function appealTestHtml\(\)/.test(js) && /api\('\/pair\/web\/appeal-test',\{photos:ps\}\)/.test(js) && /return h\+appealTestHtml\(\)\+'<\/details>'\}/.test(js);
+    const kept = !/appealband|appeal-test/.test(fs.readFileSync('lib/pairdrop.js', 'utf8') + fs.readFileSync('lib/pairmatches.js', 'utf8') + fs.readFileSync('lib/pairscore.js', 'utf8') + fs.readFileSync('lib/photos.js', 'utf8')) &&
+      !/console\.|store\./.test(fs.readFileSync('lib/appealband.js', 'utf8'));
+    check('Pair release 64: photo appeal by Gemini, a tester tool: one person\'s photos, high, average or low three times over, nothing kept or logged, not used for matching',
+      runs && bad && prompt && gate && page && kept, JSON.stringify({ runs, bad, prompt, gate, page, kept, r: r.body }));
   }
   {
     // Release 63 (Jared, 19 Dec 2026): "remove "Use photos for my matches", the face test page, photo appeal. Keep the same
@@ -9654,7 +9677,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three), and since release 467 a verified creator, a politics page or a religion organisation named, a church still a place: an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true], [true, true, true, true, true, false, false]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 63;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 64;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a call to action or an address; a politician named since release 467 (Jared, 19 Dec 2026)',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && /Politician: A Minister/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|merch|Spam/.test(digest), pubLine.slice(0, 300));
