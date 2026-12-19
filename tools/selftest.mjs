@@ -9063,7 +9063,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 51 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 52 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets","politics"]' && JSON.stringify(P.POLITICS_SUGGEST) === '["left","centre","right"]' &&
@@ -9214,6 +9214,37 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
       waits && live && applied && told && undone && back && kept && outOfPool && inPool && page, JSON.stringify({ waits, live, applied, told, undone, back, kept, outOfPool, inPool, page, ch }).slice(0, 900));
     delete process.env.PSYCHE_PAIR_WEB;
     store.deleteUser(uid);      // out of every later test's pool
+  }
+  {
+    // Release 52 (Jared, 19 Dec 2026: "People who look similar more likely to match, especially if physical attraction is
+    // important"; "can it be opt out on the photo selection page, and say "use photos for my matches""): the face crop of
+    // their first photo, kept sealed only while it is of the photos they have; at the drop, SFace cosines in memory, only
+    // for someone who values physical attraction, only between two who left it on, a small reorder and never a rule.
+    const photos = require('../lib/photos.js'), D = require('../lib/pairdrop.js'), fm = require('../lib/facematch.js');
+    const pa = require('../lib/pairapp.js'), js = pa.PAGE_JS, P = require('../lib/pairschema.js'), fs = require('node:fs');
+    const jp = () => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), require('node:crypto').randomBytes(64)]);
+    const crop = k => Buffer.alloc(fm.BYTES, k);
+    const mk = (email, prefs) => { const { user } = store.createUser({ email, platform: 'muse' }); store.updateUser(user.id, { pairWeb: { prefs } }); return user.id; };
+    const a = mk('look.a@example.com', { partnerValues: ['physical attraction'] }), b = mk('look.b@example.com', {}), c = mk('look.c@example.com', { usePhotos: false }), d = mk('look.d@example.com', {});
+    for (const id of [a, b, c, d]) { await photos.save(id, [jp(), jp(), jp()]); await photos.putFace(id, crop(id.length)); }
+    const kept = photos.faceCurrent(store.getUser(a)) && !!(await photos.getFace(store.getUser(a)));
+    await photos.add(d, jp(), { one: true, face: false, full: false }, Date.now() + 5);
+    const stale = !photos.faceCurrent(store.getUser(d)) && (await photos.getFace(store.getUser(d))) === null;
+    let sent = 0;
+    const run = async cs => { sent = cs.length; return cs.slice(1).map((_, i) => 0.3 - i * 0.2); };
+    const al = await D.alikeFor(store.getUser(a), [b, c, d], run);
+    const onlyOn = sent === 2 && Object.keys(al).length === 1 && al[b] === 0.3;                  // c turned it off, d's photos changed
+    const notValued = Object.keys(await D.alikeFor(store.getUser(b), [a, d], run)).length === 0;   // b doesn't value physical attraction
+    // the reorder: at most LOOK_BONUS, nothing below the low end
+    const marks = D.lookMark(0.3) === D.LOOK_BONUS && D.lookMark(0) === 0 && D.lookMark(0.9) === D.LOOK_BONUS;
+    const prefs = P.validatePrefs({ usePhotos: false }, 30).prefs.usePhotos === false && P.validatePrefs({ usePhotos: true }, 30).prefs.usePhotos === undefined;
+    await photos.dropFace(a);
+    const gone = !photos.faceCurrent(store.getUser(a)) && (await photos.getFace(store.getUser(a))) === null;
+    const page = /q\('Use photos for my matches',chips\(\[\['yes','On'\],\['no','Off'\]\]/.test(js) && /Never shown to anyone and never rated\./.test(js) && !/similar look|look alike|looks like you/i.test(js) &&
+      /function faceSync\(\)/.test(js) && /'\/pair\/web\/face': saveFace/.test(fs.readFileSync('lib/pairapp.js', 'utf8'));
+    for (const id of [a, b, c, d]) { await photos.forget(id); store.deleteUser(id); }
+    check('Pair release 52: Use photos for my matches (on unless turned off, on the photos page): the first photo\'s face crop kept only while it is of their photos, compared in memory at the drop only for someone who values physical attraction and only with people who left it on, a small reorder (never a rule), and gone when turned off',
+      kept && stale && onlyOn && notValued && marks && prefs && gone && page, JSON.stringify({ kept, stale, onlyOn, notValued, marks, prefs, gone, page, al, sent }));
   }
   {
     // Release 48 (Jared, 19 Dec 2026), a popout since release 50 ("can we show it as a popout instead within the Match tab?"):
@@ -10225,7 +10256,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three), and since release 467 a verified creator, a politics page or a religion organisation named, a church still a place: an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true], [true, true, true, true, true, false, false]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 51;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 52;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a call to action or an address; a politician named since release 467 (Jared, 19 Dec 2026)',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && /Politician: A Minister/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|merch|Spam/.test(digest), pubLine.slice(0, 300));
