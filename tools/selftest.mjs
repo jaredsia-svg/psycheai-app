@@ -8986,15 +8986,16 @@ print(json.dumps({'blocks': m.lock(n, e, read), 'plain': read.decode(), 'fp': m.
   // character covers both sides, the MBTI ledger is on the report's rubric and stays in Muse; the server checks again.
   const P = require('../lib/pairschema.js'), { execFileSync } = require('node:child_process'), fs = require('node:fs'), readMd = fs.readFileSync('pair/READ.md', 'utf8');
   const good = {"read": {"motivations": {"value": ["freedom", "excitement", "enjoyment", "achievement", "influence", "security", "belonging and respect", "tradition", "caring for people close to me", "fairness and the wider world"], "lines": {"freedom": "Built a business of their own and books trips on a whim.", "excitement": "Tried bouldering, padel and night dives in a single year.", "enjoyment": "Plans whole weekends around a new restaurant.", "fairness and the wider world": "Rarely posts about causes; their focus stays close to home."}, "confidence": 0.7, "source": "from your trips and launches"}, "mbti": {"value": {"ei": {"ledger": [{"row": "solo-by-choice", "pointsTo": "I", "note": "Went to Osaka alone in 2025, by choice"}, {"row": "convenes-known-circle", "pointsTo": "E", "note": "Hosts monthly dinners"}], "letter": "I", "strength": "slight", "reading": "Leans I, slightly: solo trips by choice, but also hosts a monthly dinner."}, "ns": {"ledger": [{"row": "theorises", "pointsTo": "N", "note": "Captions link AI to psychology"}], "letter": "N", "strength": "moderate", "reading": "Their captions keep linking ideas across fields."}, "tf": {"ledger": [{"row": "public-verdict", "pointsTo": "T", "note": "Ranks restaurants bluntly"}], "letter": "T", "strength": "moderate", "reading": "Gives honest verdicts in public, even on friends' favourite spots."}, "jp": {"ledger": [{"row": "last-minute", "pointsTo": "P", "note": "Same-day trips"}], "letter": "P", "strength": "moderate", "reading": "Books trips the same week and keeps plans open."}}, "confidence": 0.7}, "activity": {"counts": {"kinds": {"tennis": 30}}, "confidence": 0.9}, "travel": {"trips": [{"when": "2026-03", "where": "Japan"}], "confidence": 0.9}, "interests": {"value": [{"word": "tennis", "item": "tennis", "from": "stories", "posts": 30, "years": 3, "detail": "Plays most weekends; 30 court days in three years.", "heading": "Racket sports"}, {"word": "ramen", "item": "food", "from": "posts", "posts": 4, "years": 2}], "confidence": 0.9}, "care": {"giving": [{"language": "time together", "line": "Hosts a dinner for friends most months."}, {"language": "words", "line": "Writes a long birthday note for each close friend."}], "confidence": 0.5}, "traits": {"value": ["ambition"], "evidence": {"ambition": [{"when": "2024-05", "note": "Launched their first app"}, {"when": "2025-02", "note": "Training block for a marathon"}, {"when": "2026-01", "note": "Started a part-time master's"}]}, "confidence": 0.7}}, "character": [{"name": "Hermione Granger", "why": "Reads everything, plans every trip to the hour."}, {"name": "Sherlock Holmes", "why": "Notices the detail others miss, and says so."}], "answers": {"city": "Singapore"}};
+  delete good.read.activity; delete good.read.travel;      // pair release 36: no longer read
   let py = {};
   try {
     py = JSON.parse(execFileSync('python3', ['-I', '-c', `
 import importlib.util, json, os, copy
 spec = importlib.util.spec_from_file_location('pair', 'pair/bin/pair.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); m.use_lists(json.loads(os.environ['PAIR_LISTS'])); m.RUBRIC = os.environ['PAIR_RUBRIC']
-g = json.loads(os.environ['GOOD']); yrs = [str(int(x['when'][:4])) for x in g['read']['travel']['trips']] + ['2024', '2025']
+g = json.loads(os.environ['GOOD'])
 def bad(fn):
-    r = copy.deepcopy(g); fn(r); return m.problems(r, {'name': 'Jared Sia'}, yrs)
-out = {'ok': m.problems(g, {'name': 'Jared Sia'}, yrs), 'rows': m.rubric_rows(m.RUBRIC),
+    r = copy.deepcopy(g); fn(r); return m.problems(r, {'name': 'Jared Sia'})
+out = {'ok': m.problems(g, {'name': 'Jared Sia'}), 'rows': m.rubric_rows(m.RUBRIC),
   'first': bad(lambda r: r['read']['motivations']['lines'].__setitem__('freedom', 'I built my own business.')),
   'long': bad(lambda r: r['read']['motivations']['lines'].__setitem__('freedom', 'x' * 201)),
   'thin': bad(lambda r: r['read']['traits']['evidence']['ambition'].pop()),
@@ -9035,7 +9036,7 @@ print(json.dumps(out))
     P.MOTIVATION_LABELS.excitement === 'Stimulation' && P.MOTIVATION_LABELS['fairness and the wider world'] === 'Care for the wider world' && P.MOTIVATION_LABELS.freedom === 'Self-direction' &&
     P.validatePairProfile({ read: { interests: { value: [{ word: 'tennis', item: 'tennis', strength: 'strong' }] } } }, { kept: true }).profile.read.interests.value[0].strength === 'strong' &&
     !P.validatePairProfile({ read: { interests: { value: [{ word: 'tennis', item: 'tennis', strength: 'strong' }] } } }).profile.read.interests.value[0].strength &&
-    P.validatePairProfile({ read: { activity: { value: 4, confidence: 0.9 }, travel: { value: 3, journeys: [{ when: '2026-03', where: 'Japan' }] } } }, { kept: true }).profile.read.travel.journeys.length === 1;
+    ((x) => !x.read.activity && !x.read.travel && !x.share.activity)(P.validatePairProfile({ read: { activity: { value: 4, confidence: 0.9 }, travel: { value: 3, journeys: [{ when: '2026-03', where: 'Japan' }] } }, share: { activity: 'match', travel: 'match' } }, { kept: true }).profile);
   const words = /## How the profile is written/.test(readMd) && /third person/.test(readMd) && /## Character/.test(readMd) && !/## Values and beliefs|"values":/.test(readMd) && /excitement Stimulation/.test(readMd) && /Read behaviour, not aspiration/.test(readMd) && /at least 3 separate ones show it/.test(readMd) && /mbtiRubric/.test(readMd) &&
     !/Things about me|## About me|## In a few words/.test(readMd) && Object.values(P.MOTIVATION_LINES).every(x => !/\b(I|my|me)\b/.test(x.high + ' ' + x.low));
   check('How the profile is written (pair release 22, 17 Dec 2026): Things about me, the line and About me gone; character (2 or 3, both sides, shown by stated gender), top interests, values and beliefs, motivation and love-language lines, all third person; MBTI on the report\'s rubric with a ledger that never leaves Muse; the server checks every line again',
@@ -9062,7 +9063,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 31 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 45 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets"]' && /Fill in, even as a guess: religion/.test(readMd);
@@ -9074,8 +9075,8 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const answers = JSON.stringify(b.languages) === '["English","Malay"]' && JSON.stringify(w1.prefs.partnerValues) === '["kindness","ambition","humour"]' && JSON.stringify(w1.prefs.note) === '["I\'m divorced, so someone who\'s fine with that.","Close to my family"]' && !('mustInto' in w1.prefs) && P.INTERESTS_MAX === 30 &&
     JSON.stringify(w2.prefs.note) === '["Loves dogs"]' && !!w2.noteProblem && JSON.stringify(w3.prefs.partnerValues) === '["physical attraction"]' && JSON.stringify(w3.prefs.note) === '["one line"]' &&
     P.ABOUT_OPTIONAL.includes('languages') && !P.ABOUT_OPTIONAL.includes('politics') && P.validateBasics({ politics: 'left' }).basics.politics === undefined && S2;
-  const page = P.VISIBILITY.motivations === 'show' && /DEFAULT=L\.visibility/.test(app) && /Motivations and priorities/.test(app) && !/What drives me|A life well lived/.test(app) && /After a busy week, what recharges you\?/.test(app) && /Anything else your matchmaker should know\?/.test(app) &&
-    /Never shown to matches/.test(app) && /One per line/.test(app) && !/q\('Politics'/.test(app) && !/I need my partner to be into|mustInto/.test(app) && !/same things/.test(app) && /Google\\\\'s Gemini/.test(app) && /function suggest\(x\)/.test(app) && /From your Instagram/.test(app);
+  const page = P.VISIBILITY.motivations === 'show' && /DEFAULT=L\.visibility/.test(app) && /Motivations and priorities/.test(app) && !/What drives me|A life well lived/.test(app) && /After a busy week, what recharges you\?/.test(app) && /Anything else you want in a partner\?/.test(app) &&
+    /Private\. Never shown to anyone\./.test(app) && !/q\('Politics'/.test(app) && !/I need my partner to be into|mustInto/.test(app) && !/same things/.test(app) && /Gemini reads it to suggest settings/.test(app) && /function suggest\(x\)/.test(app) && /From your Instagram/.test(app);
   check('Values shown, languages, partner values, anything else, and answers from Instagram (16 Dec 2026): pair.py and lib/pairschema.js share the lists; the skill suggests only work, qualification, languages, city and "has a pet", never a stated-only answer; the note refuses handles; pair.py holds no list of its own (release 15: the server sends them with the key); the page shows "What I value" by default and asks personality in everyday words',
     lists && skill && answers && !('valuesMet' in S) && page, JSON.stringify({ lists, skill, answers, page, py: py.error || { ok: py.ok, sent: py.sent, named: py.named } }).slice(0, 700));
 }
@@ -9146,9 +9147,206 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   }
   const ok = got.off === false && got.read && got.read2 && got.tokenCalls === 1 && got.model === 2 && got.signed && got.claims.iss === sa.client_email &&
     got.claims.scope === 'https://www.googleapis.com/auth/cloud-platform' && got.claims.aud === sa.token_uri && got.claims.exp - got.claims.iat === 3600 &&
-    got.url === 'https://us-central1-aiplatform.googleapis.com/v1/projects/test-proj/locations/us-central1/publishers/google/models/gemini-2.5-flash:generateContent' &&
-    got.auth === 'Bearer tok-1' && !got.apiKeyThere && got.t2 === 'https://aiplatform.googleapis.com/v1/projects/test-proj/locations/global/publishers/google/models/gemini-2.5-flash:generateContent' &&
+    got.url === 'https://us-central1-aiplatform.googleapis.com/v1/projects/test-proj/locations/us-central1/publishers/google/models/gemini-3.8-flash:generateContent' &&
+    got.auth === 'Bearer tok-1' && !got.apiKeyThere && got.t2 === 'https://aiplatform.googleapis.com/v1/projects/test-proj/locations/global/publishers/google/models/gemini-3.8-flash:generateContent' &&
     /generativelanguage\.googleapis\.com/.test(got.t3 || '') && got.t3key === 'api-key-x' && !/console\.|log\(/.test(fs.readFileSync('lib/notemap.js', 'utf8'));
+  {
+    // Release 38 (Jared, 19 Dec 2026: "update automatically across my account"; "a later read apply straight away, with
+    // Undo… restore past Muse reads… show what fields are updated"; of Start matching, "do we really need this step?").
+    const pa = require('../lib/pairapp.js'), P = require('../lib/pairschema.js'), M = require('../lib/pairmatches.js'), mail = require('../lib/mail.js');
+    process.env.PSYCHE_PAIR_WEB = '1';
+    const now = Date.now(), r = (path, body, t = now) => pa.route(path, 'POST', body, ctx, t);
+    const sent = (await pa.route('/pair/web/signin', 'POST', { email: 'pair.r38@example.com' }, {}, now)).body;
+    const code = /code is (\d{6})/.exec(mail.outbox[mail.outbox.length - 1].text)[1];
+    const ctx = { cookie: ((await pa.route('/pair/web/verify', 'POST', { id: sent.id, code }, {}, now)).cookie || '').split(';')[0] };
+    const uid = pa.userOf(ctx.cookie, now).id, pw = () => store.getUser(uid).pairWeb;
+    const M1 = P.MOTIVATIONS.slice(), M2 = P.MOTIVATIONS.slice().reverse();
+    const read1 = { read: { motivations: { value: M1, confidence: 0.8 }, interests: { value: [{ word: 'tennis', item: 'tennis', posts: 14, years: 3 }, { word: 'ramen', item: null }], confidence: 0.8 }, care: { giving: [{ language: 'time together', line: 'Hosts a dinner most months.' }], confidence: 0.5 } } };
+    const read2 = { read: { motivations: { value: M2, confidence: 0.8 }, interests: { value: [{ word: 'padel', item: null }], confidence: 0.8 }, care: { giving: [{ language: 'gifts', line: 'Brings something back from every trip.' }], confidence: 0.5 } } };
+    // The first read waits on their account until the rest is done, then goes live by itself.
+    const first = (await r('/pair/web/read-in', read1)).body;
+    const waits = first.ok && first.live === false && !pw().sharedAt && pw().reads.length === 1 && (await pa.route('/pair/web/me', 'GET', {}, ctx, now)).body.readIn === true;
+    await r('/pair/web/about', { about: { name: 'Ren', born: '1995-05-05', gender: 'man', city: 'Singapore', height: 175, marital: 'never_married', religion: 'buddhist', marriage: 'yes', kids: 'open', drinking: 'sometimes', smoking: 'no', does: 'tech', qualification: 'bachelor' } });
+    await r('/pair/web/prefs', { prefs: { seeking: ['woman'], intent: 'serious', pets: 'open' } });
+    const notYet = !pw().sharedAt;
+    const jpeg = 'data:image/jpeg;base64,' + Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString('base64');
+    await r('/pair/web/photos', { photos: [jpeg, jpeg, jpeg], checked: { face: 0, full: 1 } });
+    const firstAt = pw().readAt;
+    const live = notYet && !!pw().sharedAt && firstAt === now && !(pw().reads || []).length && pw().profile.read.motivations.value[0] === M1[0] &&
+      pw().profile.read.interests.value[0].strength === 'strong'; // the mark counted from the read survives going live
+    // They edit their interests themselves: a later read leaves them as they are and changes the rest, saying what changed.
+    const own = (await pa.route('/pair/web/mine', 'GET', {}, ctx, now)).body.own;
+    own.read.interests.value[0].detail = 'Plays most weekends.'; own.read.interests.source = 'stated';
+    await r('/pair/web/edit', { read: own.read, share: own.share, aboutShare: own.aboutShare, character: own.character });
+    const second = (await r('/pair/web/read-in', read2, now + 1000)).body, p2 = pw().profile, ch = second.changed || [];
+    const applied = second.live && p2.read.motivations.value[0] === M2[0] && p2.read.interests.value[0].word === 'tennis' && pw().mine.includes('interests') && !(pw().reads || []).length &&
+      ch.some(c => c.k === 'motivations' && c.before && c.after) && ch.some(c => c.k === 'care' && c.added.join() === 'gifts' && c.removed.join() === 'time together') && !ch.some(c => c.k === 'interests');
+    const meNow = (await pa.route('/pair/web/me', 'GET', {}, ctx, now + 2000)).body;
+    const told = meNow.lastChange && meNow.lastChange.changed.length === ch.length && meNow.canUndo === true && !('reads' in meNow) && meNow.readIn === true && meNow.readAt === now + 1000;
+    // Undo puts the previous version back, once (release 39: no list of past reads, nothing to restore).
+    const undone = (await r('/pair/web/read-undo', {})).status === 200 && pw().profile.read.motivations.value[0] === M1[0] && pw().readAt === firstAt && !pw().undo &&
+      (await r('/pair/web/read-undo', {})).status === 400 && !pa.handles('/pair/web/read-restore') && !('restoreRead' in pa);
+    // A part turned off is deleted from the version Undo would bring back too.
+    await r('/pair/web/read-in', read2, now + 3000);
+    const had = !!pw().undo.read.care;
+    const own2 = (await pa.route('/pair/web/mine', 'GET', {}, ctx, now)).body.own;
+    await r('/pair/web/edit', { read: own2.read, share: { ...own2.share, care: 'off' }, aboutShare: own2.aboutShare, character: own2.character });
+    const offGone = had && !pw().undo.read.care && !pw().profile.read.care && pw().undo.off.includes('care');
+    await r('/pair/web/read-undo', {});
+    const back = offGone && !pw().profile.read.care;
+    // The version Undo needs goes after two weeks, even if they never come back (the weekly run).
+    await r('/pair/web/read-in', read1, now + 4000);
+    const before = !!pw().undo;
+    pa.expireUndo(store.getUser(uid), now + 4000 + pa.CHANGE_SHOWN - 1);
+    const stays = !!pw().undo;
+    pa.expireUndo(store.getUser(uid), now + 4000 + pa.CHANGE_SHOWN + 1);
+    const kept = before && stays && !pw().undo && !pw().lastChange && pw().readAt === now + 4000 &&
+      /app\.expireUndo\(u, now\)/.test(fs.readFileSync('lib/pairdrop.js', 'utf8'));
+    // Pause: in nobody's pool; back on, back in.
+    await r('/pair/web/pause', { paused: true });
+    const outOfPool = !M.poolFor({ id: 'someone', pairWeb: {} }, [store.getUser(uid)]).length;
+    await r('/pair/web/pause', { paused: false });
+    const inPool = M.poolFor({ id: 'someone', pairWeb: {} }, [store.getUser(uid)]).length === 1;
+    const js = pa.PAGE_JS;
+    const page = !/function stepReview|function doShare|Share my profile|'review'/.test(js) && /api\('\/pair\/web\/read-in'/.test(js) && /function changeHtml\(\)/.test(js) && !/function readsHtml|read-restore|Your Muse reads/.test(js) && /role="switch"/.test(js) && /label:'Finish'/.test(js);
+    check('Pair release 38: a read goes to their account as soon as their browser opens it; the first goes live by itself once About you, Preferences and photos are done (no Share); a later one updates the profile at once, keeping what they changed themselves, and says what changed with Undo; only the previous version is kept, for one Undo, for two weeks, and never a part they turned off (release 39); Pause takes them out of every pool',
+      waits && live && applied && told && undone && back && kept && outOfPool && inPool && page, JSON.stringify({ waits, live, applied, told, undone, back, kept, outOfPool, inPool, page, ch }).slice(0, 900));
+    delete process.env.PSYCHE_PAIR_WEB;
+    store.deleteUser(uid);      // out of every later test's pool
+  }
+  {
+    // Release 45 (Jared, 19 Dec 2026): Profile opens as a match sees it, with a floating Edit (or hold the card); the
+    // Instagram button says what it does; a partner with pets is a line of the table; marriage and kids always match
+    // their own answers, with no question in Preferences.
+    const pa = require('../lib/pairapp.js'), js = pa.PAGE_JS, P = require('../lib/pairschema.js'), PS = require('../lib/pairscore.js');
+    const a = { about: { gender: 'man', marriage: 'yes', kids: 'yes' }, prefs: { must: { family: false } } }, b = { about: { gender: 'woman', marriage: 'no', kids: 'no' }, prefs: { must: {} } };
+    const ok = /S\.editing\?'<p class="note">Tap any part/.test(js) && /class="fab'/.test(js) && /function holdToEdit\(el\)/.test(js) && !/class="segv"/.test(js) &&
+      /Update Instagram data automatically/.test(js) && /Load Instagram data automatically/.test(js) && !/Read my Instagram again/.test(js) &&
+      /<div class="mrow"><span>Pets<\/span>/.test(js) && !/\['religion','drinking','smoking','family'\]/.test(js) && !/ql\('A partner with pets'/.test(js) &&
+      P.validatePrefs({}, 30).prefs.must.family === true && PS.ruledOut(a, b) === 'family';
+    check('Pair release 45: Profile opens as a match sees it with a floating Edit (or hold the card), the Instagram button says Load or Update Instagram data automatically, pets sit in the table, and marriage and kids always match their own answers', ok);
+  }
+  {
+    // Release 44 (Jared, 19 Dec 2026: "every word or section or icon needs a strong reason and purpose to be there").
+    const pa = require('../lib/pairapp.js'), js = pa.PAGE_JS, pg = pa.page();
+    const ok = !/class="nm'\+\(m\?/.test(js) && /class="nmk'/.test(js) && /\.nmk\.must\{/.test(pg) && !/\n\.nm\{/.test(pg) &&
+      /'<p class="mq">Do you have kids already\?<\/p>'/.test(js) && !/Our pick for you this week/.test(js) && !/Your one match this week/.test(js) &&
+      !/Tap one to use it/.test(js) && !/esc\(INTENTW\[c\.intent\]\|\|''\):''\)\+'<\/small>'\+\s*\(s\.character/.test(js) && /class="stt rchat'/.test(js) &&
+      /act\(function\(\)\{S\.open=c\.id;done\(\);window\.scrollTo\(0,0\)\}\)\+'">'/.test(js) && /if\(st\.i===1\|\|st\.idle&&shared\(\)\)return ''/.test(js) && /ask\('Pause matching\?'/.test(js);
+    check('Pair release 44: the name on a photo has no outline, Kids edits both answers, the match of the week says each thing once, a row opens the profile and its Chat button the chat, no Muse pill before Muse starts, and Pause matching asks first', ok);
+  }
+  {
+    // Release 43 (Jared, 19 Dec 2026: "the website now has a lag when clicking buttons or changing pages … make it very
+    // snappy"): a tab or step change saves only what changed, Matches and Profile show what was last loaded at once
+    // and refresh behind it, and a reply never pulls them back to a page they have left.
+    const pa = require('../lib/pairapp.js'), js = pa.PAGE_JS;
+    const ok = /S\.pendA\?saveAbout\(true\):null,S\.pendP\?savePrefs\(true\):null/.test(js) && /S\.mt=S\.mtC\|\|null;S\.mtCheck=true/.test(js) &&
+      /S\.mineQuick=true/.test(js) && /if\(S\.step!==-1\)return;S\.mt=m/.test(js) && /if\(S\.step!==-2\|\|S\.sheet\)return/.test(js) &&
+      /touch-action:manipulation/.test(pa.page());
+    check('Pair release 43: changing tab or step saves only what changed, Matches and Profile open from what was last loaded and refresh behind it, and a late reply never redraws a page they have left', ok);
+  }
+  {
+    // Release 42 (Jared, 19 Dec 2026): pets in Preferences only open or rather not (their own pet in About you); the
+    // ages range only; How far from 25 km; each "anything else" line Must-have or Prefer.
+    const js = require('../lib/pairapp.js').PAGE_JS;
+    const ok = /var PETS=\[\['open','Open to pets'\],\['no','Rather not'\]\];/.test(js) && /q\('Do you have a pet\?'/.test(js) && !/'I have one'/.test(js) &&
+      !/'Any age'/.test(js) && /function nmark\(m\)/.test(js) && /S\.prefs\.noteMust=must/.test(js) && /Must-have/.test(js) && /\.nmk\.must\{/.test(require('../lib/pairapp.js').page());
+    check('Pair release 42: Preferences asks only whether a partner may have pets (their own pet in About you), shows the ages range only, starts How far at 25 km, and lets each "anything else" line be Must-have or Prefer', ok);
+  }
+  {
+    // Release 41 (Jared, 19 Dec 2026): the reading card only while Muse is reading (30 minutes at most) and with a ×;
+    // What you value most as three slots where no tap is refused; a reply never undoes a tap made after its request;
+    // "Do you have kids already?" its own question; no "Suggested from your age".
+    const pa = require('../lib/pairapp.js'), W = require('../lib/pairweb.js'), js = pa.PAGE_JS;
+    process.env.PSYCHE_PAIR_WEB = '1';
+    const now = Date.now(), pub = require('node:crypto').generateKeyPairSync('rsa', { modulusLength: 3072 }).publicKey.export({ type: 'spki', format: 'der' }).toString('base64url');
+    const made = W.route('/pair/web/begin', 'POST', { publicKey: pub }, now).body || {};
+    let card = null;
+    if (made.code) {
+      W.route('/pair/web/key', 'POST', { code: made.code }, now);
+      const a = W.route('/pair/web/collect', 'POST', { code: made.code }, now + 60000).body, b = W.route('/pair/web/collect', 'POST', { code: made.code }, now + 31 * 60000).body;
+      card = a.started === true && a.startedAgo === 60000 && b.started === false && !('startedAgo' in b);
+    }
+    const ok = card === true && /S\.readingOff=S\.museAt/.test(js) && /S\.museAt=Date\.now\(\)-\(a\.startedAgo\|\|0\)/.test(js) && /Taking longer than usual/.test(js) &&
+      /if\(r\.prefs&&v===S\.prefsV\)S\.prefs=r\.prefs/.test(js) && /if\(v===S\.aboutV\)S\.about=r\.about/.test(js) && /else l\[max-1\]=v/.test(js) && /class="vslots"/.test(js) &&
+      /q\('Do you have kids already\?'/.test(js) && !/'I have kids'/.test(js) && !/Suggested from your age/.test(js);
+    check('Pair release 41: the reading card shows only while Muse is reading (30 minutes at most) and closes with ×; What you value most is three slots and never refuses a tap; a slow reply never undoes a later tap; Do you have kids already? is its own question', ok, JSON.stringify({ card, code: !!made.code }));
+    delete process.env.PSYCHE_PAIR_WEB;
+  }
+  {
+    // Release 40 (Jared, 19 Dec 2026: "yes, add the new device sign-in alert").
+    const pa = require('../lib/pairapp.js'), mail = require('../lib/mail.js');
+    process.env.PSYCHE_PAIR_WEB = '1';
+    const now = Date.now(), ua = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0 Mobile/15E148 Safari/604.1';
+    const signIn = async (dev, t) => {
+      const sent = (await pa.route('/pair/web/signin', 'POST', { email: 'pair.r40@example.com' }, {}, t)).body;
+      const code = /code is (\d{6})/.exec(mail.outbox[mail.outbox.length - 1].text)[1];
+      const before = mail.outbox.length;
+      const out = await pa.route('/pair/web/verify', 'POST', { id: sent.id, code }, { cookie: dev ? 'pp_dev=' + dev : '', userAgent: ua }, t);
+      return { out, mails: mail.outbox.slice(before), dev: /pp_dev=([A-Za-z0-9_-]{24});/.exec(out.devCookie || '')[1] };
+    };
+    const a = await signIn(null, now);                        // their first sign-in: nothing sent
+    const b = await signIn(a.dev, now + 1000);                // the same browser again: nothing sent, same device
+    const c = await signIn(null, now + 2000);                 // a new browser: one email, at once
+    const d = await signIn(c.dev, now + 3000);                // that browser again: nothing
+    const uid = pa.userOf(a.out.cookie.split(';')[0], now + 3000).id, pw = store.getUser(uid).pairWeb, m = c.mails[0] || {};
+    const ok = !a.mails.length && !b.mails.length && b.dev === a.dev && c.mails.length === 1 && !d.mails.length && c.dev !== a.dev &&
+      m.subject === 'New sign-in to Psyche Pair' && /Chrome on iPhone/.test(m.text) && /Sign out of every device/.test(m.text) && !/\d+\.\d+\.\d+\.\d+/.test(m.text) && !m.text.includes(c.dev) &&
+      pw.devices.length === 2 && pw.devices.every(x => /^[A-Za-z0-9_-]{32}$/.test(x.h) && !JSON.stringify(x).includes(a.dev) && !JSON.stringify(x).includes(c.dev)) &&
+      /Max-Age=34560000; Path=\/pair; HttpOnly; Secure; SameSite=Lax/.test(c.out.devCookie) && !JSON.stringify(store.getUser(uid)).includes('iPhone') &&
+      pa.deviceName('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 Edg/131.0') === 'Edge on Windows' &&
+      /userAgent: req\.headers\['user-agent'\]/.test(fs.readFileSync('server.js', 'utf8')) && /out\.devCookie \? \[out\.cookie, out\.devCookie\]/.test(fs.readFileSync('server.js', 'utf8')) &&
+      />Sign out of every device</.test(pa.PAGE_JS);
+    check('Pair release 40: a sign-in on a browser the account hasn\'t used before emails them at once (browser, system and time only); their first sign-in and a known browser send nothing; devices kept only as hashes', ok,
+      JSON.stringify({ a: a.mails.length, b: b.mails.length, c: c.mails.length, d: d.mails.length, m: m.text }).slice(0, 600));
+    delete process.env.PSYCHE_PAIR_WEB;
+    store.deleteUser(uid);
+  }
+  {
+    // Release 39 (Jared, 19 Dec 2026: "check throughout that the design for choosing multiple options for a question and a
+    // select only one question is made clear to be different"): round marks for one, square for many, a hint on each,
+    // and What you value most as numbered tiles with a count.
+    const pa = require('../lib/pairapp.js'), js = pa.PAGE_JS, pg = pa.page();
+    const ok = !/'Pick one'|'Pick any'/.test(js) && /role="radio" aria-checked/.test(js) && /aria-pressed/.test(js) &&
+      /function valueTiles\(p,put\)/.test(js) && /valueTiles\(p,put\)\+/.test(js) && !/q\('Pick up to 3, most important first',chips/.test(js) &&
+      /\.seg\.segm button::before\{border-radius:4px\}/.test(pg) && /\.vtiles button\.on::after\{content:attr\(data-n\)/.test(pg) && /\{max:2,hint:'Pick up to 2, your main one first'\}/.test(js);
+    check('Pair release 39: pick-one and pick-many questions look different (round and square marks; the hints went in release 41), and What you value most is numbered tiles with a count', ok);
+  }
+  {
+    // Release 37 (Jared, 19 Dec 2026: "is there a need for a dealbreaker section? and "nice to have" section… Anything else
+    // you want in a partner that is not mentioned above?"): one list, Any or a lock per topic, the note last; their own
+    // marriage and kids plans and their star sign in About you.
+    const js = require('../lib/pairapp.js').PAGE_JS;
+    // Release 41 (Jared: "Do we need "WHO" and "MUST MATCH"? … Shift Height to below age … Same as me … on the left"):
+    // no headings, Height after Ages, the four rows Same as me first.
+    const order = ["q('I want to meet'", "agesQ(put)+", "ql('Height'", "q('How far'", '<div class="mrows">', '<div class="mrow"><span>Pets</span>', 'valueTiles(p,put)+', "q('Anything else you want in a partner?'"].map(x => js.indexOf(x));
+    check('Pair release 37: Preferences is one list (Who, Must match with Any or a lock per topic, what you value most, then their own words), with marriage and kids plans and the star sign in About you',
+      order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])) && /chips\(\[\['same',SAMEW\[k\]\],\['any','Any'\]\]/.test(js) && !/<h2 class="grp">/.test(js) &&
+      /S\.prefs\.must\[k\]=v==='same'/.test(js) && js.indexOf('familyQ()+') < js.indexOf('function stepWant') && js.indexOf("q('Star sign'") < js.indexOf('function stepWant') && !/panel"><h2>(Dealbreakers|Nice to have)/.test(js),
+      JSON.stringify(order));
+  }
+  {
+    // Release 36 (Jared, 18 Dec 2026: "just do B"): a picked answer is pale green with a green outline and a tick; the
+    // three-way bars show white on a tint with no tick.
+    const pg = require('../lib/pairapp.js').page();
+    check('Pair release 36: picked answers are soft green with a tick, the bars white on a tint, never solid pine',
+      /\.seg button\.on\{background:var\(--pinet\);border-color:var\(--pine2\)/.test(pg) && /\.seg\.segm button\.on::before\{content:'\\2713/.test(pg) &&
+      /\.seg\.segc button\.on\{background:#fff/.test(pg) && !/\.seg button\.on,\.chip\.on\{background:var\(--pine\)/.test(pg), '');
+  }
+  {
+    // Release 35 (Jared, 18 Dec 2026): the same model as psycheai.io, thinking LOW for Pair's short answers.
+    const keep2 = ['PSYCHE_GEMINI_MODEL', 'PSYCHE_GEMINI_THINKING'].map(k => [k, process.env[k]]);
+    for (const [k] of keep2) delete process.env[k];
+    const def = N.MODEL(), c3 = N.genConfig();
+    process.env.PSYCHE_GEMINI_THINKING = 'medium'; const cm = N.genConfig();
+    process.env.PSYCHE_GEMINI_MODEL = 'gemini-2.5-flash'; const c25 = N.genConfig();
+    for (const [k, v] of keep2) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    let sent = null; try { sent = JSON.parse(calls.find(c => /aiplatform/.test(c.url)).o.body).generationConfig; } catch (e) {}
+    check('Pair release 35: Gemini defaults to gemini-3.8-flash like psycheai.io, thinking LOW (PSYCHE_GEMINI_THINKING changes it) at the default temperature; a 2.5 model gets no level and temperature 0; the call sends it',
+      def === 'gemini-3.8-flash' && c3.thinkingConfig.thinkingLevel === 'LOW' && !('temperature' in c3) && cm.thinkingConfig.thinkingLevel === 'MEDIUM' &&
+      !c25.thinkingConfig && c25.temperature === 0 && !!sent && sent.thinkingConfig && sent.thinkingConfig.thinkingLevel === 'LOW',
+      JSON.stringify({ def, c3, cm, c25, sent }));
+  }
   check('Gemini through Vertex AI (16 Dec 2026): off with nothing set; the same four variables as psycheai.io; a JWT signed by the service account for one token, reused; the regional or global Vertex endpoint with a bearer token and no API key; the account as JSON or a file; the API key when Vertex is off; nothing logged',
     ok, JSON.stringify({ ...got, claims: undefined }).slice(0, 700));
 }
@@ -9169,16 +9367,16 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     b3 = P.validateBasics({ does: 'tech', doesOther: 'x', marital: 'married' }).basics;
   const about = b.doesOther === 'Tea sommelier' && b.marital === 'divorced' && !('doesOther' in b2) && !('doesOther' in b3) && !('marital' in b3) &&
     P.ABOUT_REQUIRED.includes('qualification') && P.ABOUT_REQUIRED.includes('marital') && !P.ABOUT_OPTIONAL.includes('qualification') && P.ABOUT_SHARE.marital === 'show';
-  const vis = P.VISIBILITY.activity === 'match' && P.VISIBILITY.travel === 'match' && P.VISIBILITY.care === 'show' &&
+  const vis = !('activity' in P.VISIBILITY) && !('travel' in P.VISIBILITY) && P.VISIBILITY.care === 'show' &&
     P.MOTIVATIONS.every(x => P.MOTIVATION_LINES[x] && P.MOTIVATION_LINES[x].high && P.MOTIVATION_LINES[x].low) &&
     JSON.stringify(P.validatePrefs({ partnerValues: [] }, 30).prefs.partnerValues) === '[]' && P.validatePrefs({}, 30).prefs.partnerValues === undefined;
   // 17 Dec 2026 (pair release 22): Things about me and its headings are gone.
   const heads = !('PROMPTS' in P) && !('PROMPT_WAS' in P) && !/Things about me/.test(require('node:fs').readFileSync('pair/READ.md', 'utf8'));
   const js = pa.PAGE_JS;
   const page = /'Not sure'/.test(js) && /\['all','All'\]/.test(js) && /function bornPicker/.test(js) && /'MMM'|>MMM</.test(js) && /function copyLine/.test(js) && !/nextStep\(\);toast\('Copied/.test(js) &&
-    /fn:nextStep,hint:/.test(js) && /id="doesother"/.test(js) && /class="dual/.test(js) && /'Any age'/.test(js) && /VALUES_START=\['kindness','honesty','humour'\]/.test(js) &&
+    /fn:nextStep,hint:/.test(js) && /id="doesother"/.test(js) && /class="dual/.test(js) && !/'Any age'/.test(js) && /VALUES_START=\['kindness','honesty','humour'\]/.test(js) &&
     /function noteHint/.test(js) && !/Like: I/.test(js) && !/divorced, so someone/.test(js) && /Matters least</.test(js) && /: how you show it/.test(js) &&
-    js.indexOf("agesQ(put)+") > js.indexOf("<h2>Dealbreakers</h2>") && js.indexOf("agesQ(put)+") < js.indexOf("<h2>Nice to have</h2>") && !/Already set for you/.test(js);
+    js.indexOf("agesQ(put)+") > js.indexOf("q('Looking for'") && js.indexOf("agesQ(put)+") < js.indexOf('<div class="mrows">') && !/Already set for you/.test(js);
   check('Jared\'s walk-through (16 Dec 2026): Pair mail from pair@ with replies to admin@; Copy doesn\'t move on; DD / MMM / YYYY; Other opens its own words (no handle or address); qualification and marital status asked; All and Not sure; the note\'s example from their read, never "I\'m divorced"; ages and distance in Dealbreakers, any age allowed; three values suggested, clearing kept; headings that stand alone, old ones still read; What I value with a line each and the lowest; activity and travel Private, care Visible',
     sender && about && vis && heads && page, JSON.stringify({ sender, about, vis, heads, page, from: m && m.from }));
 }
@@ -9230,8 +9428,13 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   // Isolation: nobody else's pool holds them, they get no drop, and runWeek gives the other person no sample.
   const iso = M.poolFor(store.getUser(O.id)).every(u => !Sm.isSample(u)) && M.poolFor(store.getUser(T.id)).filter(u => Sm.isSample(u)).length === Sm.COUNT;
   const w1 = await D.runWeek(now), w2 = await D.runWeek(now);
-  const oDrop = store.getUser(O.id).pairWeb.drop, tDrop = store.getUser(T.id).pairWeb.drop;
-  const weekly = w2.made === 0 && oDrop.week === week && oDrop.ids.every(id => !Sm.isSample(store.getUser(id))) && tDrop.ids.length === 3 &&
+  const oDrop = store.getUser(O.id).pairWeb.drop, tDrop0 = store.getUser(T.id).pairWeb.drop;
+  // No pair fits well enough in Testville (samples never join the weekly run), so nobody this week and no list instead
+  // (18 Dec 2026). The picks below run on a week made before the match of the week: three to pick from, with no `at`.
+  const legacy = (await D.dropFor(store.getUser(T.id).pairWeb.profile, Sm.samplesOf(T.id).map(u => ({ id: u.id, profile: u.pairWeb.profile, answers: {} })))).picks.map(p => p.id);
+  store.updateUser(T.id, { pairWeb: { ...store.getUser(T.id).pairWeb, drop: { week, ids: legacy }, seen: legacy } });
+  const tDrop = store.getUser(T.id).pairWeb.drop;
+  const weekly = w2.made === 0 && oDrop.week === week && oDrop.ids.every(id => !Sm.isSample(store.getUser(id))) && tDrop0.ids.length === 0 && !tDrop0.motw && tDrop.ids.length === 3 &&
     mine.every(u => !store.getUser(u.id).pairWeb.drop) && tDrop.ids.every(id => !tv.find(x => x.id === id).ruledOut);
   // A drop carries only what may be seen: no Private field, note, wants, position, birthday, confidence or source.
   const v = M.view(store.getUser(T.id), now), json = JSON.stringify(v.drop);
@@ -9253,7 +9456,8 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   // one more pick is allowed; a pick that is mutual, or the second, ends the week.
   const r2 = M.pickMatch(store.getUser(T.id), second.id, now), third = v.drop.find(c => c.id !== firstId && c.id !== second.id);
   const smp = require('../lib/pairsamples.js').samplesOf(T.id), wk = require('../lib/weekly.js').weekKey(now);
-  const nb = smp.find(u => !u.pairWeb.sample.likesBack), lb = smp.find(u => u.pairWeb.sample.likesBack && !(u.pairWeb.yes || {})[T.id]);
+  const pickedIds = yesBack ? [firstId] : [firstId, second.id];      // only a sample actually picked can be released (pair release 36: the drop's order is by score, ties by id)
+  const nb = pickedIds.map(id => store.getUser(id)).find(u => !u.pairWeb.sample.likesBack), lb = smp.find(u => u.pairWeb.sample.likesBack && !(u.pairWeb.yes || {})[T.id]);
   const capped = M.PICKS_PER_WEEK === 1 && M.SECOND_CHANCES === 1 && (yesBack ? r2.status === 400 : r2.status === 200 && M.view(store.getUser(T.id), now).released === 1 && (!third || M.pickMatch(store.getUser(T.id), third.id, now).status === 400)) &&
     M.view(store.getUser(T.id), now).picksLeft === 0 && (!nb || M.released(store.getUser(T.id), nb.id, wk) === true) && (!lb || M.released(store.getUser(T.id), lb.id, wk) === false) &&
     /That pick didn\\'t work out this week/.test(pa.PAGE_JS);
@@ -9295,7 +9499,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const repeat = nw.made >= 2 && nDrop.ids.every(id => !tDrop.ids.includes(id));
   // The page and the server: the matches page, Be patient, the tester panel, the hourly schedule.
   const js = pa.PAGE_JS, srv = fs.readFileSync('server.js', 'utf8');
-  const page = /function matchCard/.test(js) && /New matches come once a week/.test(js) && /function testerHtml/.test(js) && /We block them too, and our team takes a look/.test(js) && !/\bconfirm\(/.test(js) && /function ask\(/.test(js) && /\/pair\/web\/mphoto\//.test(js) &&
+  const page = /function matchCard/.test(js) && /Your next match comes on Sunday evening/.test(js) && /function testerHtml/.test(js) && /We block them too, and our team takes a look/.test(js) && !/\bconfirm\(/.test(js) && /function ask\(/.test(js) && /\/pair\/web\/mphoto\//.test(js) &&
     /require\('\.\/lib\/pairdrop'\)\.runWeek\(\)/.test(srv) && /pairDrop/.test(fs.readFileSync('lib/notify.js', 'utf8'));
   // Clearing removes every sample and its traces; deleting the tester removes their samples too.
   const removed = Sm.clear(T.id) === Sm.COUNT && Sm.samplesOf(T.id).length === 0 && store.getUser(T.id).pairWeb.drop.ids.every(id => store.getUser(id));
@@ -9336,7 +9540,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     JSON.stringify(D.summary(prof(['humour'], [])).traits) === '["humour"]' && !/partnerValues/.test(D.wishesFor.toString());
   const py = fs.readFileSync('pair/bin/pair.py', 'utf8'), md = fs.readFileSync('pair/READ.md', 'utf8');
   const skill = /READ_FIELDS = \[[^\]]*'traits'\]/.test(py) && /'traits': 'TRAITS'/.test(py) && /read\.traits\.value must be 1 to 3/.test(py) &&
-    /7\. \*\*traits\*\*/.test(md) && /never from how they look/.test(md) && /honesty in candid/.test(md) && /creative in what they make/.test(md) && /## The seven fields/.test(md) && /Top traits/.test(require('../lib/pairapp.js').PAGE_JS) && /canShow=!o\.vis\.hidden/.test(require('../lib/pairapp.js').PAGE_JS);
+    /5\. \*\*traits\*\*/.test(md) && /never from how they look/.test(md) && /honesty in candid/.test(md) && /creative in what they make/.test(md) && /## The five fields/.test(md) && /Top traits/.test(require('../lib/pairapp.js').PAGE_JS) && /canShow=!o\.vis\.hidden/.test(require('../lib/pairapp.js').PAGE_JS);
   check('Their own top traits (16 Dec 2026): read from Instagram (all twelve), never shown on a profile (Private or Don\'t use only), and each partner value the other shows adds to the score both ways, capped, never a filter, at no Gemini call',
     schema && score && skill, JSON.stringify({ schema, score, skill, w }));
 }
@@ -9359,7 +9563,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const A = mk({ place: [3.14, 101.69] }, { seeking: ['woman'], distance: 25 });
   const B = (o, pr = {}) => mk({ name: 'Mia', gender: 'woman', ...o }, { seeking: ['man'], ...pr });
   const far = PS.ruledOut(A, B({ city: 'Petaling Jaya', place: [3.11, 101.61] })) === null && PS.ruledOut(A, B({ city: 'Ipoh', place: [4.6, 101.08] })) === 'distance' &&
-    PS.ruledOut(A, B({ city: 'Kuala Lumpur', place: [3.2, 101.7] }, { distance: 5 })) === 'distance' && PS.ruledOut(A, B({ city: 'Petaling Jaya' })) === 'city' &&
+    P.validatePrefs({ distance: 5 }, 32).prefs.distance === 25 && !P.DISTANCES.includes(10) && P.DISTANCES.includes(200) && PS.ruledOut(A, B({ city: 'Petaling Jaya' })) === 'city' &&
     PS.ruledOut(A, B({ city: 'Kuala Lumpur' })) === null && PS.ruledOut(A, B({ city: 'Petaling Jaya', place: [3.11, 101.61] }, { distance: 0 })) === 'city' &&
     !/place|101\.6/.test(JSON.stringify(pd.summary(A))) && !('place' in P.visible({ ...A, read: {}, share: {} }));
   // The page: Use my location only on their tap, rounded before it's sent; typing another city drops the position.
@@ -9452,12 +9656,20 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     !JSON.stringify(seen).includes('Berlin') && sm.age > 18 && !('name' in sm) && !('born' in sm) && r.picks[0].score === S.scorePair(me, cands[24].profile).score &&
     JSON.stringify(plain.picks.map(x => x.id)) === JSON.stringify(S.drop(me, cands.map(c => [c.id, c.profile])).map(x => x.id)) &&
     r.asks.length === 1 && r.asks[0].key === key && !r.asks[0].ids.includes('c25') && !r.asks[0].ids.includes('c03') && r.asks[0].ids.length === 28;
+  // Must-have lines (pair release 42): a no to its question, or a summary that clearly shows the opposite, leaves them
+  // out; Prefer only moves people. noteMust follows the note's lines as they're kept.
+  const judge2 = async (ws, people) => Object.fromEntries(people.map(([id], i) => [id, ws.map(() => (i === 0 ? -1 : 0))]));
+  const mustAll = (await D.dropFor(me, cands, { wishes: wishes.map(w => ({ ...w, must: true })), judge: judge2, n: 40 })).picks.map(x => x.id);
+  const preferAll = (await D.dropFor(me, cands, { wishes, judge: judge2, n: 40 })).picks.map(x => x.id);
+  const vp = P.validatePrefs({ note: ['Kind', '@handle', 'Kind', 'Loves dogs'], noteMust: [0, 3] }, 32).prefs;
+  const must = !mustAll.includes('c03') && !mustAll.includes('c01') && mustAll.includes('c25') && preferAll.includes('c03') && preferAll.includes('c01') &&
+    JSON.stringify(vp.note) === '["Kind","Loves dogs"]' && JSON.stringify(vp.noteMust) === '[0,1]' && !('noteMust' in P.validatePrefs({ note: ['Kind'] }, 32).prefs);
   // A week: the note read once (its hash kept, never the note), questions queued for the pool, answered on the website.
   const mk = (words, note) => { const { user } = store.createUser({ platform: 'web' });
     store.updateUser(user.id, { pairWeb: { profile: prof(words), sharedAt: 1, prefs: note ? { note } : {} } }); return user.id; };
   const a = mk(['tennis'], ['Need someone fine with my divorce']), b = mk(['tennis']), c = mk(['tennis']);
   let calls = 0;
-  N.setCaller(async t => { if (/weighing people/.test(t)) return '{}'; calls++; return JSON.stringify({ suggest: [], wishes: [{ line: 1, kind: 'ask', niche: 'rare', about: 'open to a divorcee', question: { key } }] }); });
+  N.setCaller(async t => { if (/weighing people/.test(t)) return '{}'; if (/match of the week/.test(t)) return 'null'; calls++; return JSON.stringify({ suggest: [], wishes: [{ line: 1, kind: 'ask', niche: 'rare', about: 'open to a divorcee', question: { key } }] }); });
   // Partner values are broad wishes (review item 2); physical attraction never is.
   store.updateUser(a, { pairWeb: { ...store.getUser(a).pairWeb, prefs: { note: ['Need someone fine with my divorce'], partnerValues: ['kindness', 'physical attraction'] } } });
   const valueWishes = (await D.wishesFor(store.getUser(a))).map(w => w.about);
@@ -9465,13 +9677,13 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   N.setCaller(null);
   const pwA = store.getUser(a).pairWeb, pwB = store.getUser(b).pairWeb, wk = require('../lib/weekly.js').weekKey(Date.UTC(2026, 11, 16));
   const pend = Q.pending(pwB, wk), ans = Q.answer(pwB, key, 'yes', wk), wrong = Q.answer(pwB, key, 'sure', wk);
-  const week = w1.made >= 3 && w2.made === 0 && calls === 1 && JSON.stringify(valueWishes) === '["open to a divorcee"]' && pwA.drop.ids.length >= 2 && pwA.noteRead.hash !== pwA.prefs.note[0] &&
+  const week = w1.made >= 3 && w2.made === 0 && calls === 1 && JSON.stringify(valueWishes) === '["open to a divorcee"]' && pwA.drop.week === wk && pwA.drop.ids.length <= 1 && pwA.noteRead.hash !== pwA.prefs.note[0] &&
     pend.length === 1 && pend[0].text === qText && ans && ans.answers[key] === 'yes' && Q.pending({ ...pwB, ask: ans }, wk).length === 0 && wrong === null && !(store.getUser(a).pairWeb.ask);
   for (const id of [a, b, c]) store.deleteUser(id);
   const app = require('node:fs').readFileSync('lib/pairapp.js', 'utf8');
   const page = /A few quick questions/.test(app) && /No one sees them/.test(app) && !/someone asked|a match asked/i.test(app) && /'\/pair\/web\/answer': answerQuestion/.test(app);
   check('The matchmaker (16 Dec 2026): the note becomes wishes; a wish no profile shows becomes an open yes / maybe / no question (Pair\'s banned topics; reused when it means the same; never attributed); the pool widens with the most niche wish; marks and answers only reorder people above the floor; Gemini sees no name, birthday or fact text; a week runs once',
-    rules && read && drop && week && page, JSON.stringify({ rules, read, drop, week, page, wishes, picks: r.picks, asks: r.asks.map(x => [x.key, x.ids.length]), w1, w2, calls, valueWishes, pend }).slice(0, 900));
+    rules && read && drop && must && week && page, JSON.stringify({ rules, read, drop, must, mustAll, week, page, wishes, picks: r.picks, asks: r.asks.map(x => [x.key, x.ids.length]), w1, w2, calls, valueWishes, pend }).slice(0, 900));
 }
 
 {
@@ -9502,7 +9714,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const want = (await pa.route('/pair/web/prefs', 'POST', { prefs: { seeking: ['woman'], intent: 'serious', pets: 'have' } }, ctx, now)).body;
   // Only who and what they're looking for are asked; the rest are defaults, and every dealbreaker starts as Nice.
   const defaults = want.missing.length === 0 && JSON.stringify(want.prefs.ages) === JSON.stringify([age - 10, age + 2]) && want.prefs.distance === 25 &&
-    Object.values(want.prefs.must).every(v => v === false) && want.prefs.pets === 'have' &&
+    Object.entries(want.prefs.must).every(([k, v]) => v === (k === 'family')) && want.prefs.pets === 'have' &&
     P.validatePrefs({ seeking: ['woman'], intent: 'open' }, 30).missing.join() === 'pets';
   const noPhotos = (await pa.route('/pair/web/share', 'POST', {}, ctx, now)).status === 400;
   const jpeg = 'data:image/jpeg;base64,' + Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString('base64');
@@ -9513,7 +9725,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     share: { motivations: 'match', activity: 'show', interests: 'show', line: 'show', work: 'off', pets: 'show', care: 'off' }, aboutShare: { religion: 'show', family: 'off' } }, ctx, now);
   const uid = pa.userOf(cookie, now).id;
   let prof = store.getUser(uid).pairWeb.profile;
-  const kept = shared.status === 200 && prof.share.motivations === 'match' && !prof.read.care && prof.read.activity.value === 2 && prof.read.activity.source === 'stated' &&
+  const kept = shared.status === 200 && prof.share.motivations === 'match' && !prof.read.care && !prof.read.activity && !prof.share.activity &&
     P.statedOf(prof, 'pets').value.have === 'other' && P.statedOf(prof, 'pets').value.ok === 'yes' && prof.about.pets === undefined && !Object.keys(prof.stated || {}).length && !P.statedOf(prof, 'work') && !prof.share.work && prof.about.height === 172 &&
     prof.about.city === 'Singapore' && prof.aboutShare.religion === 'show' && prof.aboutShare.marriage === 'show' && prof.aboutShare.kids === 'show' && prof.about.marriage === 'yes' && prof.about.kids === 'yes' && !('family' in prof.about) &&
     prof.aboutShare.drinking === 'show' && prof.prefs.intent === 'serious' && !/handle/.test(JSON.stringify(prof)) && saved.missing.length === 0;
@@ -9546,7 +9758,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const voided = !pa.userOf(cookie, now) && /Max-Age=0/.test(out.cookie);
   const html = pa.page();
   const clean = !/<script[^>]+src|https?:\/\/(?!www\.w3)/i.test(html) && !/\bPlus\b|price|\$\d|\bupgrade/i.test(html) &&
-    /Visible/.test(html) && /Private/.test(html) && /Must match me on/.test(html) && /<h2>Dealbreakers<\/h2>/.test(html) && /<h2>Nice to have<\/h2>/.test(html) && /never rule anyone out/.test(html) && !/wantMore/.test(html) && /What your matches see/.test(html) && /Don't use/.test(html) && !/Match only/.test(html) && /class="stepper"/.test(html);      // 17 Dec 2026: one row of steps in place of "Step n of 5"
+    /Visible/.test(html) && /Private/.test(html) && !/Must match me on|<h2>Dealbreakers<\/h2>|<h2>Nice to have<\/h2>/.test(html) && !/Must match<\/h2>/.test(html) && /class="mrows"/.test(html) && !/wantMore/.test(html) && /function holdToEdit\(el\)/.test(html) && /Don't use/.test(html) && !/Match only/.test(html) && /class="stepper"/.test(html);      // 17 Dec 2026: one row of steps in place of "Step n of 5"
   // About you and who you want as filters
   const P0 = { seeking: ['woman'], intent: 'serious' }, Q0 = { seeking: ['man'], intent: 'serious' };
   const mk = (ab, pr) => ({ read: {}, share: { pets: 'match' }, facts: [], about: P.validateBasics(ab, now).basics, prefs: P.validatePrefs(pr, P.ageOf(ab.born, now)).prefs });
@@ -9576,11 +9788,11 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const ages = v('man') === '20,32' && v('woman') === '28,40' && v('nonbinary') === '25,35' && v(undefined) === '25,35' && v('man', 19) === '18,21' &&
     v('woman', 55) === '53,99' && v('man', 70) === '60,99' && v('man', 30, [25, 60]) === '25,99' && v('man', 30, [25, 75]) === '25,99' && v('man', 30, [18, 99]) === '18,99' &&
     v('man', 30, [65, 70]) === '60,99' && P.AGE_TOP === 60;
-  const bar = /var AGE_TOP=60;/.test(js) && /man:\[-10,2\],woman:\[-2,10\]/.test(js) && /'pp-ages'/.test(js) && /class="dual'\+\(any\?' off':''\)/.test(js) && /dis=any\?' disabled':''/.test(js) &&
+  const bar = /var AGE_TOP=60;/.test(js) && /man:\[-10,2\],woman:\[-2,10\]/.test(js) && !/'pp-ages'|'Any age'/.test(js) && /class="dual"/.test(js) &&
     /AGE_TOP\+'\+'/.test(js) && !/max="99"/.test(js);
   // 17 Dec 2026 (asked by Jared: "navigation through the app now is very bad"): a row of steps while signing up, then three
   // tabs (Matches, Profile, Preferences) in place of the links, "See all my details" and "Who you want to meet" twice.
-  const nav = /function reach\(j\)/.test(js) && /class="stepper"/.test(js) && /function tabs\(on\)/.test(js) && /\['matches','Matches'/.test(js) && /\['profile','Profile'/.test(js) && /\['prefs','Preferences'/.test(js) &&
+  const nav = /function reach\(j\)/.test(js) && /class="stepper"/.test(js) && /function tabs\(on\)/.test(js) && /\['matches','Your Match'/.test(js) && /\['profile','Profile'/.test(js) && /\['prefs','Preferences'/.test(js) &&
     !/id="wantd"|function prefsEditor/.test(js) && !/>Edit photos<|'Edit photos'|'Edit your answers'|>Edit who you want</.test(js) && /✎ Photos/.test(js) && /class="hed nmed"/.test(js) && /‹ Profile/.test(js) &&
     /function flush\(\)/.test(js) && /function myProfile\(keep\)/.test(js) && /api\('\/pair\/web\/mine'\)/.test(js) && /if\(c\.self\|\|inChat\)return h\+'<\/div>'/.test(js);
   check('Pair\'s ages bar starts from their age and stated gender (a man 10 younger to 2 older, a woman 2 younger to 10 older), runs 18 to 60+, greys out on Any age and keeps the range; every step can be reached again, and My profile shows all their details (16 Dec 2026)',
@@ -9620,8 +9832,8 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const langs = P.topLanguages('SG').join() === 'English,Mandarin,Malay,Tamil,Hokkien' && P.topLanguages('MY', ['Korean'])[0] === 'Korean' && P.topLanguages('MY', ['Korean']).length === 5 &&
     P.topLanguages(null).length === 5 && P.topLanguages('XX').every(l => P.LANGUAGES.includes(l)) && places.countryOf('kuala lumpur') === 'MY' && places.countryOf('Nowhere') === null &&
     /function langQ\(\)/.test(js) && /More languages/.test(js) && /S\.langTop=m\.langTop/.test(js);
-  const steps = /\{id:'you',t:'You',/.test(js) && /\{id:'want',t:'Preferences',/.test(js) && !/\{id:'life'/.test(js) && !/function stepLife/.test(js) && /familyQ\(\)\+wantPanels\(shared\(\)\)/.test(js) &&
-    /S\.about\.marriage!==undefined&&S\.about\.kids!==undefined/.test(js) && /q\('Marriage',chips\(W\.marriage/.test(js) && /q\('Kids',chips\(W\.kids/.test(js);
+  const steps = /\{id:'you',t:'You',/.test(js) && /\{id:'want',t:'Preferences',/.test(js) && !/\{id:'life'/.test(js) && !/function stepLife/.test(js) && /'Preferences'\+'<\/h1>'\+wantPanels\(shared\(\)\)/.test(js) && /set\('smoking'\)\)\)\+\n   familyQ\(\)\+/.test(js) &&
+    /'smoking','marriage','kids','does','qualification'\]\.every/.test(js) && /S\.prefs\.intent&&S\.prefs\.pets\}\}/.test(js) && /q\('Marriage',chips\(W\.marriage/.test(js) && /q\('Kids',chips\(W\.kids/.test(js);
   const pc = js.slice(js.indexOf('function profileCard('), js.indexOf('function pillsHtml('));
   // 17 Dec 2026 (asked by Jared): the photos one carousel at the top; their character first (pair release 22, in place of
   // the line and About me), then the basics, what you share, interests and the rest.
@@ -9746,8 +9958,8 @@ print(json.dumps([ok(l) for l in ['The planner who gets everyone home', 'A night
   };
   const v = P.validatePairProfile(jared), j = v.profile;
   const keysOk = JSON.stringify(Object.keys(j)) === '["read","stated","share","character"]' && !('vibeWords' in j.read) && !('employer' in j.stated);
-  const counted = j.read.activity.value === 4 && j.read.travel.value === 4 && P.activityFrom({ kinds: {} }) === 1 && P.activityFrom({ kinds: { a: 40, b: 40 }, months: 36 }) === 4 &&
-    P.travelFrom({ trips: { 2025: 0 } }) === 1 && P.travelFrom({ trips: { 2023: 9, 2024: 1, 2025: 1, 2026: 1 } }) === 2;
+  // Activity and travel went in pair release 36 (18 Dec 2026): sent ones are dropped, from the read and from share.
+  const counted = !j.read.activity && !j.read.travel && !('activity' in j.share) && !('travel' in j.share) && !P.activityFrom && !P.travelFrom;
   const words = JSON.stringify(j.read.interests.value) === '[{"word":"bachata","item":"dance"},{"word":"Tennis","item":"tennis"},{"word":"Les Mis","item":"musicals"}]' && v.problems.some(x => /@jared\.s/.test(x));
   // Values and beliefs went on 18 Dec 2026 (Jared: the motivation lines carry the evidence): any sent are dropped.
   const facts = !('values' in j) && j.character.length === 2 && !('values' in j.share) &&
@@ -9755,35 +9967,35 @@ print(json.dumps([ok(l) for l in ['The planner who gets everyone home', 'A night
   const care = JSON.stringify(j.read.care.value) === '["time together","words"]';
   const refused = !P.validatePairProfile({ read: { motivations: { value: M.slice(0, 9) } } }).profile.read.motivations &&
     !P.validatePairProfile({ read: { mbti: { value: { ei: { letter: 'E', strength: 'moderate' } } } } }).profile.read.mbti;
-  const shares = j.share.motivations === 'show' && j.share.travel === 'match' && j.share.care === 'show' && j.share.pets === P.VISIBILITY.pets && !('vibeWords' in j.share);
+  const shares = j.share.motivations === 'show' && !('travel' in j.share) && j.share.care === 'show' && j.share.pets === P.VISIBILITY.pets && !('vibeWords' in j.share);
   const seen = P.visible(j, 'drop'), picked = P.visible(j, 'picked');
-  const vis = JSON.stringify(seen.motivations) === '["excitement","freedom","enjoyment"]' && seen.mbti === 'ENTP' && seen.activity === 4 && !('travel' in seen) && 'care' in seen && seen.motivationLow === j.read.motivations.value[9] &&
+  const vis = JSON.stringify(seen.motivations) === '["excitement","freedom","enjoyment"]' && seen.mbti === 'ENTP' && !('activity' in seen) && !('travel' in seen) && 'care' in seen && seen.motivationLow === j.read.motivations.value[9] &&
     !('values' in seen) && seen.character.name && JSON.stringify(picked) === JSON.stringify(seen) && !JSON.stringify(picked).includes('jared.s');
   // Scoring: the same person twice is a match, pets rule a pair out, an empty field is left out, too few fields is no score.
   const twin = S.scorePair(j, j), again = S.scorePair(j, j);
   const other = P.validatePairProfile({ ...jared, stated: { ...jared.stated, pets: { have: 'other', ok: 'yes' } } }).profile;
   const noPets = P.validatePairProfile({ ...jared, stated: { ...jared.stated, pets: { have: 'none', ok: 'no' } } }).profile;
-  const noTravel = P.validatePairProfile({ ...jared, read: { ...jared.read, travel: undefined } }).profile;
-  const thin = P.validatePairProfile({ read: { activity: jared.read.activity, travel: jared.read.travel }, stated: { work: { status: 'working' } } }).profile;
+  const noCare = P.validatePairProfile({ ...jared, read: { ...jared.read, care: undefined } }).profile;
+  const thin = P.validatePairProfile({ read: { mbti: jared.read.mbti }, stated: { work: { status: 'working' } } }).profile;
   const scoring = twin.score === 100 && twin.fit === 100 && S.isMatch(twin) && JSON.stringify(twin) === JSON.stringify(again) &&
     S.scorePair(noPets, other) === null && S.scorePair(other, noPets) === null && S.scorePair(noPets, j) !== null &&
-    !('travel' in S.scorePair(noTravel, j).fields) && S.scorePair(noTravel, j).used === 6 && S.scorePair(thin, j) === null &&
+    !('care' in S.scorePair(noCare, j).fields) && S.scorePair(noCare, j).used === 4 && S.scorePair(thin, j) === null && S.MIN_FIELDS === 3 &&
+    JSON.stringify(Object.keys(twin.fields)) === '["motivations","work","qualification","care","mbti"]' &&
     // Each word once (17 Dec 2026: interests alone, Things about me gone).
     JSON.stringify(twin.spark.words) === '["bachata","Tennis","Les Mis"]' && twin.spark.points === 6 &&
     S.mbti(mb('slight'), mb('moderate')) === 1 && S.mbti(mb('slight'), { ...mb(), ns: { letter: 'S', strength: 'clear' } }) === 0.5 &&
     S.motivations(M, M) === 1 && S.motivations(M, [...M].reverse()) === 0;
   // The drop: straight-line scales, a floor for real mismatches, then each person's best 3 by rank.
-  const travels3 = P.validatePairProfile({ ...jared, read: { ...jared.read, travel: { counts: { trips: { 2024: 2, 2025: 2, 2026: 2 } }, confidence: 0.9 } } }).profile;
-  const couch = P.validatePairProfile({ ...jared, read: { ...jared.read, activity: { counts: { kinds: {}, months: 36 }, confidence: 0.9 } } }).profile;
+  // Activity and travel went in pair release 36 (18 Dec 2026): no lifestyle floor, and motivations weigh most.
+  const masters = P.validatePairProfile({ ...jared, stated: { ...jared.stated, qualification: 'master' } }).profile;
   const opposite = P.validatePairProfile({ ...jared, read: { ...jared.read, motivations: { value: [...M].reverse(), confidence: 0.7 } } }).profile;
-  const ranked = S.drop(j, [['b', couch], ['c', noTravel], ['a', j], ['d', travels3], ['e', opposite]]);
-  const dropOk = S.scorePair(travels3, j).fields.travel === 75 && S.isMatch(S.scorePair(travels3, j)) &&
-    JSON.stringify(S.scorePair(couch, j).below) === '["activity"]' && !S.isMatch(S.scorePair(couch, j)) &&
-    JSON.stringify(S.scorePair(opposite, j).below) === '["motivations"]' && !S.isMatch(S.scorePair(opposite, j)) &&
-    S.scorePair(couch, opposite).below.includes('fit') &&
-    JSON.stringify(ranked.map(x => x.id)) === '["a","c","d"]' && S.drop(j, [['b', couch], ['e', opposite]]).length === 0 && S.PER_WEEK === 3;
-  check('Pair from the website, step 1: the drop is each person\'s best 3 by rank, above a floor (one step apart is 75%; activity or travel 3 steps apart, motivations close to opposite or a fit under 70 never show; ties go to fit, then id; none clearing it is an empty drop)',
-    dropOk, JSON.stringify({ t3: S.scorePair(travels3, j), couch: S.scorePair(couch, j).below, opp: S.scorePair(opposite, j).below, ranked: ranked.map(x => [x.id, x.result.score, x.result.fit]) }).slice(0, 900));
+  const ranked = S.drop(j, [['c', noCare], ['a', j], ['d', masters], ['e', opposite]]);
+  const dropOk = S.isMatch(S.scorePair(masters, j)) && S.scorePair(masters, j).fit < 100 && !('steps' in S.FLOOR) &&
+    JSON.stringify(S.WEIGHTS) === '{"motivations":4,"work":1.5,"qualification":1.5,"care":1,"mbti":1}' &&
+    JSON.stringify(S.scorePair(opposite, j).below) === '["motivations","fit"]' && !S.isMatch(S.scorePair(opposite, j)) &&
+    JSON.stringify(ranked.map(x => x.id)) === '["a","c","d"]' && S.drop(j, [['e', opposite]]).length === 0 && S.PER_WEEK === 3;
+  check('Pair from the website, step 1: the drop is each person\'s best 3 by rank, above a floor (one step apart is 75%; motivations close to opposite or a fit under 70 never show, activity and travel gone in release 36; ties go to fit, then id; none clearing it is an empty drop)',
+    dropOk, JSON.stringify({ m: S.scorePair(masters, j), opp: S.scorePair(opposite, j).below, ranked: ranked.map(x => [x.id, x.result.score, x.result.fit]) }).slice(0, 900));
   // "I need my partner to be into …" was a dealbreaker from 16 Dec 2026 until Jared removed it on 19 Dec 2026: a stored
   // mustInto rules nobody out, and the settings no longer keep it.
   const bare = P.validatePairProfile({ ...jared, read: { ...jared.read, interests: undefined } }).profile;
@@ -9817,7 +10029,6 @@ print(json.dumps([ok(l) for l in ['The planner who gets everyone home', 'A night
   const good = { read: { motivations: { value: M, confidence: 0.7, source: 'from your trail stories', lines: { freedom: 'Takes off for the hills most weekends.', excitement: 'Tried skiing, diving and canyoning in two years.', enjoyment: 'Plans trips around onsen.', tradition: 'Happy to do things a new way.' } },
     mbti: { value: { ei: { ledger: lg('own-words', 'E'), letter: 'E', strength: 'moderate', reading: 'Calls themselves a people person, and starts most group trips.' }, ns: { ledger: lg('theorises', 'N'), letter: 'N', strength: 'slight', reading: 'A little of both.' },
       tf: { ledger: lg('credit', 'F'), letter: 'F', strength: 'moderate', reading: 'Credits friends for who they are.' }, jp: { ledger: lg('last-minute', 'P'), letter: 'P', strength: 'clear', reading: 'Books trips the same week.' } }, confidence: 0.6 },
-    activity: { counts: { kinds: { hiking: 9, skiing: 6 }, months: 2 }, confidence: 0.9 }, travel: { trips: [{ when: new Date().getFullYear() + '-03', where: 'Japan' }, { when: new Date().getFullYear() + '-05', where: 'Malaysia' }], confidence: 0.7 },
     interests: { value: [{ word: 'onsen', item: null, from: 'posts', posts: 3, years: 2 }, { word: 'hiking', item: 'hiking', from: 'posts', posts: 8, years: 3, detail: 'Has hiked most months since 2023.', heading: 'The outdoors' }], confidence: 0.8 },
     care: { giving: [{ language: 'time together', line: 'Plans the group trips.' }, { language: 'words', line: 'Writes a long note for every birthday.' }], confidence: 0.5 } },
     character: [{ name: 'Moana', why: 'Sets off for the horizon before anyone else.' }, { name: 'Simba', why: 'Brings the whole pride along.' }] };
@@ -9872,20 +10083,18 @@ print(json.dumps(r))
   const task = py.task || {}, bp = (py.bad && py.bad.problems || []).join(' | ');
   const reading = py.ask && JSON.stringify(py.ask.buttons) === '["@mei.t","@mei.alt"]' && py.read && py.read.ok === true && !('next' in py.read) && !('say' in py.read) && typeof py.read.read['archived stories'] === 'number' &&
     Array.isArray(task.standouts) && task.standouts.length > 0 && task.standouts.every((x, i) => x.n === i + 1 && /^\d{4}-\d\d$/.test(x.when) && x.when >= task.standoutsSince.slice(0, 7)) &&
-    task.standouts.some(x => x.kind === 'tagged, only them') && task.months === 36 && task.tripYears.length === 3 && /\*\*E\/I\*\*/.test(task.mbtiRubric || '') &&
+    task.standouts.some(x => x.kind === 'tagged, only them') && !('months' in task) && !('tripYears' in task) && !('countSince' in task) && /\*\*E\/I\*\*/.test(task.mbtiRubric || '') &&
     !/^M /m.test(calls) && /^tagged-posts/m.test(calls) && /^saved-posts/m.test(calls) && /^following/m.test(calls) && /^recently-commented/m.test(calls) &&
     /## Comments/.test(py.digest || '') && /who they follow[^\n]*pages by kind/.test(py.digest || '') && !/@\w/.test((py.digest || '').split('## Comments')[1] || '') && !/Mei Tan|@mei\.t/.test(JSON.stringify(task));
   const checking = py.bad && py.bad.error && /"name" is not part/.test(bp) && /third person/.test(bp) && /all ten/.test(bp) && /names them/.test(bp) && /relationship/.test(bp) && !!(py.wrongKey && py.wrongKey.error);
   // 17 Dec 2026 (pair release 22): their character in place of the line; the ledger never leaves.
   const lineOk = opened && opened.character && opened.character[0].name === 'Moana' && opened.read.mbti.value.ei.reading && !JSON.stringify(opened).includes('ledger') &&
     !('line' in opened) && !('facts' in opened) && /## Character/.test(fs_.readFileSync('pair/READ.md', 'utf8'));
-  const yNow = String(new Date().getFullYear()), tr = opened && opened.read.travel && opened.read.travel.counts || {};
-  const newRules = tr.trips && tr.trips[yNow] === 2 && Object.keys(tr.trips).length === 3 && JSON.stringify(tr.journeys.map(x => x.where)) === '["Japan","Malaysia"]' &&
-    !('values' in opened) &&
-    P.validatePairProfile({ read: { travel: opened.read.travel } }).profile.read.travel.journeys.length === 2;
-  const sending = lineOk && newRules && py.good && py.good.ok === true && opened && opened.kind === 'psyche-pair-read' && opened.read.activity.counts.months === 36 && !JSON.stringify(opened).includes('standout') &&
+  // Activity and travel went in pair release 36: never sent, and refused by name if a read carries them.
+  const newRules = !!opened && !('values' in opened) && !('activity' in opened.read) && !('travel' in opened.read) && /read\.%s is not one of the five fields/.test(fs_.readFileSync('pair/bin/pair.py', 'utf8'));
+  const sending = lineOk && newRules && py.good && py.good.ok === true && opened && opened.kind === 'psyche-pair-read' && !JSON.stringify(opened).includes('standout') &&
     !/mei|ACC1/i.test(JSON.stringify(opened)) && JSON.stringify(py.left) === '["READ.md","SKILL.md","bad.json","bin","calls.log","digest","good.json","work"]' && JSON.stringify(py.work) === '["pair-link.json","pair-task.json","pair-who.json"]' && /Pick my photos/.test(py.good.question) && JSON.stringify(py.good.buttons) === '["Pick my photos","Not now"]' &&
-    P.validatePairProfile(opened).problems.length === 0 && P.validatePairProfile(opened).profile.read.activity.value === 3;
+    P.validatePairProfile(opened).problems.length === 0;
   const files = JSON.stringify(pw.FILES) === '["SKILL.md","READ.md","bin/pair.py","bin/psyche.py","bin/photos.py"]' && pw.route('/pair/skill/bin/psyche.py', 'GET').body === fs_.readFileSync('skill/bin/psyche.py', 'utf8');
   const lc = py.lastCollect || {}, lim = py.limited || {};
   check('Pair from the website, release 4: a read Instagram stopped partway (too many requests) is never sent on, and says why; what was read is kept as psyche.py\'s collect command keeps it (counts, notes, their offset from UTC), so last-collect works here and dates are on their clock; no image address kept',
@@ -9893,7 +10102,7 @@ print(json.dumps(r))
       /psyche\.party_look_save = lambda/.test(fs_.readFileSync('pair/bin/pair.py', 'utf8')),
     JSON.stringify({ lc, lim }).slice(0, 600));
   check('Pair from the website, step 2: the skill reads with PsycheAI\'s own reader (the same psyche.py), asks which account when there are two, never messages (comments they wrote and the kinds of page they follow are read, at topic level); standouts numbered from the last 5 years with posts only they are tagged in; a read with extra keys, nine motivations, their name or a boyfriend is refused before anything leaves; the sent read carries no name, ID or standout number, opens in the browser, passes the website\'s check (activity 3 over 36 months, set by code), the line\'s code and key go while the digest stays for them to look at; the lists match lib/pairschema.js; In a few words (one line, 3 to 8 words, no he or she, no address) is checked, sent and shown only after a pick',
-    reading && checking && sending && lists && files, JSON.stringify({ reading, checking, sending, lineOk, newRules, tr, lists, files, err: py.error, ask: py.ask, read: py.read, bad: bp.slice(0, 300), good: py.good, left: py.left, opened: opened && Object.keys(opened) }).slice(0, 1200));
+    reading && checking && sending && lists && files, JSON.stringify({ reading, checking, sending, lineOk, newRules, lists, files, err: py.error, ask: py.ask, read: py.read, bad: bp.slice(0, 300), good: py.good, left: py.left, opened: opened && Object.keys(opened) }).slice(0, 1200));
   delete process.env.PSYCHE_PAIR_WEB;
 }
 
@@ -9948,7 +10157,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three): an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 31;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 45;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a politician, a call to action or an address',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|Minister|merch|Spam/.test(digest), pubLine.slice(0, 300));
@@ -10016,10 +10225,10 @@ print(json.dumps({'ok': m.picks_problems({'picks': [{'n': 1}, {'n': 2, 'crop': [
   const pg = require('../lib/pairapp').PAGE_JS;
   const fr = pg.slice(pg.indexOf('function frame('), pg.indexOf('function nextStep('));
   const key = /LINE_LIFE=30\*24\*HOUR/.test(pg) && /function poll\(\)/.test(pg) && /setTimeout\(poll,document\.hidden\?20000:5000\)/.test(pg) &&
-    /idel\('blocks'\);S\.read=null;var again=S\.me\.shared;S\.me\.shared=true;/.test(pg) && !/sessionStorage\.setItem\('pp-again'/.test(pg) && !/pagehide/.test(pg) &&
+    /idel\('blocks'\);S\.read=null;return api\('\/pair\/web\/me'\)/.test(pg) && !/sessionStorage\.setItem\('pp-again'/.test(pg) && !/pagehide/.test(pg) &&
     /return k&&Date\.now\(\)-Math\.max\(k\.at,k\.used\|\|0\)<LINE_LIFE\?k:newKey\(\)/.test(pg) && /Nothing yet\. Paste the line into Muse again/.test(pg);
   const nav = /tabs\(id==='want'\?'prefs':'profile'\)/.test(fr) && /function setupHome\(\)/.test(pg) && /if\(!shared\(\)\)return setupHome\(\)/.test(pg) &&
-    /'Update my profile'/.test(fr) && /Your new read is in/.test(pg) && /New read is in · Review/.test(pg) && /Use these in place of mine/.test(pg) &&
+    !/'Update my profile'/.test(fr) && /Your profile is updated/.test(pg) && /Profile updated from your read ✓/.test(pg) && /Use these in place of mine/.test(pg) &&
     /if\(m\.shared\)\{startMuse\(\)/.test(pg);
   check('A seamless flow (17 Dec 2026): one lasting line per browser, never cleared by Share or Read again; reads and photos listened for on every screen; the three tabs on every screen from sign-in; a new read after Share reviewed and applied with Update my profile; Muse\'s new photos can take the place of a full set',
     key && nav, JSON.stringify({ key, nav }));
@@ -10060,7 +10269,7 @@ print(json.dumps({'ok': m.picks_problems({'picks': [{'n': 1}, {'n': 2, 'crop': [
   const res = await pa.route('/pair/web/edit', 'POST', body, { cookie }, now);
   const after = store.getUser(user.id).pairWeb, pr = after.profile;
   const saved = res.status === 200 && !res.body.problems.length && !('values' in pr) && pr.read.interests.value[0].detail.includes('coaches') && pr.read.interests.value[0].strength === 'strong' &&
-    pr.read.motivations.lines.excitement && pr.read.care.value.join() === 'gifts,time together' && pr.read.activity.value === 2 && pr.read.travel.value === 4 && pr.read.travel.journeys.length === 1 &&
+    pr.read.motivations.lines.excitement && pr.read.care.value.join() === 'gifts,time together' && !pr.read.activity && !pr.read.travel &&
     JSON.stringify(pr.read.traits.value) === '["kindness"]' && pr.share.traits === 'match' && after.sharedAt === now - 1000 && pr.aboutShare.religion === 'match' && pr.about.name === 'Ana';
   const bad = await pa.route('/pair/web/edit', 'POST', { ...body, read: { ...body.read, motivations: { ...body.read.motivations, lines: { ...body.read.motivations.lines, freedom: 'I call my mum daily.' } } } }, { cookie }, now);
   const refused = bad.status === 200 && bad.body.problems.length > 0 && !(store.getUser(user.id).pairWeb.profile.read.motivations.lines || {}).freedom;
@@ -10077,10 +10286,10 @@ print(json.dumps({'ok': m.picks_problems({'picks': [{'n': 1}, {'n': 2, 'crop': [
     // 18 Dec 2026 (Jared): Motivations and priorities in the report's names, the top 3 then Matters least then the rest
     // to move up or down; traits remove-only; wishes in order; answers with a few choices changed in their sheet; Cancel.
     /<h4>Motivations and priorities<\/h4>/.test(pg) && /function lifeHtml\(top,lows\)/.test(pg) && /mlab=function\(x\)\{return MOTL\[x\]/.test(pg) && /<h4>Your top 3<\/h4>/.test(pg) && /title="Move down"/.test(pg) &&
-    /Remove any that isn\\'t you/.test(pg) && !/tv\.push\(v\)/.test(pg) && /Tap one to take it off first/.test(pg) && /your first counts most/.test(pg) &&
+    /Remove any that isn\\'t you/.test(pg) && !/tv\.push\(v\)/.test(pg) && /function valuePick\(v,put\)/.test(pg) &&
     /ans\('about\.drinking',W\.drinking\)/.test(pg) && /o\.choose\?chips\(o\.choose\.opts/.test(pg) && /function cancelSheet\(\)/.test(pg) && />Cancel<\/button>/.test(pg) && /if\(sn\.about&&JSON\.stringify\(S\.about\)!==sn\.about\)saveAbout\(true\)/.test(pg) &&
     /<h4>Love languages<\/h4>/.test(pg) && /Words of affirmation/.test(pg) && /function mbtiHtml\(letters,type\)/.test(pg) && /You both rank <b>/.test(pg) &&
-    /✎ Edit/.test(pg) && /api\('\/pair\/web\/edit',bodyOf\(o,o\.share,o\.aboutShare\|\|\{\}\)\)/.test(pg) && /function closeSheet\(\)/.test(pg) && /As a match sees it/.test(pg) &&
+    /✎ Edit/.test(pg) && /api\('\/pair\/web\/edit',bodyOf\(o,o\.share,o\.aboutShare\|\|\{\}\)\)/.test(pg) && /function closeSheet\(\)/.test(pg) && /function holdToEdit\(el\)/.test(pg) &&
     /if\(S\.step===-2\)return myProfile\(true\)/.test(pg) && !/Things about|About me|In a few words|factsHtml|bioHtml/.test(pg) && /Show on my profile/.test(pg) && /Use for matching/.test(pg);
   let parses = true; try { new Function(pa.page().match(/<script>([\s\S]*?)<\/script>/)[1]); } catch (e) { parses = String(e); }
   check('Pair\'s page script parses (17 Dec 2026: a stray quote once stopped the whole page)', parses === true, String(parses));
@@ -10104,7 +10313,7 @@ print(json.dumps({'ok': m.picks_problems({'picks': [{'n': 1}, {'n': 2, 'crop': [
   const offPhone = (await V.serve('sface.onnx')).status === 404 && (await V.serve('ort.wasm.min.mjs')).status === 404 && !V.FILES['ort.mjs'] &&
     V.FILES['sface.onnx'].serverOnly === true && V.FILES['sface.onnx'].sha256 === '2b0e941e6f16cc048c20aee0c8e31f569118f65d702914540f7bfdc14048d78a' &&
     V.TARBALLS.ort.sha256 === 'bdccdb9fbb9ab537247c0c734e9b1d2b1b338b4f2a09faa58f0dc1cfa27c312c' && !/ort\.mjs|sface\.onnx/.test(pg);
-  const flow = /Wait for Muse to pick my photos/.test(pg) && /museWaiting\(\)\}\}/.test(pg) && /ok:!!S\.read&&!!S\.photosChecked/.test(pg) && /iput\('museKeep'/.test(pg) &&
+  const flow = /Wait for Muse to pick my photos/.test(pg) && /museWaiting\(\)\}\}/.test(pg) && /your profile goes live once they/.test(pg) && /iput\('museKeep'/.test(pg) &&
     /t\.objectStore\('kv'\)\.put\(k,'museKeep'\)/.test(pg) && /function museState\(\)/.test(pg) && /!!a\.started!==!!S\.museStarted/.test(pg);
   check('Same person in every photo (17 Dec 2026, asked by Jared): small aligned face crops compared on the server (SFace, ONNX Runtime, pinned, never served to the phone) at 0.363 with their photos already added, answering only same or not, nothing kept; a face too small to tell is refused; Muse\'s picks are added as they arrive and the rest kept on this browser; where Muse is up to always shown; Share waits for photos',
     same && server && offPhone && flow, JSON.stringify({ same, server, offPhone, flow, bad: bad.status, lone: lone.body, many: many.status }));
@@ -10678,7 +10887,7 @@ print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score
   // write into Muse when the Pick my photos button is out of sight.
   const P = require('../lib/pairschema.js'), pa = require('../lib/pairapp.js'), D = require('../lib/pairdrop.js'), fs = require('node:fs');
   const js = pa.PAGE_JS, pg = pa.page(), sk = fs.readFileSync('pair/SKILL.md', 'utf8');
-  const front = /Meet someone who fits the life you actually live/.test(js) && /How it works/.test(js) && /Private by design/.test(js) && /Never your messages/.test(js) &&
+  const front = /Say goodbye to dating fatigue/.test(js) && /How it works/.test(js) && /Private by design/.test(js) && /Never your messages/.test(js) &&
     !/\$\d|price|Plus\b|upgrade/i.test(js.slice(js.indexOf('function signin('), js.indexOf('function code('))) && !/<script src=|<link [^>]*href="https?:/.test(pg);
   const split = JSON.stringify(P.validateBasics({ family: 'marriage' }).basics) === '{"marriage":"yes","kids":"no"}' && JSON.stringify(P.validateBasics({ family: 'open', kids: 'yes' }).basics) === '{"marriage":"open","kids":"yes"}' &&
     JSON.stringify(P.aboutOf({ about: { family: 'neither' }, aboutShare: { family: 'match' } })) === '{"about":{"marriage":"no","kids":"no"},"aboutShare":{"marriage":"match","kids":"match"}}' &&
@@ -10690,13 +10899,13 @@ print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score
   const mot = /Schwartz\\'s theory of human values/.test(js) && /<small>of 10<\/small>/.test(js) && /class=\"mlow\"/.test(js) && /Matters least/.test(js);
   const pills = js.indexOf("mine('about.marital'") < js.indexOf("mine('qualification'") && js.indexOf("mine('qualification'") < js.indexOf("mine('work'") && js.indexOf("mine('work'") < js.indexOf("mine('about.languages'") &&
     js.indexOf("mine('about.languages'") < js.indexOf("mine('about.religion'") && js.indexOf("mine('about.religion'") < js.indexOf("mine('about.height'") && js.indexOf("mine('about.height'") < js.indexOf("mine('about.marriage'") &&
-    js.indexOf("mine('about.marriage'") < js.indexOf("mine('about.kids'") && js.indexOf("mine('about.kids'") < js.indexOf("mine('about.drinking'");
+    js.indexOf("mine('about.marriage'") < js.indexOf("{k:'about.kids'") && js.indexOf("{k:'about.kids'") < js.indexOf("mine('about.drinking'");
   const ints = /function iword\(i\)/.test(js) && /var IEMO=/.test(js) && /var GKEYS=Object\.keys\(L\.groups\)/.test(js) && /class=\"igr\"/.test(js) && !/\.ints span\.g3/.test(pg);
   // Release 28 (19 Dec 2026, Jared): pine stays the brand, with berry and coral for what is warm; a top interest shows its
   // theme as the heading (the word in its line), as the report names an interest.
   const pine = /--pine:#1e4d3a/.test(pg) && /\.btn\{background:var\(--pine\)/.test(pg) && /\.fitp,\.pc \.hero \.fitp\{background:var\(--coral\)/.test(pg) &&
     /esc\(i\.heading\|\|iword\(i\)\)/.test(js) && /Its theme, e\.g\. Racket sports/.test(js) && P.HEADING_MAX === 40;
-  const profile = !/<h2>Who you want<\/h2>|Edit who you want/.test(js) && /frame\('<h1>'\+'Preferences'\+'<\/h1>'/.test(js) && /As a match sees it/.test(js);
+  const profile = !/<h2>Who you want<\/h2>|Edit who you want/.test(js) && /frame\('<h1>'\+'Preferences'\+'<\/h1>'/.test(js) && /function holdToEdit\(el\)/.test(js);
   const photoLine = /var PHOTO_LINE='Pick my photos for Psyche Pair'/.test(js) && /No Pick my photos button in Muse\? Paste this into Muse instead/.test(js) && sk.includes('"Pick my photos for Psyche Pair"');
   check('Pair release 27 (19 Dec 2026): a front page that says why; marriage and kids are two questions (old answers read as both); love languages are the top two ways of showing care; motivations show as the top 3 of Schwartz\'s 10 and the 10th; the basics lead the pills; interests capitalised with an emoji and a group colour; Profile has no Edit buttons and no Preferences; a line to write into Muse for photos',
     front && split && love && mot && pills && ints && pine && profile && photoLine, JSON.stringify({ front, split, love, mot, pills, ints, pine, profile, photoLine, care }));
@@ -10727,8 +10936,8 @@ print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score
   const vis = P.visible({ read: { motivations: { value: ['achievement', 'freedom', 'excitement', 'enjoyment', 'influence', 'security', 'belonging and respect', 'caring for people close to me', 'fairness and the wider world', 'tradition'] } }, share: { motivations: 'show' } });
   const lows = JSON.stringify(vis.motivationsLow) === '["fairness and the wider world","tradition"]' && /\(s\.motivationsLow\|\|/.test(js) && /low:m\.slice\(-2\)\.map\(function\(x\)\{return \[mlab\(x\),mmean\(x\)\]\}\)/.test(js);
   const calm = /GNAME=\{sport:'Sport'/.test(js) && !/\.g[0-9]\{|span\.g[0-9]/.test(pg) && !/#c2416a|--berry\)/.test(pg.slice(pg.indexOf("Psyche Pair's design system"))) && /Psyche Pair's design system/.test(pg);
-  const again = /function readingHtml\(\)/.test(js) && /function arrived\(\)/.test(js) && /x\.fresh=was\[x\.k\]!==x\.text/.test(js) && /S\.flash='Your profile is updated ✓'/.test(js);
-  const logo = /function about\(\)/.test(js) && /function frontHtml\(top,end\)/.test(js) && /'Go to my matches':'Carry on setting up'/.test(js) && /S\.step===-3/.test(js);
+  const again = /function readingHtml\(\)/.test(js) && /function arrived\(r\)/.test(js) && /x\.fresh=true/.test(js) && /function changeHtml\(\)/.test(js);
+  const logo = /function about\(\)/.test(js) && /function frontHtml\(top,end\)/.test(js) && /'Go to my match':'Carry on setting up'/.test(js) && /S\.step===-3/.test(js);
   const seg = /segc" style="--n:'\+opts\.length/.test(js);
   check('Pair release 30 (20 Dec 2026): the chat sends on Enter (Shift+Enter for a new line), shows a message at once, gets new ones the moment they land (the server holds the ask, lib/pairchat.js waitFor), opens their profile from their photo and has no attachments; the two lowest motivations by name; interests under their category in one calm style; reading again shows a bar and an arrival card, and marks what changed; the logo opens the front page; 2 or 3 short answers are a segmented control',
     enter && noFiles && live === true && quick === true && lows && calm && again && logo && seg, JSON.stringify({ enter, noFiles, live, quick, lows, calm, again, logo, seg }));
@@ -10743,9 +10952,112 @@ print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score
   const mbti = /class="mbg"/.test(js) && !/x\.reading/.test(js.slice(js.indexOf('function mbtiHtml('), js.indexOf('function mbtiHtml(') + 600));
   const groups = /var PGN=\['Background','Beliefs & plans','Lifestyle'\]/.test(js) && /P_\('🕊️ '\+relWord\(a\.religion\),1\)/.test(js);
   const sheet = /Show on my profile/.test(js) && /Use for matching/.test(js) && /role="switch"/.test(js) && /class="sc5"/.test(js) && !/Each letter weighed the way/.test(js) && !/<h4>Who sees it<\/h4>/.test(js);
-  const front = /Muse writes 90% of your profile for you/.test(js) && /Your profile, 90% done by Muse/.test(js);
+  const front = /Muse writes your profile from your Instagram/.test(js) && /Your profile, written for you/.test(js);
   check('Pair release 31 (20 Dec 2026): a phrase beside each motivation; personality as letters and weighting; the basics in three groups; a sheet with two switches and five-point scales; the front page says Muse writes 90% and picks the photos',
     means && mbti && groups && sheet && front, JSON.stringify({ means, mbti, groups, sheet, front }));
+}
+// Pair release 32 (18 Dec 2026, Jared): two signature patterns, shown and never scored; star signs shown only for someone
+// who said they matter; one Go to my matches on the front page; the tab's icon is Pair's mark in pine.
+{
+  const pa = require('../lib/pairapp.js'), js = pa.PAGE_JS, pg = pa.page(), P = require('../lib/pairschema.js'), S2 = require('../lib/pairscore.js');
+  const fsP = require('node:fs');
+  const v = P.validatePairProfile({ patterns: [{ name: 'The weekend planner', line: 'Turns a free Saturday into a plan.' }, { name: 'Planner', line: 'x' }, { name: 'The open door', line: 'I host a lot.' }, { name: 'The third', line: 'Never kept.' }], share: { patterns: 'show' } });
+  const pats = v.profile.patterns.map(x => x.name).join() === 'The weekend planner,The third' && v.problems.length === 2 && P.visible(v.profile).patterns[0].name === 'The weekend planner' &&
+    !P.visible({ ...v.profile, share: { patterns: 'off' } }).patterns && P.WRITTEN.includes('patterns') && !/patterns/.test(fsP.readFileSync('lib/pairscore.js', 'utf8'));
+  const py = fsP.readFileSync('pair/bin/pair.py', 'utf8'), rd = fsP.readFileSync('pair/READ.md', 'utf8');
+  const skill = /'patterns', 'answers'/.test(py) && /PATTERNS_MAX, PATTERN_NAME_MAX, PATTERN_LINE_MAX = 2, 40, 160/.test(py) && /## Signature patterns/.test(rd) && /never advice, a weakness or something to work on/.test(rd);
+  const page = /function patsHtml\(l\)/.test(js) && /readVis\('patterns',true\)/.test(js) && /readVis\('character',true\)/.test(js) && /o\.vis\.unscored\?sw\('Show on my profile'/.test(js) && /out\.patterns=r\.patterns/.test(js);
+  const signs = ['2000-01-19', '2000-01-20', '2000-03-21', '2000-12-22', '2000-07-23'].map(P.starSign).join() === 'Capricorn,Aquarius,Aries,Capricorn,Leo' &&
+    P.validatePrefs({ stars: true }).prefs.stars === true && P.validatePrefs({ stars: 'yes' }).prefs.stars === undefined &&
+    /q\('Star sign',chips\(\[\['yes','Show mine'\]/.test(js) && !/q\('Star signs'/.test(js) && /if\(c\.sign&&SIGNE\[c\.sign\]\)/.test(js) && /sign: prof\.prefs && prof\.prefs\.stars \? P\.starSign\(a\.born\) : null/.test(fsP.readFileSync('lib/pairmatches.js', 'utf8'));
+  const front = /frontHtml\('',back\)/.test(js) && /<link rel="icon" type="image\/svg\+xml" href="data:image\/svg\+xml,[^"]*%231e4d3a/.test(pg);
+  check('Pair release 32 (18 Dec 2026): two signature patterns from the Pair skill, "The" and a noun with one line, shown with one switch and never scored; a star sign only for someone who said star signs matter; the front page has one Go to my matches; the tab icon is the pine mark',
+    pats && skill && page && signs && front, JSON.stringify({ pats, skill, page, signs, front }));
+}
+// The match of the week (18 Dec 2026, asked by Jared: "build the match of the week release"): one introduction a week,
+// paired both ways, shown to both at once; an opening line each, the reply opens the chat; 3 days; a reminder on day 2;
+// the backups and the second chance when it ends; why the two of them and openers from what each shows; people who
+// answered last time paired first; one tap on how it went.
+{
+  const store = require('../lib/store.js'), P = require('../lib/pairschema.js'), D = require('../lib/pairdrop.js'), M = require('../lib/pairmatches.js');
+  const PC = require('../lib/pairchat.js'), notify = require('../lib/notify.js'), N = require('../lib/notemap.js'), W = require('../lib/weekly.js'), pa = require('../lib/pairapp.js');
+  const DAY = 86400000, now = Date.UTC(2027, 0, 3, 11, 30);   // a Sunday, half an hour after the week turns
+  const mk = (email, o = {}, pr = {}) => {
+    const { user } = store.createUser({ email });
+    const about = P.validateBasics({ name: 'Sam', born: '1994-03-01', gender: 'man', city: 'Motwtown', place: [-33.1, 151.2], height: 175, marital: 'never_married', religion: 'none',
+      family: 'both', drinking: 'sometimes', smoking: 'no', does: 'tech', qualification: 'bachelor', ...o }, now).basics;
+    const prefs = P.validatePrefs({ seeking: ['woman'], intent: 'serious', partnerValues: ['kindness', 'humour'], height: { rule: 'any' }, ...pr }, P.ageOf(about.born, now)).prefs;
+    const { profile } = P.validatePairProfile({ read: {
+      motivations: { value: P.MOTIVATIONS, confidence: 0.8 }, mbti: { value: { ei: { letter: 'E', strength: 'clear' }, ns: { letter: 'N', strength: 'moderate' }, tf: { letter: 'T', strength: 'slight' }, jp: { letter: 'P', strength: 'clear' } }, confidence: 0.6 },
+      activity: { counts: { kinds: { tennis: 20 }, months: 36 }, confidence: 0.8 }, travel: { counts: { trips: { 2024: 3, 2025: 3, 2026: 3 } }, confidence: 0.8 },
+      interests: { value: [{ word: 'tennis', item: 'tennis', heading: 'Racket sports', detail: 'Plays most weekends.' }, ...P.INTEREST_ITEMS.slice(5, 15).map(i => ({ word: i, item: i }))], confidence: 0.8 },
+      care: { value: ['words'], confidence: 0.5 }, traits: { value: ['kindness', 'humour'], confidence: 0.7 } },
+      share: { activity: 'match', travel: 'match', traits: 'match' } });
+    profile.about = about; profile.aboutShare = { ...P.ABOUT_SHARE }; profile.prefs = prefs;
+    store.updateUser(user.id, { photos: { count: 3, at: now, checked: { face: 0, full: 1 } }, pairWeb: { basics: about, prefs, profile, sharedAt: now - DAY } });
+    return store.getUser(user.id);
+  };
+  const g = id => store.getUser(id), pw = id => g(id).pairWeb;
+  // The week turns on Sunday at 11:00 UTC (7pm in Singapore).
+  const turn = M.pairWeek(Date.UTC(2027, 0, 3, 10, 59)) === W.weekKey(Date.UTC(2026, 11, 30)) && M.pairWeek(Date.UTC(2027, 0, 3, 11, 0)) === W.weekKey(Date.UTC(2027, 0, 6));
+  // Gemini writes why and the openers from what each shows: no name, birthday or city; a line about looks or with a handle is dropped.
+  let seenPrompt = '';
+  N.setCaller(async t => { if (/match of the week/.test(t)) { seenPrompt = t; return JSON.stringify({ why: 'You both love tennis and plan weekends around it.', a: ['What got you into tennis?', 'You look great in that photo', 'Find me @sam.x', 'Which court do you play on most?'], b: ['How long have you played?', 'What else fills your weekends?', 'Best match you ever played?'] }); } return '{}'; });
+  const A = mk('motw.a@example.com', { name: 'Ana', gender: 'woman' }, { seeking: ['man'], note: ['Secretly loves karaoke duets'] }), B = mk('motw.b@example.com', { name: 'Ben' }), C = mk('motw.c@example.com', { name: 'Cal' });
+  const run = await D.runWeek(now);
+  N.setCaller(null);
+  const dA = pw(A.id).drop, dB = pw(B.id).drop, dC = pw(C.id).drop;
+  const rest = dA.motw === B.id ? dC : dB, restV = M.view(g(dA.motw === B.id ? C.id : B.id), now), both = run.introduced === 1 && [B.id, C.id].includes(dA.motw) && pw(dA.motw).drop.motw === A.id && !rest.motw && rest.ids.length === 0 &&
+    restV.noMotw === true && restV.firstWeek === true && restV.drop.length === 0 && !notify.pending(dA.motw === B.id ? C.id : B.id).some(n => /^pair(Drop|Motw)$/.test(n.kind));
+  const ben = dA.motw === B.id ? B : C, benD = pw(ben.id).drop;
+  const gem = dA.why === 'You both love tennis and plan weekends around it.' && [dA.openers.length, benD.openers.length].sort().join() === '2,3' && [...dA.openers, ...benD.openers].every(t => !/@|look/i.test(t)) &&
+    !/Ana|Ben|Cal|1994|Motwtown|"born"|"city"|"name"|karaoke|"note"/.test(seenPrompt) && /Racket sports/.test(seenPrompt) && !/karaoke/.test(JSON.stringify(D.shownOf(pw(A.id).profile)) + dA.why + dA.openers.join());
+  const code = D.introByCode(pw(A.id).profile, pw(ben.id).profile), byCode = /^You both love tennis/.test(code.why) && code.a.length === 3 && code.b.length === 3;
+  // Only the introduction shows while it's open; a pick of anyone else waits; the email names no one.
+  const v0 = M.view(g(A.id), now), shownOnly = v0.motw && v0.motw.id === ben.id && v0.motw.state === 'open' && v0.drop.length === 0 && v0.motw.openers.length >= 2 &&
+    M.pickMatch(g(A.id), ben.id, now).status === 400 && notify.pending(A.id).some(n => n.kind === 'pairMotw') && /3 days to say hi/.test(notify.line({ kind: 'pairMotw', data: {} }));
+  // Saying hi: their pick; the other sees the line on the card (who, never what in the email); no chat until the reply.
+  const hi = M.hello(g(A.id), ben.id, 'Hi! Which court do you play on?', now + 1000).body;
+  const vB = M.view(g(ben.id), now + 2000), vA = M.view(g(A.id), now + 2000);
+  const said = hi.ok && hi.mutual === false && vB.motw.state === 'theirs' && vB.motw.hello.text === 'Hi! Which court do you play on?' && vA.motw.state === 'waiting' && vA.motw.hello.mine &&
+    M.hello(g(A.id), ben.id, 'again', now + 2500).status === 400 && PC.read(g(ben.id), A.id, now).status === 404 && PC.send(g(A.id), ben.id, 'more', now).status === 404 &&
+    notify.pending(ben.id).some(n => n.kind === 'pairHello' && n.data.name === 'Ana' && !JSON.stringify(n).includes('court')) && !JSON.stringify(store.getChat(PC.threadId(A.id, ben.id))).includes('court');
+  // The reply opens the chat, with both lines in it.
+  const rep = M.hello(g(ben.id), A.id, 'Hi Ana, the one by the river', now + 3000).body, ch = PC.read(g(A.id), ben.id, now + 4000).body;
+  const opened = rep.mutual === true && ch.messages.map(m => m.text).join('|') === 'Hi! Which court do you play on?|Hi Ana, the one by the river' && M.view(g(A.id), now + 5000).mutual.length === 1 &&
+    M.view(g(A.id), now + 5000).motwDone === 'mutual' && M.hello(g(A.id), ben.id, 'x', now + 6000).status === 400;
+  // Three days with no reply, or Not for me: it ends for both; the backups come back and the pick is theirs again.
+  const E = mk('motw.e@example.com', { name: 'Eva', gender: 'woman', city: 'Otherton', place: [-30.5, 140.1] }, { seeking: ['man'] }), F = mk('motw.f@example.com', { name: 'Finn', city: 'Otherton', place: [-30.5, 140.1] }),
+    G = mk('motw.g@example.com', { name: 'Gus', city: 'Otherton', place: [-30.5, 140.1] });
+  const t2 = now + 3600000, run2 = await D.runWeek(t2), eM = pw(E.id).drop.motw;
+  const remindOnce = M.remind(t2 + DAY) === 0 && M.remind(t2 + 2 * DAY + 1) >= 2 && M.remind(t2 + 2 * DAY + 2) === 0 && notify.pending(E.id).some(n => n.kind === 'pairLastDay');
+  const late = t2 + 3 * DAY + 1, vE = M.view(g(E.id), late);
+  const ends = run2.introduced === 1 && M.introState(g(E.id), late).state === 'ended' && !vE.motw && vE.motwDone === 'ended' && vE.drop.length === 0;
+  // Not for me from the other side ends it at once, for the one who said hi too, with the second chance.
+  const H = mk('motw.h@example.com', { name: 'Hana', gender: 'woman', city: 'Thirdham', place: [-25.5, 130.1] }, { seeking: ['man'] }), I = mk('motw.i@example.com', { name: 'Ivo', city: 'Thirdham', place: [-25.5, 130.1] }),
+    J = mk('motw.j@example.com', { name: 'Jon', city: 'Thirdham', place: [-25.5, 130.1] });
+  const t3 = t2 + 3600000; await D.runWeek(t3);
+  const hM = pw(H.id).drop.motw;
+  M.hello(g(H.id), hM, 'Hello there', t3 + 10); M.pass(g(hM), H.id, t3 + 20);
+  const vH = M.view(g(H.id), t3 + 30);
+  const passed = M.introState(g(H.id), t3 + 30).state === 'ended' && vH.motwDone === 'ended' && vH.drop.length === 0 && !vH.motw && pw(hM).responded === pw(hM).drop.week && pw(H.id).responded === pw(H.id).drop.week;
+  // People who answered last time are paired first.
+  const q = (id, d, responded) => ({ id, pairWeb: { drop: d, responded } }), wk = 'w';
+  const users = { x: q('x', null), y: q('y', { week: wk, motw: 'zz' }, wk), z: q('z', { week: wk, motw: 'zz' }, null) };
+  const lists = { x: [{ id: 'y', score: 85, moved: 0 }, { id: 'z', score: 86, moved: 0 }], y: [{ id: 'x', score: 85, moved: 0 }], z: [{ id: 'x', score: 86, moved: 0 }] };
+  const firstPaired = JSON.stringify(D.pairUp(lists, users)) === '[["x","y"]]' && D.RESPONSIVE_BONUS === 5 && D.MOTW_MIN === 80 &&
+    JSON.stringify(D.pairUp({ x: [{ id: 'y', score: 79, moved: 0 }], y: [{ id: 'x', score: 90, moved: 0 }] }, users)) === '[]';
+  // Next week: one tap on how it went, once; never shown to anyone.
+  const nx = now + 7 * DAY; await D.runWeek(nx);
+  const fb = M.view(g(A.id), nx).feedback === pw(A.id).past.week && M.feedback(g(A.id), 'good', nx).body.ok && !M.view(g(A.id), nx).feedback && M.feedback(g(A.id), 'meh', nx).status === 400;
+  // The page: the introduction, openers, the reply, the clock, Not for me without a reason, the reveal, the feedback.
+  const js = pa.PAGE_JS;
+  const page = /left to say hi/.test(js) && /function helloHtml\(c\)/.test(js) && /Tap an idea above, or write your own/.test(js) && /Reply and start chatting/.test(js) &&
+    /Say goodbye to dating fatigue/.test(js) && /your next match comes on Sunday\. Nobody is told why/.test(js) && /Your next match comes on Sunday evening\./.test(js) && /\.motw\.rev\{animation:reveal/.test(pa.page()) && /How was last week\\'s match\?/.test(js) && /No match of the week this time/.test(js) &&
+    pa.handles('/pair/web/hello') && pa.handles('/pair/web/feedback') && /M\.remind\(now\)/.test(require('node:fs').readFileSync('lib/pairdrop.js', 'utf8'));
+  for (const u of [A, B, C, E, F, G, H, I, J]) store.deleteUser(u.id);
+  check('The match of the week (18 Dec 2026): one introduction paired both ways from the week that turns on Sunday at 7pm Singapore time; why and openers from what each shows (no name, birthday or city; a line about looks or with a handle dropped; code writes them when Gemini can\'t); saying hi is the pick, the other sees it, the reply opens the chat; 3 days and a day-2 reminder; it ends for both on no reply or Not for me, with the backups and the second chance; people who answered paired first; one tap on how it went',
+    turn && both && gem && byCode && shownOnly && said && opened && remindOnce && ends && passed && firstPaired && fb && page, JSON.stringify({ turn, both, gem, byCode, shownOnly, said, opened, remindOnce, ends, passed, firstPaired, fb, page }));
 }
 
 {

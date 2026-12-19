@@ -615,8 +615,8 @@ async function route(req, res) {
     if (pairApp.handles(url.pathname)) {
       let body = {};
       if (req.method === 'POST') { try { body = JSON.parse(await readBody(req, pairApp.bodyLimit(url.pathname)) || '{}'); } catch { body = {}; } }
-      const out = await pairApp.route(url.pathname, req.method, body, { cookie: req.headers.cookie, query: url.searchParams, acceptEncoding: req.headers['accept-encoding'] });
-      const extra = { 'X-Robots-Tag': 'noindex', ...(out.cookie ? { 'Set-Cookie': out.cookie } : {}) };
+      const out = await pairApp.route(url.pathname, req.method, body, { cookie: req.headers.cookie, query: url.searchParams, acceptEncoding: req.headers['accept-encoding'], userAgent: req.headers['user-agent'] });
+      const extra = { 'X-Robots-Tag': 'noindex', ...(out.cookie ? { 'Set-Cookie': out.devCookie ? [out.cookie, out.devCookie] : out.cookie } : {}) };
       if (out.location) { res.writeHead(out.status, { Location: out.location, 'Cache-Control': 'no-store', ...extra }); return res.end(); }
       if (out.type === 'text/html') extra['Content-Security-Policy'] = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; frame-ancestors 'none'";
       if (Buffer.isBuffer(out.body)) { res.writeHead(out.status, { 'Content-Type': out.type, 'Cache-Control': 'private, no-store', 'Content-Length': out.body.length, ...extra, ...(out.headers || {}) }); return res.end(out.body); }
