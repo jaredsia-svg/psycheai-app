@@ -9063,7 +9063,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   'city': m.problems({'answers': {'city': 'www.example.com'}}), 'named': m.problems({'answers': {'city': 'Jared Town'}}, {'name': 'Jared'})}))
 `]).toString());
   } catch (e) { py = { error: String(e).slice(0, 300) }; }
-  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 44 &&
+  const lists = JSON.stringify(py.does) === JSON.stringify(P.DOES) && JSON.stringify(py.quals) === JSON.stringify(P.QUALIFICATIONS) && JSON.stringify(py.langs) === JSON.stringify(P.LANGUAGES) && py.release === 45 &&
     !/'Mandarin'|'doctorate'|'pickleball'|"A first I'm proud of"|'tradition'/.test(fs.readFileSync('pair/bin/pair.py', 'utf8')) && JSON.stringify(require('../lib/pairweb.js').lists().languages) === JSON.stringify(P.LANGUAGES) && /`lists\.languages`/.test(readMd);
   const skill = Array.isArray(py.ok) && !py.ok.length && py.sent && py.sent.city === 'Singapore' && ['religion', 'drinking', 'pets', 'lang', 'city'].every(k => (py[k] || []).length) && (py.named || []).some(x => /names them/.test(x)) &&
     /## Answers to suggest/.test(readMd) && JSON.stringify(P.SUGGESTIBLE) === '["does","qualification","languages","city","pets"]' && /Fill in, even as a guess: religion/.test(readMd);
@@ -9215,6 +9215,18 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     store.deleteUser(uid);      // out of every later test's pool
   }
   {
+    // Release 45 (Jared, 19 Dec 2026): Profile opens as a match sees it, with a floating Edit (or hold the card); the
+    // Instagram button says what it does; a partner with pets is a line of the table; marriage and kids always match
+    // their own answers, with no question in Preferences.
+    const pa = require('../lib/pairapp.js'), js = pa.PAGE_JS, P = require('../lib/pairschema.js'), PS = require('../lib/pairscore.js');
+    const a = { about: { gender: 'man', marriage: 'yes', kids: 'yes' }, prefs: { must: { family: false } } }, b = { about: { gender: 'woman', marriage: 'no', kids: 'no' }, prefs: { must: {} } };
+    const ok = /S\.editing\?'<p class="note">Tap any part/.test(js) && /class="fab'/.test(js) && /function holdToEdit\(el\)/.test(js) && !/class="segv"/.test(js) &&
+      /Update Instagram data automatically/.test(js) && /Load Instagram data automatically/.test(js) && !/Read my Instagram again/.test(js) &&
+      /<div class="mrow"><span>Pets<\/span>/.test(js) && !/\['religion','drinking','smoking','family'\]/.test(js) && !/ql\('A partner with pets'/.test(js) &&
+      P.validatePrefs({}, 30).prefs.must.family === true && PS.ruledOut(a, b) === 'family';
+    check('Pair release 45: Profile opens as a match sees it with a floating Edit (or hold the card), the Instagram button says Load or Update Instagram data automatically, pets sit in the table, and marriage and kids always match their own answers', ok);
+  }
+  {
     // Release 44 (Jared, 19 Dec 2026: "every word or section or icon needs a strong reason and purpose to be there").
     const pa = require('../lib/pairapp.js'), js = pa.PAGE_JS, pg = pa.page();
     const ok = !/class="nm'\+\(m\?/.test(js) && /class="nmk'/.test(js) && /\.nmk\.must\{/.test(pg) && !/\n\.nm\{/.test(pg) &&
@@ -9307,7 +9319,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
     const js = require('../lib/pairapp.js').PAGE_JS;
     // Release 41 (Jared: "Do we need "WHO" and "MUST MATCH"? … Shift Height to below age … Same as me … on the left"):
     // no headings, Height after Ages, the four rows Same as me first.
-    const order = ["q('I want to meet'", "agesQ(put)+", "ql('Height'", "q('How far'", '<div class="mrows">', "ql('A partner with pets'", 'valueTiles(p,put)+', "q('Anything else you want in a partner?'"].map(x => js.indexOf(x));
+    const order = ["q('I want to meet'", "agesQ(put)+", "ql('Height'", "q('How far'", '<div class="mrows">', '<div class="mrow"><span>Pets</span>', 'valueTiles(p,put)+', "q('Anything else you want in a partner?'"].map(x => js.indexOf(x));
     check('Pair release 37: Preferences is one list (Who, Must match with Any or a lock per topic, what you value most, then their own words), with marriage and kids plans and the star sign in About you',
       order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])) && /chips\(\[\['same',SAMEW\[k\]\],\['any','Any'\]\]/.test(js) && !/<h2 class="grp">/.test(js) &&
       /S\.prefs\.must\[k\]=v==='same'/.test(js) && js.indexOf('familyQ()+') < js.indexOf('function stepWant') && js.indexOf("q('Star sign'") < js.indexOf('function stepWant') && !/panel"><h2>(Dealbreakers|Nice to have)/.test(js),
@@ -9702,7 +9714,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const want = (await pa.route('/pair/web/prefs', 'POST', { prefs: { seeking: ['woman'], intent: 'serious', pets: 'have' } }, ctx, now)).body;
   // Only who and what they're looking for are asked; the rest are defaults, and every dealbreaker starts as Nice.
   const defaults = want.missing.length === 0 && JSON.stringify(want.prefs.ages) === JSON.stringify([age - 10, age + 2]) && want.prefs.distance === 25 &&
-    Object.values(want.prefs.must).every(v => v === false) && want.prefs.pets === 'have' &&
+    Object.entries(want.prefs.must).every(([k, v]) => v === (k === 'family')) && want.prefs.pets === 'have' &&
     P.validatePrefs({ seeking: ['woman'], intent: 'open' }, 30).missing.join() === 'pets';
   const noPhotos = (await pa.route('/pair/web/share', 'POST', {}, ctx, now)).status === 400;
   const jpeg = 'data:image/jpeg;base64,' + Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString('base64');
@@ -9746,7 +9758,7 @@ print(json.dumps({'does': m.DOES, 'quals': m.QUALIFICATIONS, 'langs': m.LANGUAGE
   const voided = !pa.userOf(cookie, now) && /Max-Age=0/.test(out.cookie);
   const html = pa.page();
   const clean = !/<script[^>]+src|https?:\/\/(?!www\.w3)/i.test(html) && !/\bPlus\b|price|\$\d|\bupgrade/i.test(html) &&
-    /Visible/.test(html) && /Private/.test(html) && !/Must match me on|<h2>Dealbreakers<\/h2>|<h2>Nice to have<\/h2>/.test(html) && !/Must match<\/h2>/.test(html) && /class="mrows"/.test(html) && !/wantMore/.test(html) && /As a match sees it/.test(html) && /Don't use/.test(html) && !/Match only/.test(html) && /class="stepper"/.test(html);      // 17 Dec 2026: one row of steps in place of "Step n of 5"
+    /Visible/.test(html) && /Private/.test(html) && !/Must match me on|<h2>Dealbreakers<\/h2>|<h2>Nice to have<\/h2>/.test(html) && !/Must match<\/h2>/.test(html) && /class="mrows"/.test(html) && !/wantMore/.test(html) && /function holdToEdit\(el\)/.test(html) && /Don't use/.test(html) && !/Match only/.test(html) && /class="stepper"/.test(html);      // 17 Dec 2026: one row of steps in place of "Step n of 5"
   // About you and who you want as filters
   const P0 = { seeking: ['woman'], intent: 'serious' }, Q0 = { seeking: ['man'], intent: 'serious' };
   const mk = (ab, pr) => ({ read: {}, share: { pets: 'match' }, facts: [], about: P.validateBasics(ab, now).basics, prefs: P.validatePrefs(pr, P.ageOf(ab.born, now)).prefs });
@@ -10145,7 +10157,7 @@ print(json.dumps({'rows': rows, 'release': m.RELEASE, 'pool': pool_, 'kinds': ki
     fifth, JSON.stringify(st && { photos: st.photos, pool: st.pool, places: st.places }));
   check('Public page kinds, narrowed (16 Dec 2026, asked by Jared for all three): an account labelled Entrepreneur, Public figure, Artist, Video creator, Chef, Writer or Author (kinds ordinary people pick for their own accounts) is counted as a page but never named; a Musician/band or an Athlete still is',
     st && JSON.stringify(st.kinds) === JSON.stringify([[true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, false], [true, true], [true, true]]), JSON.stringify(st && st.kinds));
-  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 44;
+  const picks = rows.length > 6 && rows.filter(r => r.kind === 'highlight item').length > 6 && !rows.some(r => /code|app|feedback|webapp/i.test(r.text)) && st.release === 45;
   const pubLine = (digest.match(/^public pages they follow[^\n]*$/m) || [''])[0];
   check('Named public pages they follow (release 439, 16 Dec 2026, for all three): athletes and bands by name, each once; never a person, a personal blog, a restaurant (a place they go), a politician, a call to action or an address',
     /Athlete: Jannik Sinner, Carlos Alcaraz/.test(pubLine) && /Musician\/band: Coldplay/.test(pubLine) && !/Kai Ng|Mia Lim|Burnt Ends|Minister|merch|Spam/.test(digest), pubLine.slice(0, 300));
@@ -10277,7 +10289,7 @@ print(json.dumps({'ok': m.picks_problems({'picks': [{'n': 1}, {'n': 2, 'crop': [
     /Remove any that isn\\'t you/.test(pg) && !/tv\.push\(v\)/.test(pg) && /function valuePick\(v,put\)/.test(pg) &&
     /ans\('about\.drinking',W\.drinking\)/.test(pg) && /o\.choose\?chips\(o\.choose\.opts/.test(pg) && /function cancelSheet\(\)/.test(pg) && />Cancel<\/button>/.test(pg) && /if\(sn\.about&&JSON\.stringify\(S\.about\)!==sn\.about\)saveAbout\(true\)/.test(pg) &&
     /<h4>Love languages<\/h4>/.test(pg) && /Words of affirmation/.test(pg) && /function mbtiHtml\(letters,type\)/.test(pg) && /You both rank <b>/.test(pg) &&
-    /✎ Edit/.test(pg) && /api\('\/pair\/web\/edit',bodyOf\(o,o\.share,o\.aboutShare\|\|\{\}\)\)/.test(pg) && /function closeSheet\(\)/.test(pg) && /As a match sees it/.test(pg) &&
+    /✎ Edit/.test(pg) && /api\('\/pair\/web\/edit',bodyOf\(o,o\.share,o\.aboutShare\|\|\{\}\)\)/.test(pg) && /function closeSheet\(\)/.test(pg) && /function holdToEdit\(el\)/.test(pg) &&
     /if\(S\.step===-2\)return myProfile\(true\)/.test(pg) && !/Things about|About me|In a few words|factsHtml|bioHtml/.test(pg) && /Show on my profile/.test(pg) && /Use for matching/.test(pg);
   let parses = true; try { new Function(pa.page().match(/<script>([\s\S]*?)<\/script>/)[1]); } catch (e) { parses = String(e); }
   check('Pair\'s page script parses (17 Dec 2026: a stray quote once stopped the whole page)', parses === true, String(parses));
@@ -10889,7 +10901,7 @@ print(json.dumps([m.sync2_click(a, b, r), m.sync2_score(70, 9, 7), m.sync2_score
   // theme as the heading (the word in its line), as the report names an interest.
   const pine = /--pine:#1e4d3a/.test(pg) && /\.btn\{background:var\(--pine\)/.test(pg) && /\.fitp,\.pc \.hero \.fitp\{background:var\(--coral\)/.test(pg) &&
     /esc\(i\.heading\|\|iword\(i\)\)/.test(js) && /Its theme, e\.g\. Racket sports/.test(js) && P.HEADING_MAX === 40;
-  const profile = !/<h2>Who you want<\/h2>|Edit who you want/.test(js) && /frame\('<h1>'\+'Preferences'\+'<\/h1>'/.test(js) && /As a match sees it/.test(js);
+  const profile = !/<h2>Who you want<\/h2>|Edit who you want/.test(js) && /frame\('<h1>'\+'Preferences'\+'<\/h1>'/.test(js) && /function holdToEdit\(el\)/.test(js);
   const photoLine = /var PHOTO_LINE='Pick my photos for Psyche Pair'/.test(js) && /No Pick my photos button in Muse\? Paste this into Muse instead/.test(js) && sk.includes('"Pick my photos for Psyche Pair"');
   check('Pair release 27 (19 Dec 2026): a front page that says why; marriage and kids are two questions (old answers read as both); love languages are the top two ways of showing care; motivations show as the top 3 of Schwartz\'s 10 and the 10th; the basics lead the pills; interests capitalised with an emoji and a group colour; Profile has no Edit buttons and no Preferences; a line to write into Muse for photos',
     front && split && love && mot && pills && ints && pine && profile && photoLine, JSON.stringify({ front, split, love, mot, pills, ints, pine, profile, photoLine, care }));
