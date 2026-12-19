@@ -327,8 +327,8 @@ Then weekly, on the website: the drop, picks, intros, mutual reveal and chat, wi
 - [x] Ages by gender (a man 10 younger to 2 older, a woman 2 younger to 10 older), 18 to 60+, Any age greys the bar and keeps the range; every step reachable again during sign-up and after Share; My profile with all their details (16 Dec 2026). Design later.
 - [x] Their own top traits (16 Dec 2026): read from Instagram, Me in three words, scored against what the other wants in a partner.
 - [x] Location from the phone and the photo check (16 Dec 2026): Use my location (rounded, our own city list, How far in kilometres); MediaPipe on the phone finds one clear face and one whole body before photos are sent, and Share needs it.
-- [ ] 6. Switch Pair off in the Muse connector (no migration).
-- [ ] 7. The AI explainer: the line in the drop, Why you two, the Pair read, with the visible-fields-only input and its selftest. (Why you two and openers for the match of the week landed 18 Dec 2026.)
+- [x] 6. Switch Pair off in the Muse connector (no migration). Done 19 Dec 2026: no old Pair tool is listed, a stale call answers with app.psycheai.io/pair, and PsycheAI's More has a Psyche Pair link (skill release 468, README "Psyche Pair has its own site").
+- [x] 7. Dropped 19 Dec 2026 (Jared agreed): Why you two and openers for the match of the week cover it; no line in the drop or the Pair read. Was: The AI explainer: the line in the drop, Why you two, the Pair read, with the visible-fields-only input and its selftest. (Why you two and openers for the match of the week landed 18 Dec 2026.)
 - [ ] 8. Active filter, compatible groups, ordering by mutual likelihood.
 - [ ] 9. The learned ordering model, once there is enough data.
 - [ ] 10. README entries and selftest checks for each step.
@@ -413,5 +413,5 @@ Agreed with Jared: the digest is collected and built the same way for every prod
 - [x] Party's photo picks (`party_photo_picks`) and light-read photos run on every read.
 - [ ] Prove story likes in a real Party read (Jared's).
 - [x] Sync: Psyche Sync's quiz is written by the quiz writer from the digest (`quiz_task`), so it gets the `[liked story N]` note as Party does; its Sync text uses the card's fields (`sync_card`), which the read now writes with story likes in view.
-- [ ] Pair: its read fields may use story likes (strength of an interest, what lands).
+- [x] Pair: its read fields may use story likes (strength of an interest, what lands). Dropped 19 Dec 2026 (Jared agreed): Pair's read already counts what they like and save, and story likes give little more.
 - [x] A selftest that pins which steps in `collect` stay Party-only (today one: `party_look_save`, which the Party quiz's second helper uses), so new drift fails.

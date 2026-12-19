@@ -98,7 +98,7 @@ BASE = os.environ.get('PSYCHEAI_BASE', 'https://app.psycheai.io')
 PARTY_SITE = 'https://psycheai.io' if BASE == 'https://app.psycheai.io' else BASE
 # This release's number, set by tools/sign-skill.mjs and signed with the rest:
 # update never installs a release older than this one.
-RELEASE = 467
+RELEASE = 468
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -8109,6 +8109,9 @@ def kept_menu(part):
 
 
 ASK_SAY = 'Ask me anything about yourself, or start from one of these:'
+PAIR_URL = 'https://app.psycheai.io/pair'
+PAIR_OPEN = 'Open Psyche Pair'
+PAIR_SAY = 'Psyche Pair, our matchmaking, has its own site: you sign up there on your own, and it doesn\'t use your Psyche.'
 DELETE_SAY = 'This deletes your Psyche, report, digest, Syncs and saved card, here and on PsycheAI. Delete everything?'
 
 
@@ -8130,6 +8133,8 @@ def menu_tap(label):
             return dict(wa, asButtons=True)
     if label == 'Delete everything':
         return {'say': DELETE_SAY, 'buttons': ['Yes, delete everything', 'Cancel'], 'asButtons': True}
+    if label == 'Psyche Pair':      # release 468 (README "Psyche Pair has its own site"): a link, nothing sent
+        return {'say': PAIR_SAY, 'buttons': [PAIR_OPEN, 'Back to the menu'], 'asButtons': True, 'links': {PAIR_OPEN: PAIR_URL}}
     if label == 'My data and privacy':
         last = read_first([LAST_COLLECT]) or {}
         lines = [DATA_HERE]
@@ -8180,11 +8185,11 @@ TAP_GUIDED = frozenset([
     'Generate my Psyche', 'Generate my Psyche. DMs included (Recommended)', 'Generate my Psyche. DMs excluded', 'What will I learn?', 'Is it private?',
     'Fresh Psyche. DMs included (Recommended)', 'Fresh Psyche. DMs excluded', 'Fresh Psyche',
     "I've connected them", 'Continue without messages', 'Continue without Messenger', "I've connected it", "I've connected another account", 'Not now',
-    'Reveal my roast 🔥', 'Weekly check-ins on my plan', 'Find potential romantic matches', 'Join the Psyche Pair waitlist', "See this week's matches",
+    'Reveal my roast 🔥', 'Weekly check-ins on my plan', 'Open Psyche Pair', 'Find potential romantic matches', 'Join the Psyche Pair waitlist', "See this week's matches",
+    'See who picked me', 'See my other matches', "Yes, I'd like to meet", 'Chat privately', 'Swap Instagram',      # the old in-chat Pair's, still sent by a host's older list
     'Facebook and Messenger', 'Facebook posts only', 'Facebook posts', "I've shared my chats",
     'Yes', 'No thanks', 'Check daily for me', 'Someone else', "I'll share it myself", 'Write it again',
     'Answer here instead', 'Looks right', 'Change something', 'Add a must-have', 'Add another', "That's all", 'Not this week',
-    'See who picked me', 'See my other matches', "Yes, I'd like to meet", 'Chat privately', 'Swap Instagram',
     'Sunday evening', 'Monday morning', 'Not yet', 'Change it', 'Stop check-ins', 'Try again', 'Save to PsycheAI',
     'Explain why you said this', 'Correct something', 'Show our Psyche Together', 'Ask something else',
     'Install Psyche Together', 'Install and start Psyche Together', 'Make it anyway', 'Yes, delete everything', 'Cancel', 'Privacy policy',
@@ -8356,11 +8361,11 @@ LABELS = frozenset([
     'Generate my Psyche', 'Generate my Psyche. DMs included (Recommended)', 'Generate my Psyche. DMs excluded', 'What will I learn?', 'Is it private?',
     'Fresh Psyche. DMs included (Recommended)', 'Fresh Psyche. DMs excluded', 'I\'ve connected them', 'Continue without messages', 'Continue without Messenger', 'Not now',
     'Reveal my roast 🔥', 'Ask PsycheAI questions about myself', 'Start Psyche Sync with a friend', 'Weekly check-ins on my plan',
-    'Add WhatsApp or Facebook as data source', 'Find potential romantic matches', 'Join the Psyche Pair waitlist', 'See this week\'s matches',
+    'Add WhatsApp or Facebook as data source', 'Psyche Pair', 'Open Psyche Pair', 'Find potential romantic matches', 'Join the Psyche Pair waitlist', 'See this week\'s matches',
+    'See who picked me', 'See my other matches', 'Yes, I\'d like to meet', 'Chat privately', 'Swap Instagram',
     'WhatsApp, Facebook and Messenger', 'Facebook and Messenger', 'Facebook posts only', 'Facebook posts', 'Add more data sources to raise my confidence score', 'Add WhatsApp or Facebook', 'WhatsApp chats', 'I\'ve shared my chats', 'I\'ve connected it', 'My Syncs',
     'Done', 'Yes', 'No thanks', 'Show my Syncs', 'Check daily for me', 'Someone else', 'I\'ll share it myself', 'I\'ve shared it. Show our results', 'Show our results', 'My friend has synced', 'Sync with someone else', 'Sync with someone new', 'Write it again',
     'Answer here instead', 'Looks right', 'Change something', 'Add a must-have', 'Add another', 'That\'s all', 'Not this week',
-    'See who picked me', 'See my other matches', 'Yes, I\'d like to meet', 'Chat privately', 'Swap Instagram',
     'Sunday evening', 'Monday morning', 'Not yet', 'Change it', 'Stop check-ins', 'Try again', 'Save to PsycheAI',
     'Explain why you said this', 'Correct something', 'More', 'Show our Psyche Together', 'Back to the menu', 'Ask something else', 'Install Psyche Together', 'Install and start Psyche Together', 'Install Psyche Together from https://app.psycheai.io/together and start it', TOGETHER_INSTALL, 'Fresh Psyche', 'Psyche Together with my partner', 'Continue Psyche Together', 'Add WhatsApp as data source', 'My data and privacy', OTHER_ACCOUNT,
     'Delete everything', 'Yes, delete everything', 'Cancel', 'Make it anyway', "I've connected another account", "I've connected Instagram", 'Instagram messages', 'Add WhatsApp or Facebook and generate a Fresh Psyche', 'Privacy policy', 'Include my messages (Recommended)', 'Posts only', 'Make my Psyche (with messages)', 'Make my Psyche (posts only)',

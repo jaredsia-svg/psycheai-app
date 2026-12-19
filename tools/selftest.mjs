@@ -825,7 +825,7 @@ function signup(email, d) {
   check('nothing the host is handed sets its role: no "You are…" in the instructions, the guides or a tool description',
     !/\byou are (running|psycheai|an?\b)/i.test(instructions.MUSE_PROCEDURE + instructions.CHATGPT_PROCEDURE + JSON.stringify(mcp.TOOLS)) && /^PsycheAI is a personal AI coach/.test(core) && !/connector/i.test(require("../lib/skill.js").skillMd()));
   check('right after connecting: start in the same turn, the read before anything that needs it, no technical words, and a scope with a plain name', /JUST CONNECTED/.test(core) &&
-    /call start in that same turn, never stopping at "connected"/.test(core) && /Sync, Psyche Pair and Ask PsycheAI all work from their read/.test(core) &&
+    /call start in that same turn, never stopping at "connected"/.test(core) && /Sync and Ask PsycheAI work from their read/.test(core) &&
     ['Ask PsycheAI questions about myself', 'Sync with a friend', '"Fresh Psyche"', '"More"', '"My data and privacy"'].every(x => core.includes(x)) && /Never call it a read, a draft or JSON/.test(core) &&
     /no MCP, OAuth, scopes, tools or "read-only"/.test(core) && JSON.stringify(oauth.metadata.server().scopes_supported) === '["psycheai"]');
   check('the read is written to PsycheAI\'s own guide and published', /Call get_report_guide for the read's format/.test(core) && /call publish_psyche with that answer/.test(core));
@@ -843,12 +843,12 @@ function signup(email, d) {
     /nothing is read from photos or videos/.test(pair) && /Never choose, look at or send their photos: they pick their own 3 in the details form/.test(pair));
   check('a fresh read asks the one go-ahead again, and an earlier chat\'s choice never stands in for it', /A new Psyche starts with the messages question after "Fresh Psyche" from start's menu, or, if they ask in their own words, the same question; then the account question only with more than one account, MESSAGES FIRST, then step 1/.test(core) && /only the answer in this chat counts/.test(core) && !/do step 1 again/.test(core));
   check('"Your Psyche is ready" is the card picture and the report (a file with the skill, a widget without), with no PDF and no site link', /"Your Psyche Card and Report are ready\."/.test(core) && !/Attach the card image/.test(core) && !/Rate any part|Your private link|stays in your browser/.test(core) && /There is no link to their report on psycheai\.io: PsycheAI keeps none of it, so it lives in this chat and its report file/.test(core) && /Without the skill, their whole report is ONE interactive HTML widget in the chat, "Psyche Report" \(never describe it or list it as text instead\): draw it yourself from publish_psyche's view and nothing else.*in one sans-serif font throughout.*never a serif/.test(core) && /each card its own bordered, rounded box with a clear gap between boxes, so every section is plainly separate; every card open to start with, tapping a card's title opens or closes that card alone, never another, and nothing scrolls: the widget is one page as tall as its cards, never a box that scrolls inside itself, with a slim scrollbar in the site's colours only where the chat gives it a fixed height/.test(core) && /Only without the skill, the widget below, never skipped: it comes straight after the card picture\./.test(core) && /their top three \(view's top\) stand out on the chart itself: those three points drawn larger and their labels in bold, both in the section's colour, the other seven plain; nothing on it to tap;.*then view's reading in a soft box, and nothing else \(no bars, lists or filters of all ten\); then \"Values and beliefs\" as one set of chips/.test(core) && /the section's number \(00 to 05\) in its colour, as on psycheai\.io, the title on one line \(never wrapped\), a chevron at its right that turns up when open, and, while closed, a one-line teaser in small grey text on its own line under the title/.test(core) && /the dot in the section's colour on a clearly darker track/.test(core) && /every language in each list a row of its own with its icon \(view gives it\)/.test(core) && /each part has a small heading of its own \(Executive summary, Your signature patterns; MBTI, Big Five, Wellbeing; What motivates you.*How you deal with conflict, Strengths and friction, Who suits you; Your edge, Careers that suit you; Build on, Develop, Your plan\).*short and easy to read/.test(core) && /every line is shown, with nothing more to tap open/.test(core) && /each MBTI letter as a row .* with its reading under it, no chart; the Big Five as one slider row each .*its reading right under it.*\"What you bring\" and \"Where it gets hard\".*\"What you actually need\" and \"What to be careful of\"/.test(core) && /the motivators as a radar chart drawn over a clear grid \(rings at 25, 50, 75 and 100 and a spoke to each of the ten labels, light grey behind a semi-transparent shape\), where their top three/.test(core) && /"How you want to be loved" and "How you show love"/.test(core) && /After the last card, outside every card and below Putting it together's own 👍 and 👎, their confidence in a box of its own: the score as "71% \(moderate\)"/.test(core) && /An open card ends, inside its box, with a small 👍 and 👎 at its bottom left/.test(core) && /Every number and line comes from view as given: never one from memory or one you work out, and never the evidence lists/.test(core) && /Only if a widget can't be shown in this chat: "Your report in short", publish_psyche's sections in their order, word for word, each title in bold, then its points as bullets/.test(core) && /RATINGS \(the report-in-short widget\): when they say they're done, read it\. Each 👎 with its words is a correction/.test(core) && /Nothing beyond the sections from the report itself/.test(core));
-  check('after the card: Ask, Sync, Psyche Together and a source as buttons, their data under More (release 216), Pair never raised unprompted', /Then "What\'s next\?" \(nextStep\'s line\) and its buttons: "Ask PsycheAI questions about myself", "Sync with a friend", "Psyche Together with my partner", "Add more data sources to raise my confidence score", "More" \(with "Continue Psyche Together" first when nextStep has it: they asked for Psyche Together before they had a Psyche; when a friend's link waits, nextStep's buttons are only "Sync with <name>" and "More", with the rest under More\)\. On "More": nextStep's more button \("My data and privacy"\); on "Add WhatsApp or Facebook": as ADDING A SOURCE says\./.test(core) && !/"Reveal my roast|"Correct something" goes after/.test(core) && /never raise it again unprompted/.test(core));
+  check('after the card: Ask, Sync, Psyche Together and a source as buttons, their data under More (release 216), Pair never raised unprompted', /Then "What\'s next\?" \(nextStep\'s line\) and its buttons: "Ask PsycheAI questions about myself", "Sync with a friend", "Psyche Together with my partner", "Add more data sources to raise my confidence score", "More" \(with "Continue Psyche Together" first when nextStep has it: they asked for Psyche Together before they had a Psyche; when a friend's link waits, nextStep's buttons are only "Sync with <name>" and "More", with the rest under More\)\. On "More": nextStep's more button \("My data and privacy"\); on "Add WhatsApp or Facebook": as ADDING A SOURCE says\./.test(core) && !/"Reveal my roast|"Correct something" goes after/.test(core) && /offered under More only: never raise it unprompted/.test(core));
   check('Ask PsycheAI is answered in Muse, as coaching', /"Ask PsycheAI"/.test(core) && /never therapy or diagnosis/.test(core));
   check('the core never asks about religion, kids or who they want to meet', !/religion|kids|who they want to meet/i.test(core));
   check('the core never pastes the read', /Never paste long text into the chat/.test(core));
   check('choices are buttons, or a numbered list', /Give choices as buttons/.test(core) && /short numbered list/.test(core));
-  check('a Pair card\'s photos are shown below it, never in it', /show the card image first, then its photos as images below it, all three/.test(core) &&
+  check('a Pair card\'s photos are links below it, never in it',
     require('../lib/links.js').cardLinks('a', 'b', undefined, 3).photos.length === 3 && !('photos' in require('../lib/links.js').cardLinks('a', 'b')));
   check('cards are shown as images, not described', /Show, don't describe/.test(core) && /show the image instead of describing/.test(core));
   // The dating module, from get_pair_guide.
@@ -1291,7 +1291,7 @@ print(json.dumps({'after': m.AFTER_PUBLISH, 'ideas': m.ASK_IDEAS, 'own': m.ask_i
   const reuse = await form('/oauth/token', { grant_type: 'authorization_code', code: back2.searchParams.get('code'), client_id: clientId, code_verifier: verifier });
   check('an auth code works once', reuse.status === 400);
   const viaOauth = await post('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/list' }, tok.access_token);
-  check('the access token opens the connector', viaOauth.status === 200 && viaOauth.body.result.tools.length > 10);
+  check('the access token opens the connector', viaOauth.status === 200 && viaOauth.body.result.tools.length > 5);
   {
     // The Psyche Pair details form: prefilled, one submit, saved as stated; the chat stays the fallback.
     const pairform = require('../lib/pairform.js');
@@ -1533,16 +1533,19 @@ print(json.dumps({'after': m.AFTER_PUBLISH, 'ideas': m.ASK_IDEAS, 'own': m.ask_i
   check('notifications get 202', note.status === 202);
   const list = await post('/mcp', { jsonrpc: '2.0', id: 2, method: 'tools/list' }, a.token);
   const names = list.body.result.tools.map(t => t.name);
-  check('tools/list has the core tools', ['save_profile', 'confirm_profile', 'set_preferences', 'get_weekly_matches', 'pick_match', 'respond_to_intro', 'delete_my_data',
-    'add_custom_question', 'get_pending_questions', 'answer_question', 'send_message', 'get_messages', 'end_chat', 'log_date'].every(n => names.includes(n)));
+  // 19 Dec 2026 (README "Psyche Pair has its own site"): none of the old in-chat Pair tools is listed.
+  check('tools/list has the core tools and no old Pair tool', ['start', 'publish_psyche', 'delete_my_data'].every(n => names.includes(n)) &&
+    !['save_profile', 'confirm_profile', 'set_preferences', 'get_weekly_matches', 'pick_match', 'respond_to_intro', 'get_pair_guide', 'pair_form', 'join_pair_waitlist',
+      'add_custom_question', 'get_pending_questions', 'answer_question', 'send_message', 'get_messages', 'end_chat', 'log_date'].some(n => names.includes(n)), names.join());
   {
     const tools = list.body.result.tools;
-    const by = Object.fromEntries(tools.map(t => [t.name, t.annotations || {}]));
-    const destructive = tools.filter(t => t.annotations && t.annotations.destructiveHint).map(t => t.name).sort().join();
+    const all = require('../lib/mcp.js').TOOLS;
+    const by = Object.fromEntries(all.map(t => [t.name, t.annotations || {}]));
+    const destructive = all.filter(t => t.annotations && t.annotations.destructiveHint).map(t => t.name).sort().join();
     check('every tool has a plain title and MCP hints', tools.every(t => t.title && t.annotations && typeof t.annotations.readOnlyHint === 'boolean' && typeof t.annotations.destructiveHint === 'boolean'));
     check('reads are read-only, and only removing things is destructive', by.get_weekly_matches.readOnlyHint && by.get_my_card.readOnlyHint &&
       !by.publish_psyche.readOnlyHint && !by.publish_psyche.destructiveHint && !by.save_profile.destructiveHint && !by.pick_match.destructiveHint &&
-      destructive === 'delete_my_data,end_chat', destructive);
+      destructive === 'delete_my_data,end_chat,together_end', destructive);
   }
   {
     const first = list.body.result.tools[0];
@@ -1935,7 +1938,7 @@ print(json.dumps({'keys': sorted(out.keys()), 'inSyncs': os.path.dirname(out.get
 import importlib.util, json, sys
 labels = json.loads(sys.argv[1]); sys.argv = ['x']
 spec = importlib.util.spec_from_file_location('p', 'skill/bin/psyche.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-own = {'More', 'Ask PsycheAI questions about myself', 'WhatsApp chats', 'WhatsApp, Facebook and Messenger', 'Delete everything', 'My data and privacy', "I've connected Instagram", 'Instagram messages', 'Read a different Instagram account'} | set(m.SOURCE_LABELS) | set(m.MESSAGE_CHOICES)
+own = {'More', 'Psyche Pair', 'Ask PsycheAI questions about myself', 'WhatsApp chats', 'WhatsApp, Facebook and Messenger', 'Delete everything', 'My data and privacy', "I've connected Instagram", 'Instagram messages', 'Read a different Instagram account'} | set(m.SOURCE_LABELS) | set(m.MESSAGE_CHOICES)
 left = sorted(l for l in m.LABELS if l not in m.TAP_ROUTES and l not in m.TAP_GUIDED and l not in own)
 print(json.dumps({'unknownButtons': [b for b in labels if not m.known_label(b)], 'unsorted': left,
                   'overlap': sorted((set(m.TAP_ROUTES) | own) & m.TAP_GUIDED)}))
@@ -3958,14 +3961,20 @@ print(json.dumps({'order': [a or c for a, b, c in marks], 'appendix': 'Appendix'
   }
   check('tools/list does not leak handlers', list.body.result.tools.every(t => !('run' in t)) && !JSON.stringify(list.body).includes('=>'));
 
-  const early = await call(a.token, 'confirm_profile');
-  check('a Pair or Sync tool before any card answers with the way to get one: one Generate my Psyche button', !early.isError && early.structuredContent.needsCard &&
-    JSON.stringify(early.structuredContent.nextStep.buttons) === '["Generate my Psyche"]' &&
-    (await call(a.token, 'get_weekly_matches')).structuredContent.needsCard === true);
-  check('the tool list leaves out older flows\' tools and says which wait for a card or for Psyche Pair',
-    !list.body.result.tools.some(t => ['make_psyche_pdf', 'get_instructions'].includes(t.name)) &&
-    !list.body.result.tools.some(t => /^Only once the user has a Psyche Card\./.test(t.description)) &&
-    /^Psyche Pair only, once the user has a Psyche Card and has chosen Psyche Pair\./.test(list.body.result.tools.find(t => t.name === 'get_weekly_matches').description));
+  {
+    // 19 Dec 2026 (README "Psyche Pair has its own site"): with the old switch off, as in production, an old Pair tool a host
+    // kept answers with the site's link and Back to the menu; the guide and the menu point there too.
+    process.env.PSYCHE_PAIR = '0';
+    const moved = (await call(a.token, 'get_weekly_matches')).structuredContent;
+    const joined = (await call(a.token, 'join_pair_waitlist', { city: 'Singapore' })).structuredContent;
+    const core = require('../lib/instructions.js').instructionsFor('muse');
+    process.env.PSYCHE_PAIR = '1';
+    check('Psyche Pair has its own site: an old Pair tool answers with its link, and the guide offers the link under More, never the old flow',
+      moved.pairMoved && moved.link === 'https://app.psycheai.io/pair' && JSON.stringify(moved.nextStep.buttons) === '["Back to the menu"]' && joined.pairMoved &&
+      /PSYCHE PAIR \("Psyche Pair" under More\)/.test(core) && /app\.psycheai\.io\/pair/.test(core) && !/get_pair_guide|join_pair_waitlist|romantic matches|waitlist/.test(core) &&
+      !/get_pair_guide|join_pair_waitlist|waitlist/.test(require('../lib/instructions.js').instructionsFor('chatgpt')) &&
+      !list.body.result.tools.some(t => ['make_psyche_pdf', 'get_instructions'].includes(t.name)), JSON.stringify(moved));
+  }
   const saved = await call(a.token, 'save_profile', draft());
   check('save_profile accepts a full draft', saved.structuredContent.saved && saved.structuredContent.issues.length === 0);
   check('a saved draft is not matched until confirmed', !store.getUser(a.userId).reviewedAt);
@@ -3984,61 +3993,6 @@ print(json.dumps({'order': [a or c for a, b, c in marks], 'appendix': 'Appendix'
   const prefsOk = await call(a.token, 'set_preferences', { brief: 'kind, no smokers', must: [{ field: 'lifestyle.smoking', op: 'eq', value: 'no' }] });
   check('set_preferences returns the pool size', prefsOk.structuredContent.saved && prefsOk.structuredContent.poolSize === 1);
 
-  {
-    // Psyche Pair behind a switch: closed, Muse sees no Pair tools, the button is the waitlist, and joining keeps the city.
-    const waitlist = require('../lib/waitlist.js');
-    process.env.PSYCHE_PAIR = '0';
-    const closedList = (await post('/mcp', { jsonrpc: '2.0', id: 9, method: 'tools/list' }, a.token)).body.result.tools.map(t => t.name);
-    const closedCore = require('../lib/instructions.js').instructionsFor('muse');
-    const blocked = await call(a.token, 'get_weekly_matches');
-    const joined = await call(a.token, 'join_pair_waitlist', { city: 'Singapore' });
-    const menu = (await call(a.token, 'start')).structuredContent;
-    const counted = waitlist.counts();
-    check('Pair closed: no Pair tools in the list, a waitlist tool instead, and the guide offers the waitlist, never Pair',
-      !closedList.includes('get_weekly_matches') && !closedList.includes('get_pair_guide') && closedList.includes('join_pair_waitlist') && !closedList.includes('sync_link') &&
-      /Join the Psyche Pair waitlist/.test(closedCore) && !/Find potential romantic matches/.test(closedCore) && /call join_pair_waitlist with their city/.test(closedCore) && !/call get_pair_guide and follow it/.test(closedCore));
-    check('Pair closed: a Pair tool answers that it isn\'t open, joining keeps the city, and the menu stops offering it once they\'re on the list',
-      blocked.structuredContent.pairClosed && /isn't open (in Singapore )?yet/.test(blocked.structuredContent.say) && joined.structuredContent.joined && joined.structuredContent.city === 'Singapore' &&
-      /You're on the list for Singapore/.test(joined.structuredContent.nextStep.say) && !menu.options.some(o => o.id === 'pair' || o.id === 'matches') &&
-      counted.total >= 1 && counted.cities.some(([c, n]) => c === 'singapore' && n >= 1) && /questions for a Sync, a few minutes/.test(menu.say));
-    process.env.PSYCHE_PAIR = '1';
-    const reopened = (await call(a.token, 'start')).structuredContent;
-    const again = (await call(a.token, 'start')).structuredContent;
-    check('Pair opened: everyone on the waitlist hears so once, and the join tool leaves the list',
-      reopened.news.some(n => /Psyche Pair is open now/.test(n)) && !again.news.some(n => /Psyche Pair is open now/.test(n)) &&
-      !(await post('/mcp', { jsonrpc: '2.0', id: 10, method: 'tools/list' }, a.token)).body.result.tools.some(t => t.name === 'join_pair_waitlist'));
-    {
-      // City by city: open in London only, Mei (Singapore) still waits; Singapore opens by name or once enough are waiting.
-      const notify = require('../lib/notify.js');
-      process.env.PSYCHE_PAIR = '0';
-      process.env.PSYCHE_PAIR_CITIES = 'London';
-      const list = (await post('/mcp', { jsonrpc: '2.0', id: 11, method: 'tools/list' }, a.token)).body.result.tools.map(t => t.name);
-      const waits = await call(a.token, 'get_weekly_matches');
-      const cityCore = require('../lib/instructions.js').instructionsFor('muse');
-      const { user: londoner } = store.createUser({ email: null, platform: 'muse' });
-      const inLondon = waitlist.join(londoner, { city: 'london ' });
-      const { user: parisian } = store.createUser({ email: null, platform: 'muse' });
-      const parisJoin = await call(store.issueToken(parisian.id, 'access', 'test'), 'join_pair_waitlist', { city: 'Paris' });
-      process.env.PSYCHE_PAIR_CITIES = 'london, singapore';
-      const nowOpen = await call(a.token, 'get_weekly_matches');
-      process.env.PSYCHE_PAIR_CITIES = '';
-      process.env.PSYCHE_PAIR_AUTO = '1';
-      const byCount = waitlist.cityOpen('Paris', Date.now() + 120000);
-      const announced = waitlist.announce(Date.now() + 120000);
-      const parisNote = notify.pending(parisian.id).find(n => n.kind === 'pairOpen');
-      const announcedAgain = waitlist.announce(Date.now() + 180000);
-      delete process.env.PSYCHE_PAIR_AUTO;
-      check('Pair opens city by city: Pair tools listed once open anywhere, each call checked against the user\'s city, joining from an open city starts it, a city opens by name or by how many wait, and its list hears once, in Muse, with no email asked for',
-        list.includes('get_weekly_matches') && list.includes('join_pair_waitlist') && waits.structuredContent.pairClosed && /isn't open in Singapore yet/.test(waits.structuredContent.say) &&
-        /opens city by city/.test(cityCore) && /if it says Psyche Pair is open there \(open: true\), go straight on with get_pair_guide/.test(cityCore) &&
-        inLondon.open === true && /open in london/.test(inLondon.say) && parisJoin.structuredContent.joined && /I'll tell you here when Psyche Pair opens there/.test(parisJoin.structuredContent.nextStep.say) && !parisJoin.structuredContent.nextStep.buttons.includes('Yes, email me') &&
-        !nowOpen.structuredContent.pairClosed && byCount && announced >= 1 && parisNote && parisNote.data.city === 'Paris' && announcedAgain === 0 &&
-        /Psyche Pair is open in Paris now/.test(notify.line(parisNote)) &&
-        !/Yes, email me|add_email/.test(cityCore),
-        JSON.stringify({ waits: waits.structuredContent, inLondon, parisJoin: parisJoin.structuredContent.nextStep, nowOpen: nowOpen.structuredContent.pairClosed, byCount, announced }).slice(0, 700));
-      process.env.PSYCHE_PAIR = '1';
-    }
-  }
   const drop = await call(a.token, 'get_weekly_matches');
   check('weekly matches over MCP', drop.structuredContent.cards.length === 1);
   const picked = await call(a.token, 'pick_match', { matchId: b.userId });
